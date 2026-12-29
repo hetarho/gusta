@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T14:23:14.227Z",
-  "sourceCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+  "snapshotAt": "2026-12-29T15:59:37.588Z",
+  "sourceCommit": "94b870e231eb76e9342eb9ce0d3bf7ce005fa7a4",
   "group": {
     "id": "lanehold",
     "branch": "gusta-session-start-lanehold-8ede0841",
@@ -22,7 +22,7 @@
       "T847",
       "T850"
     ],
-    "runner": {
+    "lastRun": {
       "id": "e37e98fd-07c7-4068-a4a4-6738c227f771",
       "adapter": "builtin",
       "providers": {
@@ -45,6 +45,16 @@
         }
       ],
       "startedAt": "2026-12-29T14:16:55.424Z",
+      "stoppedAt": "2026-12-29T15:59:37.060Z",
+      "dispatched": 13,
+      "outcome": "needs-attention",
+      "failures": [
+        {
+          "attempt": "57945fef-6939-44d8-b51f-d14836decdec",
+          "role": "worker",
+          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -53,9 +63,9 @@
     "total": 7,
     "completed": 1,
     "remaining": 6,
-    "running": 4,
+    "running": 0,
     "review": 0,
-    "blocked": 0,
+    "blocked": 4,
     "unassigned": 2
   },
   "tasks": [
@@ -64,7 +74,7 @@
       "title": "The coordination record keeps the reservations of a session",
       "dep": [],
       "lane": "hold-core",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T843",
@@ -73,7 +83,7 @@
         "T842"
       ],
       "lane": "hold-core",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T844",
@@ -82,7 +92,7 @@
         "T843"
       ],
       "lane": "hold-core",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T845",
@@ -91,7 +101,7 @@
         "T844"
       ],
       "lane": "hold-core",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T846",
@@ -116,7 +126,7 @@
     {
       "id": "57945fef-6939-44d8-b51f-d14836decdec",
       "group": "lanehold",
-      "taskId": "T843",
+      "taskId": "T845",
       "tasks": [
         "T842",
         "T843",
@@ -128,20 +138,106 @@
       "contributors": [
         "e37e98fd-07c7-4068-a4a4-6738c227f771/worker-1"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)",
       "createdAt": "2026-12-29T14:16:55.663Z",
       "startCommit": "98c94c34fa2a165b734819a3a09469ce85b031b3",
+      "submittedBase": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+      "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+      "submittedAt": "2026-12-29T14:51:14.579Z",
+      "risk": null,
       "dispatch": {
-        "id": "8cdbea8d-280e-45c1-ba6d-d9d2fbee4b62",
+        "id": "cf6c72e1-6b62-4b64-bf09-bfa1471416a0",
         "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
         "role": "worker",
         "slot": 1,
         "provider": "claude",
-        "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-29T14:22:30.859Z"
+        "model": "sonnet",
+        "status": "finished",
+        "startedAt": "2026-12-29T15:26:06.831Z",
+        "finishedAt": "2026-12-29T15:59:36.306Z",
+        "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)",
+        "summary": "지적된 두 테스트는 같은 명령을 `vibe check --tier task`로 다시 돌린 결과 모두 통과했습니다. 다만 **명령 전체는 여전히 exit 1**입니다(1532건 중 50건 실패). 50건은 모두 호스트가 faf51e453과 비교해 둔 실패 목록에 있어, 새로 생긴 실패는 없습니다.\n\n**원인** — 코드는 고치지 않았습니다.\n- `progress` 테스트: 호스트가 읽은 실행은 70856006f의 테스트 수정보다 앞선 것이었습니다.\n- `work run` 배정 테스트: 이 세션의 `CLAUDE_CODE_EFFORT_LEVEL`이 테스트에 섞였습니다.\n\n**실행 조건**\n- 명령 문자열은 그대로 두고, 셸에서 `GUSTA_*`(`GUSTA_CHECK_LOG` 제외)와 `CLAUDE_CODE_EFFORT_LEVEL`을 지운 뒤 실행했습니다.\n- 첫 재실행은 다른 worktree의 검사와 겹쳐 585초 시간 초과로 끝났습니다. 그 검사가 끝난 뒤 다시 돌려 423초에 완료했고, 호스트가 읽을 마지막 기록은 이 실행입니다.\n\n변경 파일은 T845 태스크의 result 한 줄뿐이며 spec lint는 통과합니다."
       },
+      "reviewHistory": [
+        {
+          "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/coord-doc.mjs:193",
+              "message": "T844: 두 장치가 같은 파일을 선언한 서로 다른 태스크를 동시에 시작하면, 각 장치는 상대의 선점을 보기 전에 로컬 검사를 통과할 수 있습니다. 이후 병합은 태스크 ID가 같은 충돌만 해소하므로 두 시작이 모두 성공해 같은 파일에서 병행 작업할 수 있습니다. 원격 병합 뒤에도 파일 보유 충돌을 판정해 늦은 시작을 거절하거나 되돌리고, 두 장치의 동시 선점 회귀 검증을 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:212",
+              "message": "T844: 오래된 checkout에 todo로 남은 태스크가 land 브랜치에서는 이미 보관된 경우, heldTasks는 landed를 반환하지만 assertFree는 이를 무시합니다. 따라서 vibe claim --task와 vibe task start가 이미 완료된 태스크를 다시 시작할 수 있습니다. landed도 시작 전에 거절하고 동기화가 필요함을 알려 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:252",
+              "message": "T844: 다른 세션의 active 행은 오래됐지만 WIP 스냅샷은 최신인 경우, beat --doing 경로는 claimSession과 달리 스냅샷을 반영한 liveness 판정을 전달하지 않습니다. 살아 있는 세션의 예약이나 선점을 stale로 취급해 가져올 수 있으므로, 두 경로가 같은 liveness 판정을 사용하도록 수정하고 해당 경우를 검증하세요."
+            }
+          ],
+          "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+          "createdAt": "2026-12-29T14:43:13.790Z",
+          "finishedAt": "2026-12-29T14:44:28.029Z",
+          "invalidatedAt": "2026-12-29T14:44:28.184Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "2df3532b-d9f9-481d-b7a9-94a30e2dbff0",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:221",
+              "message": "T844: 한 기기가 태스크를 예약해 원격에 올린 뒤, 아직 이를 가져오지 않은 다른 기기가 같은 파일을 쓰는 다른 태스크를 시작하면 로컬 검사는 통과합니다. 게시 중 원격 예약을 받아도 이 검사는 doing 중인 행만 살피므로 시작을 거절하지 않아 예약된 파일에서 병행 작업할 수 있습니다. 원격에서 새로 받아 온 살아 있는 예약의 파일 보유도 판정하고, 이 두 기기 경로를 검증하세요."
+            },
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:296",
+              "message": "T844: 두 기기가 연결이 끊긴 동안 같은 파일의 서로 다른 태스크를 시작하면, 시작 시 원격을 받아 오지 못합니다. 이후 연결이 복구되어 heartbeat가 게시되더라도 파일 충돌을 다시 판정하지 않아 두 선점이 계속 살아 있습니다. 재연결 후 원격을 병합할 때도 충돌을 판정하고 늦은 선점을 해제해 알리며, 연결 실패 후 복구하는 경로를 검증하세요."
+            }
+          ],
+          "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+          "createdAt": "2026-12-29T14:51:15.074Z",
+          "finishedAt": "2026-12-29T14:52:22.327Z",
+          "invalidatedAt": "2026-12-29T14:52:22.504Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "db94b085-8470-42f5-be72-5fa5059a6c28",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on faf51e45332af5024a36bf31fc78a6631c8c61b6, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "70856006f2a95f75ea911377b563a54371db06a5",
+          "baseCommit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "createdAt": "2026-12-29T15:26:04.194Z",
+          "finishedAt": "2026-12-29T15:26:04.194Z",
+          "invalidatedAt": "2026-12-29T15:26:06.493Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T842",
@@ -154,6 +250,49 @@
               "finishedAt": "2026-12-29T14:22:30.236Z"
             }
           ]
+        },
+        {
+          "taskId": "T843",
+          "commit": "8528fd84e033f0ccab845523a68ac14ad2740a45",
+          "at": "2026-12-29T14:24:16.785Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T14:24:16.320Z",
+              "finishedAt": "2026-12-29T14:24:16.591Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T844",
+          "commit": "beee26107848907751902172de01c70006871f01",
+          "at": "2026-12-29T14:40:29.734Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T14:40:29.195Z",
+              "finishedAt": "2026-12-29T14:40:29.499Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T845",
+          "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "at": "2026-12-29T14:51:14.547Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-29T14:51:14.115Z",
+              "finishedAt": "2026-12-29T14:51:14.362Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-29T14:51:14.115Z",
+          "finishedAt": "2026-12-29T14:51:14.362Z"
         }
       ]
     },
@@ -177,6 +316,9 @@
       "submittedBase": "98c94c34fa2a165b734819a3a09469ce85b031b3",
       "submissionId": "d07df723-8c34-45eb-beee-9ac1118749f1",
       "submittedAt": "2026-12-29T14:21:23.641Z",
+      "integratedCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+      "integratedAt": "2026-12-29T14:23:15.499Z",
+      "cleanedAt": "2026-12-29T14:32:13.555Z",
       "risk": null,
       "dispatch": {
         "id": "b7dcdff7-08ab-48c9-8a57-da54b7b82db9",
@@ -252,6 +394,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-29T14:21:23.070Z",
           "finishedAt": "2026-12-29T14:21:23.401Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T14:23:14.583Z",
+          "finishedAt": "2026-12-29T14:23:14.970Z"
         }
       ]
     }
@@ -1266,6 +1415,1803 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1381,
+      "at": "2026-12-29T14:23:15.223Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T14:23:14.583Z",
+            "finishedAt": "2026-12-29T14:23:14.970Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1382,
+      "at": "2026-12-29T14:23:15.499Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+        "integratedAt": "2026-12-29T14:23:15.499Z"
+      }
+    },
+    {
+      "sequence": 1383,
+      "at": "2026-12-29T14:24:15.749Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1384,
+      "at": "2026-12-29T14:24:16.019Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1385,
+      "at": "2026-12-29T14:24:16.098Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T843",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1386,
+      "at": "2026-12-29T14:24:16.811Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T844",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+            "at": "2026-12-29T14:22:30.450Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:22:29.978Z",
+                "finishedAt": "2026-12-29T14:22:30.236Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "8528fd84e033f0ccab845523a68ac14ad2740a45",
+            "at": "2026-12-29T14:24:16.785Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:24:16.320Z",
+                "finishedAt": "2026-12-29T14:24:16.591Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1387,
+      "at": "2026-12-29T14:24:16.857Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8cdbea8d-280e-45c1-ba6d-d9d2fbee4b62",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:22:30.859Z",
+          "finishedAt": "2026-12-29T14:24:16.857Z",
+          "error": null,
+          "summary": "T843 구현을 마쳤습니다. 새 순수 함수 `taskHolds`(`src/task-holds.mjs`)가 열린 태스크마다 상태를 하나씩 답합니다: `held`(세션, 이유), `blocked`, `dep`(남은 의존), `files`(세션·태스크·파일), `ready`.\n\n- 파일 순서: 작업 중인 태스크가 예약보다 먼저 파일을 쥡니다. 예약끼리는 이른 쪽, 시각이 같으면 tag 순입니다.\n- 서로 기다림 방지: 다른 세션의 태스크를 기다리는 예약 태스크는 파일을 쥐지 않습니다. 자기 태스크를 거쳐 기다리는 경우도 같게 다뤘습니다.\n- lane: 예약된 lane에 나중에 더한 태스크도 함께 잡힙니다. 두 세션이 같은 lane 이름을 가지면 태스크 ID를 적은 예약이 먼저입니다. 태스크를 잃은 세션에도 lane 이름은 남기 때문입니다.\n- `HOLD_WAIT`는 T846·T847이 쓰도록 여기에 정의했습니다.\n\n검증: `vibe check --tier task`로 lint와 `test/task-holds.test.mjs`(신규)·`test/task-choice.test.mjs`의 10개 테스트를 돌려 모두 통과했습니다. 전체 스위트는 돌리지 않았고 공동 최종 관문에 남깁니다.\n\nT844가 알아 둘 점:\n- `dep`와 `files`는 목록으로 넘겨야 합니다.\n- STATE에 `doing`으로 남았지만 세션이 사라진 태스크는 `ready`로 답하므로, 시작할지는 호출자가 정합니다.\n- 이 checkout의 목록에 없는 태스크는 다른 세션이 작업 중이어도 파일을 쥔 것으로 세지 않습니다.\n\n`src/task-choice.mjs`는 고치지 않았습니다. `orderTasks`와 `overlapping`은 마지막 사용처를 없애는 태스크가 지웁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1388,
+      "at": "2026-12-29T14:24:17.153Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bde5b259-fc77-4e9b-9ae3-5840faec0851",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:24:17.153Z"
+        }
+      }
+    },
+    {
+      "sequence": 1389,
+      "at": "2026-12-29T14:24:17.209Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bde5b259-fc77-4e9b-9ae3-5840faec0851",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T14:24:17.153Z"
+        }
+      }
+    },
+    {
+      "sequence": 1390,
+      "at": "2026-12-29T14:32:12.952Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1391,
+      "at": "2026-12-29T14:32:13.555Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "5f13934c-aa23-4d80-8389-48b3f83a9fe6",
+      "taskId": "T850",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T14:32:13.555Z"
+      }
+    },
+    {
+      "sequence": 1392,
+      "at": "2026-12-29T14:40:28.527Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1393,
+      "at": "2026-12-29T14:40:28.877Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1394,
+      "at": "2026-12-29T14:40:28.978Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T844",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1395,
+      "at": "2026-12-29T14:40:29.757Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T845",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+            "at": "2026-12-29T14:22:30.450Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:22:29.978Z",
+                "finishedAt": "2026-12-29T14:22:30.236Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "8528fd84e033f0ccab845523a68ac14ad2740a45",
+            "at": "2026-12-29T14:24:16.785Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:24:16.320Z",
+                "finishedAt": "2026-12-29T14:24:16.591Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "beee26107848907751902172de01c70006871f01",
+            "at": "2026-12-29T14:40:29.734Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:40:29.195Z",
+                "finishedAt": "2026-12-29T14:40:29.499Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1396,
+      "at": "2026-12-29T14:40:29.808Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bde5b259-fc77-4e9b-9ae3-5840faec0851",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:24:17.153Z",
+          "finishedAt": "2026-12-29T14:40:29.808Z",
+          "error": null,
+          "summary": "T844 구현을 마쳤습니다. `vibe claim` 하나로 예약하고, 읽고, 해제합니다. `vibe claim --task`, `vibe beat --doing`, `vibe task start`, `vibe status`가 모두 같은 규칙으로 다른 세션의 예약과 파일을 확인합니다.\n\n- 예약: `--lanes`와 `--tasks`는 lane의 열린 태스크까지 통째로 예약하거나 거절합니다. 열린 태스크가 없는 lane과 열려 있지 않은 태스크는 이름을 들어 거절합니다.\n- 해제: `--release`는 예약만 끝내고, 세션과 하던 태스크는 그대로 둡니다.\n- 거절: 다른 세션이 예약한 태스크, 또는 그 세션이 쥔 파일을 선언한 태스크는 시작할 수 없습니다. 메시지와 JSON에 쥔 세션과 파일이나 lane이 나옵니다.\n- status: 그런 태스크는 `held`에 `reserved`나 `files`로 나오고 `runnable`에서 빠집니다.\n- 원격: 다른 기기가 먼저 가진 태스크만 `lost`로 잃고 나머지 예약은 남습니다. 원격에 닿지 못하면 `unpublished: true`입니다.\n\n검증: `vibe check --tier task`로 lint와 테스트 파일 49개(748개 테스트)를 돌렸고, 마지막 실행은 모두 통과했습니다. 첫 실행에서는 3개가 실패했습니다. 공용 fixture가 모든 태스크에 같은 파일을 선언해 새 규칙에 걸린 것이어서, 태스크마다 다른 파일을 쓰는 fixture로 바꿨습니다. 전체 스위트와 `test/web-e2e.test.mjs`는 돌리지 않았습니다.\n\n알아 둘 점:\n- touches 밖인 `src/vibe-loop.mjs`를 한 줄 고쳤습니다. loop의 `--tasks` 범위가 `--task` 선점에 함께 넘어가 새 옵션 검사에 거절되기 때문입니다.\n- 세션이 이미 작업 중인 태스크는 파일이 겹쳐도 거절하지 않습니다. 예약만 한 태스크는 ARCH-53대로 먼저 예약한 쪽의 파일을 기다립니다.\n- 남은 태스크가 모두 다른 세션에 잡혀 있으면 loop는 아직 기다리지 않고 끝납니다. 기다리는 동작은 T846의 몫입니다. '겹쳐도 바로 시작한다'던 loop 테스트는 새 규칙에 맞게 고쳤습니다.\n- `orderTasks`는 마지막 사용처가 없어져 지웠습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1397,
+      "at": "2026-12-29T14:40:30.150Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "498d91cc-2c35-48e4-974e-c99be04bba79",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:40:30.150Z"
+        }
+      }
+    },
+    {
+      "sequence": 1398,
+      "at": "2026-12-29T14:40:30.220Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "498d91cc-2c35-48e4-974e-c99be04bba79",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T14:40:30.150Z"
+        }
+      }
+    },
+    {
+      "sequence": 1399,
+      "at": "2026-12-29T14:43:12.237Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1400,
+      "at": "2026-12-29T14:43:12.538Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1401,
+      "at": "2026-12-29T14:43:12.625Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1402,
+      "at": "2026-12-29T14:43:13.330Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+            "at": "2026-12-29T14:22:30.450Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:22:29.978Z",
+                "finishedAt": "2026-12-29T14:22:30.236Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "8528fd84e033f0ccab845523a68ac14ad2740a45",
+            "at": "2026-12-29T14:24:16.785Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:24:16.320Z",
+                "finishedAt": "2026-12-29T14:24:16.591Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "beee26107848907751902172de01c70006871f01",
+            "at": "2026-12-29T14:40:29.734Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:40:29.195Z",
+                "finishedAt": "2026-12-29T14:40:29.499Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T845",
+            "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+            "at": "2026-12-29T14:43:13.305Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:43:12.849Z",
+                "finishedAt": "2026-12-29T14:43:13.118Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+        "submittedBase": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+        "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+        "submittedAt": "2026-12-29T14:43:13.330Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T14:43:12.849Z",
+            "finishedAt": "2026-12-29T14:43:13.118Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1403,
+      "at": "2026-12-29T14:43:13.370Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "498d91cc-2c35-48e4-974e-c99be04bba79",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:40:30.150Z",
+          "finishedAt": "2026-12-29T14:43:13.370Z",
+          "error": null,
+          "summary": "T845 구현을 마쳤습니다. `vibe status --section progress`가 이제 아무 세션도 맡지 않은 태스크만 lane별로 보여 주고, 세션별 예약 수를 함께 답합니다.\n\n- 태스크 상태: `ready`, `files`(쥔 세션 표시), `waiting`, `blocked` 중 하나입니다. 작업 중이거나 예약됐거나 끝내고 반영 전인 태스크는 목록에서 빠집니다.\n- 개수: `remaining`은 STATE의 열린 태스크 수 그대로이고, `free`와 `ready`는 목록에 나온 태스크를 셉니다.\n- 예약: 살아 있는 세션마다 `tag`, `reserved`, `finished`를 답합니다.\n- 작업 묶음: 이 기기의 작업 중이거나 리뷰 중인 시도는 그 unit의 태스크를 모두 맡은 것으로 셉니다.\n\n검증: `vibe check --tier task`로 lint와 테스트 파일 10개(162개 테스트)를 돌려 모두 통과했습니다. 전체 스위트는 돌리지 않았고 `web/`은 고치거나 검사하지 않았습니다.\n\n**주의: T849 전에는 배포하지 마세요.** 지금 웹 화면의 진행 탭은 `ready`와 `files` 상태를 모릅니다. 그런 태스크가 있는 lane 카드를 펼치면 화면이 오류를 내고, 카드의 개수 표시도 틀립니다. T848·T849(lane `hold-web`)가 이를 고치며, T848은 T808·T809·T813도 기다립니다.\n\n알아 둘 점:\n- land 브랜치에 이미 보관된 태스크(마지막으로 받아 온 기준)는 목록에 넣지 않습니다.\n- 다른 기기에 태스크를 빼앗긴 세션도 lane 이름이 남아 있으면 그 태스크를 `reserved`에 셉니다. 태스크 노트의 계산 방식을 그대로 따른 것입니다.\n- 새 출력에 맞춰 `test/status-sessions.test.mjs`와 `test/web-progress.test.mjs`의 기대값을 고쳤습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1404,
+      "at": "2026-12-29T14:43:13.790Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "reviewing",
+          "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+          "createdAt": "2026-12-29T14:43:13.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 1405,
+      "at": "2026-12-29T14:43:14.270Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6402a24f-0eab-44d0-9491-5f67b1240fe7",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:43:14.270Z"
+        }
+      }
+    },
+    {
+      "sequence": 1406,
+      "at": "2026-12-29T14:43:14.324Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "6402a24f-0eab-44d0-9491-5f67b1240fe7",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T14:43:14.270Z"
+        }
+      }
+    },
+    {
+      "sequence": 1407,
+      "at": "2026-12-29T14:44:28.029Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/coord-doc.mjs:193",
+              "message": "T844: 두 장치가 같은 파일을 선언한 서로 다른 태스크를 동시에 시작하면, 각 장치는 상대의 선점을 보기 전에 로컬 검사를 통과할 수 있습니다. 이후 병합은 태스크 ID가 같은 충돌만 해소하므로 두 시작이 모두 성공해 같은 파일에서 병행 작업할 수 있습니다. 원격 병합 뒤에도 파일 보유 충돌을 판정해 늦은 시작을 거절하거나 되돌리고, 두 장치의 동시 선점 회귀 검증을 추가하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:212",
+              "message": "T844: 오래된 checkout에 todo로 남은 태스크가 land 브랜치에서는 이미 보관된 경우, heldTasks는 landed를 반환하지만 assertFree는 이를 무시합니다. 따라서 vibe claim --task와 vibe task start가 이미 완료된 태스크를 다시 시작할 수 있습니다. landed도 시작 전에 거절하고 동기화가 필요함을 알려 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/vibe-coord.mjs:252",
+              "message": "T844: 다른 세션의 active 행은 오래됐지만 WIP 스냅샷은 최신인 경우, beat --doing 경로는 claimSession과 달리 스냅샷을 반영한 liveness 판정을 전달하지 않습니다. 살아 있는 세션의 예약이나 선점을 stale로 취급해 가져올 수 있으므로, 두 경로가 같은 liveness 판정을 사용하도록 수정하고 해당 경우를 검증하세요."
+            }
+          ],
+          "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+          "createdAt": "2026-12-29T14:43:13.790Z",
+          "finishedAt": "2026-12-29T14:44:28.029Z"
+        }
+      }
+    },
+    {
+      "sequence": 1408,
+      "at": "2026-12-29T14:44:28.074Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "6402a24f-0eab-44d0-9491-5f67b1240fe7",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:43:14.270Z",
+          "finishedAt": "2026-12-29T14:44:28.074Z",
+          "error": null,
+          "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1409,
+      "at": "2026-12-29T14:44:28.184Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/coord-doc.mjs:193",
+                "message": "T844: 두 장치가 같은 파일을 선언한 서로 다른 태스크를 동시에 시작하면, 각 장치는 상대의 선점을 보기 전에 로컬 검사를 통과할 수 있습니다. 이후 병합은 태스크 ID가 같은 충돌만 해소하므로 두 시작이 모두 성공해 같은 파일에서 병행 작업할 수 있습니다. 원격 병합 뒤에도 파일 보유 충돌을 판정해 늦은 시작을 거절하거나 되돌리고, 두 장치의 동시 선점 회귀 검증을 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:212",
+                "message": "T844: 오래된 checkout에 todo로 남은 태스크가 land 브랜치에서는 이미 보관된 경우, heldTasks는 landed를 반환하지만 assertFree는 이를 무시합니다. 따라서 vibe claim --task와 vibe task start가 이미 완료된 태스크를 다시 시작할 수 있습니다. landed도 시작 전에 거절하고 동기화가 필요함을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:252",
+                "message": "T844: 다른 세션의 active 행은 오래됐지만 WIP 스냅샷은 최신인 경우, beat --doing 경로는 claimSession과 달리 스냅샷을 반영한 liveness 판정을 전달하지 않습니다. 살아 있는 세션의 예약이나 선점을 stale로 취급해 가져올 수 있으므로, 두 경로가 같은 liveness 판정을 사용하도록 수정하고 해당 경우를 검증하세요."
+              }
+            ],
+            "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+            "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+            "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+            "createdAt": "2026-12-29T14:43:13.790Z",
+            "finishedAt": "2026-12-29T14:44:28.029Z",
+            "invalidatedAt": "2026-12-29T14:44:28.184Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1410,
+      "at": "2026-12-29T14:44:28.468Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f0e4cd7d-30e5-454a-9de0-aee28dac7f6a",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:44:28.468Z"
+        }
+      }
+    },
+    {
+      "sequence": 1411,
+      "at": "2026-12-29T14:44:28.530Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f0e4cd7d-30e5-454a-9de0-aee28dac7f6a",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T14:44:28.468Z"
+        }
+      }
+    },
+    {
+      "sequence": 1412,
+      "at": "2026-12-29T14:51:13.538Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1413,
+      "at": "2026-12-29T14:51:13.815Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1414,
+      "at": "2026-12-29T14:51:13.898Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1415,
+      "at": "2026-12-29T14:51:14.579Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+        "submittedAt": "2026-12-29T14:51:14.579Z",
+        "steps": [
+          {
+            "taskId": "T842",
+            "commit": "6a4e8501200f62c6593fd3671501082930a97f0b",
+            "at": "2026-12-29T14:22:30.450Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:22:29.978Z",
+                "finishedAt": "2026-12-29T14:22:30.236Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T843",
+            "commit": "8528fd84e033f0ccab845523a68ac14ad2740a45",
+            "at": "2026-12-29T14:24:16.785Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:24:16.320Z",
+                "finishedAt": "2026-12-29T14:24:16.591Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T844",
+            "commit": "beee26107848907751902172de01c70006871f01",
+            "at": "2026-12-29T14:40:29.734Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:40:29.195Z",
+                "finishedAt": "2026-12-29T14:40:29.499Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T845",
+            "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+            "at": "2026-12-29T14:51:14.547Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T14:51:14.115Z",
+                "finishedAt": "2026-12-29T14:51:14.362Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T14:51:14.115Z",
+            "finishedAt": "2026-12-29T14:51:14.362Z"
+          }
+        ],
+        "verifiedCommit": "faf51e45332af5024a36bf31fc78a6631c8c61b6"
+      }
+    },
+    {
+      "sequence": 1416,
+      "at": "2026-12-29T14:51:14.626Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "f0e4cd7d-30e5-454a-9de0-aee28dac7f6a",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:44:28.468Z",
+          "finishedAt": "2026-12-29T14:51:14.626Z",
+          "error": null,
+          "summary": "리뷰(32127ea4)의 지적 3건을 고쳤습니다. 수정은 `src/vibe-coord.mjs`, `test/vibe-coord.test.mjs`, T844 결과에만 있고 커밋하지 않았습니다.\n\n1. **동시 선점(P1)**: 시작을 원격에 올린 뒤, 다른 장치가 같은 파일의 다른 태스크를 먼저 시작한 것이 보이면 늦은 시작을 풀고 거절합니다. `vibe claim --task`와 `vibe beat --doing` 모두 적용됩니다. `src/coord-doc.mjs`는 바꾸지 않았습니다.\n2. **이미 보관된 태스크(P2)**: land 브랜치에 보관된 태스크는 옛 checkout에서 todo로 보여도 시작을 거절하고 `vibe sync`를 안내합니다.\n3. **liveness 불일치(P2)**: `beat --doing`도 claim과 같이 WIP 스냅샷을 반영해, 살아 있는 세션의 예약이나 선점을 가져가지 않습니다.\n\n**검증**: 세 경우의 회귀 테스트 2개를 추가했습니다. `vibe check --tier task`를 4개로 나눠 돌렸고 lint와 영향 테스트 785개(310+177+70+228)가 모두 통과했습니다. 전체 `npm run check`와 E2E는 돌리지 않았습니다.\n\n**남는 한계**\n- 늦은 시작은 그 시작을 올리면서 원격을 받아 올 때만 판정합니다. 장치가 오프라인일 때 한 두 시작은 다시 연결돼도 파일 충돌을 판정하지 않습니다.\n- T845와 T849 사이에는 배포하지 않아야 합니다. 웹 Progress 탭이 아직 `ready`·`files` 상태를 몰라, lane 카드를 펼치면 실패합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1417,
+      "at": "2026-12-29T14:51:15.074Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "2df3532b-d9f9-481d-b7a9-94a30e2dbff0",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "reviewing",
+          "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+          "createdAt": "2026-12-29T14:51:15.074Z"
+        }
+      }
+    },
+    {
+      "sequence": 1418,
+      "at": "2026-12-29T14:51:15.662Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5cdcbf85-94d3-44bb-bd69-abed248fa485",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:51:15.662Z"
+        }
+      }
+    },
+    {
+      "sequence": 1419,
+      "at": "2026-12-29T14:51:15.716Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5cdcbf85-94d3-44bb-bd69-abed248fa485",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T14:51:15.662Z"
+        }
+      }
+    },
+    {
+      "sequence": 1420,
+      "at": "2026-12-29T14:52:22.327Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+        "review": {
+          "id": "2df3532b-d9f9-481d-b7a9-94a30e2dbff0",
+          "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:221",
+              "message": "T844: 한 기기가 태스크를 예약해 원격에 올린 뒤, 아직 이를 가져오지 않은 다른 기기가 같은 파일을 쓰는 다른 태스크를 시작하면 로컬 검사는 통과합니다. 게시 중 원격 예약을 받아도 이 검사는 doing 중인 행만 살피므로 시작을 거절하지 않아 예약된 파일에서 병행 작업할 수 있습니다. 원격에서 새로 받아 온 살아 있는 예약의 파일 보유도 판정하고, 이 두 기기 경로를 검증하세요."
+            },
+            {
+              "priority": "P1",
+              "where": "src/vibe-coord.mjs:296",
+              "message": "T844: 두 기기가 연결이 끊긴 동안 같은 파일의 서로 다른 태스크를 시작하면, 시작 시 원격을 받아 오지 못합니다. 이후 연결이 복구되어 heartbeat가 게시되더라도 파일 충돌을 다시 판정하지 않아 두 선점이 계속 살아 있습니다. 재연결 후 원격을 병합할 때도 충돌을 판정하고 늦은 선점을 해제해 알리며, 연결 실패 후 복구하는 경로를 검증하세요."
+            }
+          ],
+          "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+          "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+          "createdAt": "2026-12-29T14:51:15.074Z",
+          "finishedAt": "2026-12-29T14:52:22.327Z"
+        }
+      }
+    },
+    {
+      "sequence": 1421,
+      "at": "2026-12-29T14:52:22.381Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "5cdcbf85-94d3-44bb-bd69-abed248fa485",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:51:15.662Z",
+          "finishedAt": "2026-12-29T14:52:22.381Z",
+          "error": null,
+          "summary": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 1422,
+      "at": "2026-12-29T14:52:22.504Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/coord-doc.mjs:193",
+                "message": "T844: 두 장치가 같은 파일을 선언한 서로 다른 태스크를 동시에 시작하면, 각 장치는 상대의 선점을 보기 전에 로컬 검사를 통과할 수 있습니다. 이후 병합은 태스크 ID가 같은 충돌만 해소하므로 두 시작이 모두 성공해 같은 파일에서 병행 작업할 수 있습니다. 원격 병합 뒤에도 파일 보유 충돌을 판정해 늦은 시작을 거절하거나 되돌리고, 두 장치의 동시 선점 회귀 검증을 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:212",
+                "message": "T844: 오래된 checkout에 todo로 남은 태스크가 land 브랜치에서는 이미 보관된 경우, heldTasks는 landed를 반환하지만 assertFree는 이를 무시합니다. 따라서 vibe claim --task와 vibe task start가 이미 완료된 태스크를 다시 시작할 수 있습니다. landed도 시작 전에 거절하고 동기화가 필요함을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:252",
+                "message": "T844: 다른 세션의 active 행은 오래됐지만 WIP 스냅샷은 최신인 경우, beat --doing 경로는 claimSession과 달리 스냅샷을 반영한 liveness 판정을 전달하지 않습니다. 살아 있는 세션의 예약이나 선점을 stale로 취급해 가져올 수 있으므로, 두 경로가 같은 liveness 판정을 사용하도록 수정하고 해당 경우를 검증하세요."
+              }
+            ],
+            "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+            "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+            "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+            "createdAt": "2026-12-29T14:43:13.790Z",
+            "finishedAt": "2026-12-29T14:44:28.029Z",
+            "invalidatedAt": "2026-12-29T14:44:28.184Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "2df3532b-d9f9-481d-b7a9-94a30e2dbff0",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:221",
+                "message": "T844: 한 기기가 태스크를 예약해 원격에 올린 뒤, 아직 이를 가져오지 않은 다른 기기가 같은 파일을 쓰는 다른 태스크를 시작하면 로컬 검사는 통과합니다. 게시 중 원격 예약을 받아도 이 검사는 doing 중인 행만 살피므로 시작을 거절하지 않아 예약된 파일에서 병행 작업할 수 있습니다. 원격에서 새로 받아 온 살아 있는 예약의 파일 보유도 판정하고, 이 두 기기 경로를 검증하세요."
+              },
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:296",
+                "message": "T844: 두 기기가 연결이 끊긴 동안 같은 파일의 서로 다른 태스크를 시작하면, 시작 시 원격을 받아 오지 못합니다. 이후 연결이 복구되어 heartbeat가 게시되더라도 파일 충돌을 다시 판정하지 않아 두 선점이 계속 살아 있습니다. 재연결 후 원격을 병합할 때도 충돌을 판정하고 늦은 선점을 해제해 알리며, 연결 실패 후 복구하는 경로를 검증하세요."
+              }
+            ],
+            "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+            "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+            "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+            "createdAt": "2026-12-29T14:51:15.074Z",
+            "finishedAt": "2026-12-29T14:52:22.327Z",
+            "invalidatedAt": "2026-12-29T14:52:22.504Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1423,
+      "at": "2026-12-29T14:52:22.795Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "42e3c60d-7b29-423f-be47-6f6bbea39b38",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T14:52:22.795Z"
+        }
+      }
+    },
+    {
+      "sequence": 1424,
+      "at": "2026-12-29T14:52:22.860Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "42e3c60d-7b29-423f-be47-6f6bbea39b38",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T14:52:22.795Z"
+        }
+      }
+    },
+    {
+      "sequence": 1425,
+      "at": "2026-12-29T15:15:22.530Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1426,
+      "at": "2026-12-29T15:15:22.800Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1427,
+      "at": "2026-12-29T15:15:22.875Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1428,
+      "at": "2026-12-29T15:26:04.221Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+        "review": {
+          "id": "db94b085-8470-42f5-be72-5fa5059a6c28",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on faf51e45332af5024a36bf31fc78a6631c8c61b6, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "70856006f2a95f75ea911377b563a54371db06a5",
+          "baseCommit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+          "createdAt": "2026-12-29T15:26:04.194Z",
+          "finishedAt": "2026-12-29T15:26:04.194Z"
+        }
+      }
+    },
+    {
+      "sequence": 1429,
+      "at": "2026-12-29T15:26:06.358Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "42e3c60d-7b29-423f-be47-6f6bbea39b38",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T14:52:22.795Z",
+          "finishedAt": "2026-12-29T15:26:06.358Z",
+          "error": null,
+          "summary": "리뷰 2df3532b의 P1 두 건을 고쳤습니다. 다만 `vibe check --tier task`는 통과로 끝나지 않았습니다.\n\n**수정 (T844)**\n- 이제 원격을 병합할 때, 원격이 아직 보지 못한 시작을 원격의 예약과 작업 중인 태스크에 대해 다시 판정합니다.\n- 같은 파일을 다른 세션이 먼저 올렸으면 늦은 선점을 풀고, `lost`에 `reason: files`와 파일 이름으로 알립니다.\n- 원격 예약을 아직 받아 오지 않은 시작(첫째 지적)과, 두 기기가 끊긴 동안 시작한 뒤 다시 연결되는 경우(둘째 지적) 모두 `test/vibe-coord.test.mjs`에서 확인했습니다.\n- 게시 뒤에 따로 하던 검사는 이 판정으로 대체했습니다.\n- 병합 중 판정을 넣으려면 `src/coord-branch.mjs`를 고쳐야 했습니다. 이 파일은 태스크의 touches 밖입니다.\n- `test/web-progress.test.mjs`의 기대값 하나를 바꿨습니다. 같은 파일의 두 선점이 모두 남는 것을 기대하고 있었습니다.\n\n**검사 결과**\n- `vibe check --tier task`(lint와 테스트 파일 106개, 1532건)는 **실패**했습니다. 실행기의 `GUSTA_*` 환경변수가 테스트에 전달됐고, 위의 기대값 하나가 옛 동작이었습니다.\n- 실패한 파일만 다시 돌렸습니다. 세션 환경변수를 지우면 7건이 남고, 7건 모두 이번 수정 전 커밋에서도 실패합니다.\n- 전체 검사는 최종 관문에 남깁니다.\n\n**남는 한계**\n- 선점이 풀린 태스크라도 checkout의 STATE가 자기 것으로 표시하면, 이후 `claim`이나 `beat --doing`은 거절하지 않습니다.\n- 맡김 loop의 inbox 문구는 파일 충돌로 풀린 경우에도 \"다른 세션이 가져갔다\"고 적습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1430,
+      "at": "2026-12-29T15:26:06.493Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "32127ea4-cc2d-442e-afbf-20911a2741d3",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 9198a0b0efcc3d33ea902ad50ec34a176248aa7a는 예약과 진행 현황을 추가하지만, 태스크 시작 시 소유권을 보호하는 경로에 수정이 필요합니다. 작업자의 영향 테스트와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/coord-doc.mjs:193",
+                "message": "T844: 두 장치가 같은 파일을 선언한 서로 다른 태스크를 동시에 시작하면, 각 장치는 상대의 선점을 보기 전에 로컬 검사를 통과할 수 있습니다. 이후 병합은 태스크 ID가 같은 충돌만 해소하므로 두 시작이 모두 성공해 같은 파일에서 병행 작업할 수 있습니다. 원격 병합 뒤에도 파일 보유 충돌을 판정해 늦은 시작을 거절하거나 되돌리고, 두 장치의 동시 선점 회귀 검증을 추가하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:212",
+                "message": "T844: 오래된 checkout에 todo로 남은 태스크가 land 브랜치에서는 이미 보관된 경우, heldTasks는 landed를 반환하지만 assertFree는 이를 무시합니다. 따라서 vibe claim --task와 vibe task start가 이미 완료된 태스크를 다시 시작할 수 있습니다. landed도 시작 전에 거절하고 동기화가 필요함을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-coord.mjs:252",
+                "message": "T844: 다른 세션의 active 행은 오래됐지만 WIP 스냅샷은 최신인 경우, beat --doing 경로는 claimSession과 달리 스냅샷을 반영한 liveness 판정을 전달하지 않습니다. 살아 있는 세션의 예약이나 선점을 stale로 취급해 가져올 수 있으므로, 두 경로가 같은 liveness 판정을 사용하도록 수정하고 해당 경우를 검증하세요."
+              }
+            ],
+            "commit": "9198a0b0efcc3d33ea902ad50ec34a176248aa7a",
+            "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+            "submissionId": "a98ca9a1-4799-48c3-bd62-7242f89e7b84",
+            "createdAt": "2026-12-29T14:43:13.790Z",
+            "finishedAt": "2026-12-29T14:44:28.029Z",
+            "invalidatedAt": "2026-12-29T14:44:28.184Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "2df3532b-d9f9-481d-b7a9-94a30e2dbff0",
+            "owner": "e37e98fd-07c7-4068-a4a4-6738c227f771/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "커밋 faf51e45332af5024a36bf31fc78a6631c8c61b6의 예약과 진행 현황을 검토했습니다. 이전 지적을 반영했지만, 기기 간 파일 보유 충돌이 남아 수정이 필요합니다. 작업자의 영향 테스트 785개와 lint 통과 기록을 확인했으며, 최종 검증은 조정자 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:221",
+                "message": "T844: 한 기기가 태스크를 예약해 원격에 올린 뒤, 아직 이를 가져오지 않은 다른 기기가 같은 파일을 쓰는 다른 태스크를 시작하면 로컬 검사는 통과합니다. 게시 중 원격 예약을 받아도 이 검사는 doing 중인 행만 살피므로 시작을 거절하지 않아 예약된 파일에서 병행 작업할 수 있습니다. 원격에서 새로 받아 온 살아 있는 예약의 파일 보유도 판정하고, 이 두 기기 경로를 검증하세요."
+              },
+              {
+                "priority": "P1",
+                "where": "src/vibe-coord.mjs:296",
+                "message": "T844: 두 기기가 연결이 끊긴 동안 같은 파일의 서로 다른 태스크를 시작하면, 시작 시 원격을 받아 오지 못합니다. 이후 연결이 복구되어 heartbeat가 게시되더라도 파일 충돌을 다시 판정하지 않아 두 선점이 계속 살아 있습니다. 재연결 후 원격을 병합할 때도 충돌을 판정하고 늦은 선점을 해제해 알리며, 연결 실패 후 복구하는 경로를 검증하세요."
+              }
+            ],
+            "commit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+            "baseCommit": "a776a40c68210e8517ba0610f4ff1eb361821f13",
+            "submissionId": "653633b3-f864-4ab9-8da1-5b290047a2d7",
+            "createdAt": "2026-12-29T14:51:15.074Z",
+            "finishedAt": "2026-12-29T14:52:22.327Z",
+            "invalidatedAt": "2026-12-29T14:52:22.504Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "db94b085-8470-42f5-be72-5fa5059a6c28",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책))",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `sh -c 'node ./bin/gusta.mjs lint && node --test test/adapter-input.test.mjs test/agent-block.test.mjs test/branch-serve-prune.test.mjs test/brief-delivery.test.mjs test/brief-read-only.test.mjs test/brief-snapshot.test.mjs test/chat-progress.test.mjs test/chat-work-folder-secrets.test.mjs test/chat.test.mjs test/check-timeout-rerun.test.mjs test/choices.test.mjs test/cli-reliability.test.mjs test/coord-branch.test.mjs test/document-index.test.mjs test/editor-chat.test.mjs test/host-users.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/installer.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/migrate.test.mjs test/observe.test.mjs test/pending-spec-close.test.mjs test/prune-adopted.test.mjs test/prune-comparisons.test.mjs test/prune-landed-group.test.mjs test/prune-records.test.mjs test/prune-sketch.test.mjs test/prune.test.mjs test/publish-previews.test.mjs test/settings.test.mjs test/skill-set.test.mjs test/spec-context.test.mjs test/start-preview.test.mjs test/status-sessions.test.mjs test/taste.test.mjs test/toolkit-add.test.mjs test/toolkit-doc.test.mjs test/toolkit-guards.test.mjs test/toolkit-land.test.mjs test/toolkit-update.test.mjs test/tui-conversations.test.mjs test/tui.test.mjs test/usage-measurement.test.mjs test/vibe-brief-verify.test.mjs test/vibe-check-plan.test.mjs test/vibe-coord.test.mjs test/vibe-design-remote.test.mjs test/vibe-design.test.mjs test/vibe-efficiency.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop.test.mjs test/vibe-plan-fence.test.mjs test/vibe-plan.test.mjs test/vibe-sketch-save.test.mjs test/vibe-task-checks.test.mjs test/vibe-task.test.mjs test/vibe-version.test.mjs test/vibe-yammy-remote.test.mjs test/vibe-yammy.test.mjs test/vibe.test.mjs test/web-inbox.test.mjs test/web-progress.test.mjs test/web-project-channel.test.mjs test/web-projects.test.mjs test/web-workspaces.test.mjs test/work-archived.test.mjs test/work-autopilot.test.mjs test/work-groups-lane-runner.test.mjs test/work-groups-lanes.test.mjs test/work-groups-review.test.mjs test/work-groups-runner.test.mjs test/work-groups-scale.test.mjs test/work-groups-task-checks.test.mjs test/work-groups.test.mjs test/work-handoff.test.mjs test/work-landing.test.mjs test/work-monitor.test.mjs test/work-remote.test.mjs test/work-run-detach.test.mjs test/work-run-target-lost.test.mjs test/work-run-turn.test.mjs test/work-scope.test.mjs test/workspace.test.mjs test/yammy-pick.test.mjs '` (the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes; 맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTINGS agents 안에서 배정한다 (미정이면 기본 정책)). These failures are absent on faf51e45332af5024a36bf31fc78a6631c8c61b6, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "70856006f2a95f75ea911377b563a54371db06a5",
+            "baseCommit": "faf51e45332af5024a36bf31fc78a6631c8c61b6",
+            "createdAt": "2026-12-29T15:26:04.194Z",
+            "finishedAt": "2026-12-29T15:26:04.194Z",
+            "invalidatedAt": "2026-12-29T15:26:06.493Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1431,
+      "at": "2026-12-29T15:26:06.831Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cf6c72e1-6b62-4b64-bf09-bfa1471416a0",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T15:26:06.831Z"
+        }
+      }
+    },
+    {
+      "sequence": 1432,
+      "at": "2026-12-29T15:26:06.905Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "cf6c72e1-6b62-4b64-bf09-bfa1471416a0",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T15:26:06.831Z"
+        }
+      }
+    },
+    {
+      "sequence": 1433,
+      "at": "2026-12-29T15:51:58.807Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1434,
+      "at": "2026-12-29T15:51:59.155Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1435,
+      "at": "2026-12-29T15:51:59.241Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1436,
+      "at": "2026-12-29T15:59:36.205Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "verifying",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)"
+      }
+    },
+    {
+      "sequence": 1437,
+      "at": "2026-12-29T15:59:36.306Z",
+      "type": "attempt",
+      "group": "lanehold",
+      "attemptId": "57945fef-6939-44d8-b51f-d14836decdec",
+      "taskId": "T845",
+      "tasks": [
+        "T842",
+        "T843",
+        "T844",
+        "T845"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "cf6c72e1-6b62-4b64-bf09-bfa1471416a0",
+          "runner": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T15:26:06.831Z",
+          "finishedAt": "2026-12-29T15:59:36.306Z",
+          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)",
+          "summary": "지적된 두 테스트는 같은 명령을 `vibe check --tier task`로 다시 돌린 결과 모두 통과했습니다. 다만 **명령 전체는 여전히 exit 1**입니다(1532건 중 50건 실패). 50건은 모두 호스트가 faf51e453과 비교해 둔 실패 목록에 있어, 새로 생긴 실패는 없습니다.\n\n**원인** — 코드는 고치지 않았습니다.\n- `progress` 테스트: 호스트가 읽은 실행은 70856006f의 테스트 수정보다 앞선 것이었습니다.\n- `work run` 배정 테스트: 이 세션의 `CLAUDE_CODE_EFFORT_LEVEL`이 테스트에 섞였습니다.\n\n**실행 조건**\n- 명령 문자열은 그대로 두고, 셸에서 `GUSTA_*`(`GUSTA_CHECK_LOG` 제외)와 `CLAUDE_CODE_EFFORT_LEVEL`을 지운 뒤 실행했습니다.\n- 첫 재실행은 다른 worktree의 검사와 겹쳐 585초 시간 초과로 끝났습니다. 그 검사가 끝난 뒤 다시 돌려 423초에 완료했고, 호스트가 읽을 마지막 기록은 이 실행입니다.\n\n변경 파일은 T845 태스크의 result 한 줄뿐이며 spec lint는 통과합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1438,
+      "at": "2026-12-29T15:59:37.060Z",
+      "type": "group",
+      "group": "lanehold",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "e37e98fd-07c7-4068-a4a4-6738c227f771",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T14:16:55.424Z",
+          "stoppedAt": "2026-12-29T15:59:37.060Z",
+          "dispatched": 13,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "57945fef-6939-44d8-b51f-d14836decdec",
+              "role": "worker",
+              "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node -e 'console.log(process.env.GUSTA_TIER,process.env.GUSTA_DIFF_BASE,process.env.GUSTA_TASK);console.log(\"x\".repeat(50000));console.log(\"FAIL regression name\");process.exit(2)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `verification-plan:verification.json#task` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"setTimeout(()=>{},10000)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `'/opt/gusta-hyper-running/bin/node' -e 'const child=require('\\''child_process'\\'').spawn(process.execPath,['\\''-e'\\'',\"setInterval(()=>{},1000)\"],{stdio:'\\''ignore'\\''});require('\\''fs'\\'').writeFileSync(process.env.PID_FILE,String(child.pid));child.unref();process.exit(1)'` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node /tmp/gusta-v060-YDE5yU/fail.mjs` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal), `node -e \"process.exit(3)\"` (Command failed: git -C /srv/gusta/.gusta-worktrees/gusta-2ea05ab6/lanehold-hold-core-57945fef rev-parse --verify f48fe23a73da81a58db8c38869f0d644b4a96f92^{commit} fatal: Needed a single revision fatal)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

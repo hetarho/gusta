@@ -91,7 +91,7 @@ gusta-registered: true
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
-| lanehold | 2 | 7 | 1 | 6 | 4 | 0 | 0 | 2026-12-29T14:23:14.227Z | [history](work/lanehold.json) |
+| lanehold | 2 | 7 | 1 | 6 | 0 | 0 | 4 | 2026-12-29T15:59:37.588Z | [history](work/lanehold.json) |
 
 ## next
 - gusta-implement-task T802
