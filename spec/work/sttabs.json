@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T09:52:46.792Z",
-  "sourceCommit": "cdc2f8a569b3a73e95e5934fb4b5464b97b2866e",
+  "snapshotAt": "2026-12-29T09:53:00.622Z",
+  "sourceCommit": "3e54aecc868a2d51ae632d26f624bf9068df61fd",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -11,6 +11,23 @@
       "workers": 4,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "3e54aecc868a2d51ae632d26f624bf9068df61fd",
+      "at": "2026-12-29T09:53:00.011Z",
+      "verified": false,
+      "owner": {
+        "tag": "sttabsw",
+        "branch": "gusta-session-start-sttabsw-69f5114e"
+      },
+      "checks": [],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "review": "all",
     "taskScope": [
@@ -26925,6 +26942,33 @@
           "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1336,
+      "at": "2026-12-29T09:53:00.037Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "3e54aecc868a2d51ae632d26f624bf9068df61fd",
+          "at": "2026-12-29T09:53:00.011Z",
+          "verified": false,
+          "owner": {
+            "tag": "sttabsw",
+            "branch": "gusta-session-start-sttabsw-69f5114e"
+          },
+          "checks": [],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
         }
       }
     }
