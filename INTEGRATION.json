@@ -2154,6 +2154,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "ba10fb6b0731bc19ae7dff54": {
+      "id": "ba10fb6b0731bc19ae7dff54",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "sttabs",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-sttabs-63f70ebc",
+      "head": "86077e6f27c1cc0bf30e62d5c68475b70bf4ffff",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-29T05:38:31.833Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
