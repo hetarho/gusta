@@ -161,6 +161,10 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   const parked = { state: null, settings: null, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${error}` }), today: '261222' }
   assert.match(error, /adapter input for T040 is \d+ chars, over the 1048576-char limit/)
   assert.equal(capNotes.run(parked), parked)
+  // Nor does the Korean refusal of a project whose cfg.lang is ko.
+  const { refusal } = adapterInput({ taskId: 'T040', brief: null, pad: 'x'.repeat(1024 * 1024) })
+  const korean2 = { ...parked, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${refusal[1]}` }) }
+  assert.equal(capNotes.run(korean2), korean2)
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.

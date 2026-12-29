@@ -257,7 +257,7 @@ export async function executeVibeUnit(options, job, directory, limits = {}) {
   // What the adapter reads, measured before it starts: a large brief goes paged; one that does not
   // fit even then runs no model and costs no attempt (the loop parks its task).
   const sent = adapterInput({ ...job, sessionFile })
-  if (sent.input === null) return { dispatch: id, exitCode: 1, stopped: null, error: sent.error, result: null, usage: null, checks: { runs: 0, cached: 0, ms: 0 }, session: null, log: null, inputTooLarge: sent.tooLarge }
+  if (sent.input === null) return { dispatch: id, exitCode: 1, stopped: null, error: sent.error, result: null, usage: null, checks: { runs: 0, cached: 0, ms: 0 }, session: null, log: null, inputTooLarge: sent.tooLarge, refusal: sent.refusal }
   // Append mode: host and adapter write to one file description without overwriting each other.
   const log = await open(logPath, 'a', 0o600)
   await writeFile(path.join(directory, `${id}.job.json`), JSON.stringify(sent.job, null, 2))
@@ -2109,7 +2109,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (receipt.inputTooLarge) {
         await event('input-too-large', { task: selected, ...receipt.inputTooLarge })
         if (!TASK_ID.test(selected ?? '')) throw new SkillPackageError(receipt.error)
-        await parkTask(selected, null, receipt.error, 'inputTooLarge')
+        await parkTask(selected, null, receipt.refusal, 'inputTooLarge')
         if (recovery?.taskId === selected) recovery = null
         if (priorityTask === selected) priorityTask = null
         await save()
