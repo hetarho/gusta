@@ -2132,11 +2132,11 @@
       "branch": "gusta-session-start-lobbydot-f1608445",
       "head": "8fcf5526ccc6866f4116a3179428f053a1a9d2fb",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T05:44:54.751Z",
+      "status": "paused",
+      "at": "2026-12-29T05:44:56.657Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "7a7e0dc74616ccc72ba85702": {
       "id": "7a7e0dc74616ccc72ba85702",
