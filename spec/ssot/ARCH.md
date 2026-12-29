@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r76 | Development and verification rules for the GUSTA kit.
+> r77 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -558,6 +558,14 @@ gusta-first: [1, 3, 5]
   - These are notices, never refusals: the exit code stays 0 and `--json` carries them as fields.
 - ARCH-41 [o] A task reaches the integration branch only when the last run of each of its own checks passed, or failed the same way before the task.
   - A task check is a run of `vibe check --tier task`: the declared task command and the affected tests the session chose. Each run is recorded with its command, its commit, its result and the tests that failed.
+  - A task check runs the project's tests in the environment of the package's own `test` script: a `node --test` call in the check command gets the preload options (`--import`, `--require`) of that script that it does not name itself. ← a preload keeps the accounts, settings and run scope of the host out of the tests, and a session that names test files directly leaves it out
+    - Only the test runner gets them. The command's shell keeps the run scope, `GUSTA_DIFF_BASE` included. ← a declared command chooses its tests by it
+    - The command is recorded and shown as it was written, and the result names the options that were added.
+    - A command stays as written in these cases. ← the options belong to the root package and must never break a command that works
+      - The `test` script has no `node --test` call with a preload, or several with different ones.
+      - The command changes its directory anywhere.
+      - The `node --test` call is inside a quoted command line, or behind a program that is no plain launcher such as `env` or `timeout`.
+    - The run on the commit before the task follows the same rule, from the `test` script of that commit.
   - When a unit ends a task, the host reads the last run of each command. Earlier runs do not count. ← a test that fails and is then repaired is the work itself
   - Every last run passed: the task is merged as before and nothing runs again. ← passing work pays nothing
   - A command whose last run failed is run once more by the host, on the commit before the task, in a workspace of its own. No model runs for it. A result for the same command, commit and diff base is used again. ← a script can choose its tests from the diff base without its command line saying so
@@ -703,6 +711,7 @@ gusta-first: [1, 3, 5]
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
 ## chg
+- r77 261229 ARCH-41✎ A check command that called `node --test` directly ran without the preload of the `test` script, so tests failed by the accounts and run scope of the host and became repair tasks → such a call gets the preload options of the `test` script, on the commit before the task too.
 - r76 261228 ARCH-8✎ The coordinator wrote the plan's steps and their finished count to a file, and every step counted alike → the coordinator gives the steps with their tasks by a command, the CLI finishes a step from the state of its tasks, short work is no step, and the share done counts tasks.
 - r75 261228 ARCH-33✎ A session's branch with a report commit made after its landing counted as not landed and stayed → a difference in the reports and STATE alone counts as landed for a session, and its worktree and branch go.
 - r74 261228 ARCH-33✎ A session committed the reason it stopped to its report after its work had landed → after the landing it commits only new work and writes what it records about the run to its run record. The workspaces of conversations → their work folders.
