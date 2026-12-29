@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r98 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r99 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -897,6 +897,7 @@ gusta-first: [1, 2, 5]
     | mark of the server's own DNS records →=WEB-58 | The old text is written and looked for, unchanged. ← a version knows the records it owns by that comment, so a changed mark makes each version treat the other's records as foreign |
     | unit, folder and file of →=WEB-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included: the three user units and `gusta-accounts.service`. |
   - The kept browser keys are `hyper:theme`, `hyper:language`, `hyper:conversations-read`, `hyper:notices-read`, `hyper:upgrade-closed`, `hyper:reloaded-for`, `hyper:handover`, the keys that start with `hyper:shown:` and `hyper:seen:`, and the history field `hyperView`. The unsent draft that a build hands to the next one across a reload is among them.
+  - A browser key that no older version knew starts with `gusta:` and has no second name: `gusta:status-tab`, the tab of Status the device showed last →=WEB-54. ← no other build writes it, so it cannot go stale
   - A module file that a process of another version reaches by name is answered in both directions:
     | reach | upgrade: an older process reads the new files | return: a process of this version reads older files |
     |---|---|---|
@@ -1032,6 +1033,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r99 261229 WEB-59✎ Only the kept browser keys were named → also the rule for a key that is new, with `gusta:status-tab`.
 - r98 261229 WEB-39✎ Every open question of a delegated run counted as one to the owner → while its coordinator answers, one line says that the coordinator is handling it.
 - r97 261229 WEB-64✎ The tab opened when the agents begin to talk → when the run starts. Added: the request for an improvement without a screen, one notice for each run, a room held between two turns.
 - r96 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
