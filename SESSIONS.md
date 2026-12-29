@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:49Z | T831 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | b1a81a369dd0099ed371abba |
-| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:52Z | T826 | gusta-session-start-paceorch-5e190400 | 72b826479349 | 52053a0c8e95b55ccb48deb4 |
+| paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:52Z | - | gusta-session-start-paceorch-5e190400 | 72b826479349 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
 - 261229 parked T799: T799: review findings remain after 2 fix rounds (P2 src/web-turns.mjs:279, P2 src/web-turns.mjs:183); decide how to proceed
@@ -37,8 +37,10 @@ gusta-kind: sessions
 | T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
 | T830 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | 2026-12-29T11:47Z |
 | T825 | paceorch | gusta-session-start-paceorch-5e190400 | 12115dded631 | 2026-12-29T11:48Z |
+| T826 | paceorch | gusta-session-start-paceorch-5e190400 | 72b826479349 | 2026-12-29T11:52Z |
 
 ## log
+- 261229 T826 done
 - 261229 T825 done
 - 261229 T830 done
 - 261229 plan ARCH r86, WEB r100: the orchestrator of an automatic conversation follows the stored usage (ARCH-52); T825..T829
@@ -58,4 +60,3 @@ gusta-kind: sessions
 - 261229 T818 done
 - 261229 T815 done
 - 261229 T817 done
-- 261229 T816 done
