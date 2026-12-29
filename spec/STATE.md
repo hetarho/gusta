@@ -65,6 +65,7 @@ gusta-registered: true
 | T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
 | T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
 | T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
+| T750 | Repair a check that failed before T747 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
