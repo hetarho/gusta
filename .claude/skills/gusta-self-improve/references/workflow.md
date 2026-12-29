@@ -14,7 +14,7 @@ work run --work <run> --autopilot --timeout-ms <ms> --verify-timeout-ms <ms> --m
 ```
 
 - 실행기에는 전체 남은 시간 한도도 둔다. 네이티브 배정은 `work claim` → submit → 별도 owner의 review-claim·review-finish → integrate 순이다. 승인된 제출물만 후보에 합친다. `work finish`는 후보의 마감으로만 쓴다. integration-stage agent AC와 최종 검증 명령을 누락하지 않는다.
-- 검토자가 실제 최종 SHA와 허용 범위·불변 조건·테스트 결과를 확인한다. 후보별 측정값·리뷰 근거·필수 검수와 남은 위험은 커밋할 보고서에 남긴다. 민감정보를 제외하고 세션 임시 경로에 아래 JSON을 쓴다. author와 reviewer는 서로 다른 실제 역할 세션의 별칭이다.
+- 검토자가 실제 최종 SHA와 허용 범위·불변 조건·테스트 결과를 확인한다. 태스크가 된 후보의 검사·값·리뷰 근거는 그 태스크 result에 남긴다. 측정값·사용량은 CLI가 주는 실행 기록을 근거로 쓰고, 남은 위험은 inbox `parked`에 남긴다. 민감정보를 제외하고 세션 임시 경로에 아래 JSON을 쓴다. author와 reviewer는 서로 다른 실제 역할 세션의 별칭이다.
 
 ```json
 {"head":"<reviewed SHA>","level":"performance","title":"<one change>","evidence":"<before/after or observation>","checks":"<checks and result>","author":"<writer>","reviewer":"<independent reviewer>","passed":true,"verdict":"approved"}
