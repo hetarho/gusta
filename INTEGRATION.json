@@ -1969,8 +1969,8 @@
       "branch": "gusta-session-start-chatws-09b8522f",
       "head": "0ef68f0ca391c23bea58b46db97e0a825992eb35",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T00:43:07.837Z",
+      "status": "paused",
+      "at": "2026-12-29T00:43:09.669Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
