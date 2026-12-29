@@ -7,7 +7,8 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fixture as vibeFixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { randomUUID } from 'node:crypto'
-import { execFile } from 'node:child_process'
+import { execFile, spawn, spawnSync } from 'node:child_process'
+import { once } from 'node:events'
 import { promisify } from 'node:util'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { mergeIntegration } from '../src/integration-run.mjs'
@@ -217,16 +218,47 @@ process.exit(0)`], { env: { ...process.env, ...tracker.env } })
   assert.equal((await readdir(tracker.directory)).length, 3)
   await tracker.refresh()
   assert.deepEqual(tracker.events, [])
-  // One that runs, one of an earlier version and one from a sandbox that counts its processes by itself.
+  // One that runs and one of an earlier version.
   const running = turnReporter('loop', tracker.env)
   running.update({ task: 'T003', phase: 'review', completed: 0, total: 1 })
   const file = async (data) => writeFile(path.join(tracker.directory, `loop-${randomUUID()}.json`), JSON.stringify({ phase: 'review', completed: 0, total: 1, ...data }))
   await file({ task: 'T004' })
-  await file({ task: 'T005', pid: 2 ** 22 + 1, space: 'pid:[1]' })
   await tracker.refresh()
-  assert.deepEqual(tracker.events.at(-1).delegated, ['T003', 'T004', 'T005'].map(task => ({ task, phase: 'review', completed: 0, total: 1 })))
-  assert.doesNotMatch(JSON.stringify(tracker.events), /pid/)
+  assert.deepEqual(tracker.events.at(-1).delegated, ['T003', 'T004'].map(task => ({ task, phase: 'review', completed: 0, total: 1 })))
+  assert.doesNotMatch(JSON.stringify(tracker.events), /pid|space|born/)
   running.close()
+})
+
+const sandbox = ['--user', '--pid', '--fork', '--kill-child']
+const sandboxes = process.platform === 'linux' && spawnSync('unshare', [...sandbox, 'true']).status === 0
+
+test('work in a sandbox that counts its processes by itself is shown while it runs and not after', { skip: !sandboxes && 'no PID namespace can be made here' }, async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  const module = JSON.stringify(new URL('../src/chat-progress.mjs', import.meta.url).href)
+  const start = async task => {
+    const child = spawn('unshare', [...sandbox, process.execPath, '--input-type=module', '--eval', `import { turnReporter } from ${module}
+turnReporter('loop').update({ task: '${task}', phase: 'review', completed: 0, total: 1 })
+console.log('written')
+setInterval(() => {}, 1000)`], { env: { ...process.env, ...tracker.env }, stdio: ['ignore', 'pipe', 'inherit'] })
+    t.after(() => child.kill('SIGKILL'))
+    await once(child.stdout, 'data')
+    return child
+  }
+  const first = await start('T001')
+  await start('T002')
+  const written = await Promise.all((await readdir(tracker.directory)).map(async name => JSON.parse(await readFile(path.join(tracker.directory, name), 'utf8'))))
+  assert.deepEqual(written.map(entry => entry.pid), [1, 1], 'both have the same number inside')
+  const shown = () => tracker.events.at(-1).delegated.map(entry => entry.task)
+  await tracker.refresh()
+  assert.deepEqual(shown(), ['T001', 'T002'])
+  // The output closes with the process inside.
+  const closed = once(first, 'close')
+  first.kill('SIGKILL')
+  await closed
+  await tracker.refresh()
+  assert.deepEqual(shown(), ['T002'])
+  assert.equal((await readdir(tracker.directory)).length, 2, 'it left its entry')
 })
 
 test('the setting instruction suggests a different policy or a wider scope and leaves changes to the user', () => {

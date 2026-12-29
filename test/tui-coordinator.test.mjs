@@ -544,6 +544,37 @@ test('the turn after `resume` alone takes over the progress of the cut turn, and
   assert.deepEqual(await left(), [])
 })
 
+test('a tool that refuses the session takes back the progress of the cut turn that was already shown (WEB-9)', { skip: process.platform === 'win32' }, async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-coordinator-tmp-')), previous = process.env.TMPDIR
+  process.env.TMPDIR = folder
+  t.after(async () => {
+    if (previous === undefined) delete process.env.TMPDIR
+    else process.env.TMPDIR = previous
+    await rm(folder, { recursive: true, force: true })
+  })
+  const left = path.join(folder, 'gusta-turn-c1-aaaaaa')
+  await mkdir(left, { mode: 0o700 })
+  await writeFile(path.join(left, 'turn-plan.json'), JSON.stringify({ steps: ['Look', 'Build'], tasks: [[], []], finished: [1], integrated: [] }))
+  await writeFile(path.join(left, 'setting.json'), JSON.stringify({ key: 'yammy-level', value: 'design', why: 'Wider' }))
+  const shown = []
+  let polled
+  const first = new Promise(resolve => { polled = resolve })
+  const { chat, start, next } = await played(t, { access: 'bypass', env: { GUSTA_WEB_CONVERSATION: 'c1' }, onPlan: snapshot => { shown.push(snapshot); polled() } })
+  chat.resume({ tool: 'claude', id: 'gone', plain: 'one' })
+  const { turn, answer } = await start('Go on.')
+  await first
+  assert.deepEqual(shown[0].plan.steps, ['Look', 'Build'])
+  assert.equal(shown[0].setting.key, 'yammy-level')
+  const again = next()
+  turn.end(1)
+  const fresh = await again
+  assert.deepEqual(shown.slice(1), [{ plan: null, work: null, check: null, setting: null, delegated: [] }], 'before the new attempt works')
+  await fresh.result('anew', { session_id: 'fresh' })
+  fresh.end(0)
+  await answer
+  assert.equal(shown.length, 2)
+})
+
 test('a session of another tool is not resumed: the owner\'s message starts the turn as it was sent', async t => {
   const { chat, start } = await played(t)
   chat.resume({ tool: 'codex', id: 'other', plain: 'one' })

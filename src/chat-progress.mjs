@@ -1,9 +1,10 @@
 import { randomUUID } from 'node:crypto'
-import { constants, closeSync, ftruncateSync, openSync, readlinkSync, unlinkSync, writeSync } from 'node:fs'
+import { constants, closeSync, ftruncateSync, openSync, unlinkSync, writeSync } from 'node:fs'
 import { lstat, mkdtemp, open, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { PLAN_STEPS, STEP_TASKS, settingSuggestion, turnProgress, validStepTitle, validTask } from './chat-frames.mjs'
+import { ownProcess, processWatch } from './process-identity.mjs'
 import { conversationGuard } from './secret-guard.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 
@@ -107,7 +108,7 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
   if (!taken) try { await launcher?.give(directory) } catch (error) { await discard(directory); throw error }
   let closed = false, pending, last = turnProgress()
   // Kept between polls: a file that cannot be read for a moment takes no finished step back.
-  const integrated = new Set()
+  const integrated = new Set(), ended = processWatch()
   async function poll() {
     const entries = await readdir(directory)
     const next = { plan: last.plan }
@@ -140,7 +141,8 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
     const delegated = []
     for (const name of entries.filter(n => /^(work|check|loop)-[a-f0-9-]{36}\.json$/.test(n)).sort().slice(0, 32)) {
       const kind = name.split('-')[0], data = await readTurnFile(path.join(directory, name))
-      if (ended(data)) continue
+      // Its process ended without removing it.
+      if (await ended(data)) continue
       // A loop writes its one running task. A work run lists its attempts beside its totals.
       if (kind === 'loop') { delegated.push(data); continue }
       if (kind === 'work' && Array.isArray(data?.delegated)) delegated.push(...data.delegated)
@@ -160,10 +162,14 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
   return {
     directory, refresh,
     // `keep`: the turn was aborted. The next turn of its conversation finds the folder. Without a conversation none could.
-    async close({ keep = false } = {}) {
+    // `refused`: the tool did not go on, and the turn starts anew. What was shown of the cut turn goes at once, as the new
+    // attempt tells nothing before it has progress of its own.
+    async close({ keep = false, refused = false } = {}) {
       clearInterval(timer)
       closed = true
       await pending
+      const none = turnProgress()
+      if (refused && JSON.stringify(last) !== JSON.stringify(none)) notify(none)
       if (!keep || !prefix) await discard(directory)
     },
   }
@@ -177,17 +183,6 @@ export function turnDirectory(env) {
   if (directory && path.isAbsolute(directory) && /^gusta-turn-[\w-]+$/.test(path.basename(directory))) return directory
 }
 
-// Process IDs count within one namespace, and a tool's sandbox can have its own.
-const processSpace = (() => { try { return readlinkSync('/proc/self/ns/pid') } catch { return undefined } })()
-
-// Whether the process that wrote an entry has ended without removing it. An entry without a process ID is of an earlier version.
-function ended(entry) {
-  const pid = entry?.pid
-  if (!Number.isSafeInteger(pid) || pid < 1 || entry.space !== processSpace) return false
-  try { process.kill(pid, 0) } catch (error) { return error.code === 'ESRCH' }
-  return false
-}
-
 // A reporter cannot create a directory or follow a file supplied by a project.
 // Use its original descriptor throughout. Progress failures never fail the job.
 export function turnReporter(kind, env = process.env) {
@@ -199,7 +194,7 @@ export function turnReporter(kind, env = process.env) {
   return {
     update(data) {
       try {
-        const bytes = Buffer.from(JSON.stringify({ ...data, pid: process.pid, space: processSpace }))
+        const bytes = Buffer.from(JSON.stringify({ ...data, ...ownProcess }))
         writeSync(fd, bytes, 0, bytes.length, 0)
         ftruncateSync(fd, bytes.length)
       } catch {}

@@ -445,6 +445,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
   async function run(prompt, signal, yammy, denial, attached) {
     const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher, conversation: served, takeOver: takesOver }).catch(() => null) : null
     takesOver = false
+    let refused = false
     try {
       const instructions = tracker && !session ? planInstruction(cli) + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)
@@ -456,7 +457,10 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
       if (model && !chosen) given = { model, chosen: false }
       await tracker?.refresh()
       return result
-    } finally { await tracker?.close({ keep: signal.aborted }) }
+    } catch (error) {
+      refused = Boolean(error?.refused)
+      throw error
+    } finally { await tracker?.close({ keep: signal.aborted, refused }) }
   }
   // Starts the tool for this conversation: in its folder, with its account and through the launcher if there is one.
   // An aborted signal stops the process. `end` is called when nothing more is needed from it.

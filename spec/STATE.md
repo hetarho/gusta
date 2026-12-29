@@ -74,7 +74,7 @@ gusta-registered: true
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T854 | Repair a check that failed before T810 | ARCH | - | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T860 | Fix review findings of T853 | ARCH | - | todo |
+| T860 | Fix review findings of T853 | ARCH | - | doing@261229.cutturn |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
