@@ -1002,16 +1002,18 @@ test('two loops: the first ends after its last merge and names the one that work
     return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: '' } }
   }
   const loop = (tag, id, execute) => vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 3, tasks: [id] }, { ...base, execute })
-  let first, meanwhile
+  let first, meanwhile, reported
   const second = await loop('late0001', 'T002', async (options) => {
     first = await loop('early001', 'T001', (own) => done(own, 'T001'))
+    // Read now: the closing of the second loop removes this workspace once its work has landed (ARCH-33).
+    reported = await git(first.sessionWorkspace.root, 'show', `HEAD:${first.report}`)
     meanwhile = [await runs(), await onRemote('delivery'), await shows(NEXT, 'T001.txt')]
     return done(options, 'T002')
   })
   assert.deepEqual([first.ok, first.objectiveComplete, first.continuation.kind], [true, true, 'done'], JSON.stringify([first.error, first.continuation, first.integration]))
   assert.deepEqual([first.integration.reason, first.integration.landed, first.integration.working.map(({ tag }) => tag)], ['merged', undefined, ['late0001']])
   assert.match(first.continuation.next, /late0001@/)
-  assert.match(await git(first.sessionWorkspace.root, 'show', `HEAD:${first.report}`), /shared integration: merged into delivery-next.*late0001@/)
+  assert.match(reported, /shared integration: merged into delivery-next.*late0001@/)
   assert.deepEqual(meanwhile, ['', land, 'done'], 'no full check and no landing while the other loop works')
   assert.deepEqual([second.objectiveComplete, second.integration.landed, await runs()], [true, await onRemote('delivery'), 'B'], JSON.stringify([second.error, second.continuation, second.integration]))
   assert.deepEqual([await shows('delivery', 'T001.txt'), await shows('delivery', 'T002.txt')], ['done', 'done'])
