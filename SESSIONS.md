@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:41Z | T830 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:47Z | - | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:45Z | T825 | gusta-session-start-paceorch-5e190400 | 162c0f595ed6 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -34,8 +34,10 @@ gusta-kind: sessions
 | T803 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4bfcc4e96ff | 2026-12-29T11:27Z |
 | T824 | yamrun1 | gusta-session-start-yamrun1-bd521590 | f4907e142094 | 2026-12-29T11:33Z |
 | T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
+| T830 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 4e09b0acab31 | 2026-12-29T11:47Z |
 
 ## log
+- 261229 T830 done
 - 261229 plan ARCH r86, WEB r100: the orchestrator of an automatic conversation follows the stored usage (ARCH-52); T825..T829
 - 261229 gusta-update-ssot ARCH WEB start
 - 261229 T804 done
@@ -55,4 +57,3 @@ gusta-kind: sessions
 - 261229 T817 done
 - 261229 T816 done
 - 261229 T799 done
-- 261229 T798 done
