@@ -1988,11 +1988,11 @@
       "branch": "gusta-session-start-dc510594-88398459",
       "head": "7295703b60a5c7129be4ba1cd9deb145adf641b0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T01:00:47.443Z",
+      "status": "paused",
+      "at": "2026-12-29T01:00:49.306Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
