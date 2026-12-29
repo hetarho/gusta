@@ -2390,8 +2390,8 @@
       "host": "srv2304254",
       "pid": 252568
     },
-    "phase": "checking",
-    "signal": "2026-12-29T22:23:51.069Z",
+    "phase": "verified",
+    "signal": "2026-12-29T22:33:59.190Z",
     "cohort": [
       {
         "id": "2f43727102109ffadd6057f0",
@@ -2410,13 +2410,13 @@
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
         "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
+        "ok": true,
+        "exitCode": 0,
         "cached": false,
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 598635,
+        "ms": 605501,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "67652191e39f41d4e87448e5d800a038420e6d9c",
@@ -2424,23 +2424,20 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "35d13903b1afffd1f833e731c519be154efceb7b",
-        "tree": "159417ff1eb8451d823fcae2e94c64feeffa7ff4",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-6ae77d1a-a5f1-4ee7-8225-c4080a694151.log",
+        "commit": "22ea5a5bdc066f529d4b90d1ca9ba9010f949473",
+        "tree": "c18b10d7270b99e89796aac4de9e9c6ef8198e60",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c67b511b-b1b5-44e6-9c74-0137d69cb97c.log",
         "tail": [
-          "      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:358:3) {",
-          "    generatedMessage: true,",
-          "    code: 'ERR_ASSERTION',",
-          "    actual: false,",
-          "    expected: true,",
-          "    operator: '==',",
-          "    diff: 'simple'",
-          "  }"
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.34.0 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 446개 파일, 10,201,157 bytes"
         ],
-        "failedTests": [
-          "✖ standalone brief contains exact cited blocks, freshness, touches and runnable tiers only (110.542713ms)"
-        ],
-        "failure": "assertion",
+        "failedTests": [],
         "cleanup": {
           "scope": "process-group",
           "signalled": false,
@@ -2495,6 +2492,49 @@
           }
         ],
         "at": "2026-12-29T22:16:00.107Z"
+      },
+      {
+        "candidate": "22ea5a5bdc066f529d4b90d1ca9ba9010f949473",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 605501,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "67652191e39f41d4e87448e5d800a038420e6d9c",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "22ea5a5bdc066f529d4b90d1ca9ba9010f949473",
+            "tree": "c18b10d7270b99e89796aac4de9e9c6ef8198e60",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c67b511b-b1b5-44e6-9c74-0137d69cb97c.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.34.0 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 446개 파일, 10,201,157 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-29T22:33:59.190Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-0b4a18e2-0810-4b3a-9dd8-cc1a084bc6e1",
