@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.31.3",
+  "packageVersion": "0.32.1",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.31.3",
-    "shared": "0.31.3"
+    "claude": "0.32.1",
+    "shared": "0.32.1"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
