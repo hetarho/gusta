@@ -561,25 +561,27 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   // Whether a message waits now or is passed to the working turn. A command between turns runs or is refused at once.
   const queues = text => Boolean(active || (paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
   // Why a `send` frame is not taken now, '' for one that says nothing, null for one that is taken.
-  function refusal({ text, images: count = 0 }) {
-    if (count !== staged.length) return t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.')
+  // `photos`: the images that came for it.
+  function refusal({ text, images: count = 0 }, photos = staged) {
+    if (count !== photos.length) return t('Could not attach the images. Paste them again.', '이미지를 첨부하지 못했습니다. 다시 붙여 넣으세요.')
     const typed = typeof text === 'string' ? typedText(text) : ''
-    if (typeof text !== 'string' || !typed && !staged.length) return ''
+    if (typeof text !== 'string' || !typed && !photos.length) return ''
     if (queues(text)) {
       // Joined with other messages, a command would no longer be one.
       if (typed.startsWith('/')) return t('Commands cannot wait. Send this after the response ends.', '명령은 대기할 수 없습니다. 응답이 끝난 뒤 보내세요.')
-      const entry = { text: typed }, passed = passes && active && !paused() && !staged.length && !passable().length && fits([...sent, entry])
+      const entry = { text: typed }, passed = passes && active && !paused() && !photos.length && !passable().length && fits([...sent, entry])
       return passed || fits([...unread(), ...waiting, entry]) ? null : tooMuch()
     }
     if (paused()) return t('The server is about to restart. Send this again after it.', '서버가 곧 재시작됩니다. 재시작이 끝난 뒤 다시 보내세요.')
-    if (typed === '/approve' && !staged.length) return t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.')
+    if (typed === '/approve' && !photos.length) return t('Review the plan and use the Approve button.', '실행안을 읽고 승인 버튼을 눌러 주세요.')
     return typed.length > MESSAGE_LIMIT ? t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') : null
   }
-  async function submit(message, takeOver) {
+  // `secured`: what `secure` gave for this message. The images staged since then belong to another one.
+  async function submit(message, takeOver, secured) {
     if (disposed) return void (staged = [])
-    const sends = message.type === 'send', refused = sends ? refusal(message) : null
-    const images = sends ? staged : []
-    staged = []
+    const sends = message.type === 'send', photos = secured ?? staged, refused = sends ? refusal(message, photos) : null
+    const images = sends ? photos : []
+    if (!secured) staged = []
     if (refused !== null) {
       if (refused) send({ type: 'notice', text: refused })
       return
@@ -687,9 +689,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   if (stored) inOrder(() => check({ always: true }))
   return {
     // `message`: a client's frame. The second argument is the server's own: `author` of a message that is not the owner's,
-    // and `takeOver`, the line that the server just told in the conversation because this message of the owner took it over
-    // from the planning agent (ARCH-51). A message of the planning agent resolves to whether it started a turn.
-    async receive(message, { author, takeOver } = {}) {
+    // `takeOver`, the line that the server just told in the conversation because this message of the owner took it over
+    // from the planning agent (ARCH-51), and `photos`: what `secure` gave for this message, from this
+    // engine or an earlier one. A message of the planning agent resolves to whether it started a turn.
+    async receive(message, { author, takeOver, photos } = {}) {
       if (author === PLANNER) return plan(message)
       if (disposed) return
       if (Object.hasOwn(message, 'author')) return send({ type: 'notice', text: t('A message cannot name its author.', '메시지는 작성자를 지정할 수 없습니다.') })
@@ -715,10 +718,16 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       if (message.type === 'setup' || message.type === 'saveSetup') return setup(message)
       if (message.type === 'attach') return attach(message)
       if (message.type === 'withdraw') return withdraw(message)
-      return submit(message, takeOver)
+      return submit(message, takeOver, photos)
     },
-    // Whether it would take this `send` frame now, for a caller that must know before it hands the frame over.
-    takes: message => !disposed && refusal(message) === null,
+    // For a caller that must know before it hands a `send` frame over whether it would be taken. null: it would be refused.
+    // Otherwise the images of the message, which leave the engine, so that no other client changes them until `receive`.
+    secure(message) {
+      if (disposed || refusal(message) !== null) return null
+      const photos = staged
+      staged = []
+      return photos
+    },
     waits, release, carry, park,
     dispose() { disposed = true; waiting = []; clearTimeout(timer); dropHeld(); unwatch(); active?.abort(); discovery.abort() },
   }

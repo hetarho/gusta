@@ -793,15 +793,18 @@ export function create(context) {
   const keeps = talk => !talk.session?.engine && !disposed && paused()
   // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
   // outlast this server. Returns whether it did.
-  function keep(room, talk, frame) {
+  // `photos`: what `secure` gave for the message. `accepted` runs when a message is kept.
+  function keep(room, talk, frame, photos, accepted) {
     if (!keeps(talk)) return false
     if (frame.type === 'attach') {
       kept.attach(talk.key, frame)
       return true
     }
-    const entry = frame.type === 'send' && kept.take(talk.key, frame)
-    if (entry) journal.append(room.place, 'frame', waitingFrame(entry), talk.id)
-    return Boolean(entry)
+    const entry = frame.type === 'send' && kept.take(talk.key, frame, { photos })
+    if (!entry) return false
+    journal.append(room.place, 'frame', waitingFrame(entry), talk.id)
+    accepted()
+    return true
   }
 
   // The frames that wait for the end of an update of the agent tools, in the order sent, by the `key` of their
@@ -886,8 +889,8 @@ export function create(context) {
     return open(room, talk, true, true, alone)
   }
 
-  // Whether the conversation was the first of its room (WEB-41).
-  const first = (room, talk) => conversations.folder(room.place) === talk.id
+  // Whether the conversation was the first of its room (WEB-41), or becomes it with the message that it takes now.
+  const first = (room, talk) => [null, talk.id].includes(conversations.folder(room.place))
 
   // Sets `session.folder`, where the engine opens: the project's folder. A cut turn goes on in the workspace where an
   // earlier version started its native session, while that is there and the tool goes on nowhere else.
@@ -1287,6 +1290,9 @@ export function create(context) {
     return { takeOver: line }
   })
 
+  // What goes to the engine beside the message: the line of the take-over and the images secured for it.
+  const withPhotos = (told, photos) => photos ? { ...told, photos } : told
+
   // Gives the conversation a message of the planning agent of its Yammy run (ARCH-51). It starts a turn, or it is refused to
   // the caller alone with a `reason`: `text`: it is a command, too long or empty. `ended`: the run is over or the owner took the
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
@@ -1322,10 +1328,14 @@ export function create(context) {
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
-  async function deliver(room, talk, session, frame, own) {
+  // `accepted` runs in the moment it is taken.
+  async function deliver(room, talk, session, frame, own, accepted) {
     session.notice = null
     const taken = await new Promise(resolve => {
-      session.taken = () => resolve(true)
+      session.taken = () => {
+        accepted?.()
+        resolve(true)
+      }
       forward(room, talk, session, frame, own).then(() => resolve(false), () => resolve(false))
     })
     session.taken = null
@@ -1382,27 +1392,31 @@ export function create(context) {
     const begins = talk => frame.type === 'send' ? !(frame.images > 0) || !stands(talk, talk.session?.photosAt)
       : frame.type === 'attach' && frame.index === 0
     const writes = frame.type === 'send' && Boolean(String(frame.text ?? '').trim() || frame.images > 0)
-    let begun = false, checked
+    let begun = false, checked, at
     const talk = await target(room, conversation, async talk => {
       if (writes) way.writes = talk
       begun = starts(talk, frame)
       if (begun) checked = await checkKit(room, talk, works && !begins(talk))
       mark(talk)
       // A closed conversation is a tab again before its engine opens.
-      if (works) conversations.used(room.place, talk.id)
+      if (works) at = conversations.coming(room.place, talk.id)
       if (begun) way.talk = talk
     })
     if (works) sweepFor(room, talk)
     // Called where the message is about to be taken: a refused one leaves the Yammy run and its mark. An image is no message yet.
-    let own, claimed = !writes
-    const claim = async () => {
+    // `photos`: the images secured for it, which another device can no longer change while the run ends.
+    let own, photos, claimed = !writes
+    const claim = async secured => {
       if (claimed) return
-      own = await takeOver(room, talk)
+      photos = secured
+      own = withPhotos(await takeOver(room, talk), photos)
       claimed = true
     }
+    const used = () => { if (writes) conversations.used(room.place, talk.id, at) }
     const keepFrame = async () => {
-      if (!claimed && keeps(talk) && kept.takes(talk.key, frame)) await claim()
-      return keep(room, talk, frame)
+      const secured = !claimed && keeps(talk) && kept.secure(talk.key, frame)
+      if (secured) await claim(secured)
+      return keep(room, talk, frame, photos, used)
     }
     // No engine has it yet, and a held room opens none.
     if (frame.type === 'withdraw' && !talk.session?.waiting.has(frame.id) && kept.find(talk.key, frame.id)) {
@@ -1421,6 +1435,7 @@ export function create(context) {
     // The hold can have ended during the take-over.
     if (!again && waitsNow()) {
       held.add(talk.key, { id, body: { ...frame, conversation: talk.id }, options: { external } })
+      used()
       return view(room, talk)
     }
     // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
@@ -1453,8 +1468,9 @@ export function create(context) {
       mark(talk)
       if (session && !stale()) {
         // One that the engine refuses goes there too: the engine says why.
-        if (claimed || !(session.engine.takes?.(frame) ?? true)) break
-        await claim()
+        const secured = claimed ? null : session.engine.secure?.(frame)
+        if (secured === null) break
+        await claim(secured)
         if (talk.session === session && !stale()) break
       }
       checked = await checkAgain(room, talk)
@@ -1464,11 +1480,12 @@ export function create(context) {
     if (again && turning(talk)) return HELD
     // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
     if (frame.type === 'send' && !busy(talk)) {
-      const { ok, ...now } = await deliver(room, talk, session, frame, own)
+      const { ok, ...now } = await deliver(room, talk, session, frame, own, used)
       if (!ok) throw refuse(409, now.status || 'The room did not take the message.', now)
       return now
     }
     if (talk.turn && ['interrupt', 'stopRun'].includes(frame.type)) talk.interrupted = true
+    if (claimed) used()
     // A decision runs a whole turn. Its frames report the result.
     forward(room, talk, session, frame, own)
     return view(room, talk)
@@ -1538,12 +1555,12 @@ export function create(context) {
     // rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
     send: (id, text, conversation, { author, fromServer = false } = {}) => author === PLANNER ? plan(id, text, conversation) : underway({ talk: null }, async way => {
       const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
-      let admitted = false, checked
+      let admitted = false, checked, at
       const talk = await target(room, conversation, async talk => {
         if (!isFree(talk)) return
         checked = await checkKit(room, talk)
         markFor(room, talk)
-        conversations.used(room.place, talk.id, { fromServer })
+        at = conversations.coming(room.place, talk.id, { fromServer })
         if (!fromServer) way.writes = talk
         admitted = true
         way.talk = talk
@@ -1558,12 +1575,13 @@ export function create(context) {
         markFor(room, talk)
         // A turn of another message can have begun and ended while it opened.
         const ready = () => session && talk.session === session && stands(talk, checked)
-        if (ready() && !claimed && (session.engine.takes?.({ type: 'send', text }) ?? true)) {
-          own = await takeOver(room, talk)
+        const photos = ready() && !claimed ? session.engine.secure?.({ type: 'send', text }) : null
+        if (photos !== null) {
+          own = withPhotos(await takeOver(room, talk), photos)
           claimed = true
           if (!free()) return { ok: false, ...view(room, talk) }
         }
-        if (ready()) return deliver(room, talk, session, { type: 'send', text }, own)
+        if (ready()) return deliver(room, talk, session, { type: 'send', text }, own, fromServer ? undefined : () => conversations.used(room.place, talk.id, at))
         checked = await checkAgain(room, talk)
       }
     }),

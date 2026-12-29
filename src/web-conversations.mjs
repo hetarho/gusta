@@ -259,6 +259,11 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     return !markOf(place, id) && entry.loaded && !entry.stored && !entry.first && !entry.sending && entry.state === 'idle'
   }
 
+  // What names the conversation used last counts in the order it was asked for: a message that is accepted late does not
+  // take the place of a conversation that was opened, or got a message, after it was sent.
+  let asked = 0
+  const askedAt = new Map()
+
   function addTab(place) {
     const id = randomUUID()
     placeOf(place).tabs.push({ id, at: new Date(clock()).toISOString() })
@@ -381,6 +386,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       for (const { id } of [...places.get(place)?.tabs ?? []]) await loadEntry(saved, entryOf(place, id))
       // No wait from here on: two requests at once get the same empty conversation.
       const now = placeOf(place)
+      askedAt.set(place, ++asked)
       // A message kept over a restart waits in a conversation that is empty otherwise. That one stays a tab.
       const taken = now.tabs.map(({ id }) => id).filter(id => empty(place, id) && !entryOf(place, id).waiting.size && passOver(id))
       if (taken.length) now.tabs = now.tabs.filter(({ id }) => !taken.includes(id))
@@ -419,13 +425,27 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return id
     },
 
-    used(place, id, { fromServer = false } = {}) {
+    // A message or an image for it is on its way: it is not empty, and a closed one is a tab again. Only `used` makes it the
+    // one used last. `fromServer`: the server's own message opens no tab. Returns its place in the order, for `used`.
+    coming(place, id, { fromServer = false } = {}) {
+      entryOf(place, id).sending = true
+      const at = ++asked
+      if (fromServer || tabOf(place, id)) return at
+      placeOf(place).tabs.push({ id, at: new Date(clock()).toISOString() })
+      save(place)
+      announce(place, id)
+      return at
+    },
+
+    // It took a message of the owner. `at`: what `coming` returned for it.
+    used(place, id, at = ++asked) {
       const now = placeOf(place), open = tabOf(place, id)
       entryOf(place, id).sending = true
-      if (fromServer) return
-      if (open && now.last === id && now.folder) return
+      const latest = at >= (askedAt.get(place) ?? 0)
+      if (latest) askedAt.set(place, at)
+      if (open && (now.last === id || !latest) && now.folder) return
       if (!open) now.tabs.push({ id, at: new Date(clock()).toISOString() })
-      now.last = id
+      if (latest) now.last = id
       now.folder ??= id
       save(place)
       if (!open) announce(place, id)

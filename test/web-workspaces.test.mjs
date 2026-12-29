@@ -322,7 +322,7 @@ test('a workspace is checked for a message sent into a turn that ended before th
   const b = await another()
   await room.work(b)
   await room.cut(b)
-  const { rooms, conversations } = room, { used } = conversations
+  const { rooms, conversations } = room, { coming } = conversations
   await rooms.receive(id, { type: 'send', text: 'first', conversation: b })
   const engine = engines.at(-1), { targetRoot: folder, emit, received } = engine
   const old = async () => {
@@ -338,8 +338,8 @@ test('a workspace is checked for a message sent into a turn that ended before th
       if (next) emit({ type: 'start', text: next })
     }
     const mark = () => { if (++marks === 2 && late) end() }
-    conversations.used = (...args) => {
-      used(...args)
+    conversations.coming = (...args) => {
+      coming(...args)
       if (!late) end()
     }
     context.services.rights = { remark: mark, markExternal: mark }

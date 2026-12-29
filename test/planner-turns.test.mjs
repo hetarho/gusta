@@ -276,6 +276,89 @@ test('a message that is refused leaves the run and its mark, and the next accept
   await room.answers(1)
 })
 
+const PHOTO = { type: 'attach', index: 0, mediaType: 'image/png', data: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, ...Array(8).fill(0)]).toString('base64') }
+
+for (const [name, photos] of [['with a photo', 1], ['without one', 0]]) {
+  test(`a photo that another device attaches while a message ${name} ends the run belongs to neither that message nor its refusal`, async t => {
+    let meanwhile
+    const room = setup(t, { projectAccess: async () => {
+      const act = meanwhile
+      meanwhile = null
+      await act?.()
+      return null
+    } }), open = room.context.deps.editorChat, got = []
+    // The other device comes between the promise of the engine to take the message and the end of the run.
+    let attached = 0
+    room.context.deps.editorChat = async options => {
+      const engine = await open(options)
+      return { ...engine, secure(message) {
+        const secured = engine.secure(message)
+        got.push(secured?.length ?? null)
+        if (got.length === 1) meanwhile = async () => { await attach(); attached++ }
+        return secured
+      } }
+    }
+    const rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+    const { id: conversation } = await conversations.startRun(place)
+    await room.run(conversation)
+    const attach = () => rooms.receive(room.id, { ...PHOTO, conversation })
+    if (photos) await attach()
+    await rooms.receive(room.id, { type: 'send', text: 'look', conversation, ...(photos && { images: photos }) })
+    await room.answers(1)
+    assert.deepEqual([got, attached, (await room.state()).run.state], [[photos], 1, 'taken'])
+    assert.equal(room.frames('start').length, 1)
+    assert.equal(/\[/.test(room.frames('start')[0].text), Boolean(photos))
+    // The photo of the other device still waits for its own message.
+    await rooms.receive(room.id, { type: 'send', text: 'mine too', conversation, images: 1 })
+    await room.answers(2)
+  })
+}
+
+test('only an accepted message makes a conversation the one used last and that of the project folder', async t => {
+  const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+  const { id: conversation } = await conversations.startRun(place)
+  await room.run(conversation)
+  const now = () => [conversations.last(place), conversations.folder(place)], say = frame => rooms.receive(room.id, { type: 'send', conversation, ...frame })
+  await rooms.receive(room.id, { ...PHOTO, conversation })
+  assert.deepEqual(now(), [null, null])
+  // Its photo count is wrong, or it is too long.
+  await assert.rejects(say({ text: 'look', images: 2 }), { statusCode: 409 })
+  await assert.rejects(say({ text: 'x'.repeat(24001) }), { statusCode: 409 })
+  assert.deepEqual([now(), (await room.state()).run.state], [[null, null], 'working'])
+  await say({ text: 'work on it' })
+  assert.deepEqual(now(), [conversation, conversation])
+  // Beside another one: a command that the working turn refuses moves nothing, and a message passed to it does.
+  const { id: other } = await rooms.newConversation(room.id)
+  await say({ text: '/help' })
+  assert.deepEqual(now(), [other, conversation])
+  await say({ text: 'finish' })
+  assert.deepEqual(now(), [conversation, conversation])
+  await room.answers(1)
+})
+
+test('a message with a photo that is kept for a restart ends the run and is the one used last', async t => {
+  const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+  const { id: conversation } = await conversations.startRun(place)
+  await room.run(conversation)
+  room.context.services.owner = { paused: () => true }
+  await rooms.receive(room.id, { ...PHOTO, conversation })
+  assert.equal(conversations.last(place), null)
+  await rooms.receive(room.id, { type: 'send', text: 'look', images: 1, conversation })
+  assert.deepEqual(room.frames('waiting').map(({ images }) => images), [1])
+  assert.deepEqual([conversations.last(place), (await room.state()).run.state], [conversation, 'taken'])
+})
+
+test('in a project without a commit the first message of a marked conversation works there', async t => {
+  const room = setup(t)
+  rmSync(path.join(room.root, '.git'), { recursive: true })
+  execFileSync('git', ['init', '-q', room.root])
+  const rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
+  const { id: conversation } = await conversations.startRun(place)
+  await rooms.receive(room.id, { type: 'send', text: 'mine', conversation })
+  await room.answers(1)
+  assert.equal(conversations.folder(place), conversation)
+})
+
 for (const external of [false, true]) {
   test(`the first accepted message of the owner from ${external ? 'an external' : 'a trusted'} device ends the mark of the tab`, async t => {
     const room = setup(t), rooms = room.start(), { conversations } = room.context.services, place = `room:${room.id}`
@@ -341,7 +424,7 @@ test('without a run the owner\'s message reaches the engine and the coordinator 
   const rooms = room.start(), { id: conversation } = await rooms.newConversation(room.id)
   await rooms.receive(room.id, { type: 'send', text: 'hello', conversation })
   await room.answers(1)
-  assert.deepEqual(given, [[{ type: 'send', text: 'hello' }]])
+  assert.deepEqual(given, [[{ type: 'send', text: 'hello' }, { photos: [] }]])
   assert.ok(room.lines()[0].endsWith('User: hello'))
   assert.deepEqual(room.frames('start'), [{ type: 'start', text: 'hello', speaker: 'claude' }])
   assert.equal('parts' in room.frames('answer')[0], false)

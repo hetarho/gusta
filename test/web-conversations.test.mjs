@@ -189,10 +189,26 @@ test('the server\'s own message reopens no tab and moves neither the conversatio
   const { start: serve } = await server(t)
   const { service } = serve(), run = await service.startRun(ROOM), closed = await service.startRun(ROOM)
   await service.setOpen(ROOM, closed.id, false)
-  for (const { id } of [run, closed]) service.used(ROOM, id, { fromServer: true })
+  for (const { id } of [run, closed]) service.coming(ROOM, id, { fromServer: true })
   assert.deepEqual([(await service.list(ROOM, { open: true })).conversations.map(({ id }) => id), service.last(ROOM), service.folder(ROOM)], [[run.id], null, null])
+  // One of the owner on its way opens the tab, and only an accepted one moves the two.
+  service.coming(ROOM, closed.id)
+  assert.deepEqual([(await service.list(ROOM, { open: true })).conversations.map(({ id }) => id), service.last(ROOM), service.folder(ROOM)], [[run.id, closed.id], null, null])
   service.used(ROOM, closed.id)
   assert.deepEqual([service.last(ROOM), service.folder(ROOM)], [closed.id, closed.id])
+})
+
+test('a message that is accepted late does not take the place of what was asked for after it', async t => {
+  const { start: serve } = await server(t)
+  const { service } = serve(), first = await service.create(ROOM), early = service.coming(ROOM, first.id)
+  const second = await service.create(ROOM), later = service.coming(ROOM, second.id)
+  service.used(ROOM, first.id, early)
+  assert.equal(service.last(ROOM), second.id)
+  service.used(ROOM, second.id, later)
+  service.used(ROOM, first.id, early)
+  assert.equal(service.last(ROOM), second.id)
+  service.used(ROOM, first.id, service.coming(ROOM, first.id))
+  assert.equal(service.last(ROOM), first.id)
 })
 
 test('the mark of a run stays through reading, closing and a new start, and ends once for every device', async t => {

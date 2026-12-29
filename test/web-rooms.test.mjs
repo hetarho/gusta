@@ -718,11 +718,11 @@ test('a project folder that a turn moved to an older GUSTA takes no next message
 
 // Runs `act` once for the next message: right after its check of the project, or right before the engine gets it.
 function during(context, place, act) {
-  const { conversations } = context.services, { used } = conversations
+  const { conversations } = context.services, { coming } = conversations
   let marks = 0
-  conversations.used = (...args) => {
-    conversations.used = used
-    used(...args)
+  conversations.coming = (...args) => {
+    conversations.coming = coming
+    coming(...args)
     if (place === 'after the check') act()
   }
   context.services.rights = { remark: () => { if (++marks === 2 && place === 'before the delivery') act() } }

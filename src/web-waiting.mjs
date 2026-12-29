@@ -60,15 +60,22 @@ export function keptMessages({ env, name, fs = nodeFs }) {
   const staged = new Map()
   const set = (key, entries) => entries.length ? kept.set(key, entries) : kept.delete(key)
   const due = key => (kept.get(key) ?? []).filter(({ left }) => !left)
-  // Whether `take` would keep the frame.
-  function takes(key, { text, images: count = 0 }) {
+  // Whether `take` would keep the frame. `images`: those that came for it.
+  function takes(key, { text, images: count = 0 }, images = staged.get(key) ?? []) {
     if (typeof text !== 'string') return false
-    const typed = typedText(text), images = staged.get(key) ?? []
+    const typed = typedText(text)
     return count === images.length && Boolean(typed || images.length) && !typed.startsWith('/') &&
       [...due(key).map(entry => entry.text), typed].join('\n\n').length <= MESSAGE_LIMIT
   }
+  // Gives the staged images away.
+  function release(key) {
+    const images = staged.get(key) ?? []
+    staged.delete(key)
+    return images
+  }
   return {
-    takes,
+    // As `secure` of an engine: null for a frame that `take` would not keep, otherwise its images, which are staged no more.
+    secure: (key, message) => takes(key, message) ? release(key) : null,
     keys: () => [...kept.keys()],
     // Those that the next turn of the conversation takes.
     due,
@@ -81,12 +88,11 @@ export function keptMessages({ env, name, fs = nodeFs }) {
     find: (key, id) => kept.get(key)?.find(entry => entry.id === id),
     // Keeps a `send` frame that arrives while no turn may start and its conversation has no engine: opening one could
     // outlast the server. Returns the entry, or null for what only an engine can take or refuse. `author`: from the caller
-    // in the server. One that the frame names counts for nothing.
-    take(key, message, { author } = {}) {
-      if (!takes(key, message)) return null
-      const { text, key: sent } = message, typed = typedText(text), images = staged.get(key) ?? []
+    // in the server. One that the frame names counts for nothing. `photos`: what `secure` gave for this message.
+    take(key, message, { author, photos } = {}) {
+      if (!takes(key, message, photos)) return null
+      const { text, key: sent } = message, typed = typedText(text), images = photos ?? release(key)
       const entry = { id: randomUUID(), text: typed, images, ...marked(author), ...(Number.isSafeInteger(sent) ? { key: sent } : {}) }
-      staged.delete(key)
       set(key, [...kept.get(key) ?? [], entry])
       save()
       return entry
@@ -99,11 +105,7 @@ export function keptMessages({ env, name, fs = nodeFs }) {
       else staged.delete(key)
     },
     // Gives these images to the engine that has opened.
-    release(key) {
-      const images = staged.get(key) ?? []
-      staged.delete(key)
-      return images
-    },
+    release,
     // An earlier version has shown them as cut, or must not deliver them. `only`: of the entries it accepts.
     leave(only = () => true) {
       if (![...kept.values()].flat().some(entry => !entry.left && only(entry))) return
