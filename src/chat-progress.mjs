@@ -183,10 +183,14 @@ export function turnDirectory(env) {
   if (directory && path.isAbsolute(directory) && /^gusta-turn-[\w-]+$/.test(path.basename(directory))) return directory
 }
 
+// Only the coordinator's own commands tell the turn what it runs. A delegated session has the folder for its
+// checks alone: a loop or work run below it is a fixture of the tests it runs, with task IDs of its own.
+const ownDirectory = env => env.GUSTA_CHAT_TASK ? undefined : turnDirectory(env)
+
 // A reporter cannot create a directory or follow a file supplied by a project.
 // Use its original descriptor throughout. Progress failures never fail the job.
 export function turnReporter(kind, env = process.env) {
-  const directory = turnDirectory(env)
+  const directory = kind === 'check' ? turnDirectory(env) : ownDirectory(env)
   if (!directory) return
   const file = path.join(directory, kind + '-' + randomUUID() + '.json')
   let fd
@@ -220,13 +224,13 @@ export async function keep(directory, name, value) {
 }
 
 export async function reportYammy(tag, env = process.env) {
-  const directory = turnDirectory(env)
+  const directory = ownDirectory(env)
   if (directory && validTag(tag)) await keep(directory, 'yammy.json', { tag })
 }
 
 // The newest names stay when a turn detaches more runs than the file holds.
 export async function reportWorkRun(name, env = process.env) {
-  const directory = turnDirectory(env)
+  const directory = ownDirectory(env)
   if (!directory || !validWork(name)) return
   const works = worksOf(await readTurnFile(path.join(directory, 'runs.json'))) ?? []
   await keep(directory, 'runs.json', { works: [...works.filter(work => work !== name), name].slice(-workLimit) })
@@ -239,7 +243,7 @@ const integratedLimit = PLAN_STEPS * STEP_TASKS // as many as a plan can name
 let integrating
 
 export function reportIntegrated(task, env = process.env) {
-  const directory = turnDirectory(env)
+  const directory = ownDirectory(env)
   if (!directory || !validTask(task)) return
   return integrating = Promise.resolve(integrating).then(async () => {
     const value = await readTurnFile(path.join(directory, integratedName))
