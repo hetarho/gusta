@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:07Z | T832 | gusta-session-start-yamrun1-bd521590 | f15be2a0cc16 | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T12:09Z | - | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T12:08Z | T833 | gusta-session-start-paceorch-5e190400 | 6f8be71fbd3c | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -44,8 +44,10 @@ gusta-kind: sessions
 | T831 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | 2026-12-29T11:55Z |
 | T807 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a81550eb6b20 | 2026-12-29T12:03Z |
 | T828 | paceorch | gusta-session-start-paceorch-5e190400 | 4d4c8fe397ea | 2026-12-29T12:04Z |
+| T832 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 6bab8e789843 | 2026-12-29T12:09Z |
 
 ## log
+- 261229 T832 done
 - 261229 T828 done
 - 261229 T807 done
 - 261229 T831 done
@@ -65,4 +67,3 @@ gusta-kind: sessions
 - 261229 T821 done
 - 261229 T815: 남은 리뷰 지적 2건은 드물고 잃는 것이 없어 알려진 한계로 남김
 - 261229 T820 done
-- 261229 T819 done
