@@ -83,7 +83,7 @@ async function stopGroup(pid) {
 const bornAt = pid => readFile(`/proc/${pid}/stat`, 'utf8').then(text => text.slice(text.lastIndexOf(')') + 2).split(' ')[19], () => null)
 
 // Whether the process of a record still runs. After a restart, or with time, its number is another process's.
-async function running({ pid, born, startedAt }) {
+export async function running({ pid, born, startedAt }) {
   // No run has a number below 2, and a signal to -1 reaches every process of the account.
   if (!(pid > 1) || tell(pid, 0) === 'gone') return false
   if (!born) return Date.parse(startedAt) > Date.now() - uptime() * 1000

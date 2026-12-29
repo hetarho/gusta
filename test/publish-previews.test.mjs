@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -248,6 +248,10 @@ async function repository(t) {
   const workspace = await inspectWorkspace({ targetRoot: root })
   const records = path.join(runtimeRoot(workspace), 'previews')
   mkdirSync(records, { recursive: true })
+  // A preview's server leads a process group of its own. This one ends by itself when the test is killed.
+  const server = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { detached: true, stdio: 'ignore' })
+  server.unref()
+  t.after(() => server.kill('SIGKILL'))
   // What an installer leaves is ignored, so the worktree counts as clean.
   const serve = async (name, port) => {
     const tree = path.join(worktreeHome(workspace), `preview-${name}`), record = path.join(records, `${name}.json`)
@@ -255,7 +259,7 @@ async function repository(t) {
     writeFileSync(path.join(ownGit(tree), 'gusta-preview'), '')
     mkdirSync(path.join(tree, 'node_modules'))
     writeFileSync(path.join(tree, 'node_modules/installed.txt'), '')
-    writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: 1 }))
+    writeFileSync(record, JSON.stringify({ branch: name, path: tree, port, pid: server.pid, startedAt: new Date().toISOString() }))
     return { tree, record }
   }
   return { base, root, git, commit, serve, ownGit, records, home: worktreeHome(workspace) }
@@ -579,6 +583,25 @@ test('at its start the registry removes the preview worktrees no record names', 
   assert.deepEqual([existsSync(kept.tree), existsSync(kept.record), existsSync(other)], [true, true, true])
   assert.match(git('branch', '--list', 'lost'), /lost/)
   assert.equal(await removeOrphans(root), 0)
+})
+
+test('a preview whose process is over goes with its record, and one with changed files keeps its worktree', async t => {
+  const { root, git, commit, serve } = await repository(t)
+  for (const name of ['alive', 'over', 'changed', 'gone']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const alive = await serve('alive', 5001), over = await serve('over', 5002), changed = await serve('changed', 5003), gone = await serve('gone', 5004)
+  const { pid } = spawnSync(process.execPath, ['-e', ''])
+  for (const { record } of [over, changed, gone]) {
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, 'utf8')), pid }))
+    writeFileSync(record.replace(/json$/, 'log'), 'served')
+  }
+  writeFileSync(path.join(changed.tree, 'changed.txt'), 'work in progress')
+  git('worktree', 'remove', '--force', gone.tree)
+  assert.equal(await removeOrphans(root), 1)
+  const files = ({ tree, record }) => [tree, record, record.replace(/json$/, 'log')].map(file => existsSync(file))
+  assert.deepEqual([alive, over, changed, gone].map(files), [[true, true, false], [false, false, false], [true, false, false], [false, false, false]])
+  assert.equal(readFileSync(path.join(changed.tree, 'changed.txt'), 'utf8'), 'work in progress')
+  assert.match(git('branch', '--list', 'over'), /over/)
 })
 
 test('the timer closes an ended branch preview without a visit', async t => {

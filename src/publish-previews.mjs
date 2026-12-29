@@ -16,7 +16,7 @@ import net from 'node:net'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
-import { isMarked } from './branch-serve.mjs'
+import { isMarked, running } from './branch-serve.mjs'
 import { envNames } from './env-names.mjs'
 import { CONTRACT, PROJECT_ENV, webStateDir } from './web-contract.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
@@ -118,20 +118,32 @@ export async function removeTree(root, { name, port }) {
   return kept
 }
 
-// Removes the preview worktrees no record names: a start that was cut, or a close that lost its worktree's record
-// or kept the worktree for the files it held. Returns how many went.
+// Removes the preview worktrees whose process is over or that no record names: a server that ended unseen, a start that
+// was cut, or a close that lost its worktree's record or kept the worktree for the files it held. A record whose process
+// is over goes too, also when its worktree stays or is gone already. Returns how many worktrees went.
 export async function removeOrphans(root) {
   const workspace = await inspectWorkspace({ targetRoot: root })
   const records = recordsOf(workspace)
   let removed = 0
+  const drop = async file => { await rm(file, { force: true }); await rm(file.replace(/json$/, 'log'), { force: true }) }
   for (const { path: tree } of workspace.git.worktrees.filter(({ path: tree }) => isOurs(workspace, tree))) {
     // A start serves from `preview-<record name>`, or from `.<n>` beside a worktree that was kept there.
     const file = path.join(records, `${path.basename(tree).slice(PREVIEW_TREES.prefix.length).split('.')[0]}.json`)
     // A start makes the worktree before its record, under this lock.
     await controlTransaction(`${file}.lock`, async () => {
       const record = await readJSON(file)
-      if (record && (!record.path || record.path === tree)) return
-      if (!(await removeWorktree(root, tree, workspace))) removed++
+      const recorded = record?.path === tree
+      if (record && (!record.path || recorded && await running(record))) return
+      if (!(await removeWorktree(root, tree, workspace, { recorded }))) removed++
+      if (recorded) await drop(file)
+    })
+  }
+  // What is left names a worktree that is gone.
+  const files = await readdir(records).catch(error => { if (error.code === 'ENOENT') return []; throw error })
+  for (const file of files.filter(file => file.endsWith('.json')).map(file => path.join(records, file))) {
+    await controlTransaction(`${file}.lock`, async () => {
+      const record = await readJSON(file)
+      if (record?.path && !workspace.git.worktrees.some(({ path: tree }) => tree === record.path) && !await running(record)) await drop(file)
     })
   }
   return removed
