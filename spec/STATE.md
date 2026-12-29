@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 89 | 89 | - | 0 |
-| WEB | 103 | 103 | - | 0 |
+| ARCH | 90 | 90 | - | 0 |
+| WEB | 104 | 104 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -62,7 +62,6 @@ gusta-registered: true
 | T810 | The editor and the terminal chat name the planning agent | ARCH | T805 T803 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
-| T840 | An answer carries the lifetime of its prompt cache | WEB ARCH | - | todo |
 | T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
@@ -92,7 +91,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 
 ## next
-- gusta-implement-task T840 T842
+- gusta-implement-task T842
 - gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
 - gusta-implement-task T802
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
@@ -144,3 +143,4 @@ gusta-registered: true
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
+- gusta-implement-task T841 T842

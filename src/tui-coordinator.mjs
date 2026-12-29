@@ -14,6 +14,7 @@ import { ENV, readEnv, underBothNames } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { agyArguments, agyConversation, agyInput, readOnlyNote } from './agy.mjs'
 import { framed, withoutEnd } from './chat.mjs'
+import { cacheOf } from './prompt-cache.mjs'
 import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
 import { AUTHOR_NAMES, PLANNER } from './conversations.mjs'
@@ -289,8 +290,9 @@ function writtenText(now = () => new Date().toISOString()) {
 // `now()`: the time, as it is saved.
 // `onModel` gets the model of the running turn when it is known, `notify` a line for the owner alone:
 // it can name the tool and its model.
+// `onCache` gets the lifetime of the prompt cache after each response of the running turn, null when it is not known (WEB-65).
 // `onSession(id)` hears the ID of the native session as soon as the tool names it, and nothing when it is cleared.
-export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
+export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onCache, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HOST_USERS.service) throw new SkillPackageError(`A project session does not start as ${HOST_USERS.service}.`)
@@ -347,6 +349,16 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
   // The model this native session was last given, and whether the owner had chosen it. Claude and Codex stay on it when
   // they resume without one.
   let given, warned = false
+  // The model of the running turn, when it is known, and the last known lifetime of this native session's prompt cache with
+  // the model that wrote it.
+  let running, cached
+  function responded(model = running, usage) {
+    if (!onCache) return
+    const at = now ? Date.parse(now()) : Date.now()
+    const cache = cacheOf({ tool: provider, model, usage, at, last: cached?.model === model ? cached : undefined })
+    if (cache) cached = { ...cache, model }
+    onCache(cache)
+  }
   // The effort of the next turns, null for the tool's own setting (ARCH-15 `coordinator`). The native session goes on.
   let effort = null
   // The input of the running ordinary turn. A Yammy turn takes no message, nor do Codex and agy.
@@ -431,6 +443,8 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
       const instructions = tracker && !session ? planInstruction(cli) + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)
       const known = model ?? (session && !agy ? given?.model : undefined)
+      running = known
+      if (!session) cached = undefined
       if (known) onModel?.(known)
       const result = await execute(instructions + prompt, signal, yammy, denial, attached, tracker, model)
       if (model && !chosen) given = { model, chosen: false }
@@ -555,6 +569,8 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
             reportedModels.add(event.model)
             if (!chosen) onModel?.(event.model)
           }
+          // An error that Claude Code words itself is no response of the model.
+          if (event.type === 'assistant' && event.message && event.message.model !== '<synthetic>') responded(event.message.model, event.message.usage)
           // Only a turn that takes messages waits for background work with its input open.
           if (input === passing && event.type === 'system') {
             if (event.subtype === 'init') input.working()
@@ -595,7 +611,12 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
         else if (event.type === 'item.completed' && event.item?.type === 'agent_message') {
           answer = partial = event.item.text
           written.block(answer)
-        } else if (event.type === 'turn.completed') complete = true
+          // A turn can end without `turn.completed`.
+          responded()
+        } else if (event.type === 'turn.completed') {
+          complete = true
+          responded()
+        }
         if (partial !== shown || activity !== was || answered) progress(partial, activity, partial.slice(from), answered)
       }
       input?.end()
@@ -661,7 +682,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     // and the conversation, so its first turn here gets neither. It gets the folder text: an earlier version told another.
     resume(id) {
       if (typeof id !== 'string' || !SESSION_ID.test(id)) return false
-      given = undefined
+      given = cached = undefined
       warned = false
       session = told = id
       briefed = unproven = true
@@ -671,7 +692,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     },
     clear }
   function clear() {
-    session = given = undefined
+    session = given = cached = undefined
     briefed = placed = warned = unproven = false
     place = project
     if (conversation && !kept) conversation = randomUUID()

@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r103 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r104 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -798,7 +798,7 @@ gusta-first: [1, 2, 5]
     - A task that a session reserved, works on or finished without landing is not listed. Its session's row counts it.
     - When sessions hold every task left, one line says so.
     - What Progress shows of tasks and lanes is what `vibe status --section progress` gives →=ARCH-43.
-    - Sessions at work: every session that works for the project, with its kind (loop, scout, worker or reviewer), its task or question, its tool and model once known, when it started and when it last showed a sign of life. One that reserved tasks says how many, and how many of them are finished. Stop stays in the conversation →=ARCH-13.
+    - Sessions at work, one folded line with its count: every session that works for the project or holds a reservation, with its kind (loop, scout, worker, reviewer, or a session that a person talks to), its task or question, its tool and model once known, when it started and when it last showed a sign of life. One that reserved tasks says how many, and how many of them are finished. Stop stays in the conversation →=ARCH-13.
     - Yammy candidates without a choice: one folded line with its count, not shown without one. Each leads to a new conversation →=WEB-27 with a request to show it and choose in the input box. Nothing is sent until the owner sends it.
   - Live is the hosted product →=WEB-48 with the version that runs →=WEB-55.
   - Change Log is the release record →=WEB-55.
@@ -1056,6 +1056,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r104 261229 WEB-54✎ Sessions with a kind of four → also a session that a person talks to, and one that only holds a reservation. Added: the list is folded.
 - r103 261229 WEB-9✎ The messages that waited came after the whole turn that goes on → once it has answered and waits for background work. That turn also shows the progress of the cut one.
 - r102 261229 WEB-65+ WEB-38✎ The model control showed a word only → also the time left of the prompt cache, in up to two fifths of the box.
 - r101 261229 WEB-54✎ Progress listed every task left with the share each lane has done → only the tasks no session holds, with what can start now. A session's row says how many tasks it reserved and finished.

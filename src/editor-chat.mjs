@@ -71,6 +71,7 @@ export async function checkChatFolder(requested, cwd) {
 // `several`: ticking and one Send for a question that takes several options. It counts only beside `choices`.
 // `passed`: a message handed to the working session (ARCH-13). Without it, a message sent during a turn waits.
 // `model`: the model a turn ran, in its `answer` frame when it is known (WEB-38).
+//   With it comes `cache`, how long the next message still reads the prompt cache (WEB-65, src/prompt-cache.mjs).
 // `runs`: the client places the questions of work runs itself (WEB-39): the `questions` frame has `runs`.
 // `modelChoice()` and `storedLimits()`: see src/embedded-chat.mjs.
 // `mayDeliver()`: asked before a turn starts with the messages that waited. Unless it resolves to true, none starts.
@@ -114,7 +115,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   if (access !== undefined && (!AGENT_TOOLS.includes(choice) || !['plan', 'acceptEdits', 'bypass'].includes(access))) fail('조정자의 실행 권한을 확인하세요.')
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
-  let painted = 0, shown, ranModel, turnModels
+  let painted = 0, shown, ranModel, ranCache, turnModels
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
   const buttons = shows('choices'), ticks = shows('several'), passes = shows('passed'), namesModel = shows('model')
@@ -227,7 +228,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, storedLimits, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
-    onModel: name => { ranModel = name }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+    onModel: name => { ranModel = name }, onCache: cache => { ranCache = cache }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
@@ -620,7 +621,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
-    shown = ranModel = undefined
+    shown = ranModel = ranCache = undefined
     suggestion = null
     reported = null
     interrupted = false
@@ -674,7 +675,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     else if (passed) run = null
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
+    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

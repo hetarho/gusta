@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r89 | Development and verification rules for the GUSTA kit.
+> r90 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -870,24 +870,29 @@ gusta-first: [1, 3, 5]
   - A task added to a reserved lane is held with it. The run need not do it.
   - A session holds a task when it reserved it, works on it, or finished it and it has not landed.
   - A task that another session holds is never started. The refusal names the holder.
-  - A task waits for files when an unfinished task of another session declares the same file, or a directory that contains it:
+  - A task waits for files when an unfinished task of another session declares the same file, or when one of the two declares a directory that contains the other's file:
     - A task at work holds its files before a reserved one. Between two reservations the earlier one holds them.
-    - A reserved task that itself waits for a task of another session holds no file until that task is done. ← the two sessions would wait for each other
+    - A reserved task that itself waits for a task that another live session holds holds no file until that task is finished. ← the two sessions would wait for each other
     - A finished task holds no file.
     - A task that declares no file neither waits for files nor holds any.
     - The records that every session writes, such as STATE, are never counted.
   - A run goes on with its other tasks while some wait. When only waiting ones are left, it waits within its deadline without calling a model, then ends and names what it waited for and who held it.
+  - A lane or task that a run without a scope took is given up when it is finished.
+  - The reservation of a work group ends when its runner ends, and starting the runner again makes it anew.
+  - A work group whose coordination record cannot be read or written runs on, and its result says so.
   - A reservation ends with its session, at `vibe claim --release`, and when its session shows no sign of life for the time after which a claim is stale. A run that waits keeps showing one.
   - A project whose record holds no reservation works as before. A CLI that does not know reservations keeps the record of them as it finds it.
 - ARCH-54 [o] Planning draws lanes along files, and makes only the tasks of the next stage.
   - Open tasks that change the same file belong to one lane, where they run one after the other. It holds for a single run as well as for a work group.
   - Lanes that may run at the same time share no file. A file that several lanes need is changed first, in a task they depend on, or last, in one that depends on them.
+  - A lane at work takes no new task from planning. A new task on its files goes into a lane that depends on it.
   - A lane too long for one review is cut into two lanes, the second depending on the first.
   - Two lanes that declare one file without a dependency between them are named as a review candidate by the lint. ← a declaration can be wrong, so it stops nothing
   - A stage gives a result the owner can use. The later stages of a large request stay in its ideation document without tasks. ← a task written long before its turn describes code that others have changed since
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r90 261229 ARCH-53✎ ARCH-54✎ A directory counted one way → both ways. Added: when a run without a scope and a work group give their reservation up, a group without a readable record, a new task on the files of a lane at work.
 - r89 261229 ARCH-8✎ ARCH-13✎ Progress belonged to one turn only → a turn that goes on after a restart takes over that of the cut turn. Also when a session stops taking messages, and when it gets those that waited for a turn that goes on.
 - r88 261229 ARCH-27✎ ARCH-43✎ ARCH-53+ ARCH-54+ A session held one task → it reserves its whole scope. A task on files of another session came last in the order → it waits. Progress listed every task left → those that no session holds. Lanes for work groups alone → drawn along shared files in every planning.
 - r87 261229 ARCH-12✎ ARCH-51✎ The author of a message is the owner or the planning agent → also the server, for the instruction that asks the coordinator for the request to the owner.
