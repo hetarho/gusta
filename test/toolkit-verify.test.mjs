@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { toolkitVerify, VERIFY_TAG } from '../src/toolkit-verify.mjs'
+import { toolkitVerify } from '../src/toolkit-verify.mjs'
 import { git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { KIT, SECRET, kitCopy, grepRepo, cli } from './helpers/toolkit-fixture.mjs'
 

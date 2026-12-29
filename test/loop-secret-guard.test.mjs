@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, execute } from './helpers/vibe-fixture.mjs'
+import { fixture, git, execute, runEnd } from './helpers/vibe-fixture.mjs'
 import { KIT, SECRET, ANSWERS, injected } from './helpers/toolkit-fixture.mjs'
 import { toolkitAdd } from '../src/toolkit.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
@@ -122,11 +122,11 @@ test('units get the kit secret in their environment only; a unit that commits it
   assert.ok(published.includes('T001 complete')); assert.ok(!carries(published))
   // Beside the branch the remote gets the session's record only: the leak ref never leaves the device.
   assert.deepEqual((await git(remote, 'for-each-ref', '--format=%(refname)')).split('\n').filter((ref) => ref.startsWith('refs/gusta/')), ['refs/gusta/loops/leak0001'])
-  // What the host keeps and reports is redacted: unit logs, events, the manifest, the report.
+  // What the host keeps and reports is redacted: unit logs, events, the run record, the summary.
   for (const log of logs) assert.equal(await readFile(log, 'utf8'), 'calling the service with [secret:api]\n')
-  const report = await readFile(path.join(session, result.report), 'utf8')
-  assert.match(report, new RegExp(`- secret leak set aside: unit \\d+ \\(${kit.prepare}, parked\\) wrote api into out/request\\.json; kept on this device at ${leak.ref}, nothing published`))
-  for (const text of [report, JSON.stringify(result), JSON.stringify(await events(result)), await readFile(result.manifest, 'utf8')]) assert.ok(!carries(text))
+  const { record, summary } = await runEnd(result)
+  assert.deepEqual([record.secretLeaks.map(({ ref }) => ref), summary.leftParked], [[leak.ref], [kit.prepare]])
+  for (const text of [JSON.stringify(summary), JSON.stringify(result), JSON.stringify(await events(result)), await readFile(result.manifest, 'utf8')]) assert.ok(!carries(text))
   assert.ok((await events(result)).some((entry) => entry.type === 'secret-leak' && entry.task === kit.prepare))
 })
 

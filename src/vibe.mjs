@@ -10,11 +10,14 @@ import { headerReader } from './document-headers.mjs'
 import { inspectWorkspace, git, gitInput, batchShow } from './workspace.mjs'
 import { yymmdd, sections, tableRows, quoteLine, quoteFields, exploreValue, runValue, SESSION_TAG, TASK_ID, TASK_ST } from './spec-format.mjs'
 import { activeRows, upsertActive, mergeState } from './state-doc.mjs'
-import { inboxEntries } from './coord-doc.mjs'
+import { inboxEntries, isStale, GROUP_TAG } from './coord-doc.mjs'
 import { coordView, beatSession, claimSession, recordLanded, recordCheckpoint, assertCoordinator, assertSessionTag, isDelegated, sessionActivity, hostName } from './vibe-coord.mjs'
 import { designOf } from './interactive-state.mjs'
 import { workingTree, checkKey, cachedPass, recordPass, withHeavyLock, readTimings, taskTimingRows, taskCheckSummary } from './check-cache.mjs'
-import { runtimeRoot } from './work-runtime.mjs'
+import { runtimeRoot, readRuntime } from './work-runtime.mjs'
+import { workerBusy } from './work-policy.mjs'
+import { inspectLoop, readJSON, CLEAN_ENDS } from './loop-control.mjs'
+import { projectProgress } from './project-progress.mjs'
 import { stateMergeArgs, mergeCheckout } from './git-merge.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readSettings, readSetting, permissionMode } from './settings.mjs'
@@ -625,13 +628,15 @@ async function comparisonsField(workspace) {
 
 // Read active task quote fields once. Archived history stays filename-only; an active file without
 // a STATE row remains visible as a repair issue instead of silently becoming settled work.
-async function taskFields(root) {
-  const dir = path.join(root, 'spec/tasks')
+const taskFields = async (root) => new Map([...await taskQuotes(path.join(root, 'spec/tasks'))].map(([id, quote]) => [id, quoteFields(quote)]))
+// The quote line of each task file in a folder, by ID. A file is read no further than that line.
+async function taskQuotes(dir) {
   const names = (await readdir(dir).catch(() => [])).filter((name) => name.endsWith('.md') && /^T\d+\./.test(name))
   const header = await headerReader(dir, names)
   return new Map(await readInOrder(names, async (name) => {
-    const content = await header(name)
-    return [name.split('.')[0], quoteFields(quoteLine(content ?? '') ?? '')]
+    const id = name.split('.')[0]
+    try { return [id, quoteLine(await header(name) ?? '') ?? ''] }
+    catch { return [id, ''] }
   }))
 }
 const timeboxesOf = (tasks, fields) => tasks.flatMap(({ id }) => {
@@ -678,6 +683,48 @@ async function recentTaskChecks(workspace, root) {
   return summary.runs ? summary : null
 }
 
+// The sessions that did not finish (ARCH-47), one row for each tag: from the run records of this clone, then from the
+// coordination record. active: its session rows with their `stale` flag, the caller's own included. unlanded: its finished
+// tasks. open(id): whether a claimed task is still to be done. A record that cannot be read leaves its row out.
+async function unfinishedSessions(workspace, { tag, active, unlanded, open, landed }) {
+  const rows = new Map(), cell = (value) => value && value !== '-' ? value : null
+  const folder = path.join(runtimeRoot(workspace), 'loops')
+  const runs = await readInOrder(await readdir(folder).catch(() => []), async (name) => {
+    try {
+      const directory = path.join(folder, name)
+      // Each record is read from the checkout it belongs to: the clone's worktrees share the store.
+      const run = await inspectLoop(directory, (await readJSON(path.join(directory, 'loop.json')))?.cwd)
+      const ended = run.endedAt ? CLEAN_ENDS.includes(run.reason) && run.status !== 'failed' : ['running', 'heartbeat-stale', 'unknown-host'].includes(run.health)
+      return ended ? null : { tag: run.tag ?? name, branch: run.sessionWorkspace?.branch ?? run.sessionBranch?.branch ?? null, host: run.host === os.hostname() ? hostName() : run.host ?? null, source: 'run' }
+    } catch { return null }
+  })
+  for (const run of runs) {
+    // The session went on elsewhere: its live row names another host.
+    if (run && !active.some((row) => row.tag === run.tag && !row.stale && cell(row.host) && row.host !== run.host)) rows.set(run.tag, run)
+  }
+  const live = new Set(active.filter((row) => !row.stale).map((row) => row.tag))
+  const add = (row) => { if (row.tag !== tag && row.tag !== GROUP_TAG && !live.has(row.tag) && !rows.has(row.tag)) rows.set(row.tag, { tag: row.tag, branch: cell(row.branch), host: cell(row.host), source: 'coord' }) }
+  for (const row of active) if (TASK_ID.test(row.doing) && open(row.doing) || unlanded.some((task) => task.tag === row.tag && !landed.has(task.id))) add(row)
+  for (const row of unlanded) if (!landed.has(row.id)) add(row)
+  return [...rows.values()].sort((a, b) => a.tag < b.tag ? -1 : 1)
+}
+
+// `vibe status --section progress`: what projectProgress says, from this checkout, the coordination record and the work
+// groups of this machine. A claim or an attempt that cannot be read is left out.
+async function progressSection(workspace, context, root, text, options, injected) {
+  const claims = async () => {
+    const { doc } = await coordView(context, { fetch: options.fetch !== false, injected })
+    return (await sessionActivity(context, doc, { fetched: false })).others.filter((row) => !row.stale).map((row) => row.doing)
+  }
+  const attempts = async () => {
+    const now = new Date().toISOString()
+    return Object.values((await readRuntime(runtimeRoot(workspace))).attempts).filter((entry) => !workerBusy(entry) || !isStale({ at: entry.heartbeatAt ?? entry.createdAt }, now))
+  }
+  const [quotes, done, claimed, attempted] = await Promise.all([taskQuotes(path.join(root, 'spec/tasks')), taskQuotes(path.join(root, 'spec/tasks/done')),
+    context ? claims().catch(() => []) : [], context ? attempts().catch(() => []) : []])
+  return projectProgress({ state: text, quotes, done, claims: claimed, attempts: attempted })
+}
+
 // What a session needs before its first question: who else is working and where (the coordination
 // branch, synced with the remote unless fetch is off, plus STATE's old sections while a project
 // still has them), what is left, and which way to go.
@@ -694,6 +741,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   // A repository without a commit yet has one (an orphan needs no HEAD).
   const context = preview ?? (workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null)
   const settings = context?.settings ?? await readSettings({ root }, text)
+  if (options.section === 'progress') return progressSection(workspace, context, root, text, options, injected)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   let shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   // The code branches are fetched once, for the whole status alone; a section reads them as fetched last.
@@ -734,7 +782,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     return { local, design, fields, issues, implementation, executable, route: design ? 'design' : issues.length ? 'repair' : executable ? 'implementation' : 'sketch-first' }
   }
   if (options.section) {
-    if (!['inbox', 'route', 'summary'].includes(options.section)) fail('status --section은 inbox|route|summary를 지원합니다.')
+    if (!['inbox', 'route', 'summary'].includes(options.section)) fail('status --section은 inbox|route|summary|progress를 지원합니다.')
     const coordination = context ? await coordView(context, { fetch: options.fetch !== false, tag: options.tag, injected }) : null
     const inbox = coordination ? inboxEntries(coordination.doc.inbox) : summarize(text).inbox
     if (options.section === 'inbox') return { ...result, inbox }
@@ -786,14 +834,6 @@ export async function vibeStatus(options = {}, injected = {}) {
     }
   }
   const { local, design, fields, issues, implementation, executable, route } = await routing()
-  const reportRoot = path.join(root, 'spec/reports')
-  const reports = (await readdir(reportRoot).catch(() => [])).filter((name) => name.endsWith('.md'))
-  const reportHeader = await headerReader(reportRoot, reports)
-  const reportTo = await readInOrder(reports, async (file) => {
-    const content = await reportHeader(file)
-    return quoteFields(quoteLine(content ?? '') ?? '').get('to')
-  })
-  const openReports = reports.filter((file, index) => reportTo[index] === '-').map((file) => `spec/reports/${file}`)
   // Untasked planning input: SSOT deltas (rev > tasked), adopted reviews and legacy open/ready
   // ideation. Only the user-invoked gusta-sketch turns it into tasks; execution never plans it, so it
   // makes no route or unit and only ends a loop as needs-sketch. (Formerly implementation.pending,
@@ -805,6 +845,9 @@ export async function vibeStatus(options = {}, injected = {}) {
   const parked = new Set(inbox.filter((entry) => ['parked', 'waiting'].includes(entry.kind)).flatMap((entry) => entry.refs))
   const doneFiles = await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])
   const done = new Set(doneFiles.map((file) => file.split('.')[0]))
+  const own = result.self && { ...result.self, stale: isStale(result.self, new Date().toISOString()) }
+  const unfinished = view ? await unfinishedSessions(workspace, { tag: options.tag, active: [...result.others, ...(own ? [own] : [])], unlanded: view.doc.unlanded, landed,
+    open: (id) => !landed.has(id) && !done.has(id) }) : []
   // held: remaining tasks this session must not start — another live session is doing them
   // (claimed), another session finished them and they have not landed (unlanded), or the land
   // branch has them archived and this checkout has not taken land in yet (landed: sync first).
@@ -840,7 +883,7 @@ export async function vibeStatus(options = {}, injected = {}) {
     // settled: nothing to execute and nothing to repair (untasked sketch input may remain).
     // parkedOnly: nothing runnable, nothing to sketch, only parked or blocked work left.
     issues, settled: !executable && !issues.length, parkedOnly: !runnable.length && !untasked && (parked.size > 0 || implementation.blocked.length > 0),
-    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, openReports,
+    ...await comparisonsField(workspace), implementation, sketch, inbox: inbox.slice(0, 3).map(({ id, date, kind, refs, text }) => ({ id, date, kind, refs, text: text.slice(0, 220) })), inboxMore: inbox.length > 3, unfinished,
     design, route }
 }
 

@@ -10,7 +10,7 @@ const repairs = async (root) => (await git(root, 'ls-tree', '--name-only', 'deli
 
 test('the repair task and its STATE row are on a plan branch of its own before the session merges, without the code', async (t) => {
   const atMerge = []
-  const { root, loop, shows, report } = await project(t, 2, { T001: [{ last: [failed('adds')] }] }, older, { plan: 'planning', injected: { merge: async (...args) => {
+  const { root, loop, shows, checks } = await project(t, 2, { T001: [{ last: [failed('adds')] }] }, older, { plan: 'planning', injected: { merge: async (...args) => {
     atMerge.push([Boolean(await shows('planning', 'spec/tasks/T003.older-failure.md')), await shows('delivery-next', 'T001.txt')])
     return mergeIntegration(...args)
   } } })
@@ -20,14 +20,14 @@ test('the repair task and its STATE row are on a plan branch of its own before t
   assert.match(await shows('planning', 'spec/STATE.md'), /^\| T003 \| .* \| todo \|$/m)
   assert.equal(await shows('planning', 'T001.txt'), null)
   assert.deepEqual(await repairs(root), ['T003.older-failure.md'])
-  assert.match(await report(result), /repair task T003 created$/m)
+  assert.match((await checks(result)).join('\n'), /repair task T003 created$/m)
 })
 
 test('a repair task that cannot reach the plan branch is reported and stops nothing', async (t) => {
-  const { root, loop, report } = await project(t, 1, { T001: [{ last: [failed('adds')] }] }, older, { injected: { planPush: async () => { throw new Error('no way\nthere') } } })
+  const { root, loop, checks } = await project(t, 1, { T001: [{ last: [failed('adds')] }] }, older, { injected: { planPush: async () => { throw new Error('no way\nthere') } } })
   const result = await loop()
   assert.deepEqual([result.error, await repairs(root)], [null, ['T002.older-failure.md']])
-  assert.match(await report(result), /repair task T002 created \(not on the plan branch: no way there\)$/m)
+  assert.match((await checks(result)).join('\n'), /repair task T002 created \(not on the plan branch: no way there\)$/m)
 })
 
 test('a repair task that an open task comes to depend on runs in the same loop', async (t) => {

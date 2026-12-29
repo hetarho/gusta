@@ -3,7 +3,7 @@ import { vibeLoop, vibePush, vibeTask } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
 import { vibeStatus, vibeBeat, vibeClaim, vibeCheckpoint } from '../src/vibe.mjs'
 
@@ -89,7 +89,6 @@ test('a refused claim skips that task for the run and goes on to the next; nothi
   const refused = (await events(result)).filter((event) => event.type === 'claim-refused')
   assert.deepEqual(refused.map(({ task, owner, reason }) => ({ task, owner, reason })), [{ task: 'T001', owner: 'aaaa', reason: 'claimed' }])
   assert.deepEqual(JSON.parse(await readFile(result.manifest, 'utf8')).refused, [{ task: 'T001', owner: 'aaaa', reason: 'claimed' }])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /^- held by another session: T001 \(aaaa, claimed\)$/m)
   // The other session still holds T001; this run left it alone: todo here, no inbox line about it.
   const doc = await sessions(root)
   assert.deepEqual([doc.active.map((row) => `${row.tag} ${row.doing}`), doc.inbox], [['aaaa T001'], []])
@@ -259,15 +258,14 @@ test('a project that has not moved its STATE sections yet still runs: the old ro
   assert.equal(result.ok, true, result.error)
   assert.deepEqual([units, result.reason], [['T003'], 'parked-only'])
   // The old sections are exactly as they were (gusta migrate moves them); everything this run
-  // recorded went to the branch, and the report lists both inboxes.
+  // recorded went to the branch, and the summary counts only what this run added.
   const state = await readFile(stateFile, 'utf8')
   for (const kept of ['| aaaa | other-host | autopilot |', '## inbox\n- 261112 parked T002: needs production credentials\n\n## ssot', '## log\n- 261112 gusta-create-task ARCH\n']) assert.ok(state.includes(kept), kept)
   assert.doesNotMatch(state, /t060|T003 done|retry twice/)
   const doc = await sessions(root)
   assert.deepEqual([doc.active, doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.unlanded.map((row) => row.id)], [[], ['decided T003: retry twice (alt: once)'], ['T003']])
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /## decided\n- \d{6} decided T003: retry twice \(alt: once\)\n/)
-  assert.match(report, /## parked\n- 261112 parked T002: needs production credentials\n/)
+  const { summary } = await runEnd(result)
+  assert.deepEqual([summary.inbox, summary.parked, summary.leftParked], [{ decided: 1, parked: 0, suggest: 0, waiting: 0 }, 0, []])
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 

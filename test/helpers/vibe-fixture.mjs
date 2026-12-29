@@ -116,3 +116,9 @@ export async function machines(t, { state = MACHINES_STATE } = {}) {
   await configure(b, temporary)
   return { temporary, remote, a, b }
 }
+
+// What a loop run leaves behind it: its run record, the summary its end sent, and that summary's open checks.
+export async function runEnd({ manifest }) {
+  const [record, summary] = await Promise.all([manifest, path.join(path.dirname(manifest), 'terminal-event.json')].map(async (file) => JSON.parse(await readFile(file, 'utf8'))))
+  return { record, summary, checks: summary.checks.items }
+}

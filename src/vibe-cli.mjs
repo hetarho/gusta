@@ -103,7 +103,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
-  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary|progress | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+                                                progress: 남은 태스크 수와 lane마다의 상태·끝난 수·남은 태스크.
                                                 --compact는 remaining 표에 태스크 상태와 실행 가능 여부를 함께 표시한다.
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛

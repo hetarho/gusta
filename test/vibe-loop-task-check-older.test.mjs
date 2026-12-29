@@ -10,22 +10,22 @@ const repairs = async (root) => (await git(root, 'ls-tree', '--name-only', 'deli
 
 test('the repair task waits behind the open tasks, and a later task that meets its test names it and makes none', async (t) => {
   // T002 runs the same test through another command, after a restart of the loop.
-  const { root, jobs, loop, report } = await project(t, 3, { T001: [{ last: [failed('adds')] }], T002: [{ last: [{ ...failed('adds'), command: 'npm test' }] }], T003: [{}], T004: [{ last: [run(true)] }] }, older)
+  const { root, jobs, loop, checks } = await project(t, 3, { T001: [{ last: [failed('adds')] }], T002: [{ last: [{ ...failed('adds'), command: 'npm test' }] }], T003: [{}], T004: [{ last: [run(true)] }] }, older)
   const first = await loop({ maxUnits: 1 })
   assert.deepEqual([first.error, await repairs(root), first.priorityTask], [null, ['T004.older-failure.md'], null])
   const second = await loop()
   assert.deepEqual([second.error, jobs.map(({ id }) => id)], [null, ['T001', 'T002', 'T003', 'T004']])
-  assert.match(await report(second), /task check T002 .*; already in open repair task T004$/m)
+  assert.match((await checks(second)).join('\n'), /^task check T002: .*; already in open repair task T004$/m)
   assert.deepEqual((await readdir(path.join(second.cwd, 'spec/tasks'))).filter((name) => name.endsWith('.md')), [])
 })
 
 test('another session finds the open repair task, and a test that no task names gets one of its own', async (t) => {
-  const { root, loop, report, shows } = await project(t, 2, { T001: [{ last: [failed('adds')] }], T002: [{ last: [failed('adds', 'divides')] }] }, older)
+  const { root, loop, checks, shows } = await project(t, 2, { T001: [{ last: [failed('adds')] }], T002: [{ last: [failed('adds', 'divides')] }] }, older)
   assert.equal((await loop({ tasks: 'T001' })).error, null)
   const other = await loop({ tasks: 'T002', tag: 'gate0002' })
   assert.deepEqual([other.error, await repairs(root)], [null, ['T003.older-failure.md', 'T004.older-failure.md']])
   assert.deepEqual((await shows('delivery-next', 'spec/tasks/T004.older-failure.md')).match(/^- failing: .*$/gm), [`- failing: ${COMMAND} :: divides`])
-  assert.match(await report(other), /task check T002 .*; repair task T004 created; already in open repair task T003$/m)
+  assert.match((await checks(other)).join('\n'), /^task check T002: .*; repair task T004 created; already in open repair task T003$/m)
 })
 
 test('a failure whose output names no test is found again by its command', async (t) => {
@@ -35,12 +35,12 @@ test('a failure whose output names no test is found again by its command', async
 })
 
 test('a repair task that closes with its failure left gets no successor', async (t) => {
-  const { root, jobs, loop, report } = await project(t, 1, { T001: [{ last: [failed('adds')] }], T002: [{ last: [failed('adds')] }] }, older)
+  const { root, jobs, loop, checks } = await project(t, 1, { T001: [{ last: [failed('adds')] }], T002: [{ last: [failed('adds')] }] }, older)
   const first = await loop()
   assert.deepEqual([first.error, jobs.map(({ id }) => id), await repairs(root)], [null, ['T001'], ['T002.older-failure.md']])
   const result = await loop()
   assert.deepEqual([result.error, jobs.map(({ id }) => id), await repairs(root)], [null, ['T001', 'T002'], []])
-  assert.match(await report(result), /task check T002 .*; T002 was to repair it and closed with it left$/m)
+  assert.match((await checks(result)).join('\n'), /^task check T002: .*; T002 was to repair it and closed with it left$/m)
 })
 
 test('a task that added a failure and met an older one gets both: its repair turn and one repair task', async (t) => {

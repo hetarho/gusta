@@ -7,6 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { git } from './workspace.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 
 // `body(project)` is what the accounts route of the always-on server takes. The server resolves the registered project identity.
@@ -115,7 +116,7 @@ export async function releaseLoop(lock, runId) {
 // info (the run ended, nothing waits). `finished` carries its own level. No per-unit or heartbeat notice.
 export const NOTIFY_LEVELS = { failed: 'failure', 'host-lost': 'failure', 'heartbeat-stale': 'failure', 'metadata-error': 'failure', 'supervisor-error': 'failure', 'needs-judgment': 'attention', 'integration-attention': 'attention', 'secret-leak': 'attention', finished: 'info' }
 export const NOTIFY_CAP = 10
-// What the owner does next after a stop reason that only a person can resolve (report, notice, result).
+// What the owner does next after a stop reason that only a person can resolve (notice, result).
 // needs-sketch: nothing runnable while untasked SSOT deltas, reviews or ideation remain.
 // usage-limit: every allowed tool is at a usage limit past the work window (the run names tools and
 // reset times in its own hint). needs-login: the tools left failed sign-in.
@@ -124,13 +125,13 @@ export const NOTIFY_CAP = 10
 // No hint asks its reader to repair, merge or continue anything itself: work belongs to a unit session.
 export const LOOP_HINTS = { 'needs-sketch': '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요',
   'usage-limit': 'AI 도구 사용량 한도 — 리셋 시각 뒤 다시 실행하세요', 'needs-login': 'agents의 도구에 로그인한 뒤(gusta agents로 확인) 다시 실행하세요',
-  'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 보고서의 secret leak 줄을 확인하세요',
-  'integration-waiting': '공동 반영이 끝나지 않았습니다 — 보고서 next의 landing waits(이유·명령)나 vibe status의 attention을 확인하세요',
+  'secret-leak': '단위가 secret 값을 저장소에 썼습니다 — 그 작업은 이 기기의 로컬 ref로 떼어 두었고 아무것도 내보내지 않았습니다. 실행 기록 loop.json의 secretLeaks를 확인하세요',
+  'integration-waiting': '공동 반영이 끝나지 않았습니다 — 실행 요약의 next와 checks, vibe integration pending의 명령을 확인하세요',
   'external-wait': '세션 밖에서 도는 작업을 기다리는 태스크가 남았습니다 — 끝난 뒤 다시 실행하면 완료 조건을 확인해 이어서 합니다',
   design: '이 checkout에 디자인이 열려 있어 실행을 멈췄습니다 — /gusta design-mode로 디자인을 마친 뒤 다시 실행하세요',
   'session-moved': '다른 기기가 같은 tag의 작업을 이어 갔습니다 — 이 기기가 커밋한 작업은 작업 브랜치로 올렸고 제출하지 않았습니다. 어느 기기에서 이어 갈지 사용자에게 확인하세요',
   'gate-failed': '최종 관문이 실패해 수리 태스크를 큐에 넣었습니다 — continuation.kind가 run이면 continuation.command로 새 단위 세션에 맡기세요',
-  'gate-failed-again': '최종 관문이 실패한 채 마감이 반영 없이 끝났습니다 — 보고서의 실패 명령·로그를 사용자에게 보고하세요',
+  'gate-failed-again': '최종 관문이 실패한 채 마감이 반영 없이 끝났습니다 — 실행 요약의 checks에 있는 실패 명령·로그를 사용자에게 보고하세요',
   'land-conflict': '그사이 land에 반영된 변경과 충돌했고, 호스트가 띄운 병합 단위 세션 한 번으로 풀리지 않았습니다 — landConflict의 충돌 파일을 사용자에게 보고하세요' }
 export const loopHint = (reason) => LOOP_HINTS[reason] ?? null
 
@@ -211,12 +212,12 @@ const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after
 const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
 const STOPPED = {
   'stop-file': () => 'the run was stopped on request (--stop): the owner decides when to resume the remaining work',
-  'stop-after-unit': () => 'the run stopped after its unit on request (--stop-after-unit): the report lists what finished',
+  'stop-after-unit': () => 'the run stopped after its unit on request (--stop-after-unit): the summary of the run names what finished',
   signal: () => 'the host was interrupted by a signal before it finished. The owner can restart with background exit notification',
   cancelled: () => 'the run was cancelled: the remaining work is preserved',
   'max-hours': () => 'the run reached its deadline: the owner decides the next time budget',
-  'operational-error': () => 'the host could not keep its own records (heartbeat, supervisor or metadata) and stopped: operationalErrors names the write that failed, and vibe loop --recover-metadata repairs records only',
-  'host-lost': () => 'the host process ended without closing the run: vibe loop --recover-metadata closes its report and puts the committed work on the remote, and the owner checks the session branch before restarting',
+  'operational-error': () => 'the host could not keep its own records (heartbeat, supervisor or metadata) and stopped: operationalErrors names the write that failed, and vibe loop --recover-metadata releases the session and repairs records only',
+  'host-lost': () => 'the host process ended without closing the run: vibe loop --recover-metadata closes its record and puts the committed work on the remote, and the owner checks the session branch before restarting',
   'session-moved': () => 'another device went on with the session while this host ran (the record on the remote is not this host\'s): the owner decides where it continues, and a new run of the tag on this device merges that copy first',
   'needs-sketch': () => 'nothing runnable is left while untasked SSOT changes, reviews or ideation remain: the owner plans them into tasks with /gusta sketch',
   'needs-login': () => 'the AI tools left failed sign-in: the owner signs in (gusta agents shows which) and then asks for the run again',
@@ -231,7 +232,7 @@ const STOPPED = {
   'explore-no-time': () => 'the explore task that is next needs its whole timebox and the work window left is shorter: the owner gives it a longer run',
   'spec-repair-unavailable': () => 'a spec repair that another session holds blocks the queue and this run may not take it: the owner lets that session finish or releases it' }
 const LANDING = {
-  'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: the report's landing waits line and vibe integration pending list the checks and the owner's commands`,
+  'waiting-agent': (landing) => `the landing waits on required acceptance nobody has observed on candidate ${landing.gate?.candidate ?? '-'}: vibe integration pending lists the checks and the owner's commands`,
   'land-unset': () => 'SETTINGS land is unset, so the work stays on the session branch and nothing landed: the owner sets the branch strategy with /gusta init',
   'waiting-publication': () => 'the candidate is verified and waits for a publication this run may not make: the owner pushes it or allows the push',
   'release-entries-failed': (landing) => `the candidate is verified but its waiting release entries could not be written${landing.error ? ` (${said(landing.error)})` : ''}, so nothing landed: once the cause is fixed, vibe integration finish lands it without repeating the checks`,
@@ -239,7 +240,7 @@ const LANDING = {
   'remote-unreachable': (landing) => `the remote did not answer, so the finished work is not merged or not landed. It is on the session branch ${landing.branch ?? '-'} of this device: when the remote answers, run vibe integration finish in that worktree`,
   conflict: (landing) => `the last merge conflicts with ${landing.from ?? 'the integration branch'} (${listed(landing.conflicts ?? [])}): the work is on the session branch, and the owner has it merged there before vibe integration finish`,
   'waiting-pr': (landing) => `the candidate is verified and waits for its pull request to merge${landing.pr ? ` (${landing.pr})` : ''}: the owner merges it`,
-  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' and the closing ended without a landing' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the failed commands and logs are in the report's landing waits line` }
+  'integration-failed': (landing, facts) => `the final gate failed${facts.gateRepair?.again ? ' and the closing ended without a landing' : ''} on candidate ${landing.gate?.candidate ?? '-'}${landing.failure?.summary ? ` (${said(landing.failure.summary)})` : ''}: the summary of the run names the failed commands and logs under checks` }
 export function loopContinuation(facts = {}) {
   const { reason = null, running = false, remainingMs = 0, remainingUnits = 0, deadline = null, pendingRepairTasks = [], rerunTasks = [], blocking = [] } = facts
   const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs
@@ -346,19 +347,107 @@ export function foreignTasks(stateText, coordination = {}, tag) {
 }
 const capped = (items) => ({ count: items.length, items: items.slice(0, NOTIFY_CAP), more: Math.max(0, items.length - NOTIFY_CAP) })
 
-// The one end-of-run notice: outcome, what waits for the owner, and whether the work went out.
-// state: the closing manifest (status, reason, error, units, publication) with report=null when absent.
-// now: what waits for the owner at the end, `{ inbox, state }` as judgmentItems reads it.
+// A unit's outcome in words, as the run record holds it for its readers.
+export const unitOutcome = (entry) => entry.limit ? `ended by a limit (${entry.limit})` : entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : entry.result?.outcome
+  ?? (['unit-timeout', 'output-limit'].includes(entry.stopped) ? `cut (${entry.stopped})` : entry.stopped ? `cancelled (${entry.stopped})` : 'failed')
+// A check's result in words: a timeout-only failure is not an assertion failure, and a pass that needed
+// the second run says so.
+const flakyNote = (flaky) => `flaky: ${flaky.reduce((sum, entry) => sum + (entry.failedTests?.length ?? 0), 0) || 'some'} timed-out test(s) passed when run again alone, first log ${flaky[0].log ?? '-'}`
+export const checkOutcome = (entry) => entry.status === 'not-run' ? `not run (${entry.reason ?? (entry.cancelled ? 'cancelled' : entry.timedOut ? 'deadline' : 'no receipt')})`
+  : entry.cancelled ? 'cancelled' : entry.status === 'skipped' ? `skipped (${entry.reason})` : entry.ok ? entry.flaky?.length ? `pass (${flakyNote(entry.flaky)})` : 'pass'
+  : entry.timedOut ? 'fail (the command reached its time budget)' : entry.failure === 'timeout' ? `fail (test timeouts only${entry.reran ? ', again when run alone' : ''}; no assertion failed)` : entry.failure === 'assertion' ? 'fail (assertion or error)' : 'fail'
+
+// The inbox lines the session of `tag` wrote since `from` ({ branch, commit }): each `vibe inbox add --tag` is one
+// commit of the coordination branch that names the tag. null: unknown (no start on record, unreadable branch).
+export async function inboxAdded(root, from, tag) {
+  if (!root || !from?.branch) return null
+  const ref = `refs/heads/${from.branch}`
+  try {
+    if (await git(root, ['show-ref', '--verify', '--quiet', ref], [1]) === null) return []
+    const log = await git(root, ['log', '-p', '--root', '--no-merges', '--reverse', '-U0', '--no-color', '--no-ext-diff', '--no-textconv', '--no-renames', '--format=%x00%s', from.commit ? `${from.commit}..${ref}` : ref, '--'])
+    const lines = log.split('\0').slice(1).map((event) => event.split('\n')).filter(([subject]) => new RegExp(`^gusta ${tag}: inbox (?:decided|parked|suggest|waiting|line)$`).test(subject))
+      .flatMap((event) => event.filter((line) => line.startsWith('+- ')).map((line) => line.slice(1).trim()).filter((line) => INBOX_LINE.test(line)))
+    return [...new Set(lines)]
+  } catch { return null }
+}
+export const codeChanged = async (root, from, to) => (await git(root, ['diff', '--name-only', from, to])).trim().split('\n').filter(Boolean).some((file) => !/^(spec\/|docs\/)|\.md$/i.test(file))
+
+// The last candidate can lack receipts entirely when a stop precedes verification.
+async function missingBatchChecks(state) {
+  const { cwd: root, batchBase, integration, gate, batchVerify } = state
+  if (!root || !batchBase || integration?.landed || integration?.contained) return []
+  const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
+  if (gate?.verifiedCommit === head || !await codeChanged(root, batchBase, head)) return []
+  const shared = integration?.gate
+  const included = shared?.candidate && await git(root, ['merge-base', '--is-ancestor', head, shared.candidate], [1, 128]) !== null
+  const receipts = included ? [...(shared.checks ?? []), ...(shared.notRun ?? [])]
+    : (state.batches ?? []).filter((entry) => entry.candidate === head)
+  const recorded = new Set(receipts.flatMap((entry) => [entry.command, ...(entry.checks ?? []).map((check) => check.command)]))
+  const commands = new Set([...(batchVerify ?? []), ...(state.sharedBatch ? state.verify?.batch ?? [] : [])])
+  const reason = state.stopReason ?? integration?.reason ?? state.reason ?? 'verification did not start'
+  return [...commands].filter((command) => !recorded.has(command)).map((command) => ({ command, reason }))
+}
+
+// What finishedSummary reads beside the run record: the inbox, STATE at both ends and the candidate.
+export async function runWaiting(state, inbox) {
+  const root = state.cwd, head = state.startedFrom?.head
+  return { inbox, added: await inboxAdded(root, state.startedFrom?.coordination, state.tag),
+    state: root ? await readFile(path.join(root, 'spec/STATE.md'), 'utf8').catch(() => '') : '',
+    before: { state: root && head ? await git(root, ['show', `${head}:spec/STATE.md`]).catch(() => '') : '' },
+    missingBatch: await missingBatchChecks(state).catch(() => []) }
+}
+
+// The checks of a run that did not run or did not pass, one line each: the gate's commands, the CI result, the
+// acceptance nobody observed as passed, a review that could not run, and what a task check left to say.
+function openChecks(state, missingBatch = []) {
+  const lines = [], last = new Map(), oneLine = (text) => String(text).replace(/\s+/g, ' ').trim()
+  for (const entry of state.batches ?? []) if (entry.command) last.set(entry.command, entry)
+  for (const entry of last.values()) {
+    if (!entry.ok) lines.push(entry.errors ? `${entry.command}: fail (${entry.errorCount} errors; first: ${entry.errors[0]})` : `${entry.command}: ${checkOutcome(entry)} (log ${entry.log ?? '-'})`)
+    for (const check of entry.skipped ?? []) lines.push(`${check.command}: not run (${check.reason})`)
+  }
+  const gate = state.integration?.gate
+  for (const entry of (gate?.checks ?? []).filter((check) => !check.ok)) {
+    const failed = (entry.checks ?? []).filter((check) => !check.ok)
+    for (const check of failed.length ? failed : [entry]) lines.push(`final gate ${check.command ?? check.id ?? 'check'}: ${checkOutcome(check)} (log ${check.log ?? '-'}${check.error ? `; ${oneLine(check.error).slice(0, 200)}` : ''})`)
+  }
+  for (const check of [...(gate?.notRun ?? []), ...missingBatch]) lines.push(`final gate ${check.command}: not run (${check.reason})`)
+  const ci = (state.batches ?? []).filter((entry) => entry.ci).map((entry) => entry.ci)
+  const ciLine = (entry) => `CI ${entry.commit ?? '-'}: ${entry.outcome}${entry.reason ? ` (${entry.reason})` : ''} ${entry.runUrl ?? entry.checkUrl ?? ''}`.trim()
+  for (const entry of ci) if (!['success', 'neutral', 'skipped'].includes(entry.outcome)) lines.push(`${ciLine(entry)}${entry.hint ? ` — ${entry.hint}` : ''}`)
+  // The gate's word on a check is later than its unit's. A post-land check waits for the CI of the landed commit.
+  const acceptance = new Map([...(state.dispatches ?? []).flatMap((entry) => entry.result?.agentChecks ?? []), ...(gate?.agentChecks ?? [])].map((check) => [check.id, check]))
+  for (const check of acceptance.values()) if (check.status !== 'pass') lines.push(check.stage === 'post-land'
+    ? `post-land check ${check.id}: ${oneLine(check.scenario)} — ${ci.length ? ciLine(ci.at(-1)) : 'after the next land push'}` : `agent check ${check.id}: ${check.status} — ${oneLine(check.scenario)}${check.reason ? ` (${oneLine(check.reason)})` : ''}`)
+  for (const entry of state.reviews ?? []) if (entry.parked || entry.verdict === 'not-run') lines.push(`review ${entry.task}: ${entry.verdict}${entry.parked ? ', parked' : ''}${entry.reason ? ` (${oneLine(entry.reason)})` : ''}`)
+  // The notes of a task's last checked close: an earlier one may tell of a failure that was repaired since.
+  const noted = new Map((state.dispatches ?? []).filter((entry) => entry.checkGate).map((entry) => [entry.task, entry.checkGate.notes ?? []]))
+  for (const [task, notes] of noted) for (const note of notes) lines.push(`task check ${task}: ${note}`)
+  return [...new Set(lines)]
+}
+
+const INBOX_KINDS = ['decided', 'parked', 'suggest', 'waiting']
+// The one end-of-run notice (ARCH-47): the tasks finished, the inbox lines this run added by kind, what it left
+// parked, the checks that did not run or did not pass, the next step, and whether the work went out.
+// state: the run record. now: runWaiting's answer.
 export function finishedSummary(state, now = {}) {
-  const waiting = judgmentItems({}, now), status = state.status ?? 'failed', last = state.publication
+  const added = now.added ?? null, kinds = (added ?? []).map((line) => line.match(INBOX_LINE)?.[2])
+  const waiting = judgmentItems(now.before, { state: now.state, inbox: (now.inbox ?? []).filter((line) => added?.includes(line.trim())) }), status = state.status ?? 'failed', last = state.publication
   const push = last?.pushed ? { pushed: true, commit: last.pushed, target: last.target ?? null }
     : { pushed: false, reason: last?.reason ?? (last?.landed ? 'local' : status === 'stopped' ? 'not-attempted' : status), ...(last?.landed ? { landed: last.landed, target: last.target ?? null } : {}) }
   const ciUnchecked = (state.batches ?? []).filter((entry) => entry.ci?.outcome === 'unchecked').map((entry) => ({ commit: entry.ci.commit ?? null, url: entry.ci.checkUrl ?? null }))
-  const hint = state.hint ?? loopHint(state.reason)
+  const hint = state.hint ?? loopHint(state.reason), finished = state.finished ?? []
+  const parked = waiting.filter((item) => item.kind === 'parked')
+  // A task the run parked is named by its line, or by its unit when it left none. A line without a task names itself.
+  const latest = new Map((state.dispatches ?? []).filter((entry) => TASK_ID.test(entry.task ?? '')).map((entry) => [entry.task, entry]))
+  const left = [...new Set([...parked.flatMap((item) => item.refs.some((ref) => ref !== '-') ? item.refs : [item.text]),
+    ...[...latest].filter(([id, entry]) => (entry.parked || entry.result?.outcome === 'parked') && !finished.includes(id)).map(([id]) => id)])]
   // Merged into the integration branch, and not on land yet: who still works there.
   const landing = mergedOnly(state.integration) ? { branch: state.integration.branch ?? null, commit: state.integration.merged, working: (state.integration.working ?? []).map(({ tag, host }) => `${tag}@${host}`) } : null
   return { level: status === 'failed' ? 'failure' : waiting.length || ciUnchecked.length || hint ? 'attention' : 'info', status, reason: state.reason ?? null, ...(hint ? { hint } : {}), ...(state.error ? { error: state.error } : {}),
-    units: state.units ?? 0, judgment: capped(waiting), parked: waiting.filter((item) => item.kind === 'parked').length, push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}), report: state.report ?? null,
+    units: state.units ?? 0, finished, inbox: added && Object.fromEntries(INBOX_KINDS.map((kind) => [kind, kinds.filter((entry) => entry === kind).length])),
+    judgment: capped(waiting), parked: parked.length, leftParked: left, checks: capped(openChecks(state, now.missingBatch)), next: state.continuation?.next ?? hint ?? null,
+    push, ...(landing ? { merged: landing } : {}), ...(ciUnchecked.length ? { ciUnchecked } : {}),
     ...(state.sessionBranch ? { sessionBranch: state.sessionBranch } : {}),
     ...(state.measurement ? { measurement: state.measurement } : {}),
     ...(state.gate ? { verification: state.gate } : {}), ...(state.continuation ? { objectiveComplete: state.continuation.objectiveComplete === true, continuation: state.continuation } : {}),
@@ -455,7 +544,7 @@ export const requestPath = (directory, request) => path.join(directory, 'request
 // A unit's judgment rides on its unit-finished line, so a host waiting for both reports that unit once.
 // A run started in the background a moment ago may not have written loop.json yet (or still names
 // the run before it): without --run, the wait gives it START_GRACE_MS to appear.
-export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished', 'stopped'], failed: ['failed'] }
+export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished'], failed: ['failed'] }
 export const START_GRACE_MS = 120000
 export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS } = {}) {
   const wanted = String(options.waitEvent).split(/[\s,|]+/).filter(Boolean)
@@ -473,7 +562,12 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
   const initial = options.run === undefined ? (await readJSON(path.join(directory, 'loop.json')))?.runId ?? null : undefined
   const view = (state, run, extra) => ({ schemaVersion: 1, ok: true, cursor, runId: run, running: state.runId === run && Boolean(state.running), phase: state.runId === run ? state.phase ?? null : null, units: state.runId === run ? state.units ?? 0 : 0, reason: state.runId === run ? state.reason ?? null : null, report: state.report ?? null,
     // The host can end before its caller starts the wait. Its receipt is still the next step.
-    ...(state.runId === run && state.continuation && (!extra.event || types.has('finished') && ['finished', 'stopped'].includes(extra.event.type)) ? { objectiveComplete: state.objectiveComplete, continuation: state.continuation } : {}), ...extra })
+    ...(state.runId === run && state.continuation && (!extra.event || extra.event.type === 'finished') ? { objectiveComplete: state.objectiveComplete, continuation: state.continuation } : {}), ...extra })
+  const parse = (line) => { try { return JSON.parse(line) } catch { return null } }
+  const finishedView = (state, run, event) => {
+    const { schemaVersion, id, runId, tag, at, type, ...summary } = event
+    return view(state, run, { event: { type, at, ...summary }, finishedSummary: summary })
+  }
   for (;;) {
     if (Date.now() < starting && !(await readJSON(path.join(directory, 'loop.json')))) { await sleep(Math.min(pollMs, Math.max(1, starting - Date.now()))); continue }
     // Lines before the state: a run writes loop.json before its first event, so every line read here
@@ -482,12 +576,13 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     const state = await inspectLoop(directory, root)
     const run = options.run ?? state.runId
     for (let index = cursor; index < all.length; index++) {
-      let event
-      try { event = JSON.parse(all[index]) } catch { continue }
-      if (event.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
+      const event = parse(all[index])
+      if (event?.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
       cursor = index + 1
+      const latest = state.runId === run ? await inspectLoop(directory, root) : state
+      if (event.type === 'finished') return finishedView(latest, run, event)
       const { schemaVersion, id, runId, tag, ...detail } = event
-      return view(state.runId === run ? await inspectLoop(directory, root) : state, run, { event: detail })
+      return view(latest, run, { event: detail })
     }
     cursor = all.length
     // A named run loop.json does not name has ended when it recorded its stop; until then it has not
@@ -495,7 +590,25 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     const ended = state.runId === run ? !state.running : all.some((line) => line.includes(`"runId":${JSON.stringify(run)}`) && line.includes('"type":"stopped"'))
     // The run named when the wait began has ended: a new one may be starting in the background.
     const awaitingStart = Date.now() < starting && options.run === undefined && state.runId === initial
-    if (ended && !awaitingStart) return view(state, run, { event: null, ended: true })
+    if (ended && !awaitingStart) {
+      // A stopped manifest can precede the summary. A live host (or its supervisor) still owes the notice.
+      const settling = state.runId === run && state.host === os.hostname()
+        && (state.endedAt && processAlive(state.pid) || processAlive(state.supervisor?.pid))
+      if (types.has('finished')) {
+        // Read again after checking liveness. A caller arriving after close can still get the summary.
+        const current = await lines(), from = options.after === undefined ? 0 : cursor
+        const index = current.findLastIndex((line, at) => {
+          if (at < from) return false
+          const event = parse(line)
+          return event?.runId === run && event.type === 'finished'
+        })
+        if (index >= 0) {
+          cursor = Math.max(cursor, index + 1)
+          return finishedView(state, run, parse(current[index]))
+        }
+      }
+      if (!types.has('finished') || !settling) return view(state, run, { event: null, ended: true })
+    }
     if (Date.now() >= until) return view(state, run, { event: null, timedOut: true })
     await sleep(Math.min(pollMs, Math.max(1, until - Date.now())))
   }
@@ -562,9 +675,7 @@ export async function watchLoop(directory, runId, { intervalMs = 1000, inbox = c
       if (stopped) {
         await loopEvent(directory, stopped, 'host-lost', { error: stopped.error })
         // The lost host cannot close its run: the supervisor sends the one finished notice.
-        const read = (file) => stopped.cwd && file ? readFile(path.join(stopped.cwd, file), 'utf8').catch(() => null) : null
-        const report = await read(stopped.report) === null ? null : stopped.report
-        await finishedEvent(directory, stopped, finishedSummary({ ...stopped, report }, { inbox: await inbox(stopped.cwd), state: await read('spec/STATE.md') ?? '' }))
+        await finishedEvent(directory, stopped, finishedSummary(stopped, await runWaiting(stopped, await inbox(stopped.cwd))))
       }
       return
     }

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T07:37:37.950Z",
-  "sourceCommit": "e891ca3566b05a8fa46978211a5236a006598c80",
+  "snapshotAt": "2026-12-29T07:39:46.537Z",
+  "sourceCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -43,6 +43,32 @@
       "T797",
       "T812"
     ],
+    "runner": {
+      "id": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-29T07:38:29.342Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "499259b6-f780-462b-b326-91991b5ebb5c",
       "adapter": "builtin",
@@ -89,39 +115,14 @@
   },
   "summary": {
     "total": 28,
-    "completed": 7,
-    "remaining": 21,
+    "completed": 10,
+    "remaining": 18,
     "running": 0,
-    "review": 3,
-    "blocked": 2,
+    "review": 2,
+    "blocked": 0,
     "unassigned": 16
   },
   "tasks": [
-    {
-      "id": "T771",
-      "title": "A run writes no report and keeps its facts in the run record",
-      "dep": [],
-      "lane": "core-status",
-      "status": "approved"
-    },
-    {
-      "id": "T772",
-      "title": "`vibe status` names an unfinished session without a report",
-      "dep": [
-        "T771"
-      ],
-      "lane": "core-status",
-      "status": "approved"
-    },
-    {
-      "id": "T773",
-      "title": "`vibe status --section progress` gives the tasks left and the state of each lane",
-      "dep": [
-        "T772"
-      ],
-      "lane": "core-status",
-      "status": "approved"
-    },
     {
       "id": "T776",
       "title": "An inbox line carries a subject, a level the CLI derives, why, result and detail",
@@ -152,7 +153,7 @@
       "title": "Every setting has a description of what it is and what a change does",
       "dep": [],
       "lane": "settings-text",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T780",
@@ -161,7 +162,7 @@
         "T779"
       ],
       "lane": "settings-text",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T782",
@@ -307,52 +308,47 @@
         "T773"
       ],
       "lane": "core-status",
-      "owner": "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+      "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
       "contributors": [
         "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1",
         "414c4d87-69a9-40e5-bbb5-8335a94b234a/worker-1",
-        "499259b6-f780-462b-b326-91991b5ebb5c/worker-1"
+        "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+        "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
       ],
-      "status": "approved",
-      "reason": "단위를 gusta-session-start-sttabsw-69f5114e에 합치지 못했습니다. 단위 작업 공간에서 gusta-session-start-sttabsw-69f5114e를 merge해 해결한 뒤 다시 제출하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-29T06:35:37.292Z",
       "startCommit": "86f596d07c2c7ebebed60e6a56a838d3a7b5e8c0",
-      "verifiedCommit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
-      "submittedBase": "d0aa20f43668797dabab5551c0313c67e7be913a",
-      "submissionId": "a5f309eb-38d8-4d55-974c-d15e3dc8c9c6",
-      "submittedAt": "2026-12-29T07:28:58.034Z",
+      "verifiedCommit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+      "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+      "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
+      "submittedAt": "2026-12-29T07:38:46.272Z",
       "risk": null,
       "dispatch": {
-        "id": "47a9a262-94b1-4ea2-915a-d8293ac3eb99",
-        "runner": "499259b6-f780-462b-b326-91991b5ebb5c",
+        "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
+        "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
         "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
         "status": "finished",
-        "startedAt": "2026-12-29T07:28:59.096Z",
-        "finishedAt": "2026-12-29T07:29:44.472Z",
+        "startedAt": "2026-12-29T07:38:48.269Z",
+        "finishedAt": "2026-12-29T07:39:45.536Z",
         "error": null,
-        "summary": "a799a0323 기준으로 T771·T772·T773을 승인한다. 지난 수정 요청 2건은 모두 반영됐다.\n\n(1) T771 패키징: scripts/assert-pack.mjs의 필수 목록에서 삭제된 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록과 트리를 대조하니 없는 파일은 빌드로 생기는 web/dist 2개뿐이다.\n\n(2) T771 되돌리기: keepLeftover가 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리하고 복원한다. 다른 세션의 보고서는 계속 복원 범위에서 제외된다. 새 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷에 상대 변경이 남고, 다음 커밋의 부모가 하나인지 확인한다. cherry-pick·revert 경로는 fixture가 없어 코드로만 확인했다.\n\nT772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞고, 이번 수정에서 두 태스크의 코드는 바뀌지 않았다.\n\n확인 범위: 읽기 전용으로 diff·코드·태스크 result를 봤다. 테스트는 직접 실행하지 않았다. loop-control 테스트 43개 통과는 태스크 result의 기록이며 원본 로그는 보지 않았다. build:web, pack:check 전체, `npm run check`, `node ./bin/gusta.mjs check`는 최종 관문에 남아 있다."
+        "summary": "c363a4eab 기준 T771·T772·T773 승인. 이전 수정 요청 2건이 모두 해결됐다. (1) T771 P1: scripts/assert-pack.mjs의 필수 목록에서 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록에서 추출한 src·bin의 .mjs 경로 71개가 모두 실제로 있다. (2) T771 P2: keepLeftover가 스냅샷 전에 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리해 되돌린다. 다른 세션의 보고서 보존 경로는 그대로다. 추가된 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷 내용이 남고, 다음 커밋의 부모가 하나인지 본다. cherry-pick·revert 경로는 fixture 없이 코드로만 판단했다. T772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞다. 통합 브랜치와의 병합은 이 lane의 핵심 소스를 바꾸지 않았고, 주요 모듈 4개의 import가 성공했다. 테스트는 직접 실행하지 않았고 작업자의 기록(loop-control 43개 통과)을 근거로 봤다. `npm run check`, build:web을 포함한 pack:check, 통합 검증은 최종 관문 몫이다. 메모(수정 요청 아님): docs/design-notes.md:19에 삭제된 src/loop-metadata.mjs 이름이 남아 있으며 T771 result의 limits에도 적혀 있다."
       },
       "review": {
-        "id": "18f241ee-3e40-409c-ad49-82f4df147126",
-        "owner": "499259b6-f780-462b-b326-91991b5ebb5c/reviewer-1",
+        "id": "7afd8f8c-5f9f-472b-a867-b09a137f46fa",
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
         "status": "approved",
         "verdict": "approved",
-        "summary": "a799a0323 기준으로 T771·T772·T773을 승인한다. 지난 수정 요청 2건은 모두 반영됐다.\n\n(1) T771 패키징: scripts/assert-pack.mjs의 필수 목록에서 삭제된 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록과 트리를 대조하니 없는 파일은 빌드로 생기는 web/dist 2개뿐이다.\n\n(2) T771 되돌리기: keepLeftover가 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리하고 복원한다. 다른 세션의 보고서는 계속 복원 범위에서 제외된다. 새 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷에 상대 변경이 남고, 다음 커밋의 부모가 하나인지 확인한다. cherry-pick·revert 경로는 fixture가 없어 코드로만 확인했다.\n\nT772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞고, 이번 수정에서 두 태스크의 코드는 바뀌지 않았다.\n\n확인 범위: 읽기 전용으로 diff·코드·태스크 result를 봤다. 테스트는 직접 실행하지 않았다. loop-control 테스트 43개 통과는 태스크 result의 기록이며 원본 로그는 보지 않았다. build:web, pack:check 전체, `npm run check`, `node ./bin/gusta.mjs check`는 최종 관문에 남아 있다.",
-        "findings": [
-          {
-            "priority": "P3",
-            "where": "src/loop-time.mjs:38,44 · src/provider-limits.mjs:499 · src/agent-acceptance.mjs:120 (T771)",
-            "message": "메모: 보고서를 없애면서 taskCheckLine·timeLine·fallbackNote·renderAgentAcceptance는 테스트만 부르는 export가 됐다. T771 result의 limits에 적혀 있고 동작에는 영향이 없다. 이 제출에서 고칠 필요는 없고, 이 파일들을 다시 고칠 때 해당 테스트와 함께 지우면 된다."
-          }
-        ],
-        "commit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
-        "baseCommit": "d0aa20f43668797dabab5551c0313c67e7be913a",
-        "submissionId": "a5f309eb-38d8-4d55-974c-d15e3dc8c9c6",
-        "createdAt": "2026-12-29T07:28:58.512Z",
-        "finishedAt": "2026-12-29T07:29:44.440Z"
+        "summary": "c363a4eab 기준 T771·T772·T773 승인. 이전 수정 요청 2건이 모두 해결됐다. (1) T771 P1: scripts/assert-pack.mjs의 필수 목록에서 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록에서 추출한 src·bin의 .mjs 경로 71개가 모두 실제로 있다. (2) T771 P2: keepLeftover가 스냅샷 전에 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리해 되돌린다. 다른 세션의 보고서 보존 경로는 그대로다. 추가된 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷 내용이 남고, 다음 커밋의 부모가 하나인지 본다. cherry-pick·revert 경로는 fixture 없이 코드로만 판단했다. T772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞다. 통합 브랜치와의 병합은 이 lane의 핵심 소스를 바꾸지 않았고, 주요 모듈 4개의 import가 성공했다. 테스트는 직접 실행하지 않았고 작업자의 기록(loop-control 43개 통과)을 근거로 봤다. `npm run check`, build:web을 포함한 pack:check, 통합 검증은 최종 관문 몫이다. 메모(수정 요청 아님): docs/design-notes.md:19에 삭제된 src/loop-metadata.mjs 이름이 남아 있으며 T771 result의 limits에도 적혀 있다.",
+        "findings": [],
+        "commit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+        "baseCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+        "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
+        "createdAt": "2026-12-29T07:38:47.124Z",
+        "finishedAt": "2026-12-29T07:39:45.508Z"
       },
       "reviewHistory": [
         {
@@ -447,6 +443,27 @@
           "finishedAt": "2026-12-29T07:24:45.282Z",
           "invalidatedAt": "2026-12-29T07:24:45.392Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "18f241ee-3e40-409c-ad49-82f4df147126",
+          "owner": "499259b6-f780-462b-b326-91991b5ebb5c/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "a799a0323 기준으로 T771·T772·T773을 승인한다. 지난 수정 요청 2건은 모두 반영됐다.\n\n(1) T771 패키징: scripts/assert-pack.mjs의 필수 목록에서 삭제된 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록과 트리를 대조하니 없는 파일은 빌드로 생기는 web/dist 2개뿐이다.\n\n(2) T771 되돌리기: keepLeftover가 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리하고 복원한다. 다른 세션의 보고서는 계속 복원 범위에서 제외된다. 새 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷에 상대 변경이 남고, 다음 커밋의 부모가 하나인지 확인한다. cherry-pick·revert 경로는 fixture가 없어 코드로만 확인했다.\n\nT772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞고, 이번 수정에서 두 태스크의 코드는 바뀌지 않았다.\n\n확인 범위: 읽기 전용으로 diff·코드·태스크 result를 봤다. 테스트는 직접 실행하지 않았다. loop-control 테스트 43개 통과는 태스크 result의 기록이며 원본 로그는 보지 않았다. build:web, pack:check 전체, `npm run check`, `node ./bin/gusta.mjs check`는 최종 관문에 남아 있다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "src/loop-time.mjs:38,44 · src/provider-limits.mjs:499 · src/agent-acceptance.mjs:120 (T771)",
+              "message": "메모: 보고서를 없애면서 taskCheckLine·timeLine·fallbackNote·renderAgentAcceptance는 테스트만 부르는 export가 됐다. T771 result의 limits에 적혀 있고 동작에는 영향이 없다. 이 제출에서 고칠 필요는 없고, 이 파일들을 다시 고칠 때 해당 테스트와 함께 지우면 된다."
+            }
+          ],
+          "commit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
+          "baseCommit": "d0aa20f43668797dabab5551c0313c67e7be913a",
+          "submissionId": "a5f309eb-38d8-4d55-974c-d15e3dc8c9c6",
+          "createdAt": "2026-12-29T07:28:58.512Z",
+          "finishedAt": "2026-12-29T07:29:44.440Z",
+          "invalidatedAt": "2026-12-29T07:38:25.377Z",
+          "invalidationReason": "worker resumed or blocked"
         }
       ],
       "steps": [
@@ -476,13 +493,13 @@
         },
         {
           "taskId": "T773",
-          "commit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
-          "at": "2026-12-29T07:28:58.017Z",
+          "commit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+          "at": "2026-12-29T07:38:46.252Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-29T07:28:57.547Z",
-              "finishedAt": "2026-12-29T07:28:57.848Z"
+              "startedAt": "2026-12-29T07:38:45.621Z",
+              "finishedAt": "2026-12-29T07:38:45.984Z"
             }
           ]
         }
@@ -490,8 +507,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-29T07:28:57.547Z",
-          "finishedAt": "2026-12-29T07:28:57.848Z"
+          "startedAt": "2026-12-29T07:38:45.621Z",
+          "finishedAt": "2026-12-29T07:38:45.984Z"
         }
       ]
     },
@@ -1028,30 +1045,32 @@
         "T780"
       ],
       "lane": "settings-text",
-      "owner": "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+      "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2",
       "contributors": [
-        "499259b6-f780-462b-b326-91991b5ebb5c/worker-1"
+        "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+        "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2"
       ],
-      "status": "blocked",
-      "reason": "T779: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-29T07:31:52.645Z",
       "startCommit": "e891ca3566b05a8fa46978211a5236a006598c80",
-      "submittedBase": "e891ca3566b05a8fa46978211a5236a006598c80",
-      "submissionId": "0ec51144-4d3a-4c51-a20c-fac1baca6428",
-      "submittedAt": "2026-12-29T07:36:08.274Z",
+      "verifiedCommit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+      "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+      "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+      "submittedAt": "2026-12-29T07:39:26.710Z",
       "risk": null,
       "dispatch": {
-        "id": "a2b8ece4-05a2-44a5-8840-da1ff3e86de7",
-        "runner": "499259b6-f780-462b-b326-91991b5ebb5c",
+        "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+        "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
         "role": "worker",
-        "slot": 1,
+        "slot": 2,
         "provider": "claude",
         "model": "sonnet",
         "status": "finished",
-        "startedAt": "2026-12-29T07:36:57.476Z",
-        "finishedAt": "2026-12-29T07:37:35.363Z",
-        "error": "T779: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
-        "summary": "리뷰 지적(P2)을 고쳤습니다. 커밋과 제출은 하지 않았습니다.\n\n**수정**\n- `vibe settings`를 `--json` 없이 실행하면 `키: 값 (출처)` 아래에 cfg.lang 설명을 보여 줍니다. 오류와 경고는 표준 오류로 나옵니다.\n- `--json`의 JSON 형식은 그대로입니다. 대신 `--json` 없이 출력을 JSON으로 읽던 곳은 이제 `--json`이 필요합니다. 저장소의 스킬은 이미 `--json`을 쓰며, 그렇지 않던 테스트 하나를 고쳤습니다.\n- 출력 분기는 `src/vibe-cli.mjs`에 있어야 해서 T779의 touches에 이 파일을 더하고 결과에 적었습니다.\n\n**검증**\n- `settings`·`config-cli`·`orchestrator`·`web-settings` 테스트 63개가 `vibe check --tier task`로 통과했습니다. 두 출력 경로는 `settings` 테스트가 확인합니다.\n- `gusta lint`가 통과했습니다(경고 3건, 검토 후보 20건).\n- 전체 검사는 최종 관문에 넘깁니다."
+        "startedAt": "2026-12-29T07:38:31.455Z",
+        "finishedAt": "2026-12-29T07:39:26.743Z",
+        "error": null,
+        "summary": "계획 브랜치와 web-chrome 레인을 합친 상태(8d7a4fa22)에서 영향 검사를 다시 돌렸고 모두 통과했습니다. 호스트가 제출하면 됩니다.\n\n**검증** (`vibe check --tier task`)\n- `npm --prefix web run check`(타입 검사·vitest·빌드)가 통과했습니다.\n- settings·config-cli·orchestrator·web-settings·tui 테스트 79개가 통과했습니다.\n- `gusta lint`가 통과했습니다.\n- 전체 검사는 최종 관문에 넘깁니다.\n\n**바뀐 것**\n- 이번에는 코드를 고치지 않고, T779·T780 결과의 `verified` 줄에 재검사만 덧붙였습니다.\n- 태스크의 인용 줄과 인수 조건 문구는 이번에 손대지 않았습니다. 인수 조건의 체크 표시 `[v]`는 앞서 남긴 그대로입니다."
       },
       "reviewHistory": [
         {
@@ -1091,13 +1110,13 @@
         },
         {
           "taskId": "T780",
-          "commit": "7159870621c31dbe74f74c69e5fee9fcaadfa5e5",
-          "at": "2026-12-29T07:36:08.253Z",
+          "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+          "at": "2026-12-29T07:39:26.690Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-29T07:36:07.818Z",
-              "finishedAt": "2026-12-29T07:36:08.060Z"
+              "startedAt": "2026-12-29T07:39:26.235Z",
+              "finishedAt": "2026-12-29T07:39:26.490Z"
             }
           ]
         }
@@ -1105,8 +1124,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-29T07:36:07.818Z",
-          "finishedAt": "2026-12-29T07:36:08.060Z"
+          "startedAt": "2026-12-29T07:39:26.235Z",
+          "finishedAt": "2026-12-29T07:39:26.490Z"
         }
       ]
     }
@@ -10487,6 +10506,793 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 797,
+      "at": "2026-12-29T07:38:25.377Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "approved",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null,
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "242a761c-5a96-481e-a199-31cf358db046",
+            "owner": "414c4d87-69a9-40e5-bbb5-8335a94b234a/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `653756d79`를 기준 커밋 `c29543028`과 비교했습니다. 종료 요약 전달, 기존 보고서 보존, 진행 상태 조회에서 수정이 필요합니다. 워커의 영향 테스트 통과 기록을 확인했습니다. 제출 커밋에 직접 연결된 검증 기록은 lint이며, 네이티브 검사 7건은 건너뛰었습니다. 최종 관문은 조정 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:527",
+                "message": "T771. 백그라운드 실행을 `--wait-event finished`로 기다리면 `stopped`가 실제 `finished` 요약보다 먼저 반환됩니다. 호출한 대화는 그 응답을 종료로 처리하므로 완료 태스크, 결정함 집계, 미실행 검사 목록을 놓칩니다. 현재 실행의 종료 대기 응답에 `finishedSummary`를 담고, 대기 경로를 통해 요약이 도착하는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-loop.mjs:1134",
+                "message": "T771. 기존 보고서가 스테이징된 상태에서 단위가 다른 파일을 미커밋으로 남기면 `keepLeftover`가 전체 트리를 스냅샷으로 저장하고 인덱스를 초기화합니다. 보고서의 작업 트리 내용만 복원하므로 스테이징 상태가 사라지고, 해당 보고서는 단위의 원격 복구 사본에도 포함될 수 있습니다. 단위가 건드리지 않은 보고서는 스냅샷과 초기화 범위에서 제외하고 기존 인덱스와 작업 트리 상태를 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/loop-control.mjs:382",
+                "message": "T771. 코드를 커밋한 뒤 최종 관문 시작 전에 중지하면 실행 영수증이 없어 `checks`가 빈 목록으로 끝납니다. 설정된 관문 명령이 실행되지 않았다는 사실을 종료 요약에서 알 수 없습니다. 해당 후보에 필요한 검사와 실제 영수증을 대조해 시작하지 못한 검사와 그 이유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe.mjs:636",
+                "message": "T773. 열린 태스크 파일 하나를 권한 문제로 읽을 수 없으면 헤더 읽기 예외로 Progress 응답 전체가 실패합니다. 해당 태스크를 STATE의 남은 개수와 무소속 행에 유지하도록 파일별 읽기 실패를 처리하고, 나머지 진행 상태도 반환되는지 확인하세요."
+              }
+            ],
+            "commit": "653756d79f1171007a9f1d4d2fb35490c206e933",
+            "baseCommit": "c295430285f368e7a192af9ca3d954c479e4fb74",
+            "submissionId": "a04673db-a748-42d3-8c2a-3514dc5536d6",
+            "createdAt": "2026-12-29T07:11:38.712Z",
+            "finishedAt": "2026-12-29T07:14:36.935Z",
+            "invalidatedAt": "2026-12-29T07:14:37.051Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "c8a22eac-7a57-4816-beb3-28e5d9c633d7",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/vibe-loop-control.test.mjs test/status-sessions.test.mjs test/project-progress.test.mjs test/vibe-check-plan.test.mjs test/verification-plan.test.mjs` (a report another session left here stays untouched, and what a unit writes to it is kept as its snapshot)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/vibe-loop-control.test.mjs test/status-sessions.test.mjs test/project-progress.test.mjs test/vibe-check-plan.test.mjs test/verification-plan.test.mjs` (a report another session left here stays untouched, and what a unit writes to it is kept as its snapshot). These failures are absent on 653756d79f1171007a9f1d4d2fb35490c206e933, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "2cc8919d93bc9f4442444df9c23667e85975a828",
+            "baseCommit": "653756d79f1171007a9f1d4d2fb35490c206e933",
+            "createdAt": "2026-12-29T07:21:16.162Z",
+            "finishedAt": "2026-12-29T07:21:16.162Z",
+            "invalidatedAt": "2026-12-29T07:21:17.405Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "6e05d814-21fe-4cca-a752-b6b4e8c1b144",
+            "owner": "414c4d87-69a9-40e5-bbb5-8335a94b234a/reviewer-1",
+            "status": "reviewing",
+            "commit": "a597c5980418a5185d8f1083d1ebea794cd5815f",
+            "baseCommit": "ed56d9baa33a3fb97d6ed2928053f1fed7c559c7",
+            "submissionId": "6f99a4ad-7dd8-43a3-992c-fe4dedeb7d37",
+            "createdAt": "2026-12-29T07:22:30.921Z",
+            "invalidatedAt": "2026-12-29T07:23:15.952Z",
+            "invalidationReason": "adapter exited 1: claude 실행 실패 (interrupted)"
+          },
+          {
+            "id": "b5ee10c7-08cf-4501-90c8-d31781113197",
+            "owner": "499259b6-f780-462b-b326-91991b5ebb5c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "a597c5980 기준 T771·T772·T773 리뷰: 수정 요청 2건(모두 T771). (1) 삭제한 src/loop-metadata.mjs가 패키징 검사의 필수 파일 목록에 남아 `npm run check`가 실패한다. (2) 단위가 남긴 변경을 치우는 방식이 `git reset --hard`에서 `git restore`로 바뀌어, 병합 도중 끊긴 단위의 MERGE_HEAD가 남는다. T772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞고 finding이 없다. 읽기 전용으로 diff·코드·기록된 테스트 증거만 확인했고, 테스트와 재현은 실행하지 않았다. 전체 검사는 최종 관문 몫이다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "scripts/assert-pack.mjs:87 (T771)",
+                "message": "T771이 src/loop-metadata.mjs를 삭제했지만 requiredCoreFiles에는 'src/loop-metadata.mjs'가 그대로 있다. 이 스크립트는 npm pack 목록에 없는 필수 파일이 있으면 실패하므로 `npm run pack:check`와 이를 포함하는 `npm run check`(최종 관문)가 항상 실패한다. 태스크 result의 limits에도 이 참조는 적혀 있지 않다. 수정: 목록에서 그 줄을 지운다. 새 core 모듈 src/project-progress.mjs를 목록에 넣을지도 함께 정한다. 검증: `node ./scripts/assert-pack.mjs` 출력의 빠진 파일에 loop-metadata가 없는지 확인한다(web/dist 항목은 build:web이 먼저 필요하다)."
+              },
+              {
+                "priority": "P2",
+                "where": "src/vibe-loop.mjs keepLeftover, `git restore --source=HEAD --staged --worktree` (T771)",
+                "message": "이전 코드는 `git reset --hard HEAD`로 되돌려 진행 중인 병합 상태(MERGE_HEAD)도 지웠다. `git restore`는 경로의 내용만 되돌리고 MERGE_HEAD는 남긴다. 조건: 단위가 충돌한 `git merge`를 풀다가 unit-timeout·output-limit·실패로 끝난다(land-conflict 병합 단위, 또는 `vibe sync`가 직접 병합하라고 안내한 태스크 단위). 문제: 스냅샷 뒤 트리는 깨끗해 보여 assertClean을 통과하지만 MERGE_HEAD가 남는다. 같은 실행의 다음 단위가 커밋하면 상대 브랜치를 부모로 둔 병합 커밋이 되는데 그 내용은 빠져 있다. Git은 이미 합쳐진 것으로 보므로 상대의 변경이 조용히 사라질 수 있다. 코드와 Git 동작을 읽어 판단했고 실행해 재현하지는 않았다. 수정: 다른 세션의 보고서 파일과 index 항목은 지금처럼 보존하면서 병합·cherry-pick·revert 진행 상태도 지운다. 검증: 충돌한 병합을 남기고 끊긴 단위 뒤에 MERGE_HEAD가 없고 다음 단위의 커밋 부모가 하나인지 보는 작은 fixture를 더한다. HEAD에 없는 파일의 modify/delete 충돌에서도 되돌리기가 오류 없이 끝나는지 함께 본다."
+              }
+            ],
+            "commit": "a597c5980418a5185d8f1083d1ebea794cd5815f",
+            "baseCommit": "d0aa20f43668797dabab5551c0313c67e7be913a",
+            "submissionId": "6f99a4ad-7dd8-43a3-992c-fe4dedeb7d37",
+            "createdAt": "2026-12-29T07:23:29.689Z",
+            "finishedAt": "2026-12-29T07:24:45.282Z",
+            "invalidatedAt": "2026-12-29T07:24:45.392Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "18f241ee-3e40-409c-ad49-82f4df147126",
+            "owner": "499259b6-f780-462b-b326-91991b5ebb5c/reviewer-1",
+            "status": "approved",
+            "verdict": "approved",
+            "summary": "a799a0323 기준으로 T771·T772·T773을 승인한다. 지난 수정 요청 2건은 모두 반영됐다.\n\n(1) T771 패키징: scripts/assert-pack.mjs의 필수 목록에서 삭제된 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록과 트리를 대조하니 없는 파일은 빌드로 생기는 web/dist 2개뿐이다.\n\n(2) T771 되돌리기: keepLeftover가 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리하고 복원한다. 다른 세션의 보고서는 계속 복원 범위에서 제외된다. 새 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷에 상대 변경이 남고, 다음 커밋의 부모가 하나인지 확인한다. cherry-pick·revert 경로는 fixture가 없어 코드로만 확인했다.\n\nT772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞고, 이번 수정에서 두 태스크의 코드는 바뀌지 않았다.\n\n확인 범위: 읽기 전용으로 diff·코드·태스크 result를 봤다. 테스트는 직접 실행하지 않았다. loop-control 테스트 43개 통과는 태스크 result의 기록이며 원본 로그는 보지 않았다. build:web, pack:check 전체, `npm run check`, `node ./bin/gusta.mjs check`는 최종 관문에 남아 있다.",
+            "findings": [
+              {
+                "priority": "P3",
+                "where": "src/loop-time.mjs:38,44 · src/provider-limits.mjs:499 · src/agent-acceptance.mjs:120 (T771)",
+                "message": "메모: 보고서를 없애면서 taskCheckLine·timeLine·fallbackNote·renderAgentAcceptance는 테스트만 부르는 export가 됐다. T771 result의 limits에 적혀 있고 동작에는 영향이 없다. 이 제출에서 고칠 필요는 없고, 이 파일들을 다시 고칠 때 해당 테스트와 함께 지우면 된다."
+              }
+            ],
+            "commit": "a799a0323c6b95a2bebf19c544abe8eb774c7e69",
+            "baseCommit": "d0aa20f43668797dabab5551c0313c67e7be913a",
+            "submissionId": "a5f309eb-38d8-4d55-974c-d15e3dc8c9c6",
+            "createdAt": "2026-12-29T07:28:58.512Z",
+            "finishedAt": "2026-12-29T07:29:44.440Z",
+            "invalidatedAt": "2026-12-29T07:38:25.377Z",
+            "invalidationReason": "worker resumed or blocked"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 798,
+      "at": "2026-12-29T07:38:25.565Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 799,
+      "at": "2026-12-29T07:38:29.360Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T07:38:29.342Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 800,
+      "at": "2026-12-29T07:38:29.407Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
+        "contributors": [
+          "921f1f3b-4e66-4404-a963-53a1e35d4fd1/worker-1",
+          "414c4d87-69a9-40e5-bbb5-8335a94b234a/worker-1",
+          "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+          "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 801,
+      "at": "2026-12-29T07:38:31.079Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e69f7143-27b2-46d7-b013-f28fff04cae6",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:38:31.079Z"
+        }
+      }
+    },
+    {
+      "sequence": 802,
+      "at": "2026-12-29T07:38:31.116Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e69f7143-27b2-46d7-b013-f28fff04cae6",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-29T07:38:31.079Z"
+        }
+      }
+    },
+    {
+      "sequence": 803,
+      "at": "2026-12-29T07:38:31.161Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2",
+        "contributors": [
+          "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
+          "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 804,
+      "at": "2026-12-29T07:38:31.455Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:38:31.455Z"
+        }
+      }
+    },
+    {
+      "sequence": 805,
+      "at": "2026-12-29T07:38:31.527Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "running",
+          "startedAt": "2026-12-29T07:38:31.455Z"
+        }
+      }
+    },
+    {
+      "sequence": 806,
+      "at": "2026-12-29T07:38:44.798Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 807,
+      "at": "2026-12-29T07:38:45.257Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 808,
+      "at": "2026-12-29T07:38:45.365Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 809,
+      "at": "2026-12-29T07:38:46.272Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+        "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
+        "submittedAt": "2026-12-29T07:38:46.272Z",
+        "steps": [
+          {
+            "taskId": "T771",
+            "commit": "653756d79f1171007a9f1d4d2fb35490c206e933",
+            "at": "2026-12-29T07:08:33.391Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T07:08:32.874Z",
+                "finishedAt": "2026-12-29T07:08:33.207Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T772",
+            "commit": "653756d79f1171007a9f1d4d2fb35490c206e933",
+            "at": "2026-12-29T07:08:33.391Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T07:08:32.874Z",
+                "finishedAt": "2026-12-29T07:08:33.207Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T773",
+            "commit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+            "at": "2026-12-29T07:38:46.252Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T07:38:45.621Z",
+                "finishedAt": "2026-12-29T07:38:45.984Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T07:38:45.621Z",
+            "finishedAt": "2026-12-29T07:38:45.984Z"
+          }
+        ],
+        "verifiedCommit": "c363a4eabcdc022785c51072148b20190e8ae8e5"
+      }
+    },
+    {
+      "sequence": 810,
+      "at": "2026-12-29T07:38:46.302Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "e69f7143-27b2-46d7-b013-f28fff04cae6",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:38:31.079Z",
+          "finishedAt": "2026-12-29T07:38:46.302Z",
+          "error": null,
+          "summary": "작업공간이 깨끗하고 `test/toolkit-verify.test.mjs`에 T774의 `report` 키 제거가 반영된 상태를 확인했습니다. 조정자가 해당 테스트의 통과를 기록했습니다. 추가 수정이나 재검사 없이 호스트 러너에 제출을 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 811,
+      "at": "2026-12-29T07:38:47.124Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "7afd8f8c-5f9f-472b-a867-b09a137f46fa",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "reviewing",
+          "commit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+          "baseCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+          "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
+          "createdAt": "2026-12-29T07:38:47.124Z"
+        }
+      }
+    },
+    {
+      "sequence": 812,
+      "at": "2026-12-29T07:38:48.269Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:38:48.269Z"
+        }
+      }
+    },
+    {
+      "sequence": 813,
+      "at": "2026-12-29T07:38:48.308Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T07:38:48.269Z"
+        }
+      }
+    },
+    {
+      "sequence": 814,
+      "at": "2026-12-29T07:39:25.715Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 815,
+      "at": "2026-12-29T07:39:25.979Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 816,
+      "at": "2026-12-29T07:39:26.048Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 817,
+      "at": "2026-12-29T07:39:26.710Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+        "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+        "submittedAt": "2026-12-29T07:39:26.710Z",
+        "steps": [
+          {
+            "taskId": "T779",
+            "commit": "77e2b6fdb95f5a31a930161f4088e4b4082c3e83",
+            "at": "2026-12-29T07:34:43.292Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T07:34:42.880Z",
+                "finishedAt": "2026-12-29T07:34:43.112Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T780",
+            "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+            "at": "2026-12-29T07:39:26.690Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-29T07:39:26.235Z",
+                "finishedAt": "2026-12-29T07:39:26.490Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-29T07:39:26.235Z",
+            "finishedAt": "2026-12-29T07:39:26.490Z"
+          }
+        ],
+        "verifiedCommit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb"
+      }
+    },
+    {
+      "sequence": 818,
+      "at": "2026-12-29T07:39:26.743Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "sonnet",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:38:31.455Z",
+          "finishedAt": "2026-12-29T07:39:26.743Z",
+          "error": null,
+          "summary": "계획 브랜치와 web-chrome 레인을 합친 상태(8d7a4fa22)에서 영향 검사를 다시 돌렸고 모두 통과했습니다. 호스트가 제출하면 됩니다.\n\n**검증** (`vibe check --tier task`)\n- `npm --prefix web run check`(타입 검사·vitest·빌드)가 통과했습니다.\n- settings·config-cli·orchestrator·web-settings·tui 테스트 79개가 통과했습니다.\n- `gusta lint`가 통과했습니다.\n- 전체 검사는 최종 관문에 넘깁니다.\n\n**바뀐 것**\n- 이번에는 코드를 고치지 않고, T779·T780 결과의 `verified` 줄에 재검사만 덧붙였습니다.\n- 태스크의 인용 줄과 인수 조건 문구는 이번에 손대지 않았습니다. 인수 조건의 체크 표시 `[v]`는 앞서 남긴 그대로입니다."
+        }
+      }
+    },
+    {
+      "sequence": 819,
+      "at": "2026-12-29T07:39:45.508Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "7afd8f8c-5f9f-472b-a867-b09a137f46fa",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "c363a4eab 기준 T771·T772·T773 승인. 이전 수정 요청 2건이 모두 해결됐다. (1) T771 P1: scripts/assert-pack.mjs의 필수 목록에서 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록에서 추출한 src·bin의 .mjs 경로 71개가 모두 실제로 있다. (2) T771 P2: keepLeftover가 스냅샷 전에 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리해 되돌린다. 다른 세션의 보고서 보존 경로는 그대로다. 추가된 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷 내용이 남고, 다음 커밋의 부모가 하나인지 본다. cherry-pick·revert 경로는 fixture 없이 코드로만 판단했다. T772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞다. 통합 브랜치와의 병합은 이 lane의 핵심 소스를 바꾸지 않았고, 주요 모듈 4개의 import가 성공했다. 테스트는 직접 실행하지 않았고 작업자의 기록(loop-control 43개 통과)을 근거로 봤다. `npm run check`, build:web을 포함한 pack:check, 통합 검증은 최종 관문 몫이다. 메모(수정 요청 아님): docs/design-notes.md:19에 삭제된 src/loop-metadata.mjs 이름이 남아 있으며 T771 result의 limits에도 적혀 있다.",
+          "findings": [],
+          "commit": "c363a4eabcdc022785c51072148b20190e8ae8e5",
+          "baseCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+          "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
+          "createdAt": "2026-12-29T07:38:47.124Z",
+          "finishedAt": "2026-12-29T07:39:45.508Z"
+        }
+      }
+    },
+    {
+      "sequence": 820,
+      "at": "2026-12-29T07:39:45.536Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:38:48.269Z",
+          "finishedAt": "2026-12-29T07:39:45.536Z",
+          "error": null,
+          "summary": "c363a4eab 기준 T771·T772·T773 승인. 이전 수정 요청 2건이 모두 해결됐다. (1) T771 P1: scripts/assert-pack.mjs의 필수 목록에서 src/loop-metadata.mjs가 빠지고 src/project-progress.mjs가 들어갔다. 목록에서 추출한 src·bin의 .mjs 경로 71개가 모두 실제로 있다. (2) T771 P2: keepLeftover가 스냅샷 전에 진행 중인 merge·cherry-pick·revert를 `--quit`으로 끝내고, 스냅샷을 ref에 저장한 뒤 충돌 항목을 정리해 되돌린다. 다른 세션의 보고서 보존 경로는 그대로다. 추가된 fixture는 modify/delete 충돌 뒤 MERGE_HEAD가 없고, 트리가 깨끗하고, 스냅샷 내용이 남고, 다음 커밋의 부모가 하나인지 본다. cherry-pick·revert 경로는 fixture 없이 코드로만 판단했다. T772의 `unfinished`와 T773의 `--section progress`는 acceptance와 impl notes의 확정 사항에 맞다. 통합 브랜치와의 병합은 이 lane의 핵심 소스를 바꾸지 않았고, 주요 모듈 4개의 import가 성공했다. 테스트는 직접 실행하지 않았고 작업자의 기록(loop-control 43개 통과)을 근거로 봤다. `npm run check`, build:web을 포함한 pack:check, 통합 검증은 최종 관문 몫이다. 메모(수정 요청 아님): docs/design-notes.md:19에 삭제된 src/loop-metadata.mjs 이름이 남아 있으며 T771 result의 limits에도 적혀 있다."
+        }
+      }
+    },
+    {
+      "sequence": 821,
+      "at": "2026-12-29T07:39:45.692Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

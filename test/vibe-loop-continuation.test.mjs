@@ -51,7 +51,7 @@ const TABLE = [
   ['cancelled', {}, 'user', /was cancelled/],
   ['max-hours', { remainingMs: 0, rerunTasks: ['T004'] }, 'user', /reached its deadline/],
   ['operational-error', {}, 'user', /could not keep its own records/],
-  ['host-lost', {}, 'user', /ended without closing the run: vibe loop --recover-metadata closes its report and puts the committed work on the remote/],
+  ['host-lost', {}, 'user', /ended without closing the run: vibe loop --recover-metadata closes its record and puts the committed work on the remote/],
   ['session-moved', {}, 'user', /another device went on with the session/],
   ['integration-waiting', { integration: { reason: 'waiting-agent', gate: { candidate: 'c0ffee' } } }, 'user', /required acceptance nobody has observed on candidate c0ffee/],
   ['integration-waiting', { integration: { reason: 'integration-owned' } }, 'user', /vibe status/],
