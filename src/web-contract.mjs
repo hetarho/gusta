@@ -419,7 +419,7 @@ import { ENV } from './env-names.mjs'
  *
  * @typedef {object} InboxOutcome
  * @property {'leave' | 'request' | 'refused'} outcome
- * @property {'until-command' | 'legacy'} [reason] of `refused`
+ * @property {'until-command'} [reason] of `refused`
  * @property {'built' | 'not-built' | 'unknown'} [built] of a rejected decision
  *
  * `POST /api/rooms/:id/inbox/:entry` takes `{answer}`, `approve` or `reject`, and answers `{answerId, already}`. `already`: it
@@ -436,7 +436,7 @@ import { ENV } from './env-names.mjs'
  * @property {string[]} [ids] of a dry run: the entries it counted
  *
  * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424), and with 409 `until-command` (its command settles
- * the entry), `legacy` (the entry is in STATE's old inbox), `level` (level 1 and `none` have no answer as a whole), and of an
+ * the entry), `remote` (the latest record could not be read, so nothing changed), `level` (level 1 and `none` have no answer as a whole), and of an
  * undo `gone` (no such answer), `taken` (a planning took a request of it) and `undone`.
  *
  * @typedef {object} LiveState what a project hosts (WEB-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.

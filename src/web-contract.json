@@ -29,7 +29,7 @@
   "learnedRefusals": ["value", "gone", "full", "failed"],
   "settingRefusals": ["value", "confirm", "sheet", "lobby-only", "failed"],
   "inboxKinds": ["waiting", "parked", "decided", "suggest"],
-  "inboxRefusals": ["failed", "until-command", "legacy", "level", "gone", "taken", "undone"],
+  "inboxRefusals": ["failed", "until-command", "remote", "level", "gone", "taken", "undone"],
   "inboxView": { "pageSize": 30 },
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "signed-out-in-rooms"],
   "externalLengths": [30, 60, 240, 480, 1440],

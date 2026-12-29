@@ -14,7 +14,7 @@ const CURSOR = /^([0-9a-f]{8})\.(\d{1,9})$/
 const refuse = (statusCode, message, reason) => Object.assign(new Error(message), { statusCode, ...(reason && { data: { reason } }) })
 const REFUSED = {
   'until-command': 'This entry takes no answer: it leaves the inbox when its command ends.',
-  legacy: 'This entry is still in the old inbox of spec/STATE.md. Run gusta migrate in this project, then answer it.',
+  remote: 'The latest record could not be read from the remote, so nothing was changed. Try again once the remote answers.',
   level: `Only level ${ANSWER_LEVELS.join(', ')} can be approved as a whole. Answer the other entries one at a time.`,
   gone: 'There is no such answer.',
   taken: 'A planning has taken a request of this answer, so it cannot be taken back.',
@@ -38,8 +38,8 @@ export function inboxPage({ inbox, counts, requests }, { level, before } = {}) {
   return { counts: { ...counts, requests, waiting: inbox.filter(({ kind }) => kind === 'waiting').length }, entries, next: older > 0 ? `${entries.at(-1).id}.${older}` : null }
 }
 
-// Everything down to `create` runs as the project user when there is one. A read asks no remote. What changes the record
-// takes in the remote's first (`fetch`), so the core sees what another device settled or a planning took (ARCH-49).
+// Everything down to `create` runs as the project user when there is one. A read asks no remote. For what changes
+// the record the core itself takes in the remote's first, or refuses (ARCH-49).
 async function core(root, options) {
   const { vibeInbox } = await import('./vibe-inbox.mjs')
   return vibeInbox({ targetRoot: root, fetch: false, ...options })
@@ -58,8 +58,19 @@ export async function syncInbox(root) {
   await asAuthor(root, () => core(root, { step: 'list', fetch: true }))
 }
 
+// A write of the core as the author, or { refused } with the reason it refused for.
+async function change(root, options) {
+  try {
+    return await asAuthor(root, () => core(root, options))
+  } catch (error) {
+    if (!Object.hasOwn(REFUSED, error.reason ?? '')) throw error
+    return { refused: error.reason }
+  }
+}
+
 export async function answerEntry(root, id, answer) {
-  const { answerId, entries: [{ outcome, reason }] } = await asAuthor(root, () => core(root, { step: answer, id, fetch: true }))
+  const { refused, answerId, entries: [{ outcome, reason }] = [{}] } = await change(root, { step: answer, id })
+  if (refused) return { refused }
   // `missing`: settled before, or changed since it was read.
   if (outcome === 'refused' || outcome === 'skipped' && reason !== 'missing') return { refused: reason }
   return { answerId, already: outcome === 'skipped' }
@@ -67,18 +78,14 @@ export async function answerEntry(root, id, answer) {
 
 // With `ids` those entries are approved. Without it nothing changes: the counts and the ids they cover come back.
 export async function approveLevel(root, level, ids) {
-  const { stay, leave, requests, skipped, answerId = null, entries } = await asAuthor(root, () => core(root, { step: 'approve', level, ...(ids ? { ids: ids.join(','), fetch: true } : { dryRun: true }) }))
+  const { refused, stay, leave, requests, skipped, answerId = null, entries } = await change(root, { step: 'approve', level, ...(ids ? { ids: ids.join(',') } : { dryRun: true }) })
+  if (refused) return { refused }
   return { stay, leave, requests, skipped, answerId, ...(!ids && { ids: entries.map(({ id }) => id) }) }
 }
 
 export async function undoAnswer(root, answerId) {
-  try {
-    const { restored } = await asAuthor(root, () => core(root, { step: 'undo', answer: answerId, fetch: true }))
-    return { answerId, restored: restored.length }
-  } catch (error) {
-    if (!Object.hasOwn(REFUSED, error.reason ?? '')) throw error
-    return { refused: error.reason }
-  }
+  const { refused, restored } = await change(root, { step: 'undo', answer: answerId })
+  return refused ? { refused } : { answerId, restored: restored.length }
 }
 
 export function create({ env, services, deps = {} }) {

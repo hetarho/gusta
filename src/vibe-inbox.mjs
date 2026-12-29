@@ -18,6 +18,8 @@ import { refuseSecrets } from './secret-guard.mjs'
 import { INBOX_LEVELS, INBOX_PARTS, INBOX_SUBJECTS, PART_RULES, PART_SEPARATOR, UNTIL_CLAUSE, gradedText, levelOf, partProblems, readGraded } from './inbox-level.mjs'
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
+// A refusal a caller can tell apart by its `reason`.
+const refuse = (reason, message, details = []) => { throw Object.assign(new SkillPackageError(message, details), { reason }) }
 const KINDS = ['decided', 'parked', 'suggest', 'waiting']
 const STATE = 'spec/STATE.md'
 const USAGE = 'vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--until <command>] | vibe inbox resolve (--id <id> ... | --line <line> | --file <path>) [--log <text>] | vibe inbox rewrite --file <path> (한 줄에 `<id> <새 본문>`) | vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] | vibe inbox approve (--id <id> ... | --level 2|3|4 (--dry-run | --yes | --ids <id,...>)) | vibe inbox reject --id <id> ... | vibe inbox undo --answer <answer-id> | vibe inbox requests [--take]'
@@ -121,12 +123,16 @@ async function backend(options, command, injected) {
   const context = await vibeSession({ ...options, inspection: workspace }, { unborn: true })
   await assertCoordinator(context, command)
   return { root, text: context.state ?? '',
-    read: async () => {
-      const view = await coordView(context, { fetch: options.fetch !== false, tag: options.tag ?? null, injected })
+    // latest: for an answer and its undo (ARCH-49). They stand on what another clone settled or took, so the remote is asked
+    // even while it backs off, and one that does not answer refuses them. Without a shared remote the record here is it.
+    read: async ({ latest = false } = {}) => {
+      const view = await coordView(context, { fetch: latest || options.fetch !== false, force: latest, tag: options.tag ?? null, injected })
       if (view.error) fail(view.error)
+      if (latest && view.sync.error) refuse('remote', '원격의 최신 조정 기록을 확인하지 못해 기록하지 않았습니다. 원격에 연결된 뒤 다시 실행하세요.', [view.sync.reason, view.sync.error])
       return { doc: view.doc, sessions: view.sessions, coordination: { branch: view.branch, legacy: view.legacy, sync: view.sync, push: view.push } }
     },
     messages: async (word, commit) => commit ? (await coordFor(context, injected)).store.messages(word, commit) : [],
+    history: async () => (await (await coordFor(context, injected)).store.history()).lines,
     write: (mutate, settings) => coordWrite(context, mutate, { tag: options.tag ?? null, injected, ...settings }) }
 }
 
@@ -227,19 +233,31 @@ async function builtReader(root) {
     return tasks.length !== 1 ? 'unknown' : finished.has(tasks[0]) && !unlanded.some(({ id }) => id === tasks[0]) ? 'built' : 'not-built'
   }
 }
+// Lines still only in STATE's old inbox pass through the branch, in a commit of their own. Its history then holds them, so
+// neither a read nor gusta migrate takes them from STATE again once they are settled. One it held before was settled since.
+async function adoptLegacy(target, lines) {
+  if (!lines.length) return
+  for (const line of lines) await refuseSecrets(target.root, line, 'inbox 줄')
+  await target.write(async (current) => {
+    const held = new Set(await target.history())
+    return { text: lines.filter((line) => !held.has(line)).reduce((text, line) => applyEvent(text, { type: 'inbox-add', line }).text, current) }
+  }, { message: 'gusta: inbox line from STATE', publish: false })
+}
+
 // What each answer would do to every entry: id → { approve, reject }, each { outcome, reason, built } without what is
-// empty. A line that only STATE's old inbox holds takes no answer.
+// empty.
 async function answersOf(root, inbox, sessions) {
   const built = (await builtReader(root))(sessions)
   const plans = ANSWERS.map((answer) => [answer, answerPlan(inbox, answer, { built })])
   return new Map(inbox.map((entry, index) => [entry.id, Object.fromEntries(plans.map(([answer, plan]) => {
-    const { outcome, reason, built: mark } = entry.legacy ? { outcome: 'refused', reason: 'legacy' } : plan[index]
+    const { outcome, reason, built: mark } = plan[index]
     return [answer, { outcome, ...(reason ? { reason } : {}), ...(mark ? { built: mark } : {}) }]
   }))]))
 }
 
 // approve · reject: the owner's answer to the named entries, or approve to a whole level (ARCH-49), in one event. What
 // other devices settled is read first. A line that is not there any more is skipped, and the others are still answered.
+// A line of STATE's old inbox is answered like any other, and STATE stays as it is.
 async function answerInbox(options, target, injected) {
   const answer = options.step, ids = [options.id ?? []].flat(), level = options.level === undefined ? null : `${options.level}`
   const pinned = options.ids === undefined ? null : `${options.ids}`.split(/[\s,]+/).filter(Boolean)
@@ -249,14 +267,14 @@ async function answerInbox(options, target, injected) {
   if (level === null && (pinned || options.dryRun || options.yes)) fail('--dry-run·--yes·--ids는 --level과 함께 씁니다.')
   if (pinned && !pinned.length) fail('--ids에는 --dry-run이 준 id를 쉼표로 잇습니다.')
   const wanted = [...new Set(level === null ? ids : pinned ?? [])], lang = cfgOf(target.text).get('lang')
-  const { doc, sessions, coordination } = await target.read()
+  const counting = level !== null && (options.dryRun || (!options.yes && !pinned))
+  const { doc, sessions, coordination } = await target.read({ latest: !counting })
   const builtIn = await builtReader(target.root)
-  const legacy = new Set(doc.inbox.filter((line) => !sessions.inbox.includes(line)).map(lineId))
   const plan = (current) => {
     const all = inboxEntries(current.inbox), inLevel = (entry) => level === null || `${entry.level}` === level
     const chosen = wanted.length ? wanted.map((id) => all.find((entry) => entry.id === id)).filter((entry) => entry && inLevel(entry)) : all.filter(inLevel)
-    // missing: settled or changed since it was read. legacy: still in STATE's old inbox. level: of another level.
-    const skipped = wanted.filter((id) => !chosen.some((entry) => entry.id === id)).map((id) => ({ id, reason: all.some((entry) => entry.id === id) ? 'level' : legacy.has(id) ? 'legacy' : 'missing' }))
+    // missing: settled or changed since it was read. level: of another level.
+    const skipped = wanted.filter((id) => !chosen.some((entry) => entry.id === id)).map((id) => ({ id, reason: all.some((entry) => entry.id === id) ? 'level' : 'missing' }))
     return { rows: answerPlan(chosen, answer, { lang, built: builtIn(current) }), skipped }
   }
   // stay: takes no answer, so it stays in the inbox. leave: goes with a log line. requests: waits as a request.
@@ -265,36 +283,40 @@ async function answerInbox(options, target, injected) {
     return { stay: count('refused'), leave: count('leave'), requests: count('request'), skipped: skipped.length,
       entries: [...rows.map(({ entry, outcome, reason, built, text }) => ({ id: entry.id, outcome, ...(reason ? { reason } : {}), ...(built ? { built } : {}), ...(text ? { text } : {}), line: entry.line })), ...skipped.map((entry) => ({ ...entry, outcome: 'skipped' }))] }
   }
-  if (level !== null && (options.dryRun || (!options.yes && !pinned))) {
-    return { schemaVersion: 1, ok: true, answer, level: Number(level), applied: false, ...report(plan(sessions)), skipped: null,
+  const seen = plan({ ...sessions, inbox: doc.inbox })
+  if (counting) {
+    return { schemaVersion: 1, ok: true, answer, level: Number(level), applied: false, ...report(seen), skipped: null,
       note: 'skipped는 답을 기록할 때 정해집니다.', next: '이 줄들만 승인하려면 --ids <id,...>, 그때 이 단계에 있는 줄을 모두 승인하려면 --yes를 붙입니다.', coordination }
   }
+  const old = seen.rows.filter(({ entry }) => !sessions.inbox.includes(entry.line))
+  await adoptLegacy(target, old.filter(({ outcome }) => outcome !== 'refused').map(({ entry }) => entry.line))
+  // What takes no answer stays in STATE and is reported as refused.
+  const staying = old.filter(({ outcome }) => outcome === 'refused').map(({ entry }) => entry.line)
   const at = (injected.coord?.now?.() ?? new Date()).toISOString()
   let planned, answerId
   const written = await target.write((current, { now }) => {
-    planned = plan(readSessions(current))
+    const saved = readSessions(current)
+    planned = plan({ ...saved, inbox: [...saved.inbox, ...staying] })
     const rows = planned.rows.filter(({ outcome }) => outcome !== 'refused')
     answerId = createHash('sha1').update([at, ...rows.map(({ entry }) => entry.id).sort()].join('\n')).digest('hex').slice(0, 8)
     return applyEvent(current, { type: 'inbox-answer', id: answerId, answer, now, lines: rows.map(({ entry }) => entry.line),
       requests: rows.filter(({ outcome }) => outcome === 'request').map(({ entry, built }) => ({ line: entry.line, built })), log: rows.filter(({ outcome }) => outcome === 'leave').map(({ log }) => log) })
   }, { message: ({ before, log }) => answerMessage({ id: answerId, answer, before, log }), flush: 'unregistered' })
   const result = report(planned)
-  return { schemaVersion: 1, ok: written.changed || !(result.stay + result.skipped), answer, ...(level === null ? {} : { level: Number(level) }), applied: written.changed, answerId: written.changed ? answerId : null, ...result,
-    ...(planned.skipped.some(({ reason }) => reason === 'legacy') ? { hint: 'legacy 줄은 spec/STATE.md의 옛 inbox에 있습니다 — gusta migrate로 조정 브랜치로 옮긴 뒤 답하세요.' } : {}), coordination: written.coordination }
+  return { schemaVersion: 1, ok: written.changed || !(result.stay + result.skipped), answer, ...(level === null ? {} : { level: Number(level) }), applied: written.changed, answerId: written.changed ? answerId : null, ...result, coordination: written.coordination }
 }
 
 // undo: the lines of one answer return to the inbox and its requests go, unless a planning took one of them. A refusal
-// carries `reason`: gone (no such answer), taken or undone.
+// carries `reason`: gone (no such answer), taken, undone or remote (its latest record could not be read).
 async function undoAnswer(options, target) {
   const id = `${options.answer ?? ''}`
   if (!/^[0-9a-f]{8}$/.test(id)) fail('되돌릴 답을 --answer <answer-id>로 지정하세요(approve·reject 결과의 answerId).', [USAGE])
-  await target.read()
-  const refuse = (reason, message) => { throw Object.assign(new SkillPackageError(message, [id]), { reason }) }
+  await target.read({ latest: true })
   const written = await target.write(async (current, { commit }) => {
     const record = answerRecord(await target.messages(id, commit), id)
-    if (!record) refuse('gone', '조정 브랜치에 그 답이 없습니다.')
-    if (record.state === 'taken') refuse('taken', '이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.')
-    if (record.state === 'undone') refuse('undone', '이미 되돌린 답입니다.')
+    if (!record) refuse('gone', '조정 브랜치에 그 답이 없습니다.', [id])
+    if (record.state === 'taken') refuse('taken', '이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.', [id])
+    if (record.state === 'undone') refuse('undone', '이미 되돌린 답입니다.', [id])
     return { ...applyEvent(current, { type: 'inbox-undo', id, ...record }), wrote: record.log.length }
   }, { message: undoMessage(id), flush: 'unregistered' })
   const { restored = [], requests, logged, wrote } = written.value
@@ -333,7 +355,7 @@ export async function vibeInbox(options = {}, injected = {}) {
     const { doc, sessions, coordination } = await target.read()
     const refs = [options.ref ?? []].flat()
     const found = inboxEntries(doc.inbox).filter((entry) => (!options.kind || entry.kind === options.kind) && refs.every((ref) => entry.refs.includes(ref)))
-      // legacy: still only in STATE's old inbox — read here, resolved after gusta migrate moves it.
+      // legacy: still only in STATE's old inbox — read and answered here, resolved after gusta migrate moves it.
       .map((entry) => sessions.inbox.some((line) => line.trim() === entry.line) ? entry : { ...entry, legacy: true })
     // counts: by level, of what --kind and --ref leave. none: saved without a level.
     const levels = [...INBOX_LEVELS.map(String), 'none'], levelName = (entry) => `${entry.level ?? 'none'}`
@@ -383,14 +405,10 @@ export async function vibeInbox(options = {}, injected = {}) {
   const note = options.log === undefined ? null : oneLine(`${options.log}`.trim(), 'log')
   if (note) await refuseSecrets(target.root, note, 'log 줄')
   const wanted = (line) => ids.includes(lineId(line)) || given.includes(line.trim())
-  // settleLegacy (the web client): a line still only in STATE's old inbox passes through the branch, in a commit of its
-  // own. Its history then holds the line, so neither a read nor gusta migrate takes it from STATE again.
+  // settleLegacy: a line still only in STATE's old inbox is resolved too.
   if (options.settleLegacy) {
     const { doc, sessions } = await target.read()
-    const lines = doc.inbox.filter((line) => wanted(line) && !sessions.inbox.includes(line))
-    for (const line of lines) await refuseSecrets(target.root, line, 'inbox 줄')
-    if (lines.length) await target.write((current) => ({ text: lines.reduce((text, line) => applyEvent(text, { type: 'inbox-add', line }).text, current) }),
-      { message: 'gusta: inbox line from STATE', publish: false })
+    await adoptLegacy(target, doc.inbox.filter((line) => wanted(line) && !sessions.inbox.includes(line)))
   }
   let resolved = []
   const written = await target.write((current, { now }) => {

@@ -165,13 +165,16 @@ const withOldInbox = async (root, ...lines) => {
 // Settles a line as a landing does, a line of STATE's old inbox too.
 const settle = async (root, id) => (await vibeInbox({ targetRoot: root, fetch: false, step: 'resolve', id, settleLegacy: true })).resolved.length
 
-test('an entry of the old inbox in STATE is shown and takes no answer; settled, it is gone on the branch alone, and a migration does not bring it back', async t => {
-  const { root, read, answer, record } = await project(t, [])
+test('an entry of the old inbox in STATE is answered like any other; settled, it is gone on the branch alone, and a migration does not bring it back', async t => {
+  const { root, read, answer, undo, record } = await project(t, [])
   const file = await withOldInbox(root, ...LINES), state = await readFile(file, 'utf8')
-  const refusal = { outcome: 'refused', reason: 'legacy' }
-  assert.deepEqual((await read()).entries.map(({ answers }) => answers), Array(4).fill({ approve: refusal, reject: refusal }))
-  await assert.rejects(answer(DECIDED), refused(409, 'legacy'))
-  assert.equal(await settle(root, DECIDED), 1)
+  assert.deepEqual((await read()).entries.map(({ answers }) => answers.approve.outcome), ['request', 'refused', 'request', 'leave'])
+  await assert.rejects(answer(WAITING), refused(409, 'until-command'))
+  assert.deepEqual((await record()).inbox, [])
+  const { answerId } = await answer(DECIDED)
+  assert.deepEqual(await undo({ answerId }), { answerId, restored: 1 })
+  assert.deepEqual((await record()).inbox, [LINES[0]])
+  assert.equal((await answer(DECIDED)).already, false)
   assert.deepEqual(await answer(DECIDED), { answerId: null, already: true })
   assert.deepEqual(ids(await read()), [PARKED, WAITING, SUGGEST])
   assert.deepEqual((await record()).inbox, [])
@@ -248,6 +251,33 @@ test('an answer and its undo see what another clone settled or took since this o
   await other({ step: 'requests', take: true })
   await assert.rejects(undo({ answerId }), refused(409, 'taken'))
   assert.deepEqual([(await other({ step: 'list' })).count, await requests(), (await read()).entries], [0, [], []])
+})
+
+test('while the remote does not answer nothing is written, and once it does an answer sees what the other clone did', async t => {
+  const { a, b } = await machines(t), other = own => vibeInbox({ targetRoot: b, ...own })
+  const add = async detail => (await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', ...said(detail) })).id
+  const [first, second, third] = [await add('first'), await add('second'), await add('third')]
+  const { read, answer, level, undo } = serve(a)
+  await read()
+  const { answerId } = await answer(first)
+  const url = await git(a, 'remote', 'get-url', 'origin'), tip = () => git(a, 'rev-parse', COORD_BRANCH), before = await tip()
+  // The first failure starts the backoff, and the next ones fall in it.
+  await git(a, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/none.git')
+  for (const act of [() => answer(second), () => level(3, { ids: [second] }), () => undo({ answerId })]) await assert.rejects(act(), refused(409, 'remote'))
+  assert.equal((await level(3, { dryRun: true })).requests, 2, 'counting needs no remote')
+  assert.equal(await tip(), before)
+
+  await other({ step: 'requests', take: true })
+  await other({ step: 'reject', id: second })
+  await git(a, 'remote', 'set-url', 'origin', url)
+  // Still in the backoff.
+  await assert.rejects(undo({ answerId }), refused(409, 'taken'))
+  await git(a, 'remote', 'set-url', 'origin', 'http://127.0.0.1:1/none.git')
+  await assert.rejects(answer(second), refused(409, 'remote'))
+  await git(a, 'remote', 'set-url', 'origin', url)
+  assert.deepEqual(await answer(second), { answerId: null, already: true })
+  assert.equal((await answer(third)).already, false)
+  assert.deepEqual((await other({ step: 'requests' })).requests.map(({ answer, entry }) => [answer, entry.id]), [['reject', second], ['approve', third]])
 })
 
 test('a remote that is slow or fails does not hold the read', async () => {

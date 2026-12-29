@@ -293,11 +293,11 @@ export async function recordCheckpoint(context, tag, injected = {}, { handoff = 
 // backoff: the remote is left alone until `until` after an auth, timeout or network failure.
 // writable: also check that a write would succeed here (ref name free, branch not checked out,
 // a Git identity) — preflight asks, so a loop does not die at its first coordination write.
-export async function coordView(context, { fetch = true, tag = null, activeFrom = [], writable = false, injected = {} } = {}) {
+export async function coordView(context, { fetch = true, force = false, tag = null, activeFrom = [], writable = false, injected = {} } = {}) {
   const legacy = legacySections(context.state)
   try {
     const coord = await coordFor(context, injected)
-    const synced = fetch ? await coord.store.sync().catch((error) => ({ action: 'none', reason: 'error', error: error.message, lost: [] })) : { action: 'none', reason: 'no-fetch', lost: [] }
+    const synced = fetch ? await coord.store.sync({ force }).catch((error) => ({ action: 'none', reason: 'error', error: error.message, lost: [] })) : { action: 'none', reason: 'no-fetch', lost: [] }
     if (synced.action !== 'none') await remember(coord)
     const { text, commit, unpublished } = await coord.store.read({ publication: true })
     const record = (await readJSON(coord.file)) ?? {}
