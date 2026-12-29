@@ -35,6 +35,7 @@ gusta-kind: sessions
 | T804 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 3b301509433a | 2026-12-29T11:38Z |
 
 ## log
+- 261229 gusta-update-ssot ARCH WEB start
 - 261229 T804 done
 - 261229 예전 결정함 항목 833개를 소유자 요청으로 삭제(내용은 조정 브랜치 기록 da553cad6에 남음)
 - 261229 T824 done
@@ -54,4 +55,3 @@ gusta-kind: sessions
 - 261229 T799 done
 - 261229 T798 done
 - 261229 T787 T788 integrated
-- 261229 T812 integrated
