@@ -18,7 +18,7 @@ export function dayOf(value) {
 const lacking = fallback => error => { if (error instanceof SkillPackageError) return fallback; throw error }
 const slugOf = id => id.slice(id.indexOf(':') + 1)
 // A wireframe is named by its file without `.html`.
-const optionName = (kind, id) => kind === 'sketch' ? id.replace(/\.html$/, '') : id
+export const optionName = (kind, id) => kind === 'sketch' ? id.replace(/\.html$/, '') : id
 
 const waits = ({ selected, discarded }) => !selected.length && !discarded
 // Pure: the sets of the catalog without a choice, of every kind.
@@ -56,20 +56,25 @@ function showcaseDescriptions(options) {
 }
 
 // The topics that wait for a choice among `groups`, which `choices` (src/choices.mjs) lists: group id →
-// {kind, slug, title, day, waiting, options, chosen, dropped}. `options`: {id, name, ...what was written}. `day`: when it
-// was made. `targetRoot` is any folder of the checkout.
+// {kind, slug, title, day, waiting, options, chosen, dropped, pick}. `options`: {id, name, ...what was written}. `day`: when
+// it was made. `pick`: the name of the option that the planning agent of a Yammy run picked, provisionally (ARCH-51); absent
+// without one. `targetRoot` is any folder of the checkout.
 export async function waitingExhibits(targetRoot, groups) {
   const open = groups.filter(group => KINDS.includes(group.kind) && waits(group))
   if (!open.length) return new Map()
-  const [{ inspectWorkspace }, { runtimeRoot }] = await Promise.all([import('./workspace.mjs'), import('./work-runtime.mjs')])
-  const workspace = await inspectWorkspace({ targetRoot }), { root } = workspace.git
+  const [{ inspectWorkspace }, { runtimeRoot }, { readYammyRun }] = await Promise.all([import('./workspace.mjs'), import('./work-runtime.mjs'), import('./yammy-run.mjs')])
+  const workspace = await inspectWorkspace({ targetRoot }), { root } = workspace.git, runtime = runtimeRoot(workspace)
+  // A pick is a mark beside the owner's choice: a damaged run file leaves it out and takes no topic away.
+  const { picks } = await readYammyRun(runtime).catch(lacking({ picks: [] }))
   return new Map(await Promise.all(open.map(async ({ kind, id, title, options }) => {
     const slug = slugOf(id)
     const [day, said] = await Promise.all(kind === 'sketch'
       ? [sketchDay(root, slug), sketchDescriptions(root, slug)]
-      : [showcaseDay(runtimeRoot(workspace), slug), showcaseDescriptions(options)])
+      : [showcaseDay(runtime, slug), showcaseDescriptions(options)])
     const named = options.map(({ id }) => ({ id, name: optionName(kind, id), ...said.get(optionName(kind, id)) }))
-    return [id, { kind, slug, title, day, waiting: true, options: named, chosen: null, dropped: false }]
+    const picked = picks.find(pick => pick.kind === kind && pick.slug === slug)?.option
+    const pick = named.find(option => option.id === picked || option.name === picked)?.name
+    return [id, { kind, slug, title, day, waiting: true, options: named, chosen: null, dropped: false, ...(pick && { pick }) }]
   })))
 }
 

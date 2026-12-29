@@ -336,6 +336,8 @@ import { ENV } from './env-names.mjs'
  * @property {string | null} day YYYY-MM-DD: when it was made, or else when its preview opened
  * @property {string} [conversation] the conversation that made it. Absent where none is recorded.
  * @property {ExhibitOption[]} options
+ * @property {string} [pick] the `name` of the option that the planning agent of a Yammy run picked. It is provisional: the
+ *   topic still waits (ARCH-51). Absent without one.
  * @property {true} [single] a showcase of one option, a branch's working screen (WEB-53): `title` is the branch, and it
  *   leaves `waiting` when its preview closes without standing in `past`
  * @typedef {object} UnsavedSketch an open sketch preview without a saved record. It is no topic and is not counted. Newest first.

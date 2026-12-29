@@ -97,6 +97,27 @@ test('a waiting comparison has the day it was made and one line on the approach 
   assert.deepEqual([...await waitingExhibits(path.join(root, 'nowhere'), [candidate, { ...groups[0], selected: ['a'] }, { ...groups[1], discarded: true }])], [])
 })
 
+test('a waiting topic names the planning agent\'s pick beside no choice, and a pick of no present option is left out', async t => {
+  const { root } = await project(t)
+  await localShowcase(root, 'cart')
+  const file = path.join(runtimeRoot(await inspectWorkspace({ targetRoot: root })), 'yammy-run.json')
+  const read = async picks => {
+    await writeFile(file, JSON.stringify({ schemaVersion: 1, picks }))
+    return (await readExhibits(root)).map(({ slug, waiting, chosen, pick }) => [slug, waiting, chosen, pick])
+  }
+  const unmarked = [['cart', true, null, undefined], ['home', true, null, undefined]]
+  // A wireframe is recorded by its file or by its name, and either way the topic has its name.
+  for (const option of ['list.html', 'list']) {
+    assert.deepEqual(await read([{ kind: 'sketch', slug: 'home', option }, { kind: 'showcase', slug: 'cart', option: 'b' }]),
+      [['cart', true, null, 'b'], ['home', true, null, 'list']])
+  }
+  // No such option, no such topic, and a pick of the other kind.
+  assert.deepEqual(await read([{ kind: 'sketch', slug: 'home', option: 'gone.html' }, { kind: 'showcase', slug: 'gone', option: 'a' }, { kind: 'sketch', slug: 'cart', option: 'a' }]), unmarked)
+  // A run file that says nothing readable takes no topic away.
+  await writeFile(file, '{')
+  assert.equal((await readExhibits(root)).length, 2)
+})
+
 test('a waiting comparison that only another machine holds has no day, and the remote is not asked for one', async t => {
   const { root, temporary } = await project(t)
   await git(root, 'remote', 'add', 'origin', path.join(temporary, 'gone.git'))

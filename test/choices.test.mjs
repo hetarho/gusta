@@ -254,6 +254,15 @@ test('the list says what each waiting sketch and showcase says, beside every lin
   ]
   assert.deepEqual((await command('list')).stdout.split('\n'), lines.map(line => line.replace(/^\+/, '')))
 
+  // The planning agent's pick is one more line under its option, which stays unchecked, and a field of its group.
+  const runFile = path.join(root, '.git/gusta/v1/yammy-run.json')
+  await writeFile(runFile, JSON.stringify({ schemaVersion: 1, picks: [{ kind: 'sketch', slug: 'sample', option: 'rows.html' }] }))
+  const marked = lines.map(line => line.replace(/^\+/, ''))
+  marked.splice(marked.indexOf('      sample/rows.html') + 1, 0, '      Provisional pick of the planning agent')
+  assert.deepEqual((await command('list')).stdout.split('\n'), marked)
+  assert.deepEqual((await list()).groups, listed.groups.map(group => group.id === 'sketch:sample' ? { ...group, pick: 'rows' } : group))
+  await rm(runFile)
+
   // A description that cannot be read takes no line of the list away.
   await rm(options); await mkdir(options)
   const { groups, warnings } = await list()

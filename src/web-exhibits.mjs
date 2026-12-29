@@ -31,11 +31,11 @@ export function exhibitParts(topics, previews, previewName) {
   const view = kind => {
     const own = topics.filter(topic => topic.kind === kind)
       .map(topic => kind === 'sketch' && topic.waiting ? { ...topic, options: topic.options.filter(({ id }) => id.endsWith('.html')) } : topic)
-    const waiting = own.filter(topic => topic.waiting && topic.options.length).map(({ slug, title, day, options }) => {
+    const waiting = own.filter(topic => topic.waiting && topic.options.length).map(({ slug, title, day, options, pick }) => {
       const previewOf = id => open.get(`${PREVIEW_KIND[kind]}:${kind === 'sketch' ? slug : previewName(slug, id)}`)
       const first = options.map(({ id }) => previewOf(id)).find(Boolean)
       // The day it was made, or else the day its preview opened.
-      const topic = { slug, title, day: day ?? dayOf(first?.openedAt), options: options.map(({ id, ...said }) => {
+      const topic = { slug, title, day: day ?? dayOf(first?.openedAt), ...(options.some(({ name }) => name === pick) && { pick }), options: options.map(({ id, ...said }) => {
         const url = previewOf(id)?.url
         const address = !url ? null : kind === 'showcase' ? url : `${url}/${id}`
         return { ...said, ...(address && { address }) }
