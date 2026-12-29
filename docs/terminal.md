@@ -24,7 +24,7 @@ When a new release is available, press **F2** on the home screen. Review the com
 
 ## Choose what to keep
 
-Open **Choices** on the home screen, or enter `/choices`. GUSTA checks for Sketch drafts, Showcase alternatives and reviewed Yammy improvements in the background. You can keep typing while it checks. After switching machines, open the same repository and refresh Choices. The project’s remote and session sharing settings determine what’s available on another machine.
+Open **Choices** on the home screen, or enter `/choices`. GUSTA checks for Sketch drafts, Showcase alternatives and Yammy candidates saved by earlier runs in the background. You can keep typing while it checks. After switching machines, open the same repository and refresh Choices. The project’s remote and session sharing settings determine what’s available on another machine.
 
 1. Open a set of options. Use **↑↓** to compare summaries. Press **Enter** to read the details and **Esc** to return.
 2. Press **Space** to mark or unmark options. Press **S** or choose **Save selection**, review the names and confirm. Saving records your preferences for the coordinator. It leaves the project files alone.

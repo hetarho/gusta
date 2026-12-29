@@ -55,9 +55,13 @@ Choose **`ab-mode`** in VS Code’s **Config** view or in **Settings** in the te
 
 Tell **GUSTA** what you want in a sentence, such as “Let me filter the list by date.” It asks what needs deciding, shows you options and builds your choice. Saved decisions and tasks carry over to your next conversation.
 
-In the mood for something special? Give **Yammy** a time limit to look for improvements. Review the impact and test results, then pick your favorites. By default, it spends up to two hours looking for performance improvements.
+In the mood for something special? **Yammy** has a planning agent take your seat, work one proposal into a running result and then ask you to look. Nothing is adopted until you say so.
 
-In VS Code, select **GUSTA Chat → Yammy**. Enter a time limit or focus, or send an empty request to use your settings. Chat returns to normal after one request. [Start Yammy and review improvements](vscode/README.md#find-improvements-with-yammy)
+- **Start at once:** press **Yammy now** in the web client, **Yammy** in VS Code's GUSTA Chat, or type `/gusta-yammy`.
+- **Set an interval:** set `yammy-interval` to `6h`, `3d` or another whole number of hours or days. It is `off` by default, needs the always-on server (`gusta vps`), and each run uses provider quota for up to `yammy-hours`.
+- **Take over:** write a message in the run's conversation. The planning agent leaves and does not return. In VS Code and the terminal chat, stop the working response first.
+
+[How a Yammy run works](docs/self-improve.md#yammy로-제안-받기) (Korean)
 
 <details>
 <summary>Use the skills directly in Claude Code and Codex</summary>
@@ -79,7 +83,7 @@ Check each value and its source in **Config** in VS Code or **Settings** in the 
 | Setting | Default behavior | How to change it |
 | --- | --- | --- |
 | Permissions | Unattended coding sessions use `permission-mode: bypass`. They can run commands without approval or a sandbox, independently of your chat settings. | Set `permission-mode` to `acceptEdits`. Codex reviewers and scouts run without a sandbox in either mode; only their prompt stops them from using the network, pushing or writing outside the checkout. |
-| Remote branches | Even with `push: false`, GUSTA pushes completed work and reviewed Yammy candidates to separate remote branches. This can trigger CI. | In merge mode with `push: false`, set `session-push` to `false` to disable these copies. |
+| Remote branches | Even with `push: false`, GUSTA pushes completed work to separate remote branches, as well as Yammy candidates that earlier runs saved. This can trigger CI. | In merge mode with `push: false`, set `session-push` to `false` to disable these copies. |
 | Automatic use | Optional instructions in `CLAUDE.md` or `AGENTS.md` ask the agent to use GUSTA for project changes and answer questions directly. | Set `auto-call` to `false` for opt-in use. |
 
 **Turning off work branch uploads** still allows session records and specs to sync. [Planning commits can go directly to the integration branch](docs/branching.md#브랜치-전략).

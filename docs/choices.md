@@ -4,7 +4,7 @@ Open **Choices** from GUSTA’s home screen or the VS Code chat panel. You can c
 
 - **Sketch** lists saved draft screens before the visualization stage closes. Planning without a draft screen is not listed. Select any number to keep for the next planning conversation.
 - **Showcase** lists an active A/B comparison. Choose one approach. The planner checks the selection against the comparison before keeping the prototype as a task reference.
-- **Yammy** lists independently reviewed improvements, including the checks, changed files and commit behind each. Select one or more. **Prepare for review** applies only the selected changes in a separate local worktree. Your checkout stays on its current branch. Inspect the changes and finish verification before landing them.
+- **Yammy** lists the independently reviewed improvements that earlier runs saved, including the checks, changed files and commit behind each. Select one or more. **Prepare for review** applies only the selected changes in a separate local worktree. Your checkout stays on its current branch. Inspect the changes and finish verification before landing them.
 
 Saving a selection records intent. It grants no permission to run commands, merge, push code or deploy. In VS Code, a saved set shows **Apply and continue** (Sketch and Showcase) or **Verify and apply** (Yammy). VS Code refreshes the set and sends the coordinator its ID and exact revision. If the selection changed, review it again. Your chat draft stays in place. **Archive** hides the current set and retains the work. A change to the alternatives requires a new decision.
 
@@ -24,7 +24,7 @@ Explicit requests and SSOT guide each task. For open decisions, GUSTA applies pr
 
 Save sketches with `gusta vibe sketch save`, publish comparisons with `gusta vibe ab publish`, and close Yammy with `gusta vibe yammy close`. With a Git remote and work sharing enabled, open the same repository on the other machine. GUSTA reads reviewed candidate commits, saved planning documents and comparison records directly from Git. It shares only choice identifiers and fingerprints in `refs/gusta/choices/`. A stale view cannot overwrite a newer selection. An offline view is for reading cached work. With sharing disabled, selections stay in this clone.
 
-Yammy opens a browser gallery on close when reviewed candidates are available. Copy `gallery.url` from the result, or run `gusta choices serve` to reopen it. The URL is private. On a remote host use VS Code’s port forwarding or SSH local forwarding. The gallery runs on loopback, uses the project’s saved data and stops after 30 minutes of inactivity. No preview site, server address, machine path or generated HTML is committed. Stop it early with `gusta choices stop`. You can always regenerate it on another machine.
+Closing an earlier Yammy run opens a browser gallery when reviewed candidates are available. Copy `gallery.url` from the result, or run `gusta choices serve` to reopen it. The URL is private. On a remote host use VS Code’s port forwarding or SSH local forwarding. The gallery runs on loopback, uses the project’s saved data and stops after 30 minutes of inactivity. No preview site, server address, machine path or generated HTML is committed. Stop it early with `gusta choices stop`. You can always regenerate it on another machine.
 
 ## Command line
 
