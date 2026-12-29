@@ -832,6 +832,7 @@ gusta-kind: sessions
 - 261229 decided T786: 태스크를 줄기로 나눈 방식 → 24개(T771~T794), 줄기 7개. core-status·report-readers·inbox-core·settings-text·web-chrome은 바깥 의존 없이 동시에 시작한다. 웹 클라이언트 줄기들은 문자열 파일 하나(web/src/i18n/strings.ts)를 함께 고쳐서 web-chrome 뒤에 web-views가 이어진다 (alt: 문자열을 먼저 한 태스크로 모두 넣는다) ← 뒤 태스크가 필요한 글을 미리 다 알 수 없다
 - 261229 decided T796: 보고서가 쥐고 있던 gusta-self-improve-remote의 주기 상태(마지막 관찰 커밋·시각, 하루 사용 분, 이어 갈 지점)를 어디에 두나 → 그 주기가 이미 쓰는 리뷰 문서 spec/review/<slug>.md의 notes에 둔다. 새 파일은 만들지 않는다 (alt: Git 디렉터리의 실행 기록 | 결정함 줄) ← 실행 기록은 그 기기에만 있고, 리뷰 문서는 원격으로 함께 간다
 - 261229 decided ARCH-47: 에이전트 검사 결과의 자리(틈 읽기가 ARCH-47과 태스크의 충돌로 짚음) → 태스크 자신의 에이전트 검사는 그 태스크의 result에, 마지막 관문의 검사는 실행 기록에 둔다. 실행 요약은 돌지 않았거나 통과하지 못한 검사를 알린다. spec/reports/만 바뀐 반영(삭제 포함)은 릴리스로 치지 않는다 (alt: 모두 실행 기록에 둔다) ← 사실 하나에 자리 하나
+- 261229 decided T785: 외부 세션의 방 메뉴(틈 읽기가 짚음): 메뉴에서 세 줄을 빼면 외부 세션에 남는 줄이 없다 → 외부 세션에는 메뉴 버튼을 보이지 않는다 (alt: 빈 시트를 연다) ← 빈 시트는 쓸모가 없다
 
 ## log
 - 261229 ideation yammy-proposals converted: ARCH r82, WEB r95, T798-T811
