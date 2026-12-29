@@ -822,6 +822,7 @@ gusta-kind: sessions
 | T757 | autoupd | gusta-session-start-autoupd-e394d1df | fdcb59819069 | 2026-12-29T03:04Z |
 
 ## log
+- 261229 gusta-update-ssot WEB ARCH start
 - 261229 T757 done
 - 261229 fix web: the back button always leaves the project for home, also after moving inside a showcase
 - 261229 sketch external-access-flow start
@@ -841,4 +842,3 @@ gusta-kind: sessions
 - 261229 T750 done
 - 261229 T748 done
 - 261229 T744 done
-- 261229 T742 done
