@@ -821,12 +821,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T757 | autoupd | gusta-session-start-autoupd-e394d1df | fdcb59819069 | 2026-12-29T03:04Z |
-| T758 | autoupd | gusta-session-start-autoupd-e394d1df | d76689ac5172 | 2026-12-29T03:14Z |
-| T759 | autoupd | gusta-session-start-autoupd-e394d1df | db9e05f579c6 | 2026-12-29T03:23Z |
-| T761 | exacc | gusta-session-start-exacc-bb9162b7 | 490492ca5046 | 2026-12-29T03:24Z |
-| T760 | autoupd | gusta-session-start-autoupd-e394d1df | 8f8a06c89a9e | 2026-12-29T03:29Z |
-| T764 | exacc | gusta-session-start-exacc-bb9162b7 | 599520a97d96 | 2026-12-29T03:30Z |
 | T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
 | T766 | lobbyrow | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 2026-12-29T03:40Z |
 | T767 | exacc | gusta-session-start-exacc-bb9162b7 | 6f815a5eff12 | 2026-12-29T03:41Z |
