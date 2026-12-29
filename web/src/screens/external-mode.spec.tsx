@@ -1,5 +1,6 @@
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
+// @ts-expect-error The allow-list is the server's plain module.
 import { filterEvent } from '../../../src/publish-external-allow.mjs';
 import { conversationServer } from '../api/conversations.fake';
 import { openTabsPath, setOpenPath } from '../api/conversations';
@@ -313,9 +314,9 @@ it('puts the unread dot on the lobby’s row for an open conversation and not fo
 
   // A trusted device closes the tab. The listener tells only that.
   server.post(setOpenPath(lobbyStream, open), { open: false });
-  const closed = { id: 1, at: '', stream: lobbyStream, kind: 'conversations', data: server.record(lobbyStream, open), conversation: open };
-  const grant = { id: 's', projects: new Set<string>(), lobby: true };
-  await app.emit({ stream: lobbyStream, kind: 'conversations', data: filterEvent(closed, grant, new Set(), true)!.data });
+  const event = { id: 1, at: '', stream: lobbyStream, kind: 'conversations', data: server.record(lobbyStream, open), conversation: open };
+  const grant = { id: 's', projects: new Set(), lobby: true };
+  await app.emit({ stream: lobbyStream, kind: 'conversations', data: filterEvent(event, grant, new Set(), true).data });
   expect(dot()).toBeNull();
 });
 
