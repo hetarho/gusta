@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| cutturn | srv2304254 | autopilot | 2026-12-29T14:06Z | 2026-12-29T14:36Z | T860 | gusta-session-start-cutturn-b03e714b | 116e0f00c8a6 | fa68ee27467d763c648fe7a4 |
+| cutturn | srv2304254 | autopilot | 2026-12-29T14:06Z | 2026-12-29T14:43Z | - | gusta-session-start-cutturn-b03e714b | 20569524a450 | fa68ee27467d763c648fe7a4 |
 | lanehold | srv2304254 | autopilot | 2026-12-29T14:16Z | 2026-12-29T14:16Z | - | gusta-session-start-lanehold-8ede0841 | 98c94c34fa2a | 2f43727102109ffadd6057f0 |
 | yamrun1 | srv2304254 | autopilot | 2026-12-29T14:18Z | 2026-12-29T14:42Z | T861 | gusta-session-start-yamrun1-bd521590 | ceb4a43b31c9 | b1a81a369dd0099ed371abba |
 
@@ -74,8 +74,10 @@ gusta-kind: sessions
 | T808 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b4a9a2329644 | 2026-12-29T14:31Z |
 | T853 | cutturn | gusta-session-start-cutturn-b03e714b | 0f76b41e0612 | 2026-12-29T14:33Z |
 | T859 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 06118681624f | 2026-12-29T14:38Z |
+| T860 | cutturn | gusta-session-start-cutturn-b03e714b | 20569524a450 | 2026-12-29T14:43Z |
 
 ## log
+- 261229 T860 done
 - 261229 T859 done
 - 261229 T853 done
 - 261229 T808 done
@@ -95,4 +97,3 @@ gusta-kind: sessions
 - 261229 T806 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T839 done
-- 261229 T838 done
