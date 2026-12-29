@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T13:56Z | T806 | gusta-session-start-yamrun1-bd521590 | a709492ff8ac | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T13:59Z | - | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -57,8 +57,10 @@ gusta-kind: sessions
 | T805 | yamrun1 | gusta-session-start-yamrun1-bd521590 | c922bb89ff3e | 2026-12-29T13:26Z |
 | T838 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 92c2b03d7bca | 2026-12-29T13:42Z |
 | T839 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a568192cec33 | 2026-12-29T13:53Z |
+| T806 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ae7afd9bc102 | 2026-12-29T13:59Z |
 
 ## log
+- 261229 T806 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T839 done
 - 261229 T838 done
@@ -78,4 +80,3 @@ gusta-kind: sessions
 - 261229 T804 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: (1) 첫 커밋이 없는 프로젝트에서 사진 첨부 뒤 새 대화가 폴더를 맡아도 그 사진 메시지가 시작된다 (2) 작업 중 대화에서 비밀값으로 거절된 메시지도 마지막 대화를 바꾼다 (src/web-rooms.mjs)
 - 261229 T801 리뷰 잔여 P1 1건·P2 1건은 소유자 결정으로 메모만 남김: (P1) 에이전트가 직접 커밋한 선택을 소유자가 다른 폴더에서 정정하고 발행이 실패한 뒤 prune이 돌면 고르지 않은 변형의 작업 폴더가 지워질 수 있다 (P2) 이름이 다른 기획 문서로 한 선택은 넘겨받기 전까지 확정되지 않는다 (src/vibe-sketch-save.mjs, src/choice-catalog.mjs)
 - 261229 T800 리뷰 잔여 P2 1건은 소유자 결정으로 메모만 남김: 유일한 계정의 로그인 확인이 실패하면(알 수 없음) 간격 실행이 시작될 수 있다 (src/yammy-run.mjs)
-- 261229 T799 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: Yammy 이전 버전으로 서버를 되돌리면 (1) 기획 에이전트의 메시지가 소유자 것처럼 보이고 (2) 두 작성자가 섞인 끊긴 턴은 소유자가 다시 보내야 한다 (src/web-turns.mjs)
