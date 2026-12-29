@@ -32,6 +32,7 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | lane-reservation | open@261229 |
+| chat-cache-clock | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
