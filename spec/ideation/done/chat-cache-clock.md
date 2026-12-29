@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-cache-clock
-> st:open@261229 | stage:1 | The owner sees in a conversation how long the next message still reads the prompt cache
+> st:converted@261229 | stage:3 | The owner sees in a conversation how long the next message still reads the prompt cache
 
 ## vision
 A message sent after the prompt cache expired writes the whole conversation again. The owner cannot see when that happens. Show the time left, by the tool that runs the conversation, and claim no time that is not known.
@@ -18,13 +18,14 @@ A message sent after the prompt cache expired writes the whole conversation agai
 - v1: the time left of the shown conversation / not: a message that keeps the cache warm by itself
 
 ## views
-- -
+- [o] a-always: the minutes left with a ring beside the model, always → chat-cache-clock/a-always.html
+- [x] b-when-needed: one line above the input box at 10 minutes or less ← the owner chose the time that is always in sight
 
 ## prototype
 - -
 
 ## domains
-- [o] WEB: the time left of the prompt cache in the input area, by tool
+- [o] WEB: the time left of the prompt cache in the input area, by tool →WEB
 
 ## open
-- Is the time always shown beside the model, or only when 10 minutes or less are left?
+- -

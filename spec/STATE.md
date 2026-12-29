@@ -32,14 +32,13 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| chat-cache-clock | open@261229 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 88 | 88 | - | 0 |
-| WEB | 101 | 101 | - | 0 |
+| ARCH | 90 | 90 | - | 0 |
+| WEB | 104 | 104 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -71,6 +70,10 @@ gusta-registered: true
 | T850 | Planning puts tasks on the same files into one lane and makes one stage at a time | ARCH | - | todo |
 | T851 | The guides state how a session reserves | ARCH | T693 T811 T814 T845 T846 T847 T850 | todo |
 | T856 | Fix review findings of T855 | ARCH | - | todo |
+| T840 | An answer carries the lifetime of its prompt cache | WEB ARCH | - | todo |
+| T841 | The model control shows the time left of the prompt cache | WEB ARCH | T840 | todo |
+| T852 | A turn that goes on after a restart takes the waiting messages once it has answered | WEB ARCH | - | todo |
+| T853 | A turn that goes on after a restart shows the plan and the running work of the cut turn | ARCH WEB | T852 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -138,3 +141,5 @@ gusta-registered: true
 - gusta-implement-task T798 (Yammy as a planning agent: T798 and T799 first, then T800, then T801 T802 T803; T811 then T814 last)
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
+- gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
+- gusta-implement-task T852 (a turn that goes on after a restart: T852 first, then T853)
