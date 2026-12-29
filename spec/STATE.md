@@ -57,7 +57,6 @@ gusta-registered: true
 | T760 | The client drops the button to move now and tells the update of a project by itself | WEB | T757 T758 | todo |
 | T762 | Active external sessions are compact cards and the rest is one line each | WEB | T761 | todo |
 | T763 | Adding a device of the owner says what it is and shows its code in a sheet | WEB | T762 | todo |
-| T764 | A worktree that a running sketch server shows from is not removed | ARCH WEB | - | doing@261229.exacc |
 | T765 | Sketch and Showcase have a previous and a next button | WEB | - | todo |
 
 ## work
@@ -74,6 +73,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 
 ## next
+- gusta-implement-task T762
 - gusta-implement-task T760
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
 - gusta-implement-task T728 (settled showcases close by themselves: T728 and T729 first, then T730, T731 last)
