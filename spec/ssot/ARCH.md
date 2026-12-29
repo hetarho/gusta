@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r93 | Development and verification rules for the GUSTA kit.
+> r94 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -203,7 +203,7 @@ gusta-first: [1, 3, 5]
   - Routing takes the tools that the `agents` interpretation allows →!ARCH-15 and chooses the tool and its account by the score →=ARCH-52. A tool is over its limit only when every account of it is. ← work continues while a signed-in account has quota
     - An account's pace is the unused share of its longest whole-tool window divided by the time left until that window resets. ← quota left unused at a reset is lost
     - A shorter window does not count for the pace. It still counts for the account's figure and the switch rule.
-    - An account without a figure or without a reset time on its longest window stands after the accounts with a pace, in the order of registration.
+    - An account without a figure or without a reset time on its longest window has no pace, and the score counts it as even use →=ARCH-52.
     - The pace counts in the score of every session, the orchestrator's included →=ARCH-52.
   - Limits and usage are recorded per tool and account. A session that hits a limit continues on the next account or tool without a model call.
   - Usage is known for every tool and account whose tool reports a figure GUSTA can read without reading a credential: in the events of a session, or through a command of the tool that calls no model. Every session GUSTA runs on an account records what it reports for that account.
@@ -704,8 +704,8 @@ gusta-first: [1, 3, 5]
   - The written strengths are advice for the coordinator and for planning. They change no model class, no capability score and no route.
   - Beside them the table holds a ranking of the models for each kind of work →=ARCH-52, with a score from 0 to 100. The route of every session reads it.
     - The weekly renewal computes it from the collected figures by fixed weights and saves it, also when no session writes entries. No model takes part, and no text of the renewal session enters it. ← what a session wrote must not steer the routes
-    - Each kind has its own weights over the boards that measure such work. A model that lacks the boards for half of the weight has no score of its own in that kind.
-    - The package ships a first ranking. A failed renewal keeps the ranking before it.
+    - Each kind has its own weights over the boards nearest to such work. A model that lacks the boards for half of the weight or more has no score of its own in that kind.
+    - The package ships a first ranking. Of the shipped and the saved ranking the one with the later date counts, and a saved one that is invalid counts as none. A failed renewal keeps the ranking before it.
     - The renewal starts no session to measure a model. ← a benchmark run of our own costs quota
   - The strengths are one table per machine.
     - It covers the models of Claude Code, Codex and Antigravity (agy) that the tools list, by family and version.
@@ -847,13 +847,16 @@ gusta-first: [1, 3, 5]
     - The kinds are orchestrate, plan, write, code, screen, review and search.
     - An orchestrator is always orchestrate, a reviewer and a gap reading always review.
     - For any other session the orchestrator judges the kind and names it when it delegates. Planning writes it in the task's `kind:`.
+    - No other session is ever orchestrate. The `kind:` of a task wins over the kind named on the command that runs it. A task that repairs another one keeps its kind.
     - Without a named kind a planning unit is plan, a scout search, a comparison screen, and any other session code.
   - First the accounts that cannot be used drop out: signed out, excluded, at a limit, or past the switch rule while another is under it →!ARCH-15 →=ARCH-16.
   - Then an account drops out when its pace →=ARCH-16 is under the `agents-min-pace` setting, 7% a day by default. It drops out too at 90% or more of its five-hour window, or with less than 3% of its longest window left.
+    - A setting of 0 turns the drop by pace off.
     - When this leaves none, the account with the highest pace runs. ← the rule never stops work
-  - Each tool that is left offers its model of the class the work needs →!ARCH-15. The score orders them, and the highest runs: score = performance x room x independence x keeping x preference.
-    - Performance is the score of the model in the ranking of the kind →=ARCH-45. A model without one counts as the lowest score of its class in that kind.
+  - Each account that is left offers the model of its tool of the class the work needs →!ARCH-15. The score orders them, and the highest runs: score = performance x room x independence x keeping x preference.
+    - Performance is the score of the model in the ranking of the kind →=ARCH-45. A model without one counts as the lowest score of its class in that kind. Without any ranking all models count the same.
     - Room grows in a straight line from 0.85 at the minimum pace to 1.15 at 21% a day, and stays there. An account without a pace counts as 14.3% a day, the even use of a week. ← performance decides between unequal models, and usage between near ones
+    - With a minimum pace of 21% a day or more, room is 1.15 for every account that stays.
     - Independence is 0.8 for a reviewer on the author's tool or on a model of the author's maker, else 1.
     - Keeping is 1.1 for the tool a conversation runs on, else 1. ← without it a conversation would change its tool with every read
     - Preference is 1.1 for a combination the coordinator prefers and for the tool of the `orchestrator` setting, else 1.
@@ -861,7 +864,7 @@ gusta-first: [1, 3, 5]
   - The class is never raised for a better score. ← the most expensive models are for the hardest work
   - An orchestrator is scored by the model chosen for its conversation, else by the largest class of its tool. It still runs at its own setting →!ARCH-15.
   - A model of a group with its own window →=ARCH-16 takes the pace of that window.
-  - A tool, a model or an account that the owner named is not scored against others.
+  - A tool, a model or an account that the owner named is not scored against others. A probe is not scored.
   - The tool of a conversation changes only between two messages, and it continues from the saved history →=ARCH-12. A running session keeps its tool, and a comparison keeps the combination of its first session →!ARCH-15.
   - A conversation with a chosen tool, the terminal Chat and the editor's Chat keep their tool. The score chooses their account.
   - A record or a ranking that cannot be read counts as missing figures and never stops a session.
@@ -900,6 +903,7 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r94 261229 ARCH-52✎ ARCH-45✎ ARCH-16✎ Settled the edges of the score: no delegated session is orchestrate, the kind of a task wins over the command, a missing ranking counts all models the same, an account without a pace ranked last → counts as even use, the ranking with the later date counts.
 - r93 261229 ARCH-52✎ ARCH-15✎ ARCH-16✎ ARCH-45✎ The pace moved only the orchestrator and delegated sessions followed the policy order → one score chooses the tool of every session: the ranking for the kind of work times the usage left. Strengths changed no route → the weekly renewal computes a ranking per kind that routes read. A pace under 7% a day drops an account out.
 - r92 261229 ARCH-31✎ Every reading role ran in Codex without its sandbox → the planning agent of a Yammy run runs there only inside it, and Codex is passed over where the sandbox does not hold.
 - r91 261229 ARCH-11✎ A fenced code block was only shown → it has a copy button in the web client.

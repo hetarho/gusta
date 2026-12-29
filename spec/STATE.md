@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 93 | 93 | - | 0 |
+| ARCH | 94 | 94 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -58,7 +58,7 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T869 | The weekly renewal saves a ranking of the models per kind of work | ARCH | - | todo |
 | T870 | One pure function scores the tools and accounts for a session | ARCH | T869 | todo |
-| T871 | A task names its kind of work | ARCH | T869 | todo |
+| T871 | A task names its kind of work | ARCH | T870 | todo |
 | T872 | The router orders delegated sessions by the score | ARCH | T870 | todo |
 | T873 | The loop and comparisons pass the kind of work | ARCH | T871 T872 | todo |
 | T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | todo |
@@ -131,4 +131,4 @@ gusta-registered: true
 - gusta-implement-task T825 (the orchestrator changes its tool by the stored usage: T825 first, then T826, then T827 and T828; T829 is independent)
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
-- gusta-implement-task T869 (one score chooses the tool of every session: T869 first, then T870 and T871, then T872, then T873 and T874, T877 after T873, T875 after T870, T876 last)
+- gusta-implement-task T869 (one score chooses the tool of every session: T869 first, then T870, then T871 and T872, then T873 and T874, T877 after T873, T875 after T870, T876 last)
