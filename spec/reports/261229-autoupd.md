@@ -8,6 +8,7 @@ gusta-kind: report
 - task T757: completed · claude[claude2]/opus@high (831650eee387)
 - task T758: completed · claude[claude2]/opus@high (8dfebaee379b)
 - task T759: completed · claude[claude2]/opus@high (35c7cebd4a6f)
+- task T760: completed · claude[claude2]/opus@medium (3c357b54b92b)
 
 ## decided
 - 261222 decided T014: chat-session-agents 구상은 T013·T014를 대체한다고 적었지만 T014를 그대로 구현했다. 이유: ARCH-9·10이 아직 유효하고, T013만 있으면 보류된 Yammy 요청이 화면 표시 없이 멈춘다. 대안: T013·T014 커밋을 반영에서 빼고 새 계획으로 바로 간다.
@@ -641,6 +642,7 @@ gusta-kind: report
 - review T757 (unit 1): approved by agy
 - review T758 (unit 2): approved by agy
 - review T759 (unit 3): approved by agy
+- review T760 (unit 4): approved by agy
 
 ## next
 - continue remaining work
