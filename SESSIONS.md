@@ -37,7 +37,6 @@ gusta-kind: sessions
 - 261229 decided T865: L3 quality ¦ 서버 없는 /gusta-yammy 대화에서 마지막 제안이 채팅에 보이는 모습은 아직 아무도 관찰하지 않았고, 이 확인 없이 마감할지는 소유자가 바꿀 수 있습니다. ¦ 승인하면 확인되지 않은 채로 마감이 진행되고, 관찰은 T865-AC1로 남아 새 터미널 세션에서 언제든 할 수 있습니다. ¦ 질문은 이 관찰을 마감의 필수 조건으로 둘지입니다. 고른 안은 필수가 아닌 검사로 호스트에 넘기는 것입니다. 다른 안은 필수로 두고 관찰할 때까지 마감을 멈추는 것입니다. 이유: 단위 세션은 다른 에이전트 세션을 띄울 수 없고, 알려진 결함이 없으며, ARCH-5는 alpha에서 가능성이 높고 심각한 결함만 통합을 막게 합니다.
 - 261229 suggest ARCH-51: L2 experience ¦ 실행 중에 글을 써서 넘겨받는 것이 규칙인데, VS Code와 터미널 대화에서는 그 글이 응답이 끝날 때까지 기다립니다. ¦ 승인하면 VS Code와 터미널 대화에서도 글을 쓰는 즉시 기획 에이전트가 떠나고 실행의 시간 상한이 끝납니다. ¦ T814에서 코드로 확인: Yammy 턴은 도중 입력을 받지 않고(src/tui-coordinator.mjs), 스킬이 정한 GUSTA_CONVERSATION이 채팅의 대화 id와 달라 메시지 도착만으로는 실행을 넘겨받지 못합니다. 실제 실행으로 재현하지는 않았습니다. 안내에는 응답을 먼저 중단하고 쓰라고 적었습니다. 같은 확인에서, run-start로 시작한 실행은 VS Code 상태 띠를 띄우지 않는 것으로 보입니다. 대안: 안내만 두기.
 - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
-- 261229 parked T862: L3 quality ¦ 마지막 자동 수리 뒤에도 리뷰가 이 작업을 막고 있습니다. ¦ 정한 대로 작업을 이어 가고 세션이 합쳐질 수 있습니다. ¦ T862: 리뷰 수리를 2번 한 뒤에도 지적이 남았다(P2 web/src/chat/format.tsx:220). 어떻게 이어 갈지 정해야 한다 [review-findings@T862]
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -92,6 +91,7 @@ gusta-kind: sessions
 | T854 | yamrun1 | gusta-session-start-yamrun1-bd521590 | a74cf280ec69 | 2026-12-29T15:12Z |
 
 ## log
+- 261229 T862: owner keeps the last review finding as a note, no fix (web/src/chat/format.tsx:220): when a block is copied while the answer is written and the finished answer adds a block before it that starts the same, "copied" can show on the wrong block for up to 2 s; the clipboard is right
 - 261229 T854 done
 - 261229 T867 done
 - 261229 T866 done
@@ -111,4 +111,3 @@ gusta-kind: sessions
 - 261229 T808 done
 - 261229 T858 done
 - 261229 T841 done
-- 261229 T852 done
