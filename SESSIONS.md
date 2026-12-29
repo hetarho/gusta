@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T13:31Z | T838 | gusta-session-start-yamrun1-bd521590 | bf17ee64cb0c | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T13:42Z | - | gusta-session-start-yamrun1-bd521590 | 92c2b03d7bca | b1a81a369dd0099ed371abba |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -52,8 +52,10 @@ gusta-kind: sessions
 | T836 | yamrun1 | gusta-session-start-yamrun1-bd521590 | ba4cde469415 | 2026-12-29T13:03Z |
 | T837 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 8d3feed0bd42 | 2026-12-29T13:07Z |
 | T805 | yamrun1 | gusta-session-start-yamrun1-bd521590 | c922bb89ff3e | 2026-12-29T13:26Z |
+| T838 | yamrun1 | gusta-session-start-yamrun1-bd521590 | 92c2b03d7bca | 2026-12-29T13:42Z |
 
 ## log
+- 261229 T838 done
 - 261229 sketch chat-cache-clock start
 - 261229 sketch lane-reservation start
 - 261229 T805 done
@@ -73,4 +75,3 @@ gusta-kind: sessions
 - 261229 T799 리뷰 잔여 P2 2건은 소유자 결정으로 메모만 남김: Yammy 이전 버전으로 서버를 되돌리면 (1) 기획 에이전트의 메시지가 소유자 것처럼 보이고 (2) 두 작성자가 섞인 끊긴 턴은 소유자가 다시 보내야 한다 (src/web-turns.mjs)
 - 261229 T832 done
 - 261229 T828 done
-- 261229 T807 done
