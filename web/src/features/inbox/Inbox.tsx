@@ -49,8 +49,10 @@ type Place = { id?: string; at: number };
 /** `page`: the page after the last entry, which Next asked for. */
 type Failure = { level: InboxLevel; page: boolean; reason: string };
 type Busy = InboxAnswer | 'next' | 'counts' | 'level' | 'undo';
+/** What became of an answer. `about` names its level and its entry on every other level: it can come after the owner went on. */
+type Said = { level: InboxLevel; about: string; text: string; error?: boolean };
 /** An answer given in this sheet, with the place its entry had. Without `id` it covered the level. */
-type Given = { answerId: string; level: InboxLevel } & Place;
+type Given = { answerId: string; level: InboxLevel; about: string } & Place;
 
 const START: Place = { at: 0 };
 const indexIn = (entries: InboxEntry[], { id, at }: Place) => {
@@ -105,7 +107,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [busy, setBusy] = useState<Busy | null>(null);
   const [planned, setPlan] = useState<InboxLevelAnswer & { level: InboxLevel } | null>(null);
-  const [said, setSaid] = useState<{ level: InboxLevel; text: string; error?: boolean } | null>(null);
+  const [said, setSaid] = useState<Said | null>(null);
   const [given, setGiven] = useState<Given[]>([]);
   const root = useRef<HTMLDivElement>(null);
   // Reads are numbered: an older answer never replaces a newer one.
@@ -179,7 +181,6 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   function show(which: InboxLevel) {
     setChosen(which);
     setPlan(null);
-    setSaid(null);
     if (online) void load(which, places[which] ?? START);
   }
 
@@ -200,11 +201,11 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     move(at + 1, read.list.entries);
   }
 
-  /** `about`: what was answered, for a page on which the entry no longer stands. */
-  function refused(key: Key, reason: string, about: string) {
+  const aboutEntry = (row: InboxEntry) => `${levelName(lang, row.level)} · ${row.why || row.text}`;
+  function refused(key: Key, reason: string, of: InboxLevel, about: string) {
     const text = [t(lang, key), reason].filter(Boolean).join(' ');
     if (closed.current) late(`${about} — ${text}`);
-    else setSaid({ level, error: true, text });
+    else setSaid({ level: of, about, error: true, text });
   }
 
   async function answer(row: InboxEntry, which: InboxAnswer) {
@@ -215,7 +216,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     const sent = await actions.answer(project, row.id, which);
     setBusy(null);
     if (!sent.ok) {
-      refused('inboxNotAnswered', sent.refusal, row.why || row.text);
+      refused('inboxNotAnswered', sent.refusal, level, aboutEntry(row));
       // Without an answer of the server it may have been taken all the same.
       if (!sent.status) void again();
       return;
@@ -229,8 +230,8 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     });
     setPlaces((all) => ({ ...all, [level]: next }));
     const { answerId, already } = sent.data;
-    if (answerId) setGiven((all) => [...all, { answerId, level, id: row.id, at }]);
-    if (already) setSaid({ level, text: t(lang, 'inboxElsewhere') });
+    if (answerId) setGiven((all) => [...all, { answerId, level, about: aboutEntry(row), id: row.id, at }]);
+    if (already) setSaid({ level, about: aboutEntry(row), text: t(lang, 'inboxElsewhere') });
     void load(level, next);
   }
 
@@ -241,7 +242,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     const answered = await actions.approveLevel(project, level);
     setBusy(null);
     if (answered.ok) setPlan({ ...answered.data, level });
-    else setSaid({ level, error: true, text: answered.refusal || t(lang, 'inboxUnread') });
+    else setSaid({ level, about: levelName(lang, level), error: true, text: answered.refusal || t(lang, 'inboxUnread') });
   }
 
   async function approveLevel(ids: string[]) {
@@ -252,12 +253,12 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
     root.current?.focus({ preventScroll: true });
     if (answered.ok) {
       const { answerId, skipped } = answered.data;
-      if (answerId) setGiven((all) => [...all, { answerId, level, at: 0 }]);
-      if (skipped) setSaid({ level, text: fill(t(lang, 'inboxSkipped'), { n: skipped }) });
+      if (answerId) setGiven((all) => [...all, { answerId, level, about: levelName(lang, level), at: 0 }]);
+      if (skipped) setSaid({ level, about: levelName(lang, level), text: fill(t(lang, 'inboxSkipped'), { n: skipped }) });
       setPlaces((all) => ({ ...all, [level]: START }));
       await load(level, START);
     } else {
-      refused('inboxNotAnswered', answered.refusal, levelName(lang, level));
+      refused('inboxNotAnswered', answered.refusal, level, levelName(lang, level));
       if (!answered.status) await again();
     }
     setBusy(null);
@@ -279,7 +280,7 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
       setChosen(last.level);
       setPlaces((all) => ({ ...all, [last.level]: back }));
       await load(last.level, back);
-    } else refused('inboxNotUndone', undone.refusal, levelName(lang, last.level));
+    } else refused('inboxNotUndone', undone.refusal, last.level, last.about);
     setBusy(null);
   }
 
@@ -290,7 +291,6 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
   const last = given.at(-1);
   const failed = failure?.level === level ? failure : null;
   const plan = planned?.level === level ? planned : null;
-  const told = said?.level === level ? said : null;
   const shut = entry && entry.answers.approve.outcome === 'refused' && entry.answers.reject.outcome === 'refused';
   const reason = shut && t(lang, entry.answers.approve.reason === 'until-command' ? 'inboxUntil' : 'inboxNoAnswer');
   const describedBy = [!online && `${id}-offline`, entry && `${id}-does`].filter(Boolean).join(' ') || undefined;
@@ -334,7 +334,17 @@ export function Inbox({ lang, project, connection, actions, quote, late }: {
             <button type="button" disabled={!online || busy !== null} onClick={() => void (failed.page && entry ? forward() : again())}>{t(lang, 'retry')}</button>
           </div>
         )}
-        {told && <p className={told.error ? 'error' : undefined} role={told.error ? 'alert' : 'status'}>{told.text}</p>}
+        {said && (
+          <div className="chat-actions inbox-line">
+            <p className={`min-w-0 flex-1${said.error ? ' error' : ''}`} role={said.error ? 'alert' : 'status'}>
+              {said.level === level ? said.text : `${said.about} — ${said.text}`}
+            </p>
+            <button type="button" onClick={() => {
+              setSaid(null);
+              root.current?.focus({ preventScroll: true });
+            }}>{t(lang, 'dismissNotice')}</button>
+          </div>
+        )}
         {plan ? (
           <>
             <p role="status">{fill(t(lang, plan.leave + plan.requests ? 'inboxPlan' : 'inboxPlanNone'),

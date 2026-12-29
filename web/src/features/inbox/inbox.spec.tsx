@@ -240,6 +240,8 @@ it('leaves the entry and says why when an answer, an undo or a read is refused',
   await press(button('Take back the last answer'));
   expect(alertText()).toContain('A planning took it.');
   expect(button('Take back the last answer')).toBeUndefined();
+  await press(button('Dismiss notice'));
+  expect(alertText()).toBeUndefined();
 
   broken.get = new HttpError(424, { error: 'No record', reason: 'failed' });
   await choose('Level 3');
@@ -321,6 +323,29 @@ it('sends the planning by itself and gives the draft back, a command too', async
   expect(composer().value).toBe('/status');
 });
 
+it('tells a refused answer on the level that is open by then, with its level and entry, until it is put away', async () => {
+  await start();
+  await openInbox();
+  await choose('Level 2');
+  let refuse!: () => void;
+  app!.post.mockImplementation(() => new Promise((_resolve, reject) => {
+    refuse = () => reject(new HttpError(409, { error: 'The remote is away.', reason: 'remote' }));
+  }));
+  await press(button('Approve'));
+  await choose('Level 3');
+  await act(async () => refuse());
+  const reason = 'The answer may not have been saved. The remote is away.';
+  const named = `Level 2 · 알림을 어디까지 보일지 정했습니다. — ${reason}`;
+  expect([chosen(), alertText()]).toEqual(['Level 3 2', named]);
+  await choose('Level 4');
+  expect(alertText()).toBe(named);
+  // Beside the entry itself its reason is enough.
+  await choose('Level 2');
+  expect([alertText(), entry()!.includes('알림을 어디까지')]).toEqual([reason, true]);
+  await press(button('Dismiss notice'));
+  expect(alertText()).toBeUndefined();
+});
+
 it('tells an answer that was refused after the sheet had closed', async () => {
   await start();
   await openInbox();
@@ -336,7 +361,7 @@ it('tells an answer that was refused after the sheet had closed', async () => {
   expect(told()).toBeNull();
   await act(async () => refuse());
   expect(told()!.querySelector('[role="alert"]')!.textContent)
-    .toBe('Sample project: 알림을 어디까지 보일지 정했습니다. — The answer may not have been saved. The remote is away.');
+    .toBe('Sample project: Level 2 · 알림을 어디까지 보일지 정했습니다. — The answer may not have been saved. The remote is away.');
   await press(told()!.querySelector('button')!);
   expect(told()).toBeNull();
 });
