@@ -831,6 +831,7 @@ gusta-kind: sessions
 | T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
 
 ## log
+- 261229 gusta-create-task WEB r92 → T766
 - 261229 T762 done
 - 261229 gusta-update-ssot WEB start
 - 261229 T764 done
@@ -850,4 +851,3 @@ gusta-kind: sessions
 - 261229 ideation project-kit-auto-update converted
 - 261229 sketch project-kit-auto-update start
 - 261229 fix web attach: a browser step without an answer no longer leaves an image preparing for ever
-- 261229 fix web composer: a pasted screenshot attaches like a chosen photo
