@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, configEntries, RUN_KEYS, handOverSettings, handWrittenLines, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList, projectSettingsEdit, writeSettings } from '../src/settings.mjs'
+import { SETTINGS, parseSettings, effectiveSettings, applySettings, carrySessionSettings, carrySettings, configEntries, RUN_KEYS, handOverSettings, handWrittenLines, readSetting, vibeSettings, branchPlan, integrationClash, permissionMode, agentList, projectSettingsEdit, writeSettings, yammyIntervalMs } from '../src/settings.mjs'
 import { DEFAULT_AGENTS_POLICY, MAX_POLICY_LENGTH, EFFORT_ROLES, effortsFromSettings, modelsFromSettings, parseEfforts, parseModels } from '../src/agent-policy.mjs'
 import { MIGRATIONS, migrateSpec, formatDrift, changesSince, packageVersions } from '../src/migrate.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
@@ -13,7 +13,7 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 
 test('설정: 파일·키가 없으면 기본값, 잘못된 값은 오류로 남고 읽는 쪽은 추측하지 않는다', async (t) => {
   assert.deepEqual(effectiveSettings(null).settings.map(({ key, value, source }) => [key, value, source]),
-    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['web-bind', '127.0.0.1', 'default'], ['web-port', '4600', 'default'], ['web-hostnames', '-', 'default'], ['publish-preview-port', '4601', 'default'], ['publish-external-hostname', '-', 'default'], ['publish-external-port', '4603', 'default'], ['host-dev-port', '4602', 'default'], ['publish-preview-base', '-', 'default'], ['host-tools-update', 'on', 'default']])
+    [['prune-branches', true, 'default'], ['land', '?', 'default'], ['integration', 'auto', 'default'], ['land-via', 'merge', 'default'], ['push', false, 'default'], ['session-push', true, 'default'], ['deploy', '-', 'default'], ['plan', '?', 'default'], ['version', '?', 'default'], ['permission-mode', 'bypass', 'default'], ['headless-mcp', 'isolate', 'default'], ['ab-mode', 'balanced', 'default'], ['usage-measurement', false, 'default'], ['observe', false, 'default'], ['agent-block', '?', 'default'], ['auto-call', true, 'default'], ['coord', 'gusta', 'default'], ['coord-push', true, 'default'], ['yammy-hours', '2', 'default'], ['yammy-level', 'performance', 'default'], ['yammy-interval', 'off', 'default'], ['agents', DEFAULT_AGENTS_POLICY, 'default'], ['agents-route', '-', 'default'], ['agents-models', '-', 'default'], ['agents-efforts', '-', 'default'], ['orchestrator', 'off', 'default'], ['web-bind', '127.0.0.1', 'default'], ['web-port', '4600', 'default'], ['web-hostnames', '-', 'default'], ['publish-preview-port', '4601', 'default'], ['publish-external-hostname', '-', 'default'], ['publish-external-port', '4603', 'default'], ['host-dev-port', '4602', 'default'], ['publish-preview-base', '-', 'default'], ['host-tools-update', 'on', 'default']])
   // 조정 브랜치: 이름만 받고(끄는 값·미정 없음) gusta-init이 묻지 않는다.
   assert.deepEqual([SETTINGS.coord.required, SETTINGS['coord-push'].required, SETTINGS.coord.values, SETTINGS['coord-push'].values], [undefined, undefined, '<branch>', 'true|false'])
   assert.deepEqual(parseSettings('# SETTINGS\n- coord: team/sessions\n- coord-push: false\n'), { values: { coord: 'team/sessions', 'coord-push': false }, errors: [], unknown: [] })
@@ -660,7 +660,7 @@ test('unsetting land, push or plan in a workspace changes that key alone, whatev
 test('every key has a group, and the keys that widen or publish say so in both languages', () => {
   for (const [key, { group }] of Object.entries(SETTINGS)) assert.ok(group, key)
   const confirmed = Object.entries(SETTINGS).filter(([, { confirm }]) => confirm)
-  assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
+  assert.deepEqual(confirmed.map(([key]) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push', 'yammy-interval'])
   for (const [key, { confirm }] of confirmed) assert.ok(confirm.length === 2 && confirm.every(Boolean), key)
 })
 
@@ -824,4 +824,16 @@ test('vibe settings prints the description in cfg.lang beside the unchanged note
   const run = async (...args) => (await execute(process.execPath, [cli, 'vibe', 'settings', ...args], { cwd: root, env: process.env })).stdout
   assert.ok((await run()).includes(`\npush: false  (default)\n    ${korean.replaceAll('\n', '\n    ')}\n`))
   assert.equal(push(JSON.parse(await run('--json'))).about, korean)
+})
+
+test('yammy-interval takes off or whole hours or days, names a refused case and converts to milliseconds', () => {
+  const read = value => parseSettings('# SETTINGS\n- yammy-interval: ' + value)
+  for (const [value, ms] of [['6h', 21600000], ['12h', 43200000], ['1d', 86400000], ['3d', 259200000], ['off', null]]) {
+    assert.deepEqual([read(value).values['yammy-interval'], read(value).errors, yammyIntervalMs(value)], [value, [], ms])
+  }
+  for (const [value, why] of [['0h', /one or more/], ['06h', /start with 0/], ['1.5d', /whole numbers/], ['3w', /h \(hours\) or d/], ['2', /h \(hours\) or d/], ['', /Write off/], ['-1d', /Write off/], ['9999999999d', /too long/]]) {
+    assert.match(read(value).errors[0] ?? '', why, value)
+    assert.throws(() => yammyIntervalMs(value), why, value)
+    assert.throws(() => projectSettingsEdit(null, { set: [`yammy-interval=${value}`] }), /yammy-interval/, value)
+  }
 })

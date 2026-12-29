@@ -63,7 +63,7 @@ test('a project lists every key with its kind, its value and where the value com
   const abMode = rowOf(list, 'ab-mode')
   assert.deepEqual([abMode.kind, abMode.values, abMode.value, abMode.own, abMode.inherited, abMode.confirm], ['choice', ['speed', 'balanced', 'tokens'], 'speed', false, 'speed', null])
   assert.deepEqual(['land', 'yammy-hours', 'agents', 'yammy-level', 'agent-block'].map(key => rowOf(list, key).kind), ['text', 'text', 'sheet', 'sheet', 'choice'])
-  assert.deepEqual(list.settings.filter(row => row.confirm).map(({ key }) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push'])
+  assert.deepEqual(list.settings.filter(row => row.confirm).map(({ key }) => key), ['land', 'land-via', 'push', 'session-push', 'deploy', 'permission-mode', 'coord-push', 'yammy-interval'])
   assert.ok(list.settings.every(({ key, note }) => !/hyper/i.test(key + note)), 'the new names alone')
   const port = rowOf(list, 'web-port')
   assert.deepEqual([port.value, port.own, port.lobbyOnly], ['4700', false, true])
@@ -201,4 +201,17 @@ test('a key of the machine alone is saved and removed in the settings for every 
   await assert.rejects(saveRoom({ key: 'strengths-renew', value: true }), refused(400, 'value'))
   const back = rowOf(await saveEvery({ key: 'strengths-renew', value: null }), 'strengths-renew')
   assert.deepEqual([back.value, back.own], [true, false])
+})
+
+test('an interval of Yammy waits for a yes by the value in effect after the change', async t => {
+  const { saveRoom, saveEvery, global } = await setup(t, { project: ['- yammy-interval: off'], global: ['- yammy-interval: 1d'] })
+  await assert.rejects(saveRoom({ key: 'yammy-interval', value: '6h' }), refused(409, 'confirm', /provider quota/))
+  // Removing the project's off uncovers the value for every project.
+  await assert.rejects(saveRoom({ key: 'yammy-interval', value: null }), refused(409, 'confirm'))
+  await assert.rejects(saveRoom({ key: 'yammy-interval', value: '3w', confirmed: true }), refused(400, 'value', /d\(일\)/))
+  assert.equal(rowOf(await saveRoom({ key: 'yammy-interval', value: null, confirmed: true }), 'yammy-interval').value, '1d')
+  assert.equal(rowOf(await saveRoom({ key: 'yammy-interval', value: 'off' }), 'yammy-interval').value, 'off')
+  await assert.rejects(saveEvery({ key: 'yammy-interval', value: '3d' }), refused(409, 'confirm'))
+  assert.equal(rowOf(await saveEvery({ key: 'yammy-interval', value: null }), 'yammy-interval').value, 'off')
+  assert.doesNotMatch(await global('server'), /yammy-interval/)
 })

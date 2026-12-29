@@ -22,11 +22,31 @@ const isHostName = value => typeof value === 'string' && value.length <= 253 && 
 const isHost = value => isIP(value) ? !value.includes('%') && !/^[0:.]+$/.test(value) : isHostName(value)
 const integer = (min, max) => ({ values: `integer ${min}-${max}`, accepts: value => /^\d+$/.test(value) && Number(value) >= min && Number(value) <= max })
 
+// The interval of Yammy (ARCH-50). `why` names the case of a refused value in English and Korean.
+const UNIT_MS = { h: 3600000, d: 86400000 }
+function intervalRefusal(value) {
+  if (value === 'off') return null
+  const [, number, unit] = String(value).match(/^(\d+(?:[.,]\d+)?)([a-z]*)$/i) ?? []
+  if (!number) return ['Write off, or a whole number followed by h or d.', 'off 또는 h나 d를 붙인 정수를 적으세요.']
+  if (!Object.hasOwn(UNIT_MS, unit)) return ['The unit is h (hours) or d (days) only.', '단위는 h(시간)나 d(일)만 씁니다.']
+  if (!/^\d+$/.test(number)) return ['Only whole numbers are taken.', '정수만 받습니다.']
+  if (number.startsWith('0')) return ['The number is one or more and does not start with 0.', '1 이상이며 0으로 시작하지 않아야 합니다.']
+  if (!Number.isSafeInteger(Number(number) * UNIT_MS[unit])) return ['The interval is too long.', '간격이 너무 깁니다.']
+  return null
+}
+// The interval in milliseconds, null for off alone: a refused value throws.
+export function yammyIntervalMs(value) {
+  const why = intervalRefusal(value)
+  if (why) throw new SkillPackageError(`yammy-interval: ${value} — ${why[0]}`)
+  return value === 'off' ? null : Number(value.slice(0, -1)) * UNIT_MS[value.at(-1)]
+}
+
 // `about`, in English and Korean, says to the owner what a value is and what changing it does: at most three lines each,
 // shown by `vibe settings` and the screens (WEB-44). `note` is the line of the settings file.
 // `group` is the purpose a settings screen lists a key under, one of CONTRACT.settingGroups. `server` keys hold for the whole
 // machine, never for one project. `confirm`, in English and Korean, says what a change allows or publishes: a screen saves
-// such a key only after the owner's yes (WEB-44).
+// such a key only after the owner's yes (WEB-44). `quiet` is the one value in effect after a change that needs no yes.
+// `refusal` says why `accepts` refuses a value, in English and Korean.
 // `stored` is the former key of a renamed setting and the one key a settings file holds for it: a version before the
 // rename reads, removes and keeps from a project session no other (ARCH-42).
 export const SETTINGS = {
@@ -124,6 +144,12 @@ export const SETTINGS = {
     note: 'cumulative Yammy scope: performance only, code quality, visual design, user flows, or product planning. An explicit scope overrides this run only. Every candidate still needs a user selection',
     about: ['How far Yammy looks for improvements. Each step adds to the one before.\nFrom performance (speed only) to product (also product planning).\nYou still pick every candidate.',
       'Yammy가 개선점을 찾는 범위입니다. 뒤 단계는 앞 단계를 포함합니다.\nperformance는 성능만, 가장 넓은 product는 제품 기획까지 봅니다.\n후보는 언제나 직접 고릅니다.'] },
+  'yammy-interval': { group: 'yammy', default: 'off', values: 'off|<whole number>h|<whole number>d', refusal: intervalRefusal, accepts: (value) => !intervalRefusal(value), quiet: 'off',
+    confirm: ['Runs start by themselves at this interval. Each uses provider quota for up to the time in yammy-hours. off ends them.',
+      '이 간격마다 실행이 저절로 시작합니다. 실행마다 yammy-hours의 시간까지 도구 사용량을 씁니다. off면 더 시작하지 않습니다.'],
+    note: 'how often a Yammy run starts by itself: off, or a whole number of hours (6h) or days (3d). Each run uses provider quota for up to yammy-hours; off ends them',
+    about: ['Runs start by themselves at this interval, such as 6h or 3d.\nEach uses provider quota for up to the time in yammy-hours.\noff: no run starts by itself.',
+      '이 간격(6h, 3d 등)마다 실행이 저절로 시작합니다.\n실행마다 yammy-hours의 시간까지 도구 사용량을 씁니다.\noff면 저절로 시작하지 않습니다.'] },
   agents: { group: 'agents', default: DEFAULT_AGENTS_POLICY, values: `<one-line policy, 1-${MAX_POLICY_LENGTH} characters without "  #", or ${AGENT_TOOLS.join(',')} in order>`, accepts: acceptsPolicy,
     note: 'natural-language policy for the tools and models of every session gusta starts, saved with its interpretation by gusta agents policy; a comma list means only those tools, in that order',
     about: ['Which tools and models GUSTA uses for its sessions, in your own words.\nA comma list such as claude,codex uses only those tools, in that order.',
@@ -190,6 +216,9 @@ for (const key of GLOBAL_ONLY) Object.defineProperty(SETTINGS, key, { enumerable
 const SCREEN_KEYS = Object.keys(SETTINGS)
 const globalOnlyMessage = key => `${key} 설정은 이 기기 전체에 적용됩니다. gusta config --global로 변경하세요.`
 
+// The case of a refused value, for the keys that name one: 0 = English, 1 = Korean.
+const refusalOf = (key, value, language) => SETTINGS[key].refusal ? ` ${SETTINGS[key].refusal(value)[language]}` : ''
+
 export const SETTINGS_FILE = 'spec/SETTINGS.md'
 const TITLE = '# SETTINGS'
 const PREAMBLE = '> Show or change settings with /gusta config (`vibe settings`). Decide unset (?) keys with /gusta init. Missing keys inherit global settings, then package defaults.'
@@ -234,7 +263,7 @@ export function parseSettings(text, ignored = new Set(), scope = 'project') {
     // A value an earlier version wrote reads as its current name until migrate rewrites the line.
     const to = Object.hasOwn(SETTINGS[key].renamed ?? {}, value) ? SETTINGS[key].renamed[value] : undefined
     if (to !== undefined) { values[key] = to; renamed.push({ key, from: value, to }) }
-    else if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})`)
+    else if (!SETTINGS[key].accepts(value)) errors.push(`${key}: ${raw || '(empty)'} (${SETTINGS[key].values})${refusalOf(key, value, 0)}`)
     else values[key] = value
   }
   if (text.trim() && !lines.some(({ line }) => line === TITLE)) errors.push(`title is not '${TITLE}'`)
@@ -399,7 +428,7 @@ export async function readGlobalSettings() {
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
 // How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
 // repository these keys are read and saved in the project's folder. The other keys stay with the branch.
-const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'agents', 'agents-route', 'agents-models', 'agents-efforts']
+const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'yammy-interval', 'agents', 'agents-route', 'agents-models', 'agents-efforts']
 
 async function agentSettingsFolder(root) {
   const project = process.env[SETTINGS_PROJECT]
@@ -626,7 +655,7 @@ function parseChanges({ set = [], unset = [], global = false }) {
     if (!Object.hasOwn(SETTINGS, key)) fail(`알 수 없는 설정: ${key}`, global ? ALL_KEYS : SCREEN_KEYS)
     if (!global) checkProjectKey(key)
     const value = coerce(rest.join('=').trim())
-    if (!SETTINGS[key].accepts(value)) fail(`${key} 값은 ${SETTINGS[key].values} 중 하나입니다.`)
+    if (!SETTINGS[key].accepts(value)) fail(`${key} 값은 ${SETTINGS[key].values} 중 하나입니다.${refusalOf(key, value, 1)}`)
     changes[key] = value
   }
   return changes

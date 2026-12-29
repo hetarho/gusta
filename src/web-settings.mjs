@@ -115,7 +115,12 @@ export function create({ env, services, deps = {} }) {
     }
     if (inProject && forServer(key)) throw refuse(409, t('This setting belongs to the server. Change it in the lobby.', '서버 전체의 설정입니다. 로비에서 바꾸세요.'), 'lobby-only')
     if (key === 'agents' && value !== null) throw refuse(409, t('Change the policy in its sheet: the coordinator interprets it first.', '정책은 전용 시트에서 바꾸세요. 조정자가 먼저 해석합니다.'), 'sheet')
-    return { key, value: saved(key, value), needsYes: () => { if (SETTINGS[key].confirm && confirmed !== true) throw refuse(409, t(...SETTINGS[key].confirm), 'confirm') } }
+    // `values` are those in effect after the change, so removing a value asks by what it uncovers.
+    const needsYes = values => {
+      const { confirm, quiet } = SETTINGS[key]
+      if (confirm && confirmed !== true && values[key] !== quiet) throw refuse(409, t(...confirm), 'confirm')
+    }
+    return { key, value: saved(key, value), needsYes }
   }
 
   // A public name: what the setting says is what the server does, so it changes with its connection alone. A name is
@@ -149,8 +154,8 @@ export function create({ env, services, deps = {} }) {
       const root = await rootOf(id), { needsYes, ...asked } = await check(body, true)
       return inTurn(async () => {
         const [users, global] = await files(() => Promise.all([access(), readGlobalSettings()]))
-        const { change } = planChange(asked, { ...await files(() => readFiles(users, root)), global })
-        needsYes()
+        const { change, values } = planChange(asked, { ...await files(() => readFiles(users, root)), global })
+        needsYes(values)
         await files(() => write(users, { root, ...change }))
         return list(root)
       })
@@ -164,7 +169,7 @@ export function create({ env, services, deps = {} }) {
         const { change, values } = planChange(asked, { text })
         // The server would not start again.
         if (forServer(asked.key)) try { validateHostPorts(values) } catch (error) { throw refuse(400, error.message, 'value') }
-        needsYes()
+        needsYes(values)
         // The sessions of a project get these values from the server (handOverSettings), whoever saved them.
         await files(() => vibeSettings({ global: true, ...change }))
         return list(null)
