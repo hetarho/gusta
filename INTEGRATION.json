@@ -2024,10 +2024,11 @@
       "branch": "gusta-session-start-diffdef-4c774364",
       "head": "de4aabaea463b7d31894e4e91aa0bb23f5a7b61a",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T02:45:31.438Z",
+      "status": "paused",
+      "at": "2026-12-29T02:45:33.206Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "4204f02d49ee6d6f53d0c131": {
       "id": "4204f02d49ee6d6f53d0c131",
