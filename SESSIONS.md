@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-29T00:04Z | T737 | gusta-session-start-chatws-09b8522f | f6c929667045 | 8d467ab82acb571ac993d697 |
+| chatws | srv2304254 | autopilot | 2026-12-28T23:00Z | 2026-12-29T00:15Z | - | gusta-session-start-chatws-09b8522f | f6c929667045 | 8d467ab82acb571ac993d697 |
 | dc510594 | srv2304254 | autopilot | 2026-12-28T23:49Z | 2026-12-29T00:13Z | T746 | gusta-session-start-dc510594-88398459 | 2a70346113d5 | 826cc2b5d95e2cb388132336 |
 
 ## inbox
@@ -818,8 +818,10 @@ gusta-kind: sessions
 | T747 | dc510594 | gusta-session-start-dc510594-88398459 | 8ee26bf4bc8e | 2026-12-29T00:02Z |
 | T749 | chatws | gusta-session-start-chatws-09b8522f | 5bc741f378e5 | 2026-12-29T00:03Z |
 | T745 | dc510594 | gusta-session-start-dc510594-88398459 | 4437e2e3e7e2 | 2026-12-29T00:12Z |
+| T737 | chatws | gusta-session-start-chatws-09b8522f | f6c929667045 | 2026-12-29T00:15Z |
 
 ## log
+- 261229 T737 done
 - 261229 T745 done
 - 261229 T749 done
 - 261229 T747 done
@@ -839,4 +841,3 @@ gusta-kind: sessions
 - 261228 gusta-update-ssot WEB-41 ARCH-33 start
 - 261228 sketch chat-without-workspace start
 - 261228 T730 done
-- 261228 T733 done
