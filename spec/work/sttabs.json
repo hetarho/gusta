@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T09:12:51.836Z",
-  "sourceCommit": "095b8b6e39645ddfbf795dac06a5796c7b8718b9",
+  "snapshotAt": "2026-12-29T09:12:58.247Z",
+  "sourceCommit": "71814216b81b81525ef988be6fef118116499f99",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -43,7 +43,7 @@
       "T797",
       "T812"
     ],
-    "runner": {
+    "lastRun": {
       "id": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
       "adapter": "builtin",
       "providers": {
@@ -66,38 +66,27 @@
         }
       ],
       "startedAt": "2026-12-29T08:38:41.866Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "9b7677f1-33fe-4646-9a1b-98199b81bff5",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-29T08:02:11.589Z",
-      "stoppedAt": "2026-12-29T08:37:54.952Z",
-      "dispatched": 9,
+      "stoppedAt": "2026-12-29T09:12:57.744Z",
+      "dispatched": 31,
       "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "947db67a-5130-41f1-8ed4-87088cdaac41",
+          "attempt": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+          "role": "worker",
+          "error": "T789: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+          "role": "worker",
+          "error": "T783: 태스크 계약(notes)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "100fb35c-980d-407c-9fea-dbee458163ae",
+          "role": "worker",
+          "error": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요."
+        },
+        {
+          "attempt": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
           "error": "worker retry limit"
         }
       ],
@@ -1463,6 +1452,7 @@
       "submittedAt": "2026-12-29T08:52:55.608Z",
       "integratedCommit": "8a6aac9eddb9485d6f415f275fc23f38da407a83",
       "integratedAt": "2026-12-29T08:54:06.206Z",
+      "cleanedAt": "2026-12-29T09:12:56.651Z",
       "risk": null,
       "dispatch": {
         "id": "72af066d-1714-4c85-8c2b-687d2041d929",
@@ -1670,6 +1660,7 @@
       "submittedAt": "2026-12-29T09:01:49.456Z",
       "integratedCommit": "867a8e1891d02264c4fd4327ba181dda3be1ecf1",
       "integratedAt": "2026-12-29T09:04:50.476Z",
+      "cleanedAt": "2026-12-29T09:12:57.240Z",
       "risk": null,
       "dispatch": {
         "id": "1b2fed3f-f9d5-4609-89c0-08334e1e840b",
@@ -1769,6 +1760,9 @@
       "submittedBase": "095b8b6e39645ddfbf795dac06a5796c7b8718b9",
       "submissionId": "16c6817e-eb8c-445f-98f6-da34ff6251b8",
       "submittedAt": "2026-12-29T09:10:37.090Z",
+      "integratedCommit": "71814216b81b81525ef988be6fef118116499f99",
+      "integratedAt": "2026-12-29T09:12:53.123Z",
+      "cleanedAt": "2026-12-29T09:12:57.700Z",
       "risk": null,
       "dispatch": {
         "id": "dba274f2-8546-4696-8821-ff898b35c59f",
@@ -1815,6 +1809,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-29T09:10:36.643Z",
           "finishedAt": "2026-12-29T09:10:36.876Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T09:12:52.290Z",
+          "finishedAt": "2026-12-29T09:12:52.708Z"
         }
       ]
     }
@@ -21520,6 +21521,198 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1154,
+      "at": "2026-12-29T09:12:52.896Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "100fb35c-980d-407c-9fea-dbee458163ae",
+      "taskId": "T793",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T09:12:52.290Z",
+            "finishedAt": "2026-12-29T09:12:52.708Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1155,
+      "at": "2026-12-29T09:12:53.123Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "100fb35c-980d-407c-9fea-dbee458163ae",
+      "taskId": "T793",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "71814216b81b81525ef988be6fef118116499f99",
+        "integratedAt": "2026-12-29T09:12:53.123Z"
+      }
+    },
+    {
+      "sequence": 1156,
+      "at": "2026-12-29T09:12:56.017Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+      "taskId": "T797",
+      "tasks": [
+        "T789",
+        "T790",
+        "T791",
+        "T795",
+        "T796",
+        "T797"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1157,
+      "at": "2026-12-29T09:12:56.651Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+      "taskId": "T797",
+      "tasks": [
+        "T789",
+        "T790",
+        "T791",
+        "T795",
+        "T796",
+        "T797"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T09:12:56.651Z"
+      }
+    },
+    {
+      "sequence": 1158,
+      "at": "2026-12-29T09:12:56.719Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1159,
+      "at": "2026-12-29T09:12:57.240Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "a87024cf-495e-47b0-8e1e-c9c84597b26d",
+      "taskId": "T792",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T09:12:57.240Z"
+      }
+    },
+    {
+      "sequence": 1160,
+      "at": "2026-12-29T09:12:57.311Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "100fb35c-980d-407c-9fea-dbee458163ae",
+      "taskId": "T793",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1161,
+      "at": "2026-12-29T09:12:57.700Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "100fb35c-980d-407c-9fea-dbee458163ae",
+      "taskId": "T793",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-29T09:12:57.700Z"
+      }
+    },
+    {
+      "sequence": 1162,
+      "at": "2026-12-29T09:12:57.744Z",
+      "type": "group",
+      "group": "sttabs",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "628b2c7a-59f6-4ca9-a92b-f2b70a96500d",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-29T08:38:41.866Z",
+          "stoppedAt": "2026-12-29T09:12:57.744Z",
+          "dispatched": 31,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "27f03c8d-7050-4457-9c0e-95bfa9145c5b",
+              "role": "worker",
+              "error": "T789: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+              "role": "worker",
+              "error": "T783: 태스크 계약(notes)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "100fb35c-980d-407c-9fea-dbee458163ae",
+              "role": "worker",
+              "error": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요."
+            },
+            {
+              "attempt": "526de18b-c180-4bb0-9e4d-816a4c0d6902",
+              "error": "worker retry limit"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
