@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-diffdef
-> mode:autopilot | host:srv2304254 | from:2026-12-29T01:48:02.167Z | to:2026-12-29T02:45:20.914Z | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T01:48:02.167Z | to:- | push:develop
 
 ## done
 - planning T754 T755 T756: completed · claude[claude2]/opus@high (08ca023f9812)
