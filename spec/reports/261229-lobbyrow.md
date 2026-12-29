@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-lobbyrow
-> mode:autopilot | host:srv2304254 | from:2026-12-29T03:32:01.042Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T03:32:01.042Z | to:2026-12-29T03:42:50.699Z | push:develop
 
 ## done
 - planning T766: completed · claude[claude2]/opus@high (b688a57c935b)
@@ -640,6 +640,10 @@ gusta-kind: report
 
 ## checks
 - review T766 (unit 2): approved by agy
+- time: 11m — planning 5m/1 (model 5m, task checks 0m), implementation 3m/1 (model 3m, task checks 0m), gate 0m, CI 0m, host 3m; slowest T766 5m; input 2.1M tokens, cache read 89%
+- task checks: 3 runs, 0m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lobbyrow-456ee52c at c780e3d7e799a171f520de0d7986c01c9c8f0476
