@@ -54,7 +54,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T812 | A `vibe loop` run started from a conversation leaves a notice with its summary | ARCH | T771 T781 T783 | todo |
 | T787 | The Progress tab shows the tasks left and a card for each lane | WEB | T782 T786 | todo |
 | T788 | The inbox sheet shows one entry at a time by level with three answers | WEB ARCH | T783 T787 | todo |
 | T798 | A setting holds the interval of Yammy | ARCH WEB | T779 | todo |
@@ -86,7 +85,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
-| sttabs | 4 | 28 | 25 | 3 | 0 | 0 | 0 | 2026-12-29T09:19:54.124Z | [history](work/sttabs.json) |
+| sttabs | 4 | 28 | 26 | 2 | 0 | 0 | 2 | 2026-12-29T09:42:23.024Z | [history](work/sttabs.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)

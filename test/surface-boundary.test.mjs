@@ -19,7 +19,7 @@ const LISTED = {
   'accounts-cli.mjs': 'the launcher that asks a tool for its sign-in as the project user',
   'accounts.mjs': 'the sharing of a new sign-in with the project user',
   'integration-run.mjs': 'the record of a push to the branch of a conversation',
-  'loop-control.mjs': "the routes that tell the server what became of a session's account",
+  'loop-control.mjs': "the routes that tell the server what became of a session's account and how a run ended",
   'session-publish.mjs': 'the record of a push to the branch of a conversation',
   'strengths-renew.mjs': "the lobby's folder, which holds the server's limits record",
   'taste-cli.mjs': "the variables that name a session's project and conversation",

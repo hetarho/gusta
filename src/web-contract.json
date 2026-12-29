@@ -171,6 +171,7 @@
     "preview": "/project/preview",
     "accounts": "/project/accounts",
     "live": "/project/live",
-    "liveValues": "/project/live/values"
+    "liveValues": "/project/live/values",
+    "runs": "/project/runs"
   }
 }
