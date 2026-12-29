@@ -59,6 +59,7 @@ gusta-registered: true
 | T808 | Yammy now opens the conversation of the run | WEB | T805 T807 | todo |
 | T811 | The Yammy skill plans with the planning agent and proposes | ARCH | T801 T802 T806 T808 T809 T810 T791 T796 | todo |
 | T814 | The guides and the site describe a Yammy run | ARCH | T811 T797 | todo |
+| T854 | Repair a check that failed before T810 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
