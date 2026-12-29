@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r95 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r96 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -315,19 +315,20 @@ gusta-first: [1, 2, 5]
   - Starting one calls no model →~WEB-4 and deletes nothing. The project's files, branches, tasks and previews do not change.
   - What is always allowed →~WEB-18 stays the room's.
   - Every paired device →=WEB-5 may start one, as in the lobby. No other right is added.
-- WEB-28 [o] The owner starts a Yammy run in a room from a button directly above the input box.
-  - The button stands at the left of the one line above the input box, in the room's Chat view →~WEB-10. It is an ordinary button →=WEB-15 with the name "Yammy" and a verb. Its sheet says what a run does. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
+- WEB-28 [o] The owner starts a Yammy run →=ARCH-50 in a room at once with the button Yammy now, directly above the input box.
+  - The button stands at the left of the one line above the input box, in the room's Chat view →~WEB-10. It is an ordinary button →=WEB-15. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
   - The same line holds a resting warning →=WEB-49 and, at its right, the status →=WEB-36. A turn that starts or ends does not change its height.
-  - While a run works the run band stands in the button's place. Its Stop is an ordinary button too. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
-  - Pressing it opens a sheet of the web client with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
-  - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four. The run's deadline is that many hours after its start →=ARCH-13.
+  - Pressing it opens a sheet of the web client that says what a run does, with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
+  - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
-  - The chosen hours and scope hold for that run only. The project's settings change only through the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
-  - The text tells the run what to look at. An empty text starts the run with no focus stated.
-  - Confirming sends one `/gusta-yammy` message with the hours, the scope and the text into the shown conversation as the owner's message →=ARCH-12. The conversation shows it, and the run then works, shows its band and stops as one started by typing that message →=ARCH-13.
-  - The run belongs to the conversation that is shown. While the turn of that conversation works the button is dimmed, a press on it tells the reason in a toast →=WEB-49, and nothing is sent. Another conversation's work does not dim it. ← one conversation follows one run →=ARCH-13
-  - Every paired device →=WEB-5 may start one, as it may send the message. No other right is added.
-  - Typing `/gusta-yammy` in the room works as before. The lobby has no Yammy button. ← the hyper orchestrator never works inside a project →=WEB-2
+  - The chosen hours and scope hold for that run only. The project's settings change only through project settings →=WEB-44, the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
+  - The text tells the planning agent what to look at. An empty text starts the run with no focus stated.
+  - Confirming opens a new conversation for the run →=WEB-64 and shows it. The conversation the owner was in gets nothing, and its work does not dim the button.
+  - While a run works in the room, the button leads to that run's conversation and says so.
+  - In the run's own conversation the run band →=ARCH-13 stands in the button's place, with the deadline, the current step and Stop as an ordinary button. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
+  - Every paired device →=WEB-5 may start one, as it may send a message. No other right is added.
+  - Typing `/gusta-yammy` in the room does what confirming the sheet does, with the project's settings and the rest of the line as the text. A request to show or choose a saved candidate stays a message of its conversation.
+  - The lobby has no such button. ← the hyper orchestrator never works inside a project →=WEB-2
 - WEB-29 [o] The lobby shows the room notices →=WEB-4 in a panel of the web client that comes down from the top of the screen.
   - One line above the lobby's conversation opens the panel. While a notice is unread the line names the notices and the number unread. While every notice is read it stays, quieter and without a number. Without a notice it is not shown.
   - The panel has two tabs, unread and all. It opens on unread, or on all when nothing is unread.
@@ -546,10 +547,10 @@ gusta-first: [1, 2, 5]
   - Both show every key of the settings registry (`src/settings.mjs`), grouped by purpose, each with its name, its key and a description.
   - The description says what the value is and what changes when it is changed, in at most three lines. One line is enough where it says both. A key with up to four fixed values says what each does, and one with more says what the set chooses and what its two ends do. ← a name and one line did not tell what a change would do
   - The description is the registry's own text in the client's two languages →~WEB-11, and `vibe settings` shows the same one →=ARCH-43. The client holds no description of its own.
-  - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~WEB-15. An on or off key is a switch. Any other key is a field with a Save button.
+  - A key with a fixed set of values is a group of buttons with the current one marked as chosen →~WEB-15. An on or off key is a switch. Any other key is a field with a Save button. The interval of Yammy →=ARCH-50 is a group of buttons (off, 6 hours, 12 hours, 1 day, 3 days, 7 days) with a field for another value.
   - A change is saved at the press and the row shows that it was saved. A refused value leaves the old one and shows the reason →=WEB-35.
   - A project row that has no value of its own shows the value for every project and says so. A row with its own value has a way back to the value for every project.
-  - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys, and the key that publishes the coordination record.
+  - Before a change that lets sessions do more without asking, or that publishes outside the server, the sheet names what changes and waits for the owner's yes: the permission mode, push, landing and deploy keys, the key that publishes the coordination record, and an interval of Yammy other than off →=ARCH-50.
   - The external host name and the preview base can only be turned off there, which ends the connection at once. A name is connected where its DNS record and channel are made →=ARCH-21 →=ARCH-22. ← a name saved alone would show a state the server is not in
   - The `agents` policy and the Yammy scope open their existing sheet →=ARCH-9 from their row.
   - A changed setting holds from the next session on. A turn or a run that works is not touched.
@@ -764,6 +765,7 @@ gusta-first: [1, 2, 5]
     - An option whose address is not one of these is not framed and offers its words and Open alone, without the picks.
     - The pages of an external session →=WEB-32 frame the addresses under the preview base only, and nothing without a connected domain. ← a private-network address is not reached from outside
   - Under the option stand its name, one line on its approach, its strengths and weaknesses, and a mark on the recommended one, as the session that made it wrote them.
+  - The provisional pick of a planning agent →=ARCH-51 has a mark of its own, and the topic still waits for the owner.
   - The word of each view in the switch →=WEB-10 carries the count of its topics without a choice. No count is shown at zero.
   - A pick leads to a conversation, and the view itself chooses, starts and changes nothing. ← a choice is recorded by the coordinator with its reason →~WEB-6, and starting work uses provider quota
     - Choose this one: the conversation that made the comparison, with a message that names the topic and the option in the input box. A conversation that is closed opens as a tab →=WEB-39.
@@ -947,6 +949,23 @@ gusta-first: [1, 2, 5]
   - It points right on a row that opens a view or a sheet. It points down on a line that unfolds and up while that line is open.
   - No text sign stands for it anywhere in the client, the content signs of the theme's style sheet included.
   - A screen reader passes over it: the row or the button carries the name and whether it is open.
+- WEB-64 [o] A Yammy run →=ARCH-50 is held in a conversation of its own, whose tab has another colour until the owner first writes in it.
+  - The server opens a new conversation for each run and never uses an empty one that is open. Its tab →=WEB-39 opens when the agents begin to talk, on every paired device.
+  - The tab stands last in the line. A tab opened by the interval does not come to the front, and nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
+  - The tab has a colour of its own from the theme and the word Yammy beside its title. The colour is never the only sign, and a screen reader reads the word.
+  - It keeps both through the talk, the request and a closed or reopened tab. They leave on every device at the owner's first message there and do not return. Reading, scrolling and opening the sketch or the showcase do not end them.
+  - The state of the conversation →=WEB-39 is shown on the tab as on any other: it works while the agents talk and needs an answer once the owner is asked.
+  - The conversation shows the whole talk as it happens and keeps it as every other →=WEB-40. A message of the planning agent stands on the owner's side with a mark that names it as the planning agent's →=ARCH-51.
+  - Sketches and showcases of the run stand in the room's Sketch and Showcase views →=WEB-53. The chat shows no screen of them: it says what was made and leads to the view.
+  - The request to the owner is the coordinator's last message: a showcase was made, please check it. It carries a link to the Showcase view.
+  - The request counts as a question of the room for the notice →=WEB-4 and the notification →=WEB-34. No talk between the agents does, and neither does a run that found nothing.
+  - The input box is there all the time. The owner's message takes the conversation over →=ARCH-51.
+  - An owner who picks in the Showcase view sends the pick as a message →=WEB-53, and that message is the first one.
+  - Closing the tab before the request stops nothing →=WEB-39. Closing it after the request ends the wait →=ARCH-50, and the conversation stays among the past ones.
+  - The tab of a run that found nothing closes by itself unless the owner wrote in it. The conversation stays among the past ones.
+  - The interval →=ARCH-50 runs in prod alone →~WEB-20. A held room →=WEB-46 starts no run, and the run that was due starts once the room is free.
+  - A restart of the server continues a run that has time left, without sending a message twice.
+  - An external session with the room in its scope reads the conversation, starts a run and takes one over as the owner does →=WEB-32.
 
 ## flow
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
@@ -989,7 +1008,7 @@ gusta-first: [1, 2, 5]
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
-- yammy: owner(button above the input box) → sheet(hours | scope | optional text) → confirm → `/gusta-yammy` message in the room(turn or run working ⇒ not sent) → run band → summary card
+- yammy: owner(Yammy now) → sheet(hours | scope | optional text) → confirm | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → owner(first message ⇒ ordinary tab)
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 
 ## constraints
@@ -1011,7 +1030,8 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
-- r95 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
+- r96 261229 WEB-44✎ WEB-54✎ WEB-55✎ Every fixed value described → up to four, else the set and its two ends. The card of tasks without a lane: bar and count → the number left alone. No commit on any tab → none on Change Log.
+- r95 261229 WEB-28✎ WEB-44✎ WEB-53✎ WEB-64+ The button Yammy sent a message into the shown conversation → Yammy now opens a conversation of its own for the run, and the interval opens the same. Added: the marked tab, the mark on a planning agent's message and pick, the interval in project settings.
 - r94 261229 WEB-3✎ WEB-4✎ WEB-8✎ WEB-10✎ WEB-15✎ WEB-27✎ WEB-29✎ WEB-32✎ WEB-40✎ WEB-41✎ WEB-43✎ WEB-44✎ WEB-45✎ WEB-46✎ WEB-48✎ WEB-54✎ WEB-55✎ WEB-63+ The view Live → Status with the tabs Progress, Live and Change Log. Reports and their links → none. The inbox as a list by kind with Confirm → one entry at a time by level with Approve, Reject and Detail in Chat. Six menu rows → three. One line for a setting → a description of up to three lines. The text signs `›` and `⌄` → one drawn chevron.
 - r93 261229 WEB-10✎ WEB-29✎ The dot on the lobby's row stood for an unread notice → it stands for an unread result of a lobby conversation, and an unread notice has a second dot in the positive tone. The unread dot in the list of all notices: accent → the notice dot.
 - r92 261229 WEB-10✎ The lobby's row on home showed the summary of the newest project notice → it shows the title and the time of the lobby's last conversation, and a dot while a notice is unread.

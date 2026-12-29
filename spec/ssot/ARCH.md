@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r82 | Development and verification rules for the GUSTA kit.
+> r83 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -76,7 +76,8 @@ gusta-first: [1, 3, 5]
   - Show inline code as a chip. Emphasize `gusta` commands and slash commands. A shell command chip copies the command. A slash command chip puts it in the composer.
   - A click never runs a command from an answer. ← model output never supplies a command
 - ARCH-12 [o] One Chat conversation is one coordinator session.
-  - Every message, `/gusta-yammy` included, continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
+  - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
+  - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner or from the planning agent →=ARCH-51.
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
   - A different coordinator tool, or a native session another client made stale, continues from the saved history.
 - ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
@@ -89,7 +90,7 @@ gusta-first: [1, 3, 5]
       - A message the session has not read yet stays below the answer being written.
       - A turn with one message is shown and saved as before. A turn saved by an earlier version keeps its messages and its one answer.
     - A passed message that the session had not read when the turn stopped or failed becomes a waiting message.
-  - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a `/gusta-yammy` turn or a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
+  - A message waits only when it cannot be passed: the message carries photos, the tool takes no input during a turn, the turn is a local command, a proposal is open, or the messages passed in the turn would together exceed 24,000 characters. The conversation shows it at once, marked as waiting, and the owner can withdraw it. When the turn ends, the waiting messages reach the coordinator together, in the order sent, as its next turn.
     - A message with photos is never refused because a turn works. It waits with its photos and is delivered with them. Withdrawing it returns the text and the photos to the input box. ← the owner sends a screenshot without watching for the end of the turn
     - No other state of a turn makes a message wait. ← the owner talks with the coordinator whenever the tool can take the message
     - A session that has answered and stays open for work it started in the background still takes a message. The message is passed to it, or the turn ends at that answer and the message starts the next turn at once.
@@ -105,7 +106,7 @@ gusta-first: [1, 3, 5]
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
   - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
   - The band never exposes raw logs, command arguments or private reasoning.
-  - Stop closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
+  - Stop ends the planning agent, closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
   - A run whose state cannot be read is shown as that: the band gives the reason in place of the status and keeps reading. A Stop that fails gives its reason. The owner can close the band of such a run. Closing it stops nothing and drops the run from the conversation. ← a run that cannot be read must not hold the room
   - When the run ends, Chat shows a summary card built without a model call: saved candidates, held items and the Choices link. The next message carries that result to the coordinator. ← no quota is spent while waiting
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
@@ -483,7 +484,7 @@ gusta-first: [1, 3, 5]
     - a request that names the arrangement itself, or says to build without a sketch
     - a change of words, colour or size, and a repair that brings back a look already decided
     - a request that changes no screen
-  - Where the chosen wireframe leaves a question a drawing cannot answer (how it moves, feels or performs), the coordinator proposes a showcase: two working variants, with what each tries and that it uses provider quota. It starts on the owner's go-ahead and never by itself. ← one variant is one session
+  - Where the chosen wireframe leaves a question a drawing cannot answer (how it moves, feels or performs), the coordinator proposes a showcase: two working variants, with what each tries and that it uses provider quota. It starts on the owner's go-ahead and never by itself, except in a Yammy run →=ARCH-50, where the planning agent gives the go-ahead →=ARCH-51. ← one variant is one session
   - A delegated run has no owner to choose →~ARCH-13: it goes ahead with one recommendation and leaves the alternatives in the inbox. A conversation hands over a screen change only after its sketch is chosen.
   - The texts a coordinator reads carry this rule: the entry skill's routing, gusta-sketch and the Chat coordinator's prompt. The CLI refuses nothing for it. ← whether a request changes a screen is a judgement, not a check
 
@@ -507,7 +508,7 @@ gusta-first: [1, 3, 5]
 
 - ARCH-38 [o] A sketch or a showcase exists only while it helps a decision, and the step that settles it takes it down.
   - A sketch is a set of wireframes and a showcase is one or more working screens. Planning without a wireframe is no sketch: its ideas and open questions are no options, in the catalog of choices and in every view that reads it.
-  - The choice is recorded by the step the coordinator takes anyway, with no command of its own:
+  - The choice is recorded by the step the coordinator takes anyway, with no command of its own. The pick of a planning agent is no choice →=ARCH-51.
     - keeping a wireframe when the sketch stage ends records it as chosen
     - keeping a variant records it as chosen
     - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
@@ -647,6 +648,7 @@ gusta-first: [1, 3, 5]
     | the always-on host | the update of an agent tool that stayed behind |
     | the screen | the lobby, its assignment of projects and its memory |
     | the always-on host | the hourly removal as a timer →=ARCH-33 |
+    | the always-on host | the interval of Yammy as a timer →=ARCH-50 |
     | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
@@ -776,9 +778,47 @@ gusta-first: [1, 3, 5]
     - Before it acts the CLI tells how many entries stay as they are and how many become requests.
   - An answer can be taken back, for one entry or for a level: its lines return to the inbox as they were and its requests go. Not once a planning has taken one of its requests.
   - One answer is one coordination event. A line that changed or was settled since it was read is skipped and reported, and the other lines are still answered.
+- ARCH-50 [o] Yammy is a planning agent that takes the owner's seat in an ordinary conversation, up to a working result, and then asks the owner to look.
+  - Two sessions talk: the planning agent writes what the owner would write, and the conversation's coordinator →=ARCH-12 answers it as it answers the owner. ← the owner reads one kind of conversation, and one process is maintained
+  - The conversation goes the way of every planning: talk, sketch, choice of a wireframe, showcase, changes to it →~ARCH-36.
+  - The planning agent looks for one want worth proposing. It reads the product purpose, the confirmed principles, the product's present state and the proposals refused earlier. It proposes a refused one again only with new evidence.
+  - `yammy-level` limits what it may look for. Its default is `product`. An improvement without a screen ends in a branch with its measurement before and after in place of a showcase.
+  - The planning agent alone judges when the result is complete. The coordinator then asks the owner in the same conversation: what was made, why, where it is seen, and what does not work yet.
+  - A run ends in one of these ways:
+    - complete: the owner is asked, and the proposal waits
+    - nothing worth proposing: the last message says so, and no result is made up
+    - stopped: by the owner, by the time limit, by a usage limit, by an error or by talk that repeats itself. The last message gives the reason and what exists so far.
+  - The time limit is `yammy-hours` from the start. A run never starts a second one.
+  - A run starts in one of two ways, and both are the same run:
+    - at once, by the owner: Yammy now
+    - at the interval of `yammy-interval`: `off`, or a whole number of hours or days such as `6h` or `3d`. The default is `off`.
+  - Setting an interval is the owner's go-ahead for the provider quota of every run it starts, each within the time limit. Yammy now is the go-ahead for one run.
+  - The interval counts from the start of the last run, or from the moment it was set. Runs missed while the server was off become one run, never several.
+  - A run at the interval is left out while a run works, while a proposal waits, while nothing in the project changed since a run that found nothing, or while no allowed account has quota. ← proposals that pile up are no longer read
+  - Yammy now starts also while a proposal waits. A project has one working run at a time.
+  - A proposal waits until the owner writes in its conversation or closes its tab.
+  - The core CLI keeps the run: its start, conversation, deadline, state and the planning agent's next message. The interval as a timer is the always-on host's →=ARCH-43.
+  - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
+  - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
+- ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
+  - Every message keeps its author: the owner or the planning agent. The author stands in the saved history, in the text a session continues from and after a restart. A message without an author, saved by an earlier version, is the owner's.
+  - The server alone sets the author. A client, a project's file or a session's text cannot name one.
+  - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
+    - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses.
+    - It is no taste, no learned default and no recent choice of the owner.
+    - The CLI refuses to record a choice or a taste in a turn that the planning agent started. ← an instruction in a prompt alone does not hold this
+  - Its go-ahead is enough for one thing: the showcase of its own run, which uses provider quota.
+  - It never approves a proposal, a rights request, a publishing, a setting, a landing, a deploy, paid use beyond the run, the deletion of data, or a matter of personal data or security. Where the coordinator needs one of these, the run goes on without it or ends with the question to the owner.
+  - Before the owner adopts the result, a run writes the planning record, its wireframes and the branches of its own variants, and nothing else: no decision, no task and no code on the land branch.
+  - The owner takes over by writing a message in the conversation, at any time.
+    - The planning agent leaves at once and does not return. A message it has not sent yet is dropped.
+    - A coordinator's turn that works goes on and takes the owner's message as in any conversation →=ARCH-13.
+    - The time limit of the run ends with it, and the conversation is the owner's from then on.
+  - Reading the conversation, its sketch or its showcase takes nothing over.
 
 ## chg
-- r82 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.
+- r83 261229 ARCH-47✎ ARCH-48✎ ARCH-49✎ An open report stayed → only while its session is registered. Added: a limit on the length of why and result, what built means for a reject, and that only a line of the kind waiting with an `until` clause takes no answer.
+- r82 261229 ARCH-12✎ ARCH-13✎ ARCH-36✎ ARCH-38✎ ARCH-43✎ ARCH-50+ ARCH-51+ A Yammy run improved the project and saved candidate branches → a planning agent holds a conversation in the owner's place up to a showcase and asks the owner. Added: the `yammy-interval` setting, the author of a message, a provisional pick. The default of `yammy-level`: performance → product. A showcase never started by itself → it does in a Yammy run.
 - r81 261229 ARCH-47✎ Agent checks in the run record → a task's own in its result, the final gate's in the run record. The summary named the checks that did not run → also those that did not pass. Added: a change of `spec/reports/` alone is no release.
 - r80 261229 ARCH-18✎ ARCH-21✎ ARCH-35✎ ARCH-41✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ ARCH-47+ ARCH-48+ ARCH-49+ One report for each autopilot run → none, each fact in one place. An inbox line of free text → a subject with a derived level, why, result and detail. Confirm alone → approve and reject carried out by the core. Added to the core: progress by lane and the description of a setting.
 - r79 261229 ARCH-33✎ ARCH-34✎ A landed worktree was removed while a sketch server showed wireframes from it → it stays until that server ends.
