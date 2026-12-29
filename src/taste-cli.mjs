@@ -7,7 +7,15 @@ import { taste } from './taste.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { agentGuard } from './secret-guard.mjs'
-import { conversationOfEnv, PROJECT_ENV } from './web-contract.mjs'
+import * as learned from './learned-defaults.mjs'
+import { PROJECT_ENV } from './web-contract.mjs'
+
+// In a conversation the planning agent of a Yammy run holds, nothing is learned (ARCH-51). `workspace` is asked for there alone.
+async function refuseWhileHeld(env, workspace) {
+  if (!learned.conversationIn(env)) return
+  const found = await workspace()
+  if (found.git) await (await import('./yammy-run.mjs')).refuseHeld(runtimeRoot(found), env)
+}
 
 const help = `gusta taste [show [--defaults|--global]|init [--init-git]|guide] [--target <path>] [--json]
 gusta taste record tech|product|design --choice <summary> [--why <reason>]
@@ -34,10 +42,10 @@ export async function learnedCLI(args, { env = process.env, print = console.log 
       Object.keys(values).some(option => !['target', 'json', ...shape[1]].includes(option))) throw new SkillPackageError(help)
   const workspace = await inspectWorkspace({ targetRoot: values.target })
   if (!workspace.git) throw new SkillPackageError('Open a Git project first.')
-  const learned = await import('./learned-defaults.mjs')
+  if (name !== 'list') await refuseWhileHeld(env, () => workspace)
   const room = Boolean(readEnv(env, PROJECT_ENV.project))
   const deps = {
-    runtime: runtimeRoot(workspace), conversation: conversationOfEnv(env) ?? (learned.CONVERSATION_ID.test(env[learned.CONVERSATION_ENV] ?? '') ? env[learned.CONVERSATION_ENV] : undefined),
+    runtime: runtimeRoot(workspace), conversation: learned.conversationIn(env),
     guard: async text => (await agentGuard(workspace.git.root, env))(text),
   }
   const call = { note: learned.note, confirm: learned.defaultConfirm, refuse: learned.defaultRefuse, add: learned.defaultAdd, remove: learned.defaultRemove, list: learned.defaultList }[name]
@@ -56,10 +64,10 @@ export async function learnedCLI(args, { env = process.env, print = console.log 
   print(`default · ${result.scope === 'global' ? 'every project' : 'project'} · ${result.default.id} · ${result.default.line}`)
 }
 
-export async function tasteCLI(args) {
+export async function tasteCLI(args, { env = process.env } = {}) {
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   if (args.length === 1 && args[0] === 'guide') return process.stdout.write(await readFile(new URL('../skills/gusta/references/taste.md', import.meta.url), 'utf8'))
-  if (args[0] === 'note' || args[0] === 'default') return learnedCLI(args)
+  if (args[0] === 'note' || args[0] === 'default') return learnedCLI(args, { env })
   const string = { type: 'string' }, flag = { type: 'boolean' }
   let parsed
   try {
@@ -74,6 +82,7 @@ export async function tasteCLI(args) {
   if (!Object.hasOwn(allowed, action) || positionals.length > 2 || Boolean(key) !== !['show', 'init'].includes(action) ||
       Object.keys(values).some(option => !['target', 'json', ...allowed[action]].includes(option)) ||
       (values.global && (values.target || values.defaults))) throw new SkillPackageError(help)
+  if (!['show', 'init'].includes(action)) await refuseWhileHeld(env, () => inspectWorkspace({ targetRoot: values.target }))
   const { 'init-git': initGit, ...options } = values
   const result = await taste({ action, key, area: key, targetRoot: values.target, initGit, ...options })
   if (values.json) return printJSON(result)

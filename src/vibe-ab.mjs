@@ -28,6 +28,8 @@ import { announceFailure, previewFields, withdraw } from './publish-preview-sour
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, recordBranch, portable, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
+import { conversationIn } from './learned-defaults.mjs'
+import { changeYammyRun, heldHere, refuseHeld } from './yammy-run.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -1257,7 +1259,10 @@ async function refuseUnreadable(ctx, slug) {
 
 export async function abStop(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
-  if (options.remove) await refuseUnreadable(ctx, slug)
+  if (options.remove) {
+    await refuseHeld(ctx.runtime, options.env)
+    await refuseUnreadable(ctx, slug)
+  }
   const record = await update(ctx, slug, stopAll)
   await closePreviews(ctx, record, options)
   const trees = made(record)
@@ -1503,16 +1508,26 @@ async function closedRecord(ctx, slug, { published, source, only, left }) {
   return { closed: record.closed, tree, state: (await git(root, ['commit-tree', tree, '-m', `ab ${slug}: comparison record`])).trim() }
 }
 
+async function provisional(ctx, slug, option, { env }) {
+  const { ok, message, pick } = await changeYammyRun(ctx.runtime, 'pick', { conversation: conversationIn(env), kind: 'showcase', slug, option })
+  if (!ok) fail(message)
+  return { schemaVersion: 1, ok: true, slug, provisional: true, pick,
+    next: translator(await readUiLanguage())('Recorded as the planning agent\'s provisional pick. Every variant stays. Go on: the owner chooses after the run.',
+      '기획 에이전트의 임시 선택으로 기록했습니다. 변형은 모두 그대로 있습니다. 계속 진행하세요. 소유자가 실행이 끝난 뒤 고릅니다.') }
+}
+
 // Keep ends a comparison without touching this checkout: the chosen variant, its pending edits committed,
 // becomes a reference branch (default sketch/<slug>) that the tasks made from it cite, and the choice is recorded
 // with the comparison's record left as closed (settle). With a scaffold the
 // reference is the variant without it on top of origin; a scaffold it cannot take out stays in and is
 // reported, and so is residue: a reference is read, never merged. The branch is pushed whenever there is a
 // remote, whatever SETTINGS push says, since it exists for other devices. A failed push or log is reported, not undone.
+// In a conversation the planning agent of a Yammy run holds, keep only records its provisional pick (ARCH-51).
 export async function abKeep(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   if (!options.variant) fail('--variant가 필요합니다(참고 브랜치로 남길 변형).')
   const [name] = pick(record, options), trees = made(record), winner = record.variants[name]
+  if (await heldHere(ctx.runtime, options.env)) return provisional(ctx, slug, name, options)
   if (Object.values(record.variants).some((variant) => variant.path === ctx.root)) fail('변형 worktree가 아니라 비교를 시작한 checkout에서 실행하세요.')
   const branch = options.branch ?? `sketch/${slug}`, ref = `refs/heads/${branch}`
   if (await git(ctx.root, ['check-ref-format', '--branch', branch]).then(() => false, () => true)) fail(`브랜치 이름이 올바르지 않습니다: ${branch}`)

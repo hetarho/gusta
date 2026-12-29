@@ -4,6 +4,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
+import { conversationOfEnv } from './env-names.mjs'
 import { controlTransaction } from './loop-control.mjs'
 import { machineFile } from './project-registry.mjs'
 import { globalsHandedOver } from './settings.mjs'
@@ -13,6 +14,10 @@ export const LEARNED_LIMITS = { candidates: 12, defaults: 12, global: 12, line: 
 export const CONVERSATION_ENV = 'GUSTA_CONVERSATION'
 // The ids that variable takes.
 export const CONVERSATION_ID = /^[\w.:-]{1,80}$/
+// The conversation a command runs in: the always-on server's variable, else the terminal's. undefined: none, as in the
+// owner's own terminal.
+export const conversationIn = (env = process.env) =>
+  conversationOfEnv(env) ?? (CONVERSATION_ID.test(env[CONVERSATION_ENV] ?? '') ? env[CONVERSATION_ENV] : undefined)
 export const learnedFile = runtime => path.join(runtime, 'learned.json')
 // null in a project session of a server with the two users (ARCH-18): its home is the project user's, where the same
 // path is no store of the server. Such a session reads and writes no default for every project.

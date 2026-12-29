@@ -54,7 +54,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T801 | A pick in a Yammy run settles nothing and teaches nothing | ARCH | T800 | todo |
+| T801 | A pick in a Yammy run settles nothing and teaches nothing | ARCH | T800 | doing@261229.yamrun1 |
 | T802 | A planning agent session writes the next message | ARCH | T800 T789 | todo |
 | T803 | The server writes a message of the planning agent into a conversation | ARCH | T799 T800 | todo |
 | T804 | A conversation is opened for a run and marked until the owner writes | WEB | T803 T783 T800 | todo |

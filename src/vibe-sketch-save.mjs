@@ -12,6 +12,9 @@ import { refuseSecrets } from './secret-guard.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { settleChoice, settleByRecord } from './choices.mjs'
 import { sketchSourceAt, comparisonsNamed } from './choice-catalog.mjs'
+import { heldHere } from './yammy-run.mjs'
+import { runtimeRoot } from './work-runtime.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 
 // What a sketch has settled so far, kept where another device finds it. The ideation document is the
 // record; the wireframes are drawn in the git-ignored .tmp/sketch/<slug>/, so `save` copies them beside the
@@ -136,6 +139,16 @@ export function sketchStage(text, slug) {
   return { stage: /^[0-3]$/.test(stage) ? Number(stage) : 1, pages: [...keptViews(text, slug)].filter((file) => file.endsWith('.html')).sort() }
 }
 
+// What of a planning record settles its topic for the catalog of choices: its status, its stage and the decided lines of
+// its views and its prototype. In a conversation the planning agent of a Yammy run holds, a save refuses them (ARCH-51).
+async function refuseSettled(text) {
+  const fields = quoteFields(quoteLine(text) ?? ''), st = fields.get('st') ?? '', stage = fields.get('stage') ?? ''
+  const found = [...(/^(ready|converted)@/.test(st) ? [`st:${st}`] : []), ...(/^[01]?$/.test(stage) ? [] : [`stage:${stage}`]),
+    ...['views', 'prototype'].flatMap((name) => (sections(text).get(name) ?? []).filter((line) => /^\s*-\s+\[[ox]\]/.test(line)).map((line) => `## ${name}: ${line.trim()}`))]
+  if (found.length) fail(translator(await readUiLanguage())('The planning agent of a Yammy run holds this conversation, so its planning record settles nothing. Keep it at st:open and stage:1 without [o] or [x] lines in ## views and ## prototype, and save again. The owner chooses after the run.',
+    '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 기획 기록이 아무것도 확정하지 않습니다. st:open, stage:1로 두고 ## views와 ## prototype의 [o]·[x] 줄을 뺀 뒤 다시 저장하세요. 소유자가 실행이 끝난 뒤 고릅니다.'), found)
+}
+
 // The STATE ideation row of an active document, with the st the document says.
 function withIdeationRow(state, slug, st) {
   const blocks = parseState(state), row = `| ${slug} | ${st} |`
@@ -184,6 +197,7 @@ export async function sketchSave(input = {}) {
   if (await designOf(workspace)) fail('이 checkout은 디자인 중입니다(vibe design). 디자인을 마감한 뒤 저장하세요.')
   const text = await readFile(path.join(root, doc), 'utf8').catch(() => null)
   if (text === null) fail(`${doc}가 없습니다. gusta-sketch의 ideation 템플릿을 그 경로로 복사해 지금까지 정한 것을 쓴 뒤 다시 실행하세요.`)
+  if (await heldHere(runtimeRoot(workspace), options.env)) await refuseSettled(text)
   const st = quoteFields(quoteLine(text) ?? '').get('st') ?? '', { stage, pages } = sketchStage(text, slug)
   const state = await readFile(path.join(root, stateFile), 'utf8').catch(() => null)
   if (state === null) fail('spec/STATE.md가 없습니다.')

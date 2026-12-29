@@ -5,16 +5,17 @@ import path from 'node:path'
 import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
-import { conversationOfEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { CONVERSATION_ENV, CONVERSATION_ID } from './learned-defaults.mjs'
+import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { git } from './workspace.mjs'
 
 export const STOP_REASONS = ['owner', 'time-limit', 'usage-limit', 'error', 'repeat', 'question']
+const PICK_KINDS = ['sketch', 'showcase']
 // refused: the newest refused proposals. text: characters of a title or a reason. earlier: ended runs kept beside the
 // waiting proposals, which all stay.
 export const YAMMY_RUN = { refused: 200, text: 160, earlier: 20 }
@@ -25,8 +26,9 @@ const short = (text) => [...String(text ?? '').replace(/\s+/g, ' ').trim()].slic
 const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 
 // run: the last run. earlier: those before it, in short. held: the conversations no owner has taken over since the
-// planning agent wrote there. picks: its provisional picks on topics that still wait. emptyTip: where land stood at the
-// start of the last run that found nothing. interval: the value last seen by run-due, and when it was first seen.
+// planning agent wrote there. picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip:
+// where land stood at the start of the last run that found nothing. interval: the value last seen by run-due, and when it
+// was first seen.
 const empty = () => ({ schemaVersion: 1, run: null, earlier: [], held: [], picks: [], refused: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
@@ -60,6 +62,18 @@ export const readYammyRun = async (runtime, { now = Date.now } = {}) => settle(a
 
 // Whether the planning agent holds a conversation: from the start of its run until the owner writes there (ARCH-51).
 export const heldByPlanner = (state, conversation) => Boolean(conversation) && state.held.includes(conversation)
+// The same for the conversation a command runs in. A command without one is the owner's. A run file that cannot be read
+// throws, so nothing is recorded there either.
+export async function heldHere(runtime, env = process.env) {
+  const conversation = conversationIn(env)
+  return Boolean(conversation) && heldByPlanner(await load(runtime), conversation)
+}
+// Refuses what only the owner's word may record: a choice, a drop, a taste or a learned default.
+export async function refuseHeld(runtime, env = process.env) {
+  if (!await heldHere(runtime, env)) return
+  fail(translator(await readUiLanguage())('The planning agent of a Yammy run holds this conversation, so no choice, taste or default is recorded here. Go on without it: the owner chooses after the run.',
+    '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 선택·취향·기본값을 기록하지 않습니다. 기록하지 말고 계속 진행하세요. 소유자가 실행이 끝난 뒤 고릅니다.'))
+}
 
 const REFUSED = {
   working: '이미 실행 중인 Yammy가 있습니다. 그 실행이 끝나거나 run-stop으로 멈춘 뒤 시작하세요.',
@@ -73,6 +87,7 @@ const REFUSED = {
   'no-id': 'run-start가 돌려준 실행 id를 --id로 지정하세요. 같은 대화에서 다음 실행이 이미 시작됐을 수 있습니다.',
   'no-run': '해당하는 Yammy 실행이 없습니다. run-status로 확인하세요.',
   'no-proposal': '완성된 제안이 아닙니다.',
+  'not-held': '기획 에이전트의 대화가 아닙니다. 소유자가 넘겨받았으면 소유자의 선택으로 다시 실행하세요.',
   'no-message': '보낼 메시지가 아닙니다. 이미 보냈거나 버린 메시지입니다.',
 }
 const refuse = (reason, run = null) => ({ ok: false, reason, message: REFUSED[reason], ...(run ? { run } : {}) })
@@ -87,6 +102,13 @@ const whileWorking = (run, act) => !run ? refuse('no-run') : run.state !== 'work
 // The same for what the planning agent and the code around it do. They name their run by the id of its start: a late call
 // that named the conversation alone would reach the next run there.
 const ofRun = (state, input, act) => input.id ? whileWorking(find(state, input), act) : refuse('no-id')
+// The one pick of a topic becomes `option`. An empty one leaves none.
+function setPick(state, { kind, slug, option }) {
+  if (!PICK_KINDS.includes(kind) || typeof slug !== 'string' || !slug) fail(`임시 선택에는 종류(${PICK_KINDS.join('|')})와 비교 이름이 필요합니다.`)
+  state.picks = state.picks.filter((pick) => pick.kind !== kind || pick.slug !== slug)
+  if (option) state.picks.push({ kind, slug, option })
+  return { ok: true, pick: option ? { kind, slug, option } : null }
+}
 function onProposal(state, input, act) {
   const run = find(state, input)
   return !run ? refuse('no-run') : run.state !== 'complete' ? refuse('no-proposal', run) : act(run)
@@ -110,8 +132,8 @@ function seeInterval(state, value, at) {
   if ((state.interval?.value ?? 'off') !== value) state.interval = { value, seenAt: iso(at) }
 }
 
-// What each step does to the record inside its transaction. next, deliver and work belong to the code that runs the talk
-// and have no command.
+// What each step does to the record inside its transaction. next, deliver, work, pick and unpick belong to the code around
+// the talk and have no command.
 const CHANGES = {
   async start(state, { conversation = null, hours, level, focus = null, interval }, at, facts) {
     if (interval !== undefined) {
@@ -188,6 +210,11 @@ const CHANGES = {
     run.next.delivered = true
     return { ok: true, next: run.next }
   }),
+  // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that
+  // works, or for a command of the conversation as long as the planning agent holds it.
+  pick: (state, input) => input.id ? ofRun(state, input, () => setPick(state, input))
+    : heldByPlanner(state, input.conversation) ? setPick(state, input) : refuse('not-held'),
+  unpick: (state, { kind, slug }) => setPick(state, { kind, slug }),
   // A work run the run started. A refusal tells the caller that the run has ended.
   work: (state, input) => ofRun(state, input, (run) => {
     if (!run.works.includes(input.work)) run.works.push(input.work)
@@ -204,6 +231,12 @@ export function changeYammyRun(runtime, step, input, { now = Date.now, facts } =
     if (JSON.stringify(state) !== before) await atomicJSON(file, state)
     return result
   })
+}
+
+// The pick on a topic goes once the owner settles that topic. The owner's choice never waits for it or fails by it.
+export async function forgetPick(runtime, kind, slug) {
+  const there = (state) => state.picks.some((pick) => pick.kind === kind && pick.slug === slug)
+  await load(runtime).then((state) => there(state) && changeYammyRun(runtime, 'unpick', { kind, slug })).catch(() => {})
 }
 
 // Where land stands on this device, without a fetch: its remote-tracking branch, else the local one. null: no land branch.
@@ -263,7 +296,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
     return receipt({ ok: true, run: read.run, proposals: proposals(read), picks: read.picks, held: read.held, refused: read.refused.length,
       interval: { value: values['yammy-interval'], ...await dueness(read, values['yammy-interval'], now(), facts) } })
   }
-  const caller = conversationOfEnv(env) ?? (CONVERSATION_ID.test(env[CONVERSATION_ENV] ?? '') ? env[CONVERSATION_ENV] : undefined)
+  const caller = conversationIn(env)
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })
   if (step === 'run-due' || rest.interval) {

@@ -12,6 +12,7 @@ import { allLanded, choiceSources, decisionRef, digest, liveHubs, refreshSources
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback } from './vibe-ab-hub.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
+import { forgetPick, heldHere, refuseHeld } from './yammy-run.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const CACHES = 'refs/gusta/choice-cache/'
@@ -341,6 +342,7 @@ async function processChoices(ctx, options) {
   }
   const discard = action === 'discard'
   await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss' || discard, discard)
+  if (action !== 'clear') await forgetPick(ctx.runtime, ...topicOf(data.id))
   if (action === 'select' || action === 'clear') {
     // A successful selection remains valid even if this device cannot update its local history.
     try {
@@ -358,6 +360,9 @@ async function processChoices(ctx, options) {
   return { groups: list(), warnings, notice, group: next.data }
 }
 
+// The kind and the slug of a set.
+const topicOf = id => [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)]
+
 // The step that settles a comparison records its choice (ARCH-38): `selected` as chosen, none as dropped. Either way
 // the set leaves the open list. A remote that does not answer leaves the record on this machine, where it decides.
 // A drop of a set whose choice already settled it (kept on another device) records nothing: that choice stands.
@@ -365,10 +370,12 @@ async function processChoices(ctx, options) {
 // drop is recorded over that very choice, never over one made since on another device, be it of the same pages.
 // → { selected, shared, source }: the choice that stands and the source it names, with `kept: true` when it is a choice
 // that stood already and nothing was recorded. null when the catalog has no such set or it lacks an option named.
+// The caller has asked refuseHeld before its first change: a refusal here would come after what the step removes.
 export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = null }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
+    await forgetPick(ctx.runtime, kind, slug)
     const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
     const entry = entries.find(e => e.data.id === kind + ':' + slug)
     if (!entry || !valid(entry.data.options, selected, kind)) return null
@@ -397,10 +404,12 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 // whether it is `unsynced` (shared, while the remote did not answer), and the doubts above. Its answer is the removal: a
 // function that runs while no other command of this machine changes a choice, and that is given `take(beside)` to take the
 // choice it goes by (take, above).
+// In a conversation that the planning agent of a Yammy run holds (`env`) nothing is due: no choice is stored (ARCH-51).
 // Without a judge this machine's list stands in for the shared one, and a choice the remote does not take is held here.
-export async function settleByRecord({ targetRoot, slug, judge } = {}) {
+export async function settleByRecord({ targetRoot, slug, judge, env } = {}) {
   const ctx = await context(targetRoot)
   if (!ctx) return []
+  const held = await heldHere(ctx.runtime, env)
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
     let synced = true
     const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => {
@@ -411,11 +420,14 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
     for (const entry of judge ? [...entries, ...await unlisted(ctx, entries)] : entries) {
       const { data } = entry, name = data.id.slice('showcase:'.length)
       if (data.kind !== 'showcase' || (slug && name !== slug)) continue
-      const { due, lost } = entry
+      const { due, lost } = held ? {} : entry
       if (judge) {
         const choice = due ? { selected: due.selected, discarded: !due.selected.length, at: Date.now(), by: due.by } : await choiceOf(ctx, entry)
         const remove = await judge(name, { due: Boolean(due), choice, lost, source: entry.source, unsynced: data.shared && !synced, ...await doubts(ctx, entry) })
-        if (remove) await remove((beside = []) => take(ctx, entry, due, beside))
+        if (remove) {
+          await remove((beside = []) => take(ctx, entry, due, beside))
+          await forgetPick(ctx.runtime, 'showcase', name)
+        }
         continue
       }
       // Records that keep two variants decide nothing a choice can say: stored, it would be refused when read.
@@ -423,13 +435,14 @@ export async function settleByRecord({ targetRoot, slug, judge } = {}) {
       // A judge leaves such a landing whole too (choiceInDoubt), so the outcome does not depend on which command runs first.
       if (due.by === 'landed' && (slug || lost)) continue
       await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: data.settledBy })
+      await forgetPick(ctx.runtime, 'showcase', name)
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
     return settled
   })
 }
 
-export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal } = {}) {
+export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal, env } = {}) {
   const ctx = await context(targetRoot, language)
   if (!ctx && action === 'list') return { groups: [], warnings: [] }
   if (!ctx) fail(translator(language)('Open a Git project with a commit first.', '커밋이 있는 Git 프로젝트를 먼저 여세요.'))
@@ -445,6 +458,7 @@ export async function choices({ targetRoot, action = 'list', id, revision, selec
     return { ...await openGallery(ctx, { language, id }), ...(forward.length ? { forward } : {}) }
   }
   if (!actionTypes.includes(action) || (localOnly && action !== 'list')) fail('Invalid choices action')
+  if (action !== 'list') await refuseHeld(ctx.runtime, env)
   const run = () => processChoices(ctx, { action, id, revision, selected, why, localOnly, archived, signal: action === 'list' ? signal : undefined })
   if (localOnly) return run()
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), run)
