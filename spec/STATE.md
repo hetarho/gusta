@@ -67,6 +67,7 @@ gusta-registered: true
 | T781 | The web backend serves no report and a notice links none | ARCH WEB | - | todo |
 | T782 | The room's progress read gives the tasks left and the lanes | WEB ARCH | T773 T781 | todo |
 | T783 | The room's inbox read is by level and its answers go to the core | WEB ARCH | T777 T782 | todo |
+| T812 | A `vibe loop` run started from a conversation leaves a notice with its summary | ARCH | T771 T781 T783 | todo |
 | T784 | One drawn chevron replaces the text signs `›` and `⌄` | WEB | - | todo |
 | T785 | The room menu lists project settings, learned defaults and the inbox only | WEB | T784 | todo |
 | T794 | The web client shows no report and follows no link to one | WEB ARCH | T785 | todo |
