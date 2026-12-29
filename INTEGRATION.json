@@ -2130,10 +2130,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-lobbydot-f1608445",
-      "head": "222763b99b9df482a82697b1361d34599dcdbceb",
+      "head": "72bc6bd21ccd61e7e23ff9aa9a4ea90ff6f1c0ba",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-29T05:20:52.971Z",
+      "at": "2026-12-29T05:23:08.601Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -2174,7 +2174,7 @@
       "pid": 2352750
     },
     "phase": "failed",
-    "signal": "2026-12-29T05:20:52.971Z",
+    "signal": "2026-12-29T05:23:08.601Z",
     "cohort": [
       {
         "id": "a20f6ab43faae4e0fb59d427",
