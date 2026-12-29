@@ -1967,10 +1967,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-chatws-09b8522f",
-      "head": "9cbf5e327f7830e106a23106664d2ef6f4457775",
+      "head": "0ef68f0ca391c23bea58b46db97e0a825992eb35",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-29T00:38:17.951Z",
+      "status": "working",
+      "at": "2026-12-29T00:39:54.121Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
