@@ -2,7 +2,7 @@
 gusta-kind: report
 ---
 # REPORT 261229-lobbydot
-> mode:autopilot | host:srv2304254 | from:2026-12-29T04:55:58.204Z | to:- | push:develop
+> mode:autopilot | host:srv2304254 | from:2026-12-29T04:55:58.204Z | to:2026-12-29T05:10:16.222Z | push:develop
 
 ## done
 - planning T768: completed · claude[claude2]/opus@medium (43c5b435599e)
@@ -643,6 +643,10 @@ gusta-kind: report
 ## checks
 - review T768 (unit 2): changes_requested by codex/gpt-6.2-sol@high, 1 findings → T769
 - review T769 (unit 3): approved by codex/gpt-6.2-sol@high, 1 findings
+- time: 14m — planning 5m/1, implementation 4m/2 (model 3m, task checks 1m), gate 0m, CI 0m, host 5m; slowest T768 5m; input 2.6M tokens, cache read 90%
+- task checks: 8 runs, 1m
 
 ## next
-- continue remaining work
+- loop stopped: scope-done
+- verification: 0 rounds, 0 failed; pending repair: -; code pushed: false
+- session branch on origin: gusta-session-start-lobbydot-f1608445 at 7ecd1fd90703edb744654c14fcd8138815a96970
