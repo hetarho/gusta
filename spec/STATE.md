@@ -55,7 +55,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
-| T854 | Repair a check that failed before T810 | ARCH | - | doing@261229.yamrun1 |
 | T842 | The coordination record keeps the reservations of a session | ARCH | - | todo |
 | T843 | One rule says which tasks are free and what the others wait for | ARCH | T842 | todo |
 | T844 | `vibe claim` reserves lanes and tasks, and no session starts what another holds | ARCH | T843 | todo |
