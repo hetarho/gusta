@@ -1,7 +1,7 @@
 // One setting: its name, what it does, its key and the control that changes it (WEB-44).
-import { useEffect, useId, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import type { SettingRow as Row, SettingValue } from '../../api/settings';
-import { fill, settingText, t, type Key, type Language } from '../../i18n/strings';
+import { fill, settingName, t, type Key, type Language } from '../../i18n/strings';
 import { levelName } from '../setup/SettingCard';
 
 /** What happens to the press on this row. `value` is what it shows until the server answers. */
@@ -33,7 +33,7 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
   const value = saving ? saving.value ?? row.inherited : row.value;
   const own = saving ? saving.value !== null : row.own;
   const disabled = !online || Boolean(saving);
-  const [name, line] = settingText(lang, row.key) ?? [row.key, row.note];
+  const name = settingName(lang, row.key) ?? row.key;
   // The change that waits for the owner's yes.
   const [asking, setAsking] = useState<{ value: SettingValue | null } | null>(null);
   const [draft, setDraft] = useState(String(row.value));
@@ -58,7 +58,11 @@ export function SettingRow({ lang, row, project, online, press, save, openSettin
         <strong id={nameId} className="type-heading-3">{name}</strong>
         <code>{row.key}</code>
       </div>
-      {line && <p className="setting-line">{line}</p>}
+      {row.about && (
+        <p className="setting-line">
+          {row.about[lang].split('\n').map((line, index) => <Fragment key={index}>{index > 0 && <br />}{line}</Fragment>)}
+        </p>
+      )}
       {!editable ? (
         <p className="setting-value">{valueName(lang, row, value)}</p>
       ) : row.kind === 'choice' ? (

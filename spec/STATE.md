@@ -57,8 +57,6 @@ gusta-registered: true
 | T776 | An inbox line carries a subject, a level the CLI derives, why, result and detail | ARCH | - | todo |
 | T777 | Approve and reject settle an inbox entry in the core, and requests wait in the coordination record | ARCH | T776 | todo |
 | T778 | Saved inbox lines are graded by one command a session feeds | ARCH | T777 | todo |
-| T779 | Every setting has a description of what it is and what a change does | WEB ARCH | - | todo |
-| T780 | The settings sheets show the registry's description of each key | WEB | T779 | todo |
 | T782 | The room's progress read gives the tasks left and the lanes | WEB ARCH | T773 T781 | todo |
 | T783 | The room's inbox read is by level and its answers go to the core | WEB ARCH | T777 T782 | todo |
 | T812 | A `vibe loop` run started from a conversation leaves a notice with its summary | ARCH | T771 T781 T783 | todo |
@@ -101,7 +99,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
-| sttabs | 4 | 28 | 10 | 18 | 0 | 2 | 0 | 2026-12-29T07:39:46.537Z | [history](work/sttabs.json) |
+| sttabs | 4 | 28 | 12 | 16 | 3 | 0 | 0 | 2026-12-29T07:40:46.132Z | [history](work/sttabs.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)

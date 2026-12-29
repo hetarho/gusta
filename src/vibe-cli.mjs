@@ -176,7 +176,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
                                                 있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나거나, 원격이 정리를 거절하면 통째로 보존하고
                                                 다음 실행에서 다시 한다. 선택은 기본 원격의 것을 따르므로 --remote를 받지 않는다. 언제나 summary 한 줄을 낸다
-  vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
+  vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...] [--json]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원. --json이 없으면 값 아래에 설명
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
                                                 usage-measurement=true일 때만 Claude 네이티브 부모·하위 로그의 기준선/사용량 스냅샷.
@@ -457,6 +457,10 @@ export async function runVibeCLI(args, { check } = {}) {
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else if (action === 'settings' && !options.json) {
+      const { out, note } = (await import('./settings.mjs')).renderSettings(result)
+      process.stdout.write(out)
+      process.stderr.write(note)
     } else if (action === 'showcase' && !options.json) {
       const { out, note } = await (await import('./branch-serve.mjs')).renderShowcase(options.step, result)
       process.stdout.write(out)

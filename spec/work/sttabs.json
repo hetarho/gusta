@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-29T07:39:46.537Z",
-  "sourceCommit": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
+  "snapshotAt": "2026-12-29T07:40:46.132Z",
+  "sourceCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
   "group": {
     "id": "sttabs",
     "branch": "gusta-session-start-sttabsw-69f5114e",
@@ -115,12 +115,12 @@
   },
   "summary": {
     "total": 28,
-    "completed": 10,
-    "remaining": 18,
-    "running": 0,
-    "review": 2,
+    "completed": 12,
+    "remaining": 16,
+    "running": 3,
+    "review": 0,
     "blocked": 0,
-    "unassigned": 16
+    "unassigned": 13
   },
   "tasks": [
     {
@@ -128,7 +128,7 @@
       "title": "An inbox line carries a subject, a level the CLI derives, why, result and detail",
       "dep": [],
       "lane": "inbox-core",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T777",
@@ -137,7 +137,7 @@
         "T776"
       ],
       "lane": "inbox-core",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T778",
@@ -146,23 +146,7 @@
         "T777"
       ],
       "lane": "inbox-core",
-      "status": "todo"
-    },
-    {
-      "id": "T779",
-      "title": "Every setting has a description of what it is and what a change does",
-      "dep": [],
-      "lane": "settings-text",
-      "status": "ready"
-    },
-    {
-      "id": "T780",
-      "title": "The settings sheets show the registry's description of each key",
-      "dep": [
-        "T779"
-      ],
-      "lane": "settings-text",
-      "status": "ready"
+      "status": "doing"
     },
     {
       "id": "T782",
@@ -323,6 +307,8 @@
       "submittedBase": "34bc4e6f207fa4bcb9cffc5fa09f6279f6f2fe7d",
       "submissionId": "8d3c2725-8fa6-43b6-bbb8-941cedd850be",
       "submittedAt": "2026-12-29T07:38:46.272Z",
+      "integratedCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+      "integratedAt": "2026-12-29T07:39:47.943Z",
       "risk": null,
       "dispatch": {
         "id": "9d8063f2-c33d-402d-b674-2d506194a60a",
@@ -509,6 +495,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-29T07:38:45.621Z",
           "finishedAt": "2026-12-29T07:38:45.984Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-29T07:39:47.164Z",
+          "finishedAt": "2026-12-29T07:39:47.541Z"
         }
       ]
     },
@@ -1050,7 +1043,7 @@
         "499259b6-f780-462b-b326-91991b5ebb5c/worker-1",
         "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-2"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-29T07:31:52.645Z",
       "startCommit": "e891ca3566b05a8fa46978211a5236a006598c80",
@@ -1060,17 +1053,30 @@
       "submittedAt": "2026-12-29T07:39:26.710Z",
       "risk": null,
       "dispatch": {
-        "id": "6fb4c8a9-4165-4f31-bf3a-cd4b3347848b",
+        "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
         "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
-        "role": "worker",
-        "slot": 2,
-        "provider": "claude",
-        "model": "sonnet",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-29T07:38:31.455Z",
-        "finishedAt": "2026-12-29T07:39:26.743Z",
+        "startedAt": "2026-12-29T07:39:52.709Z",
+        "finishedAt": "2026-12-29T07:40:45.187Z",
         "error": null,
-        "summary": "계획 브랜치와 web-chrome 레인을 합친 상태(8d7a4fa22)에서 영향 검사를 다시 돌렸고 모두 통과했습니다. 호스트가 제출하면 됩니다.\n\n**검증** (`vibe check --tier task`)\n- `npm --prefix web run check`(타입 검사·vitest·빌드)가 통과했습니다.\n- settings·config-cli·orchestrator·web-settings·tui 테스트 79개가 통과했습니다.\n- `gusta lint`가 통과했습니다.\n- 전체 검사는 최종 관문에 넘깁니다.\n\n**바뀐 것**\n- 이번에는 코드를 고치지 않고, T779·T780 결과의 `verified` 줄에 재검사만 덧붙였습니다.\n- 태스크의 인용 줄과 인수 조건 문구는 이번에 손대지 않았습니다. 인수 조건의 체크 표시 `[v]`는 앞서 남긴 그대로입니다."
+        "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다."
+      },
+      "review": {
+        "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다.",
+        "findings": [],
+        "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+        "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+        "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+        "createdAt": "2026-12-29T07:39:51.990Z",
+        "finishedAt": "2026-12-29T07:40:45.157Z"
       },
       "reviewHistory": [
         {
@@ -1128,6 +1134,34 @@
           "finishedAt": "2026-12-29T07:39:26.490Z"
         }
       ]
+    },
+    {
+      "id": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "group": "sttabs",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "lane": "inbox-core",
+      "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
+      "contributors": [
+        "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
+      ],
+      "status": "doing",
+      "createdAt": "2026-12-29T07:39:50.310Z",
+      "startCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+      "dispatch": {
+        "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+        "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-29T07:39:51.318Z"
+      }
     }
   ],
   "history": [
@@ -11288,6 +11322,309 @@
         "T771",
         "T772",
         "T773"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 822,
+      "at": "2026-12-29T07:39:47.743Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-29T07:39:47.164Z",
+            "finishedAt": "2026-12-29T07:39:47.541Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 823,
+      "at": "2026-12-29T07:39:47.943Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "93a4f730-a3de-4d34-a585-24caf181da75",
+      "taskId": "T773",
+      "tasks": [
+        "T771",
+        "T772",
+        "T773"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+        "integratedAt": "2026-12-29T07:39:47.943Z"
+      }
+    },
+    {
+      "sequence": 824,
+      "at": "2026-12-29T07:39:50.310Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+        "group": "sttabs",
+        "taskId": "T776",
+        "tasks": [
+          "T776",
+          "T777",
+          "T778"
+        ],
+        "lane": "inbox-core",
+        "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1",
+        "contributors": [
+          "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-29T07:39:50.310Z",
+        "startCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505"
+      }
+    },
+    {
+      "sequence": 825,
+      "at": "2026-12-29T07:39:50.874Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 826,
+      "at": "2026-12-29T07:39:51.318Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:39:51.318Z"
+        }
+      }
+    },
+    {
+      "sequence": 827,
+      "at": "2026-12-29T07:39:51.385Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "bd019c6e-c26d-41ae-9ec7-eea52443f2ad",
+      "taskId": "T776",
+      "tasks": [
+        "T776",
+        "T777",
+        "T778"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b6c9608f-2db0-4443-8bf2-00f7321537f9",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-29T07:39:51.318Z"
+        }
+      }
+    },
+    {
+      "sequence": 828,
+      "at": "2026-12-29T07:39:51.990Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "reviewing",
+          "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+          "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+          "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+          "createdAt": "2026-12-29T07:39:51.990Z"
+        }
+      }
+    },
+    {
+      "sequence": 829,
+      "at": "2026-12-29T07:39:52.709Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-29T07:39:52.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 830,
+      "at": "2026-12-29T07:39:52.753Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-29T07:39:52.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 831,
+      "at": "2026-12-29T07:40:45.157Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "d9f5b356-e149-44ac-9b4d-43663e720a18",
+          "owner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다.",
+          "findings": [],
+          "commit": "716540b137fe5ccf8ed05a89f0c8dd4bf58e8dcb",
+          "baseCommit": "ee2259ff3e3b2186c5e0eb63b98e2d866d567505",
+          "submissionId": "9f7a01d5-3776-4c04-8a53-80f89ea40c8b",
+          "createdAt": "2026-12-29T07:39:51.990Z",
+          "finishedAt": "2026-12-29T07:40:45.157Z"
+        }
+      }
+    },
+    {
+      "sequence": 832,
+      "at": "2026-12-29T07:40:45.187Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "5bb27a40-6cec-4fba-b82a-da274ee9e075",
+          "runner": "1ee6adc0-c7a4-4308-b7c0-f0d76d0f0b87",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-29T07:39:52.709Z",
+          "finishedAt": "2026-12-29T07:40:45.187Z",
+          "error": null,
+          "summary": "커밋 716540b를 ee2259f와 비교해 T779·T780과 관련 SSOT를 검토했습니다. 설정 설명이 웹과 CLI에 표시되며, 이전 리뷰의 일반 출력 누락도 해결됐습니다. 워커의 영향 테스트와 lint 통과 기록을 확인했습니다. 브라우저 확인은 하지 않았고 최종 검증은 조정 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 833,
+      "at": "2026-12-29T07:40:45.325Z",
+      "type": "attempt",
+      "group": "sttabs",
+      "attemptId": "c829c1e9-862f-471a-9acb-2e9c792a6f45",
+      "taskId": "T780",
+      "tasks": [
+        "T779",
+        "T780"
       ],
       "previousStatus": "approved",
       "status": "integrating",
