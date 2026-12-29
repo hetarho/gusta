@@ -2238,11 +2238,11 @@
       "branch": "gusta-session-start-qcoord-f6edf71b",
       "head": "49a7cf6aa5782bf449a5b03a2efdaea000754e63",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T10:32:31.534Z",
+      "status": "paused",
+      "at": "2026-12-29T10:32:33.129Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     }
   },
   "gate": null,
