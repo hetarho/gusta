@@ -5,6 +5,7 @@ import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { typedText } from './chat.mjs'
+import { authorOf, OWNER } from './conversations.mjs'
 import { IMAGE_LIMIT, MESSAGE_LIMIT, readImage, waitingFrame } from './editor-chat.mjs'
 import { webStateDir } from './web-contract.mjs'
 import { createJournal } from './web-journal.mjs'
@@ -33,15 +34,18 @@ function writeKept(fs, file, plain) {
   } catch (error) { process.emitWarning(`The waiting messages could not be kept: ${error.code ?? error.name}`) }
 }
 
+const marked = author => authorOf(author) === OWNER ? {} : { author: authorOf(author) }
+
 /**
  * `name`: the service that keeps them. An entry is one of the engine's (src/editor-chat.mjs), by the key of its conversation.
  * `left`: an earlier version already showed it as cut (`leaveAsCut`), so the owner can have sent it again. No turn takes
  * it by itself. It stays with its photos until the owner takes it back.
+ * `author`: of a message that is not the owner's (ARCH-51), in the file and in its `waiting` frame.
  */
 export function keptMessages({ env, name, fs = nodeFs }) {
   const file = waitingFile(env, name)
   const kept = new Map(Object.entries(load()).map(([key, entries]) =>
-    [key, entries.map(({ images, ...entry }) => ({ ...entry, images: images.map(({ mediaType, data }) => ({ mediaType, bytes: Buffer.from(data, 'base64') })) }))]))
+    [key, entries.map(({ images, author, ...entry }) => ({ ...entry, ...marked(author), images: images.map(({ mediaType, data }) => ({ mediaType, bytes: Buffer.from(data, 'base64') })) }))]))
 
   function load() { return readKept(fs, file) ?? {} }
 
@@ -61,18 +65,19 @@ export function keptMessages({ env, name, fs = nodeFs }) {
     due,
     // What shows them all to a client.
     frames(key) {
-      const entries = kept.get(key) ?? [], frames = entries.map(waitingFrame)
+      const entries = kept.get(key) ?? [], frames = entries.map(entry => ({ ...waitingFrame(entry), ...marked(entry.author) }))
       if (entries.some(({ left }) => left)) frames.push({ type: 'notice', text: leftNotice() })
       return frames
     },
     find: (key, id) => kept.get(key)?.find(entry => entry.id === id),
     // Keeps a `send` frame that arrives while no turn may start and its conversation has no engine: opening one could
-    // outlast the server. Returns the entry, or null for what only an engine can take or refuse.
-    take(key, { text, images: count = 0, key: sent }) {
+    // outlast the server. Returns the entry, or null for what only an engine can take or refuse. `author`: from the caller
+    // in the server. One that the frame names counts for nothing.
+    take(key, { text, images: count = 0, key: sent }, { author } = {}) {
       const typed = typeof text === 'string' ? typedText(text) : '', images = staged.get(key) ?? []
       if (typeof text !== 'string' || count !== images.length || !typed && !images.length || typed.startsWith('/') ||
         [...due(key).map(entry => entry.text), typed].join('\n\n').length > MESSAGE_LIMIT) return null
-      const entry = { id: randomUUID(), text: typed, images, ...(Number.isSafeInteger(sent) ? { key: sent } : {}) }
+      const entry = { id: randomUUID(), text: typed, images, ...marked(author), ...(Number.isSafeInteger(sent) ? { key: sent } : {}) }
       staged.delete(key)
       set(key, [...kept.get(key) ?? [], entry])
       save()
@@ -161,7 +166,8 @@ export function heldFrames({ env, name, fs = nodeFs }) {
 // For a version from before these files, while no server runs. It delivers nothing of them, but it shows and saves every
 // turn that a stop cut (WEB-9). So it gets what waits as that: in the turn that was cut, or as one of its own. A photo
 // is then its label, as in every saved conversation (WEB-25). The messages stay in their files with the photos, and the
-// next version that knows the files gives them back to the owner.
+// next version that knows the files gives them back to the owner. A message of the planning agent only stays there: such a
+// version knows no authors and would keep it as the owner's (ARCH-51).
 // `messages`: false for a version that delivers the waiting messages itself and knows no held frames.
 export function leaveAsCut({ env, fs = nodeFs, messages = true }) {
   const found = !messages ? [] : ['rooms', 'lobby'].map(name => ({ name, kept: keptMessages({ env, name, fs }) })).filter(({ kept }) => kept.keys().some(key => kept.due(key).length))
@@ -173,7 +179,8 @@ export function leaveAsCut({ env, fs = nodeFs, messages = true }) {
     for (const key of kept.keys().filter(key => kept.due(key).length)) {
       const [stream, conversation] = name === 'lobby' ? ['lobby', key] : [`room:${key.split('/')[0]}`, key.split('/')[1]]
       const tell = frame => journal.append(stream, 'frame', frame, conversation)
-      const text = kept.due(key).map(entry => waitingFrame(entry).text).join('\n\n')
+      const text = kept.due(key).filter(({ author }) => !author).map(entry => waitingFrame(entry).text).join('\n\n')
+      if (!text) continue
       // The turn of a local command is not saved.
       if (cut.some(turn => turn.stream === stream && turn.conversation === conversation && turn.request !== null)) {
         const id = randomUUID()

@@ -18,6 +18,12 @@ const ENDED = ['failed', 'stopped', 'cut']
 // The field of an ended turn with the answer text written until then, in the store and in the frames. It is absent
 // when there is none. It is no answer: no session gets it as context.
 export const WRITTEN = 'written'
+// Who wrote a message: the owner, or the planning agent of a Yammy run (ARCH-51). The server alone sets it. `author` is
+// absent for the owner, in the store and in the frames. What is not known never counts as the owner's.
+export const OWNER = 'owner', PLANNER = 'planner'
+export const authorOf = author => author === undefined || author === OWNER ? OWNER : PLANNER
+// How the text for a session names them.
+export const AUTHOR_NAMES = Object.freeze({ [OWNER]: 'owner', [PLANNER]: 'planning agent' })
 // How long a turn waits for another writer of its conversation before it stays in memory.
 const WRITE_WAIT_MS = 20000
 // A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
@@ -35,13 +41,38 @@ const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at)
 // `answer` stay beside it. The last text of an ended turn is the one it was still writing.
 // Each answer of a turn is a part too, with `at`, the time it was written. One that followed the end of background work has
 // no message.
+// A part with a message of the planning agent has `authors`, one for each of its messages. Without it all are the owner's.
 const validParts = parts => Array.isArray(parts) && parts.length > 0 && parts.every(part => Array.isArray(part?.messages) &&
   (part.messages.length > 0 || part.text !== undefined) && part.messages.every(validText) && (part.text === undefined || validText(part.text)) &&
   (part.at === undefined || part.text !== undefined && validDate(part.at)))
-// The parts to save. Those that cannot be saved never cost the turn.
-function withParts(parts) {
-  const found = Array.isArray(parts) && parts.map(part => ({ messages: part?.messages, ...(part?.text ? { text: part.text, ...(validDate(part.at) ? { at: part.at } : {}) } : {}) }))
-  return validParts(found) ? { parts: found } : {}
+function authorsIn({ messages, authors }) {
+  if (authors === undefined || !Array.isArray(messages)) return {}
+  const found = messages.map((_, index) => authors?.[index] === OWNER ? OWNER : PLANNER)
+  return found.includes(PLANNER) ? { authors: found } : {}
+}
+// The parts of a turn with `authors`, those of its messages in order. A turn of one message has no parts: one that is
+// not the owner's gets a part, with the text written after it.
+export function withAuthors(parts, authors, { messages, text }) {
+  if (!authors.includes(PLANNER)) return parts
+  let from = 0
+  return (parts ?? [{ messages, ...(text ? { text } : {}) }]).map(part => ({ ...part, ...authorsIn({ messages: part.messages, authors: authors.slice(from, from += part.messages.length) }) }))
+}
+// Messages with their authors as [{ author, text }]: those of one author in a row are joined.
+export function byAuthor(messages, authors) {
+  const runs = []
+  messages.forEach((text, index) => {
+    const author = authorOf(authors[index]), last = runs.at(-1)
+    if (last?.author === author) last.text += '\n\n' + text
+    else runs.push({ author, text })
+  })
+  return runs
+}
+// The parts to save. Those that cannot be saved never cost the turn, nor do they make the planning agent's words the
+// owner's: the whole turn, as { request, text }, is then the planning agent's.
+function withParts(parts, { request, text }) {
+  const found = Array.isArray(parts) && parts.map(part => ({ messages: part?.messages, ...authorsIn(part ?? {}), ...(part?.text ? { text: part.text, ...(validDate(part.at) ? { at: part.at } : {}) } : {}) }))
+  if (validParts(found)) return { parts: found }
+  return found && found.some(({ authors }) => authors) ? { parts: [{ messages: [request], authors: [PLANNER], ...(text ? { text } : {}) }] } : {}
 }
 // The field `starts` of a turn, in the store alone: when it began, then when the first message of each later part was passed.
 // It places the lines the server told while the turn worked.
@@ -84,6 +115,9 @@ async function readLegacy(file) {
     .map(chat => ({ ...chat, turns: chat.turns.filter(validTurn) }))
 }
 
+const withKnownAuthors = turn => !turn.parts?.some(({ authors }) => authors !== undefined) ? turn
+  : { ...turn, parts: turn.parts.map(({ authors, ...part }) => ({ ...part, ...authorsIn({ ...part, authors }) })) }
+
 // One conversation: one turn per line, oldest first. `end` is where its last whole line ends: a write
 // that broke off leaves a rest behind it. Throws for a damaged file.
 async function readTurns(file) {
@@ -93,7 +127,7 @@ async function readTurns(file) {
   const data = await readFile(file), end = data.lastIndexOf(10) + 1
   const turns = data.toString('utf8', 0, end).split('\n').slice(0, -1).map(line => JSON.parse(line))
   if (!turns.every(validLine)) throw new Error('Invalid conversation file')
-  return { turns, end, size: data.length }
+  return { turns: turns.map(withKnownAuthors), end, size: data.length }
 }
 
 async function writeTurns(file, prior, turns) {
@@ -101,12 +135,21 @@ async function writeTurns(file, prior, turns) {
   await appendFile(file, turns.map(turn => JSON.stringify(turn) + '\n').join(''), { mode: 0o600 })
 }
 
-// The newest of these answered turns, within the limits and without what only the store needs.
+// What was said in a turn with a message of the planning agent, by author, or undefined for a turn of the owner alone.
+const saidIn = ({ parts }) => parts?.some(({ authors }) => authors)
+  ? byAuthor(parts.flatMap(({ messages }) => messages), parts.flatMap(({ messages, authors }) => authors ?? messages.map(() => OWNER))) : undefined
+// Shortened to `max` in all, with an equal share for each: a long message must not push out the other author's.
+const clippedRuns = (said, max) => said.reduce((sum, { text }) => sum + text.length, 0) <= max ? said
+  : said.map(({ author, text }) => ({ author, text: clipped(text, Math.floor(max / said.length)) }))
+
+// The newest of these answered turns, within the limits and without what only the store needs. One with a message of the
+// planning agent has `said` in place of `request`.
 function recent(turns, limits) {
   const found = []
   let total = 2
-  for (const { id, provider, request, answer, command } of turns.slice(-limits.turns).reverse()) {
-    const turn = { id, provider, request: clipped(request, limits.text), answer: clipped(answer, limits.text), ...(command ? { command } : {}) }
+  for (const { id, provider, request, answer, command, parts } of turns.slice(-limits.turns).reverse()) {
+    const said = saidIn({ parts })
+    const turn = { id, provider, ...(said ? { said: clippedRuns(said, limits.text) } : { request: clipped(request, limits.text) }), answer: clipped(answer, limits.text), ...(command ? { command } : {}) }
     total += bytes(turn) + (found.length ? 1 : 0)
     if (total > limits.bytes) break
     found.unshift(turn)
@@ -186,17 +229,25 @@ const upgrade = chats => chats.map(chat => !Array.isArray(chat?.turns) ? chat : 
 // Bound the prior context independently of the local transcript. A provider
 // receives only ordinary user/model text, never stored tools or native sessions.
 // `entries`: turns, and between them the lines the server told, as { server: text }. The newest turn goes last.
+// Once the planning agent wrote in it, every message names its `author` (ARCH-51). A turn with messages of both is then
+// one entry for each author in a row, with the answer on the last. The limits count turns.
 export function recentHistory(entries) {
   const turns = entries.filter(entry => entry.server === undefined), newest = turns.at(-1)
-  const history = entries.slice(entries.indexOf(turns.at(-7)) + 1).map(entry => entry.server !== undefined ? entry
-    : { ...(entry.provider ? { provider: entry.provider } : {}), request: shown(entry), answer: entry.answer })
-  const kept = newest ? entries.length - entries.indexOf(newest) : 1
-  while (history.length > kept && bytes(history) > 48000) history.shift()
-  if (newest && bytes(history) > 48000) {
-    history[0] = { ...history[0], request: clipped(history[0].request, 7700), answer: clipped(history[0].answer, 7700) }
+  const window = entries.slice(entries.indexOf(turns.at(-7)) + 1), named = window.some(({ said }) => said)
+  function told({ provider, answer, said, ...turn }, max = Infinity) {
+    const runs = clippedRuns(said ?? [{ author: OWNER, text: shown(turn) }], max)
+    return runs.map(({ author, text }, index) => {
+      const last = index === runs.length - 1
+      return { ...(last && provider ? { provider } : {}), ...(named ? { author: AUTHOR_NAMES[author] } : {}), request: text, ...(last ? { answer: clipped(answer, max) } : {}) }
+    })
   }
-  while (bytes(history) > 48000) history.shift()
-  return history
+  const history = window.map(entry => entry.server !== undefined ? [entry] : told(entry))
+  const tooLong = () => bytes(history.flat()) > 48000
+  const kept = newest ? entries.length - entries.indexOf(newest) : 1
+  while (history.length > kept && tooLong()) history.shift()
+  if (newest && tooLong()) history[0] = told(newest, 7700)
+  while (tooLong()) history.shift()
+  return history.flat()
 }
 
 // `keepId`: the caller made the id `requested`, so a conversation the store does not hold begins under it.
@@ -385,7 +436,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     const saved = stored(history && { ...history, parts: undefined })
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
-    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts), ...withStarts(at, history.starts) }
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withParts(history.parts, { request: shown(saved), text: history.answer }), ...withStarts(at, history.starts) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
       if (turns.some(entry => entry.id === turn.id)) return
@@ -400,7 +451,8 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   // The caller passes only a message that was accepted for sending. `starts`: when each part after the first began.
   async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts }) {
     const text = typeof written === 'string' ? clean(written) : ''
-    const turn = stored({ id: randomUUID(), at, request: typeof request === 'string' ? typedText(clean(request)) : '', ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts), ...withStarts(at, starts) })
+    const message = typeof request === 'string' ? typedText(clean(request)) : ''
+    const turn = stored({ id: randomUUID(), at, request: message, ended, ...(text ? { [WRITTEN]: text } : {}), ...withParts(parts, { request: message, text }), ...withStarts(at, starts) })
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -411,7 +463,8 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       conversations: listed().filter(entry => entry.replies).slice(0, limits.conversations)
         .map(({ id, title, at, provider, replies }) => ({ id, title, at, provider, count: replies })),
       messages: recent(replied(own), limits).flatMap(turn => [
-        { who: 'user', text: shown(turn) }, { who: turn.provider, text: turn.answer },
+        ...(turn.said?.map(({ author, text }) => ({ who: 'user', text, ...(author === OWNER ? {} : { author }) })) ?? [{ who: 'user', text: shown(turn) }]),
+        { who: turn.provider, text: turn.answer },
       ]),
       ...(unavailable() ? { historyUnavailable: true } : {}),
     }

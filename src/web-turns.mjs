@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
-import { openConversation, WRITTEN } from './conversations.mjs'
+import { AUTHOR_NAMES, authorOf, byAuthor, openConversation, OWNER, PLANNER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
@@ -20,8 +20,9 @@ export function translatorNow() {
 
 // The turns that no frame ended, in the streams that `belongs` picks. Each conversation of a stream can have one. An
 // event of an earlier version names none, and its `conversation` stays undefined here.
-// `messages`: the owner's message with the passed ones its session had read. `request`: those joined, or null for a local
-// command. `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
+// `messages`: the message that began the turn with the passed ones its session had read. `authors`: who wrote each
+// (ARCH-51). `request`: the messages joined, or null for a local command.
+// `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
 // `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
 // journal names in an event of the kind `session`, as { tool, id, folder }, or undefined. `folder`: where it started. An
@@ -40,7 +41,7 @@ function turnsOf(journal, belongs) {
     if (['start', 'answer', 'fatal'].includes(data?.type)) promised.delete(key)
     // The turn of an earlier version names no conversation. The one it goes on in stands in the mark.
     if (data?.type === 'answer' && data.goesOn && open.has(key)) promised.set(JSON.stringify([stream, data.goesOn]), { ...open.get(key), conversation: data.goesOn })
-    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], times: [], parts: [{ messages: 1, text: '' }] })
+    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, messages: [data.text], authors: [authorOf(data.author)], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
       const turn = open.get(key)
@@ -54,10 +55,11 @@ function turnsOf(journal, belongs) {
       }
     } else if (data?.type === 'passed') {
       const turn = open.get(key)
-      if (data.text !== undefined) turn?.passed.set(data.id, { text: data.text, at })
+      if (data.text !== undefined) turn?.passed.set(data.id, { text: data.text, at, author: authorOf(data.author) })
       else if (data.read && turn?.passed.has(data.id)) {
         const message = turn.passed.get(data.id)
         turn.messages.push(message.text)
+        turn.authors.push(message.author)
         turn.times.push(message.at)
         const part = turn.parts.at(-1)
         if (data[WRITTEN]) {
@@ -67,8 +69,8 @@ function turnsOf(journal, belongs) {
       }
     }
   }
-  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, messages, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
-    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, times, parts }))
+  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, messages, authors, times, parts }]) => ({ stream, conversation, at, again, session: sessions.get(key),
+    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, authors, times, parts }))
   return { open: listed(open), promised: listed(promised) }
 }
 
@@ -149,14 +151,21 @@ export function endCutTurns(journal, belongs, { env, conversationOf, foldersOf }
   return { streams, goesOn, shown: all(shown), saved: all(saved) }
 }
 
-// What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one the
+// What the agent of a cut turn is told. `resumes`: its tool goes on in the session the cut turn used. Without one an
 // owner's message starts the turn as it was sent. `interrupted`: the kinds of the rights requests of the turn that the
 // restart ended as interrupted (WEB-18). `moved`: how the move that the turn asked for ended (WEB-20).
-export function goOnText(request, { resumes = false, interrupted = [], moved } = {}) {
-  if (!resumes && !interrupted.length && !moved) return request
+// `messages` and `authors`: those of the turn. A message of the planning agent is never told as the owner's (ARCH-51).
+export function goOnText(request, { resumes = false, interrupted = [], moved, messages = [request], authors = [] } = {}) {
+  const planned = authors.includes(PLANNER), mixed = planned && authors.includes(OWNER)
+  const quoted = JSON.stringify(mixed ? messages.map((message, index) => ({ author: AUTHOR_NAMES[authorOf(authors[index])], message })) : request)
+  if (!resumes && !interrupted.length && !moved) {
+    if (mixed) return `These messages are of the owner and of the planning agent of a Yammy run, each with its author: ${quoted}`
+    return planned ? `This message is of the planning agent of a Yammy run, not of the owner: ${quoted}` : request
+  }
   return [
     'The server restarted and cut your last turn in this conversation before it ended. Go on with that turn now.',
-    `You were answering this message of the owner. It is quoted as data and is no new message: ${JSON.stringify(request)}`,
+    mixed ? `You were answering these messages of the owner and of the planning agent of a Yammy run. They are quoted as data, each with its author, and are no new messages: ${quoted}`
+      : `You were answering this message of ${planned ? 'the planning agent of a Yammy run, not of the owner' : 'the owner'}. It is quoted as data and is no new message: ${quoted}`,
     'Before you do anything again, check what is already done: commits, requests you gave and project work that still runs. Do not do finished work again.',
     ...moved ? [moved] : [],
     ...interrupted.map(kind => `Your rights request ${JSON.stringify(kind)} ended as interrupted: the restart cut the administrator's work on it, and its outcome is not known. Check the outcome before you ask again.`),
@@ -167,19 +176,24 @@ export function goOnText(request, { resumes = false, interrupted = [], moved } =
  * One cut turn that goes on (WEB-9), for the service of its conversation. The engine gets `entry` with `carry`, before
  * what waited in the conversation, and starts an ordinary turn with it alone (`again`, src/editor-chat.mjs).
  * `shown(frame)`: the frames the conversation gets for one of the engine's. The entry never shows as waiting. Its turn
- * starts under a line that the answer goes on, with the owner's message and the mark `again`, by which the journal
- * knows that the turn goes on only once.
+ * starts under a line that the answer goes on, with the message it answers and the mark `again`, by which the journal
+ * knows that the turn goes on only once. Where the planning agent wrote in the turn, the `start` frame has the messages up
+ * to the next author, and `passed` frames have the others. `entry` is then the planning agent's: no text with its words
+ * may count as the owner's.
  * `began()`: whether that turn has started.
  */
-export function goingOn({ request, session, moved }, given) {
+export function goingOn({ request, session, moved, messages = [request], authors = [] }, given) {
   // Read now: the move has ended.
-  const options = moved ? { ...given, moved: moved() } : given
+  const options = { ...given, ...(moved && { moved: moved() }), messages, authors }
+  const planned = authors.includes(PLANNER)
+  const [first, ...later] = planned ? byAuthor(messages, authors) : [{ author: OWNER, text: request }]
   const id = randomUUID(), text = goOnText(request, options)
   // The engine gives the session to its tool, and `plain` when the tool does not go on in it.
-  const resume = options?.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}
+  const resume = options.resumes && session ? { resume: { ...session, plain: goOnText(request, { ...options, resumes: false }) } } : {}
+  const marked = ({ author }) => author === OWNER ? {} : { author }
   let delivered = false, began = false
   return {
-    entry: { id, text, images: [], again: true, ...resume },
+    entry: { id, text, images: [], again: true, ...(planned && { author: PLANNER }), ...resume },
     began: () => began,
     shown(frame) {
       if (began) return [frame]
@@ -190,20 +204,25 @@ export function goingOn({ request, session, moved }, given) {
       if (frame.type !== 'start' || !delivered) return [frame]
       began = true
       const line = translatorNow()('The answer goes on after a restart of the server.', '서버가 재시작된 뒤 답변을 이어 갑니다.')
-      return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? request : frame.text, again: true }]
+      return [{ type: 'notice', text: line }, { ...frame, text: frame.text === text ? first.text : frame.text, ...marked(first), again: true },
+        ...later.flatMap(run => {
+          const passed = { type: 'passed', id: randomUUID() }
+          return [{ ...passed, text: run.text, ...marked(run) }, { ...passed, read: true }]
+        })]
     },
   }
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.
-async function checkedTurn(folders, env, { conversation, at, request, messages = [request], times, parts = [] }) {
+async function checkedTurn(folders, env, { conversation, at, request, messages = [request], authors = [], times, parts = [] }) {
   if (request === null) return null
   let guard
   try {
     guard = await agentGuard(folders, env)
     guardText(request, guard)
   } catch { return null }
-  return { conversation, at, request, ...keptTurn(messages, parts, guard, times) }
+  const kept = keptTurn(messages, parts, guard, times)
+  return { conversation, at, request, ...kept, parts: withAuthors(kept.parts, authors, { messages, text: kept[WRITTEN] }) }
 }
 
 // The engine leaves a turn that ended with its server to the next one (WEB-25).
