@@ -826,6 +826,7 @@ gusta-kind: sessions
 | T769 | lobbydot | gusta-session-start-lobbydot-f1608445 | 985f76a0a1e1 | 2026-12-29T05:07Z |
 
 ## log
+- 261229 fix prune: worktrees of dead previews and of killed loops go
 - 261229 T769 done
 - 261229 T768 done
 - 261229 gusta-update-ssot WEB r93, gusta-create-task T768: two dots on the lobby row of home
@@ -845,4 +846,3 @@ gusta-kind: sessions
 - 261229 sketch exhibit-next-button start
 - 261229 ideation external-access-flow converted; T761-T764 created
 - 261229 gusta-update-ssot WEB ARCH start
-- 261229 T757 done
