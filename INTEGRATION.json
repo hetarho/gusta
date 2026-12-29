@@ -2293,10 +2293,11 @@
       "branch": "gusta-session-start-cutturn-b03e714b",
       "head": "3f2853554c1c3626a48bcd8c1e01dc365e06c061",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-29T14:46:01.571Z",
+      "status": "paused",
+      "at": "2026-12-29T14:46:04.948Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "089964f25885a54f58d552d0": {
       "id": "089964f25885a54f58d552d0",
