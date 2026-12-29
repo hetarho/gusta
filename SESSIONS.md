@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:49Z | T831 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | b1a81a369dd0099ed371abba |
+| yamrun1 | srv2304254 | autopilot | 2026-12-29T09:56Z | 2026-12-29T11:55Z | - | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | b1a81a369dd0099ed371abba |
 | paceorch | srv2304254 | autopilot | 2026-12-29T11:38Z | 2026-12-29T11:55Z | - | gusta-session-start-paceorch-5e190400 | 6b5ca39c2849 | 52053a0c8e95b55ccb48deb4 |
 
 ## inbox
@@ -39,8 +39,10 @@ gusta-kind: sessions
 | T825 | paceorch | gusta-session-start-paceorch-5e190400 | 12115dded631 | 2026-12-29T11:48Z |
 | T826 | paceorch | gusta-session-start-paceorch-5e190400 | 72b826479349 | 2026-12-29T11:52Z |
 | T827 | paceorch | gusta-session-start-paceorch-5e190400 | 6b5ca39c2849 | 2026-12-29T11:55Z |
+| T831 | yamrun1 | gusta-session-start-yamrun1-bd521590 | b0fdf3092e2e | 2026-12-29T11:55Z |
 
 ## log
+- 261229 T831 done
 - 261229 T827 done
 - 261229 T826 done
 - 261229 T825 done
@@ -60,4 +62,3 @@ gusta-kind: sessions
 - 261229 T819 done
 - 261229 T800 done
 - 261229 T818 done
-- 261229 T815 done
