@@ -89,7 +89,7 @@ const atOwnSetting = (models, tool) => modelChoice(models, tool) === OWN
 const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'model', 'effort'].filter((key) => pattern[key]).map((key) => [key, pattern[key]]))
 
 // role: worker (a loop unit or a work-group worker), reviewer, probe, variant, scout, gaps (a gap reading), coordinator (a Chat
-// conversation or the lobby: never a model or an effort by difficulty).
+// conversation, the lobby or the planning agent of a Yammy run: never a model or an effort by difficulty).
 // difficulty: simple, normal or hard, in place of the role's start when there is no run:.
 // recommended: the task's run: (string or parsed), recovery: a unit recovering that task (blocked,
 // split, continuation, gate or CI repair) never drops below what it would get otherwise.
