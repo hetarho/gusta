@@ -138,8 +138,8 @@ async function context(options, deps) {
   return { root: workspace.git.root, main: mainRoot(workspace), records: path.join(runtimeRoot(workspace), 'sketch') }
 }
 const recordFile = (ctx, slug) => path.join(ctx.records, `${slug}.json`)
-const recorded = async (ctx) => (await readdir(ctx.records).catch(() => []))
-  .filter((name) => name.endsWith('.json') && SLUG.test(name.slice(0, -5))).map((name) => name.slice(0, -5)).sort()
+const slugsIn = (names) => names.filter((name) => name.endsWith('.json')).map((name) => name.slice(0, -5)).filter((slug) => SLUG.test(slug)).sort()
+const recorded = async (ctx) => slugsIn(await readdir(ctx.records).catch(() => []))
 // One serve/stop decision per slug at a time, so two calls never start two servers for it.
 const locked = (ctx, slug, run) => controlTransaction(`${recordFile(ctx, slug)}.lock`, run)
 function slugOf(slug, usage) {
@@ -284,6 +284,33 @@ export async function sketchStatus(options = {}, injected = {}) {
     if (record) sketches.push({ slug, dir: record.dir, url: sketchUrl(record.port), port: record.port, pid: record.pid, startedAt: record.startedAt, alive: deps.alive(record.pid) })
   }
   return { schemaVersion: 1, ok: true, sketches }
+}
+
+// The live recorded servers of the clone, whichever worktree each serves from (ARCH-33): [{ slug, dir }], `dir` a real path.
+// What cannot be read has `dir: null`, a records folder also `slug: null`: it can be an open sketch of any worktree.
+// A record whose folder is gone is left out, as is one whose process id another program has now.
+export async function sketchesServed(options = {}, injected = {}) {
+  const deps = { ...DEFAULTS, ...injected }
+  const ctx = await context(options, deps)
+  let names
+  try { names = await readdir(ctx.records) }
+  catch (error) { return error.code === 'ENOENT' ? [] : [{ slug: null, dir: null }] }
+  const found = await Promise.all(slugsIn(names).map(async (slug) => {
+    let record
+    try { record = await readJSON(recordFile(ctx, slug)) } catch { return { slug, dir: null } }
+    if (!record) return null // stopped meanwhile
+    if (typeof record.dir !== 'string') return { slug, dir: null }
+    let dir
+    try { dir = await realpath(record.dir) } catch (error) { return error.code === 'ENOENT' ? null : { slug, dir: null } }
+    return deps.alive(record.pid) && await deps.probe(sketchUrl(record.port), record.pid) ? { slug, dir } : null
+  }))
+  return found.filter(Boolean)
+}
+
+// Those of `served` that keep the worktree `folder`: served from inside it, or not readable.
+export async function servedFrom(served, folder) {
+  const real = await realpath(folder).catch(() => path.resolve(folder))
+  return served.filter(({ dir }) => dir === null || dir === real || dir.startsWith(real + path.sep))
 }
 
 // A description that is not the form is refused before anything is saved. A save that settles the sketch takes its

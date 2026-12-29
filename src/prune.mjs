@@ -354,7 +354,7 @@ export const pruneSummary = ({ removed, stopped = 0, records = 0, freedBytes, ke
 // GUSTA's when its branch carries a kind's prefix and it lives under the GUSTA worktree home (or carries the
 // session marker for that branch). Kept, with the reason: this checkout, one with a changed or untracked file,
 // work land lacks, a path held elsewhere (an active work group, a path this sweep kept), a live session, loop,
-// closing or run, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison the
+// closing or run, a running sketch server that shows from it, and a Yammy candidate or a comparison variant the owner has not decided on. A comparison the
 // owner chose from or discarded loses the variants not chosen (abClose), landed or not and whatever land is.
 // The other kinds wait for a land branch to compare with. A session branch whose only difference from land is its
 // records (`recordsOnly`, landed.mjs) has landed too; every other kind reads that as work land lacks.
@@ -380,6 +380,7 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
     return state
   }
   const variants = new Map()
+  let served
   for (const tree of context.workspace.git.worktrees) {
     const type = tree.path && tree.branch && KINDS.find(({ prefix }) => tree.branch.startsWith(prefix))
     if (!type || path.resolve(tree.path) === path.resolve(root)) continue
@@ -417,6 +418,12 @@ async function pruneCreated(context, held, { activity, gate, now = Date.now }, m
     const current = type.kind === 'candidate' && gateHolds(gate, tree)
     const reason = current ? '진행 중인 마감이 쓰는 후보입니다.' : held.get(path.resolve(tree.path)) ?? await activity(tree.branch, tag)
     if (reason) { keep(tree, reason); continue }
+    // The served files are ignored by Git: such a worktree looks clean (ARCH-33).
+    if (present) {
+      const { servedFrom, sketchesServed } = await import('./vibe-sketch.mjs')
+      const [sketch] = await servedFrom(served ??= await sketchesServed({ targetRoot: root }), tree.path)
+      if (sketch) { keep(tree, sketch.dir ? `실행 중인 스케치 서버가 이 폴더에서 보여 줍니다: ${sketch.slug}` : `스케치 ${sketch.slug ?? '서버'} 기록을 읽을 수 없어 보존합니다.`); continue }
+    }
     const bytes = present ? await measure(tree.path).catch(() => 0) : 0
     const local = await commitOf(root, `refs/heads/${tree.branch}`)
     if (present) await git(root, ['worktree', 'remove', '--force', tree.path])
