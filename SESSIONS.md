@@ -843,8 +843,12 @@ gusta-kind: sessions
 | T785 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
 | T794 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
 | T786 | work | gusta-session-start-sttabsw-69f5114e | e891ca3566b0 | 2026-12-29T07:31Z |
+| T771 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
+| T772 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
+| T773 | work | gusta-session-start-sttabsw-69f5114e | ee2259ff3e3b | 2026-12-29T07:39Z |
 
 ## log
+- 261229 T771 T772 T773 integrated
 - 261229 T784 T785 T794 T786 integrated
 - 261229 T774 T775 integrated
 - 261229 T781 integrated
@@ -864,4 +868,3 @@ gusta-kind: sessions
 - 261229 T765 done
 - 261229 T763 done
 - 261229 T767 done
-- 261229 T766 done
