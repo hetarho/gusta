@@ -33,6 +33,7 @@ gusta-kind: sessions
 - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 - 261229 decided T847: L3 quality ¦ 작업 묶음의 마지막 리뷰 지적을 고칠지 정해야 했습니다. ¦ 드문 경우의 한계로 남기고 지금 동작을 유지합니다. ¦ 원격에 연결되지 않는 동안 배정만 되고 아직 시작하지 않은 태스크는, 다른 기기가 같은 파일을 고치고 있어도 시작할 수 있습니다. 세 조건이 겹쳐야 하고 ARCH-53은 기록을 읽지 못하는 묶음이 계속 일하게 합니다. 대안: 연결이 돌아온 뒤 한 번 더 확인하고 대기시키기.
 - 261229 decided T846: L3 quality ¦ 구현 실행의 마지막 리뷰 지적 두 건 가운데 무엇을 고칠지 정해야 했습니다. ¦ 마감을 막을 수 있는 문제만 고치고, 멈춘 이유의 이름이 달라지는 드문 경우는 그대로 둡니다. ¦ 반영할 브랜치를 정하지 않은 프로젝트에서 다른 세션을 기다리다 끝난 실행이 held-by-others 대신 integration-waiting으로 표시될 수 있습니다. 소유자가 대화에서 고른 안입니다. 대안: 두 지적을 모두 고치기.
+- 261229 decided T869: L4 record ¦ 고를 것은 없습니다. 태스크를 다른 도구나 모델로 옮겼다는 기록입니다. ¦ 새 도구나 모델로 태스크를 이어 갑니다. ¦ T869 배정을 claude[claude2]/opus@high에서 agy/gemini-4-neon@high(으)로 바꿨다: 앞 배정의 마지막 단위가 커밋도 새로 체크한 acceptance도 없이 끝내지 못했다 (대안: 같은 배정으로 다시)
 
 ## log
 - 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
