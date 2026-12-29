@@ -91,7 +91,7 @@ export interface RunBand {
 }
 
 export interface Link {
-  kind: 'report' | 'preview';
+  kind: 'preview';
   label: string;
   url: string;
 }
@@ -144,7 +144,7 @@ export interface Notice {
   summary: string;
   at: Time;
   read: boolean;
-  /** Report link first, then preview links. */
+  /** Preview links. */
   links: Link[];
   /** Only for account-switch. */
   accounts?: { fromId: string; toId: string };

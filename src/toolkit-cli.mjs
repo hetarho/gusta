@@ -18,7 +18,7 @@ const HELP = `툴킷 (묶어 둔 태스크 템플릿을 프로젝트에 설치�
   toolkit status                    설치된 툴킷·버전, 태스크별 현재 st, 산출물 유무, secret 유무, 사용액/상한
   toolkit harvest [--match <낱말> ...] [--ref <도메인|결정 ID> ...] [--tasks <T###|T###..T###> ...] [--paths <경로 접두어> ...] [--top <n>]
                                     (제작자) 이 프로젝트에서 고쳐 쓴 흔적을 읽기 전용으로 모은다: 범위의 태스크, 나중 태스크가 goal에서 다시 부른 태스크와
-                                    기대는 태스크, 범위의 결정과 그 old→new 변경, 기각·삭제된 결정, 맡김이 정하며 버린 대안(세션 보고서·결정함), 건드린
+                                    기대는 태스크, 범위의 결정과 그 old→new 변경, 기각·삭제된 결정, 맡김이 정하며 버린 대안(결정함), 건드린
                                     경로와 없어진 경로를 옮긴 태스크, 이 기기가 다시 돌린 단위. 범위 없이 실행하면 도메인별 요약만 낸다. --match는
                                     제목·goal의 낱말로 태스크를, 본문의 낱말로 결정을 찾는다. 종류가 다른 범위는 모두 만족하는 태스크만 남긴다.
                                     출력은 --top으로 묶은 읽을 목록이고 잘리지 않은 전체(결정 전문 포함)는 --json
@@ -180,9 +180,9 @@ export function harvestLines(result) {
   // First the lines about this scope's own decisions, and among them those naming the options not taken: paths nobody has to try again.
   const about = new Set(result.decisions.filter((decision) => decision.tasks * 2 >= decision.of).map((decision) => decision.id))
   const rank = (line) => (line.refs.some((ref) => about.has(ref)) ? 2 : 0) + (/\(alt:/.test(line.text) ? 1 : 0)
-  const left = [...result.reports, ...result.inbox].sort((a, b) => rank(b) - rank(a))
-  if (left.length) out('맡김이 정한 것과 버린 대안·남긴 일 (세션 보고서 spec/reports/·결정함):')
-  for (const line of left.slice(0, top)) out(`  ${line.date} ${line.kind} ${line.file ? '' : `${line.refs.join(' ')}: `}${short(line.text, 230)}${line.file ? ` [${line.file.replace('spec/reports/', '')}]` : ''}`)
+  const left = [...result.inbox].sort((a, b) => rank(b) - rank(a))
+  if (left.length) out('맡김이 정한 것과 버린 대안·남긴 일 (결정함):')
+  for (const line of left.slice(0, top)) out(`  ${line.date} ${line.kind} ${line.refs.join(' ')}: ${short(line.text, 230)}`)
   for (const line of more(left)) out(line)
   const place = (entry) => `${entry.path} (${entry.tasks}${entry.exists === false ? `, 없음${entry.lastLater.length ? ` → ${entry.lastLater.join(' ')}` : ''}` : ''})`
   if (result.paths.length) out(`건드린 경로 (태스크 수): ${result.paths.slice(0, 8).map(place).join(' · ')}${result.paths.length > 8 ? ` … 외 ${result.paths.length - 8}곳` : ''}`)

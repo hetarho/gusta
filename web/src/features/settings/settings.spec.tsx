@@ -56,7 +56,7 @@ async function room(options: Parameters<typeof mount>[0] = {}) {
   await app.open();
   if (options.language !== 'ko') return app.fromMenu('Project settings');
   await press(app.button('작업방 메뉴')!);
-  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][1]);
+  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][0]);
 }
 async function lobby(options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ answers: { [EVERY]: list() }, ...options });
@@ -248,9 +248,8 @@ it('gives an external session neither place', async () => {
   app = await mount({ answers: { '/api/session':
     { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } });
   await app.open();
-  await press(app.button('Room menu')!);
-  expect(dialog()!.textContent).not.toContain('Project settings');
-  await press([...dialog()!.querySelectorAll('button')].find((button) => button.textContent === 'Close')!);
+  // Project settings are a row of the room's menu, which an external session does not have.
+  expect(app.button('Room menu')).toBeFalsy();
   await app.open(settingsView);
   expect(app.host.textContent).not.toContain('GUSTA settings');
   expect(app.get.mock.calls.map(([path]) => path).filter((path) => path.endsWith('/settings'))).toEqual([]);

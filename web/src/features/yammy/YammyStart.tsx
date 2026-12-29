@@ -61,8 +61,8 @@ function Form({ lang, info, choices, error, reason, disabled, start, close }: {
   );
 }
 
-/** Why no run can start now, on the button above the input box and in the room's menu. */
-export const yammyReason = (lang: Language, dev: boolean, working: boolean, held?: string) =>
+/** Why no run can start now. */
+const yammyReason = (lang: Language, dev: boolean, working: boolean, held?: string) =>
   dev ? t(lang, 'devBanner') : held ?? (working ? t(lang, 'yammyBusy') : undefined);
 
 export function YammyStart({ lang, sheet, working, held, online, dev, sending, open, start, close }: {

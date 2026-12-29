@@ -7,6 +7,7 @@ import type {
 } from '../../api/exhibits';
 import { DownIcon, OpenIcon } from '../../chat/icons';
 import { safeLink } from '../../chat/Report';
+import { Chevron } from '../../components/Chevron';
 import { fill, t, type Language } from '../../i18n/strings';
 import { SWIPE_DISTANCE, SWIPE_SPEED } from '../notices/NoticeCard';
 
@@ -159,6 +160,7 @@ function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; 
     <section className="exhibit-past">
       <button type="button" className="exhibit-foot" aria-expanded={open} onClick={() => setOpen(!open)}>
         {t(lang, words[kind].past)} {rows.length}
+        <Chevron direction={open ? 'up' : 'down'} />
       </button>
       {open && (
         <ul className="view-list chat-card">
@@ -237,6 +239,7 @@ export function Exhibit({ lang, kind, view, failure, picks }: {
       {waiting.length > 1 && (
         <button type="button" className="exhibit-several" onClick={next}>
           {fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
+          <Chevron direction="right" />
         </button>
       )}
       {topic && (

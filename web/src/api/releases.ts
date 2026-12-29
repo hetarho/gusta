@@ -13,6 +13,8 @@ export type ReleaseRecord = {
   newest: ReleaseName | null;
   /** The release the hosted product is at, when that is not the newest. */
   published: ReleaseName | null;
+  /** When the hosted version this answer was read for was published. null without one, or from a server that does not tell it. */
+  publishedAt: string | null;
   waiting: ReleaseEntry[];
   /** Newest first, as far as they were read. */
   releases: Release[];
@@ -40,7 +42,8 @@ export function readReleases(data: unknown): ReleaseRecord | 'none' | undefined 
   if (!answer || typeof answer.record !== 'boolean') return undefined;
   if (!answer.record) return 'none';
   return {
-    newest: named(answer.newest), published: named(answer.published), waiting: entries(answer.waiting),
+    newest: named(answer.newest), published: named(answer.published), publishedAt: text(answer.publishedAt) || null,
+    waiting: entries(answer.waiting),
     releases: rows(answer.releases, (row) => { const name = named(row); return name ? { ...name, entries: entries(row.entries) } : undefined; }),
     next: text(answer.next) || null,
   };

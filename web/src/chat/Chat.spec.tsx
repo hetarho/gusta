@@ -16,15 +16,11 @@ async function renderApp(test: (app: {
   host: HTMLDivElement; store: ReturnType<typeof createStore>;
   emit: (event: ServerEvent) => void; frame: (frame: ChatFrame) => Promise<void>;
   post: ReturnType<typeof vi.fn>;
-  requestReport: ReturnType<typeof vi.fn>;
-}) => Promise<void>, roomState: RoomState = 'idle', reports?: unknown) {
+}) => Promise<void>, roomState: RoomState = 'idle') {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   let deliver!: (event: ServerEvent) => void;
   let id = 0;
   const post = vi.fn(async () => ({}));
-  const requestReport = vi.fn(async () => ({
-    name: 'result.md', text: '## Findings\n\n**Verified** <script> stays text.',
-  }));
   const storedNotice = {
     id: 12, at: '2026-12-22T14:00:00Z', stream: 'lobby', kind: 'notice',
     data: {
@@ -36,13 +32,11 @@ async function renderApp(test: (app: {
   } as const;
   const store = createStore({
     get: async <T,>(path: string) => {
-      // A server with no progress route, and with no reports unless the test lists them.
-      if (path === '/api/rooms/sample/reports' && reports) return reports as T;
-      if (path === '/api/rooms/sample/progress' || path === '/api/rooms/sample/reports') throw new HttpError(404, null);
+      // A server with no progress route.
+      if (path === '/api/rooms/sample/progress') throw new HttpError(404, null);
       return (path === '/api/session' ? { paired: true }
         : path === '/api/notices' ? [storedNotice]
-          : path === '/api/rooms/sample/reports/result.md' ? await requestReport()
-            : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T;
+          : { rooms: [{ ...project, state: roomState, status: 'Previous progress' }] }) as T;
     },
     post: post as Transport['post'],
     del: async () => { throw new HttpError(404, null); },
@@ -56,7 +50,7 @@ async function renderApp(test: (app: {
     await act(async () => root.render(<App store={store} />));
     await test({ host, store, emit: (event) => deliver(event),
       frame: async (data) => act(async () => deliver({ id: ++id, stream: 'room:sample', kind: 'frame', data })),
-      post, requestReport });
+      post });
   } finally {
     await act(async () => root.unmount());
     host.remove();
@@ -195,7 +189,7 @@ it('displays lobby notice links and opens the notice room', async () => {
     expect([...notices.querySelectorAll('a')].map((link) => link.textContent)).toEqual(['Open']);
     expect(notices.querySelector('a')?.target).toBe('_blank');
     expect(notices.querySelector('a')?.rel).toBe('noopener noreferrer');
-    expect([...notices.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room', 'Report']);
+    expect([...notices.querySelectorAll('.notice-links button')].map((button) => button.textContent)).toEqual(['Open room']);
     expect(store.getState().notices[0].id).toBe(12);
     await act(async () => {
       emit({ id: 12, stream: 'lobby', kind: 'notice',
@@ -353,38 +347,6 @@ it('appends a slash command to the draft without sending it', async () => {
     expect(host.querySelector('textarea')?.value).toBe('Unfinished draft\n/monitor sample-plan');
     expect(post).not.toHaveBeenCalled();
   });
-});
-
-it('opens a notice report inside its room and formats the response as read-only text', async () => {
-  await renderApp(async ({ host, store, requestReport }) => {
-    await act(async () => store.navigate({ stream: 'lobby' }));
-    await openNotices();
-    await act(async () => panelButton('Report').click());
-    expect(store.getState().view).toMatchObject({ id: 'sample', report: 'result.md' });
-    expect(host.querySelector('.room-tabs [aria-pressed="true"]')?.textContent).toBe('Live');
-    expect(host.querySelector('article h4')?.textContent).toBe('Findings');
-    expect(host.querySelector('article.message strong')?.textContent).toBe('Verified');
-    expect(host.querySelector('article.message')?.textContent).toContain('<script> stays text.');
-    expect(host.querySelector('article.message script')).toBeNull();
-    expect(requestReport).toHaveBeenCalledOnce();
-  });
-});
-
-it('reads no report until one is opened in Live, and shows the server error when it cannot be read', async () => {
-  await renderApp(async ({ host, store, requestReport }) => {
-    requestReport.mockRejectedValueOnce(new HttpError(404, { error: 'This report is no longer available.' }));
-    await act(async () => store.navigate({ stream: 'lobby' }));
-    await openNotices();
-    await act(async () => panelButton('Open room').click());
-    const press = (among: string, words: string) => act(async () => [...host.querySelectorAll<HTMLButtonElement>(among)]
-      .find((button) => button.textContent?.includes(words))!.click());
-    await press('.room-tabs button', 'Live');
-    await press('.record-line', 'Reports');
-    expect(requestReport).not.toHaveBeenCalled();
-    await press('button.view-row', 'A result');
-    expect(requestReport).toHaveBeenCalledOnce();
-    expect(host.querySelector('[role="alert"]')?.textContent).toBe('This report is no longer available.');
-  }, 'idle', { count: 1, reports: [{ name: 'result.md', title: 'A result', at: '2026-12-22T14:00:00Z', summary: '' }], next: null });
 });
 
 it('shows the share of the plan that is done at a named bar and marks finished, current and later steps', async () => {
@@ -644,7 +606,7 @@ it('keeps the room notices behind one line that only the owner opens', async () 
     expect(noticePanel()).not.toBeNull();
     await act(async () => panelButton('Close').click());
 
-    for (const name of ['Open room', 'Report', 'Accounts']) {
+    for (const name of ['Open room', 'Accounts']) {
       await openNotices();
       await act(async () => panelButton(name).click());
       expect(noticePanel()).toBeNull();

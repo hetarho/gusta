@@ -69,7 +69,7 @@ function serve(t) {
   const branch = { state: { landed: false } }
   const answers = {
     installedVersion: () => SERVER_VERSION, identityEnvironment: () => ({}), preferencePrompt: () => '',
-    readSessions: () => [], readProposals: () => [], readReports: () => [],
+    readSessions: () => [], readProposals: () => [],
     syncInbox: () => null, readInbox: () => ({ counts: {}, entries: [], next: null }), confirmEntry: () => ({ already: false }),
     branchState: () => branch.state, removeTree: () => null, removeOrphans: () => 0,
     readProjectFiles: async () => ({ text: await readFile(settings, 'utf8'), state: null }),
@@ -135,14 +135,14 @@ test('a room runs its first turn, and its settings sheet opens and saves', { ski
   clean()
 })
 
-test('progress, reports, the inbox and the settings page are read and changed', { skip }, async t => {
+test('progress, the inbox and the settings page are read and changed', { skip }, async t => {
   const { id, settings, invoked, start, clean } = serve(t)
   const progress = start(createProgress), inbox = start(createInbox), page = start(createSettings)
-  const answers = [await progress.progress(id), await progress.reports(id), await inbox.read(id), await inbox.confirm(id, '0123abcd'),
+  const answers = [await progress.progress(id), await inbox.read(id), await inbox.confirm(id, '0123abcd'),
     await page.project(id), await page.saveProject(id, { key: 'yammy-level', value: 'ux' })]
   assert.equal(answers.at(-1).settings.find(({ key }) => key === 'yammy-level').value, 'ux')
   assert.match(readFileSync(settings, 'utf8'), /^- yammy-level: ux/m)
-  for (const name of ['readSessions', 'readProposals', 'readReports', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
+  for (const name of ['readSessions', 'readProposals', 'syncInbox', 'readInbox', 'confirmEntry', 'readProjectFiles', 'vibeSettings']) assert.ok(invoked.includes(name), name)
   clean(answers)
 })
 

@@ -133,8 +133,8 @@ it('shows each step with its state, then the connected name', async () => {
   server.host = 'remote.example.com';
   await app.emit(step('address', 'done', { ownerOnly: 'Open port 443 at your provider.' }), 'connected');
   expect(app.steps()).toEqual([]);
-  expect(app.button('External addressremote.example.com›')).toBeDefined();
-  expect(app.text()).toMatch(/External addressremote\.example\.com›.*Open port 443 at your provider\.$/);
+  expect(app.button('External addressremote.example.com')).toBeDefined();
+  expect(app.text()).toMatch(/External addressremote\.example\.com.*Open port 443 at your provider\.$/);
   expect(app.button('Disconnect')).toBeUndefined();
   // The code form comes with the connected name.
   expect(app.button('Allow external access')).toBeDefined();
@@ -164,7 +164,7 @@ it('shows the steps the server already holds when the page opens', async () => {
 it('disconnects only after a confirmation that says every external session ends', async () => {
   server = { host: 'remote.example.com', state: 'connected', steps: [] };
   app = await open();
-  const address = 'External addressremote.example.com›';
+  const address = 'External addressremote.example.com';
   await app.click(address);
   expect(app.dialog()!.getAttribute('aria-label')).toBe('External address');
   expect(app.dialog()!.querySelector('p')!.textContent).toBe('remote.example.com');
@@ -188,13 +188,13 @@ it('disconnects only after a confirmation that says every external session ends'
 it('closes the sheet of the address when the name is gone and does not bring it back with the next one', async () => {
   server = { host: 'remote.example.com', state: 'connected', steps: [] };
   app = await open();
-  await app.click('External addressremote.example.com›');
+  await app.click('External addressremote.example.com');
   server = structuredClone(none);
   await act(async () => app.store.externalActions.load());
   expect(app.dialog()).toBeNull();
   server = { host: 'next.example.com', state: 'connected', steps: [] };
   await act(async () => app.store.externalActions.load());
-  expect(app.button('External addressnext.example.com›')).toBeDefined();
+  expect(app.button('External addressnext.example.com')).toBeDefined();
   expect(app.dialog()).toBeNull();
 });
 

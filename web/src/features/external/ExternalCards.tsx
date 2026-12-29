@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { ExternalRight, ExternalScope, ExternalSession } from '../../api/external';
 import type { Room } from '../../api/transport';
 import { clockLabel, fill, type Language, lengthLabel, t } from '../../i18n/strings';
+import { Chevron } from '../../components/Chevron';
 import { PendingButton } from '../../ui/PendingButton';
 
 export function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
@@ -31,7 +32,7 @@ export function Line({ name, detail, aside, disabled = false, press }: {
         {detail && <span className="menu-reason">{detail}</span>}
       </span>
       {aside !== undefined && <span className="max-w-[60%] truncate type-secondary text-muted">{aside}</span>}
-      <span className="chevron" aria-hidden="true">›</span>
+      <Chevron direction="right" />
     </button>
   );
 }

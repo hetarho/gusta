@@ -106,7 +106,8 @@ export function createMockTransport(engine: MockEngine): Transport {
       const asked = releasesPath.exec(path);
       if (asked) {
         const project = decodeURIComponent(asked[1]);
-        return releaseRecord(Boolean(engine.getState().live[project]), new URLSearchParams(asked[2]).get('before') ?? undefined) as T;
+        if (!engine.getState().rooms[project]) throw new HttpError(404, null);
+        return releaseRecord(engine.getState().live[project]?.live.commit?.publishedAt ?? null, new URLSearchParams(asked[2]).get('before') ?? undefined) as T;
       }
       if (path.startsWith(`${routes.previews.path}?`)) {
         const id = new URL(path, 'http://mock').searchParams.get('project') ?? '';
@@ -189,8 +190,7 @@ export function createMockTransport(engine: MockEngine): Transport {
           if (!project || published.has(notice.id)) continue;
           published.add(notice.id);
           publish({ stream: lobbyStream, kind: 'notice', data: { project, summary: notice.summary, kind: notice.kind, at: new Date(notice.at).toISOString(),
-            links: { report: notice.links.find(({ kind }) => kind === 'report')?.url,
-              previews: notice.links.filter(({ kind }) => kind === 'preview').map(({ url, label }) => ({ url, name: label })) } } });
+            links: { previews: notice.links.filter(({ kind }) => kind === 'preview').map(({ url, label }) => ({ url, name: label })) } } });
         }
       };
       const unsubscribe = engine.subscribe(update);

@@ -56,17 +56,18 @@ export function releaseView({ land = null, release = null, published = null }, {
 
 export function create({ env, deps = {}, services }) {
   const store = deps.liveStore ?? createLiveStore({ env })
-  // The commit of the published version. A room that hosts nothing, or whose Live record cannot be read, has none.
-  function publishedCommit(project) {
+  // The published version. A room that hosts nothing, or whose Live record cannot be read, has none.
+  function publishedVersion(project) {
     try {
       const record = store.read(project)
-      return record.versions.find(version => version.id === record.published)?.commit ?? null
+      return record.versions.find(version => version.id === record.published) ?? null
     } catch { return null }
   }
   async function read({ id, root }, before) {
-    const users = await (deps.projectAccess ?? projectAccess)({ env }), commit = publishedCommit(id)
+    const users = await (deps.projectAccess ?? projectAccess)({ env }), version = publishedVersion(id), commit = version?.commit ?? null
     const texts = await (users ? users.invoke('./web-releases.mjs', 'readReleaseTexts', root, commit) : (deps.readReleaseTexts ?? readReleaseTexts)(root, commit))
-    return releaseView(texts, { before, pageSize: deps.pageSize })
+    // With the time the client can tell whether `published` is of the version its Live card shows.
+    return { ...releaseView(texts, { before, pageSize: deps.pageSize }), publishedAt: version?.publishedAt ?? null }
   }
 
   return {

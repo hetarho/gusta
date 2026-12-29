@@ -111,7 +111,7 @@ it('keeps the title a name that opens nothing, with no control in the views with
   await app.open(lobbyView);
   await title();
   await app.open(roomView);
-  for (const view of ['Chat', 'Sketch', 'Showcase', 'Live']) {
+  for (const view of ['Chat', 'Sketch', 'Showcase', 'Status']) {
     await app.click(view);
     await title();
     expect(line() !== null, view).toBe(view === 'Chat');

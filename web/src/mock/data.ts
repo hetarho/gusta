@@ -44,11 +44,6 @@ const preview = (projectId: string, slug: string, name: string, kind: Preview['k
   url: `https://${slug}--${projectId}.preview.example/`,
 });
 
-export const reportLink = (projectId: string, slug: string): Link => ({
-  kind: 'report',
-  label: '보고서',
-  url: `https://reports.preview.example/${projectId}/${slug}`,
-});
 export const previewLink = (item: Preview): Link => ({ kind: 'preview', label: item.name, url: item.url });
 
 const projects: Project[] = [
@@ -122,7 +117,7 @@ const shopReport: Report = {
     { label: '실제 기기 확인', state: 'not-run' },
   ],
   next: ['미리보기에서 합계 위치 확인', '쿠폰 규칙 결정'],
-  links: [reportLink('shop', 'cart-summary'), previewLink(previews.shop[1])],
+  links: [previewLink(previews.shop[1])],
 };
 
 const rooms: Record<string, Room> = {
@@ -293,7 +288,7 @@ const notices: Notice[] = [
     summary: '효과음 추가가 마감 시간에 멈췄습니다. 세 단계 중 두 단계를 마쳤습니다.',
     at: ago(205),
     read: true,
-    links: [reportLink('game', 'sound-effects')],
+    links: [],
   },
 ];
 
@@ -494,14 +489,13 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
       { label: '전체 테스트', state: stopped ? 'not-run' : 'passed' },
     ],
     next: stopped ? ['이어서 할지 결정'] : ['미리보기에서 결과 확인'],
-    links: [reportLink(room.projectId, id), ...live.map(previewLink)],
+    links: live.map(previewLink),
   };
 }
 
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
-/** The answer of the release read (WEB-55), two releases a page. A project without a product has no record. */
-export function releaseRecord(hosted: boolean, before?: string) {
-  if (!hosted) return { record: false, newest: null, published: null, waiting: [], releases: [], next: null };
+/** The answer of the release read (WEB-55), two releases a page. A project without a product has no published release. */
+export function releaseRecord(publishedAt: string | null, before?: string) {
   const all = releaseNames.map((name, index) => ({
     name, date: `2601${String(14 - index * 3).padStart(2, '0')}`,
     entries: [{ task: `T0${40 - index}`, text: `${name}에 들어간 변경` }, { task: null, text: '작은 수정' }],
@@ -509,7 +503,7 @@ export function releaseRecord(hosted: boolean, before?: string) {
   const from = before === undefined ? 0 : all.findIndex(({ name }) => name === before) + 1 || all.length;
   const releases = all.slice(from, from + 2);
   return {
-    record: true, newest: { name: all[0].name, date: all[0].date }, published: { name: all[1].name, date: all[1].date },
+    record: true, newest: { name: all[0].name, date: all[0].date }, published: publishedAt ? { name: all[1].name, date: all[1].date } : null, publishedAt,
     waiting: [{ task: 'T041', text: '장바구니 수량 바꾸기' }], releases,
     next: from + releases.length < all.length ? releases.at(-1)!.name : null,
   };

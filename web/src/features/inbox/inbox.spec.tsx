@@ -281,7 +281,7 @@ it.each([
 ])('%s closes the sheet and puts the text into the input box without sending', async (name, text) => {
   await start();
   await app!.type('.composer textarea', 'About this:');
-  await press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((tab) => tab.textContent === 'Live')!);
+  await press([...app!.host.querySelectorAll<HTMLButtonElement>('.room-tabs button')].find((tab) => tab.textContent === 'Status')!);
   await openInbox();
   await press(button(name, rowOf(text)));
   expect(dialog()).toBeNull();
@@ -302,13 +302,12 @@ it('offers each row its own actions and none that settles several', async () => 
   expect(others.map((each) => each.textContent)).toEqual([...filters(), 'Close']);
 });
 
-it('marks the menu button while an entry waits and counts it on the inbox row', async () => {
+it('marks the menu button while an entry waits and shows no number on the inbox row', async () => {
   await start();
   expect(menuButton().getAttribute('aria-label')).toBe('Room menu, an entry waits for your answer');
   expect(menuButton().querySelector('.menu-mark')).not.toBeNull();
   await press(menuButton());
-  const row = inboxRow();
-  expect(document.getElementById(row.getAttribute('aria-describedby')!)!.textContent).toBe('Waiting 1');
+  expect(inboxRow().textContent).toBe('Inbox');
 });
 
 it('reads the waiting count again when the state of the room changes', async () => {
@@ -359,7 +358,6 @@ it('tries a failed next page again and keeps the first', async () => {
 it('has no inbox row and reads none in an external session', async () => {
   await start({ answers: { '/api/session':
     { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } });
-  await press(menuButton());
-  expect(inboxRow()).toBeUndefined();
+  expect(menuButton()).toBeNull();
   expect(reads()).toEqual([]);
 });

@@ -19,3 +19,8 @@ export function holdAtTop(scroller: HTMLElement, section: HTMLElement, scope: ob
   for (const name of ownMoves) scroller.addEventListener(name, end, { passive: true });
   return end;
 }
+
+/** Scrolls `row` sideways until `item`, placed by it, is in its middle. Only the row moves, as above. */
+export function centreIn(row: HTMLElement | null, item?: HTMLElement | null) {
+  if (row && item) row.scrollLeft = Math.max(0, item.offsetLeft - (row.clientWidth - item.offsetWidth) / 2);
+}

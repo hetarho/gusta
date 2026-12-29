@@ -179,7 +179,7 @@ it('shows the newest unread notice whole and moves on until everything is read',
   expect(card()!.querySelector<HTMLElement>('.notice-status')!.dataset.tone).toBe('warning');
   expect(card()!.querySelector('.notice-time')!.textContent).toMatch(/\d:\d\d/);
   expect(summary()).toBe('Summary 3');
-  expect([...card()!.querySelectorAll('button, a')].map((link) => link.textContent)).toEqual(['Open room', 'Report', 'Branch']);
+  expect([...card()!.querySelectorAll('button, a')].map((link) => link.textContent)).toEqual(['Open room', 'Branch']);
   expect(panel()!.textContent).toContain('2 more');
   await press(inPanel('Next'));
   expect(summary()).toBe('Summary 2');
@@ -303,7 +303,7 @@ it('keeps the shown notice when another one arrives and puts that one next', asy
   expect(summary()).toBe('Summary 1');
 });
 
-it('leaves the panel open for a preview and closes it for a room, a report and the accounts', async () => {
+it('leaves the panel open for a preview and closes it for a room and the accounts', async () => {
   await lobby([notice(1), notice(2, { kind: 'sign-in', project: null, links: { accounts: true } as Notice['links'] }), notice(3), notice(4), notice(5)]);
   await press(line());
   const preview = inPanel('Branch') as HTMLAnchorElement;
@@ -323,11 +323,7 @@ it('leaves the panel open for a preview and closes it for a room, a report and t
   expect(unread()).toEqual([3, 2, 1]);
   await app!.open({ stream: 'lobby' });
   await press(line());
-  await press(inPanel('Report'));
-  expect(panel()).toBeNull();
-  expect(app!.store.getState().view).toMatchObject({ id: project.id, report: 'result.md' });
-  await app!.open({ stream: 'lobby' });
-  await press(line());
+  await press(inPanel('Next'));
   await press(inPanel('Accounts'));
   expect(panel()).toBeNull();
   expect(app!.store.getState().view).toMatchObject({ screen: 'accounts' });
@@ -373,7 +369,7 @@ it('lists every notice by day and opens one in place', async () => {
   const entry = rows[0].closest('li')!;
   expect(entry.querySelector('.notice-summary')!.textContent).toBe('Which one?');
   expect(rows[0].querySelector('small')).toBeNull();
-  expect([...entry.querySelectorAll('.notice-links > *')].map((link) => link.textContent)).toEqual(['Open room', 'Report', 'Branch']);
+  expect([...entry.querySelectorAll('.notice-links > *')].map((link) => link.textContent)).toEqual(['Open room', 'Branch']);
   await render('ko');
   expect(days()).toEqual(['오늘', '어제', '2월 20일', '2025년 12월 31일']);
 });
@@ -675,15 +671,6 @@ it('names the conversation on the card and opens it from its link, a closed one 
   expect(room.shown()).toBe(`${room.stream}/${room.closed}`);
   expect(app!.post).toHaveBeenCalledWith(`/api/rooms/sample/conversations/${room.closed}`, { open: true });
   expect(room.tabs()).toEqual(['Tab', 'Closed']);
-});
-
-it('opens the conversation from the report link too', async () => {
-  const room = await linked(({ closed }) => [notice(1, { conversation: { id: closed, title: '' } } as never)]);
-  await press(line());
-  expect(card()!.querySelector('.notice-conversation')).toBeNull();
-  await press(inPanel('Report'));
-  expect(app!.store.getState().view?.report).toBe('result.md');
-  expect(room.shown()).toBe(`${room.stream}/${room.closed}`);
 });
 
 it.each([
