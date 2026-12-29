@@ -10,6 +10,7 @@ import { ADAPTER_INPUT_LIMIT, COMMAND_ADAPTER_ENV, WRAPPED_ADAPTER, adapterInput
 import { renderBrief } from '../src/spec-context.mjs'
 import { vibeBrief } from '../src/vibe-brief.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
 
 const adapterBin = fileURLToPath(new URL('../bin/gusta-agent-adapter.mjs', import.meta.url))
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -195,5 +196,8 @@ test('vibe loop: a task whose own part is over the limit even paged starts no ad
   const parked = seen.filter((event) => event.type === 'task-parked')
   assert.deepEqual(parked.map((event) => event.task), ['T001', 'T002', 'T003'])
   assert.match(parked[0].why, new RegExp(`^adapter input for T001 is \\d+ chars even with its brief paged to the task's own part, over the ${ADAPTER_INPUT_LIMIT}-char limit: nothing was sent and no model ran\\. Split T001`))
+  // The owner's line (cfg.lang ko) says the refusal and the way out in Korean, its identifiers as written.
+  const line = (await vibeInbox({ targetRoot: result.cwd, step: 'list' })).inbox.find(({ refs }) => refs.includes('T001'))
+  assert.match(line.detail, /^T001의 어댑터 입력이 .*모델도 실행하지 않았다\. T001: 인용하는 결정이 줄도록 태스크를 나눈 뒤\(gusta-create-task 3\)/)
   assert.ok(!seen.some((event) => event.type === 'route-escalated'))
 })

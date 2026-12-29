@@ -31,10 +31,8 @@ const ROUTES = {
   roomProgress: { ...quiet, answer: progress => roomProgress(progress) },
   roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
   roomReleases: { ...quiet, answer: releases => roomReleases(releases) },
-  roomReports: { ...quiet, answer: page => ({ ...pick(page, ['count']), reports: page.reports.map(row => pick(row, ['name', 'title', 'at', 'summary'])), next: page.next }) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
   lobbyConversation: { ...quiet, lobby: true, answer: page => page.conversation.open ? conversationPage(page) : null },
-  report: { ...acts, answer: report => pick(report, ['name', 'text']) },
   notices: { ...quiet, answer: (events, grant) => events.filter(({ kind }) => kind === 'notice').map(event => filterEvent(event, grant)).filter(Boolean) },
   previews: { ...quiet, answer: (previews, grant) => previews.filter(({ project }) => inScope(grant, project)).map(preview) },
   rights: { ...quiet, answer: ({ requests }, grant) => ({
@@ -134,8 +132,14 @@ function roomProgress(value) {
   const rows = (part, fields) => (Array.isArray(part) ? part : []).map(row => pick(row, fields))
   const sessions = rows(value.running?.sessions, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'account', 'startedAt', 'seenAt'])
     .map(({ account, ...row }) => typeof account === 'string' || account === null ? { ...row, account } : row)
+  // A count that is not a number is left out: an earlier version named a list `waiting`.
+  const counts = ['remaining', 'working', 'waiting'].filter(field => typeof value[field] === 'number')
+  const lanes = Array.isArray(value.lanes) && value.lanes.map(lane => ({
+    ...pick(lane, ['lane', 'state', 'done', 'total', 'left']), tasks: rows(lane.tasks, ['id', 'title', 'state']),
+  }))
   return {
-    ...pick(value, ['at']),
+    ...pick(value, ['at', ...counts]),
+    ...(lanes && { lanes }),
     proposals: rows(value.proposals, ['kind', 'id', 'title']).filter(({ kind }) => kind === 'yammy'),
     running: { count: sessions.length, sessions },
   }
@@ -284,7 +288,7 @@ function notice(data, grant) {
   return {
     ...pick(data, ['kind', 'summary', 'at']),
     project: pick(data.project, ['id', 'name']),
-    links: pick(data.links, ['room', 'report', 'previews']),
+    links: pick(data.links, ['room', 'previews']),
     ...(data.conversation && { conversation: pick(data.conversation, ['id', 'title']) }),
   }
 }

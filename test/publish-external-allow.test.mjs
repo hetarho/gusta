@@ -12,8 +12,8 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
-  roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET, roomReports: QUIET,
-  report: ACTS, notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
+  roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
+  notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
@@ -25,9 +25,11 @@ const REFUSED = [
   'lobbyModel', 'chooseLobbyModel', 'roomModel', 'chooseRoomModel',
   'openLobbyConversation', 'openRoomConversation', 'lobbyWaiting', 'roomWaiting', 'chooseTheme',
   'roomSettings', 'saveRoomSetting', 'settings', 'saveSetting', 'roomDefaults', 'changeRoomDefault',
-  'roomInbox', 'confirmInboxEntry', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
+  'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
+  // The server serves neither. The contract names their paths while the web client still reads them.
+  'report', 'roomReports',
 ]
 // Every parameter is the id of a room in scope, the most a request can claim.
 const pathOf = (pattern, id = 'a') => pattern.replace(':id', id).replace(/:\w+/g, 'a')
@@ -52,7 +54,7 @@ test('every route of the contract is named, and only the allowed ones open', () 
   }
 })
 
-test('progress and report pages expose named fields, and nothing of tasks, landing or the inbox', () => {
+test('progress answers expose named fields, those of lanes and their tasks, and nothing of landing or the inbox', () => {
   const extra = { secret: 'hidden' }
   const preview = { id: 'p', branch: 'feature', url: 'https://feature.example', openedAt: 'now' }, proposal = { kind: 'yammy', id: 'yammy:a', title: 'A' }
   const session = { kind: 'worker', tag: 'group', task: 'T001', question: null, tool: 'codex', model: null, account: 'label', startedAt: 'then', seenAt: 'now' }
@@ -64,17 +66,20 @@ test('progress and report pages expose named fields, and nothing of tasks, landi
   assert.deepEqual(filterAnswer('roomProgress', progress, GRANT), {
     at: 'now', proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
   })
+  const task = { id: 'T001', title: 'Task', state: 'working' }, lane = { lane: null, state: 'working', done: null, total: null, left: 1 }
+  const read = { remaining: 1, working: 0, waiting: 0, lanes: [{ ...lane, ...extra, tasks: [{ ...task, ...extra }] }] }
+  assert.deepEqual(filterAnswer('roomProgress', { ...progress, ...read }, GRANT), {
+    at: 'now', remaining: 1, working: 0, waiting: 0, lanes: [{ ...lane, tasks: [task] }], proposals: [proposal], running: { count: 2, sessions: [session, { kind: 'loop' }] },
+  })
   // An older production server, asked by a development one, answers without the proposals.
   assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', proposals: [], running: { count: 0, sessions: [] } })
-  assert.deepEqual(filterAnswer('roomReports', { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result', ...extra }], next: 'cursor', ...extra }, GRANT),
-    { count: 4, reports: [{ name: 'a.md', title: 'A', at: 'now', summary: 'result' }], next: 'cursor' })
 })
 
 test('local, project, asset and unknown paths are refused', () => {
   const paths = [...Object.values(CONTRACT.localRoutes), ...Object.values(CONTRACT.projectRoutes), ...Object.values(CONTRACT.assets),
     '/', '/api', '/api/unknown', '/api/rooms/', '/api/rooms/a', '/api/rooms//rights', '/api/rooms/a/rights/', '/api/rooms/%zz/rights', '/api/rooms/a%2Frights']
   for (const path of paths) for (const method of ['GET', 'POST', 'DELETE']) assert.equal(allowRoute(method, path, GRANT), null, `${method} ${path}`)
-  assert.equal(allowRoute('GET', '/api/rooms/a/reports/a%20b.md', GRANT).params.name, 'a b.md')
+  assert.equal(allowRoute('GET', '/api/rooms/a%20b/rights', { ...GRANT, projects: new Set(['a b']) }).params.id, 'a b')
 })
 
 test('a frame passes by its kind, with its action and mark', () => {
@@ -121,7 +126,7 @@ const request = (project, state) => ({ id: `${project}-${state}`, project, kind:
 const record = (id, more) => ({ id, title: 't', state: 'idle', status: '', open: true, at: 'T', result: 3, ...more })
 const secret = { answer: 'always', words: 'secret', result: 'secret' }
 const noticeData = (kind, id = 'a') => ({
-  project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, previews: ['u'], accounts: true }, at: 'T', alert: 'question',
+  project: id && { id, name: id, root: '/secret' }, kind, summary: 's', links: { room: `/rooms/${id}`, report: 'spec/reports/r.md', previews: ['u'], accounts: true }, at: 'T', alert: 'question',
 })
 const shownNotice = kind => ({ project: { id: 'a', name: 'a' }, kind, summary: 's', links: { room: '/rooms/a', previews: ['u'] }, at: 'T' })
 const event = (stream, kind, data, id = 1, conversation = undefined) => ({ id, at: 'T', stream, kind, data, ...(conversation && { conversation }) })
@@ -148,7 +153,6 @@ test('each allowed answer is reduced to the scope', () => {
     event('lobby', 'notice', noticeData('sign-in')), event('lobby', 'frame', { type: 'notice', text: 'x' }),
   ], READER), [event('lobby', 'notice', shownNotice('done'))])
   assert.deepEqual(filterAnswer('theme', { theme: 'ebony', root: '/secret' }, GRANT), { theme: 'ebony' })
-  assert.deepEqual(filterAnswer('report', { name: 'r.md', text: 't', root: '/secret' }, GRANT), { name: 'r.md', text: 't' })
   assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', extra: 1 }, GRANT), { state: 'idle', status: '' })
   assert.deepEqual(filterAnswer('newRoomConversation', { ...record('c'), root: '/secret' }, GRANT), record('c'))
 })

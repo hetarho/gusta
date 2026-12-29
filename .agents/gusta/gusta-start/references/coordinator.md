@@ -22,15 +22,15 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
 ## 3. 조정자 루프
 `work next --work <slug> --owner <tag> --coordinator [--autopilot] --wait 3300 --json`을 반복하고 `action`대로 한다. 결정 요청이 생기면 바로 반환한다 — Claude는 셸 백그라운드 실행+완료 알림, Codex는 긴 timeout의 단일 블로킹 호출. 55분은 1시간 프롬프트 캐시가 식기 직전에 돌아오는 길이라 줄이거나 늘리지 않는다.
 - `decide`: 워커가 기획 결정을 요청했다(`attempt.decision`: question·options·recommendation).
-  - 추천안으로 gusta-update-ssot를 진행한다(잠정). inbox `decided`(`vibe inbox add`는 참조를 그 checkout에서 검사하니 기획 공간에서)·보고서 decided에 질문·선택·대안을 남긴다. inbox 줄의 글은 cfg.lang으로 쓴다. 과금·데이터 삭제·개인정보·보안이면 정하지 않고 inbox `parked`, 그 attempt는 `work release --attempt <id> --reason parked`로 내려놓는다.
+  - 추천안으로 gusta-update-ssot를 진행한다(잠정). inbox `decided`(`vibe inbox add`는 참조를 그 checkout에서 검사하니 기획 공간에서)에 질문·선택·대안을 남긴다. inbox 줄은 `--about`·`--why`·`--result`·`--detail`로 쓰고 글은 cfg.lang으로 쓴다. 과금·데이터 삭제·개인정보·보안이면 정하지 않고 inbox `parked`, 그 attempt는 `work release --attempt <id> --reason parked`로 내려놓는다.
   - 기획은 묶음의 기획 공간(`group.path`)에서 하고 커밋한다. 결정을 요청한 태스크는 base를 새 rev로 올리고(내용은 그대로 — gusta-create-task의 todo 갱신 규칙) STATE ssot의 tasked도 rev로 맞춘다: 이 델타는 그 태스크가 소화한다. 기획 커밋 직후 `vibe plan-push`로 SETTINGS plan 브랜치에 올리고 바로 `work update --attempt <id> --status doing --note '<결정·rev·순서 조건>'`으로 재개한다. 선행 통합을 기다리겠다고 재개를 붙잡아 두지 않는다. 실행기가 기획 브랜치를 그 워커 공간에 합치고 같은 세션을 이어 실행한다.
   - 기획 공간에서는 조정자 하나만 문서를 쓴다. 활성 attempt(released·failed·integrated가 아닌 것)의 계약 불변과 영향 보고는 gusta-create-task 3절 dep 항목·gusta-update-ssot 2절 파급 확인을 따른다.
   - 통합 순서 같은 의존 관계는 태스크 deps(`dep:`)에 반영해 함께 커밋하고 메모로 넘긴다. 실제 순서를 맞추는 일은 실행기와 runtime이 맡는다.
   - 같은 도메인을 참조하는 다른 진행 중 단위는 다음 제출에서 SSOT가 달라졌다며 blocked로 돌아온다. 그 태스크도 base를 올리고 `work update --status doing --note '<rev> 동기화'`로 재개하면 실행기가 같은 방식으로 합쳐 이어 간다.
 - `wait`: 그대로 다시 호출한다.
 - 공동 통합이 대기면 응답의 `attention`·`nextAction`을 보고하고 [공유 검증 절차](verification.md)로 잇는다.
-- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. `ready.unmerged`가 있으면 `integration.nextAction`대로 고쳐 커밋한 뒤 다시 `work finish`한다. 보고서에 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋을 남기고 마감한다. 다른 세션의 반영은 기다리지 않는다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 land에 들어간 뒤 `vibe prune`이 지운다.
+- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. `ready.unmerged`가 있으면 `integration.nextAction`대로 고쳐 커밋한 뒤 다시 `work finish`한다. 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋의 자리는 실행 기록이다. 끝 요약에 알리고 마감한다. 다른 세션의 반영은 기다리지 않는다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 land에 들어간 뒤 `vibe prune`이 지운다.
 - `main-session`: 묶음에서 할 일은 끝났다. `vibe sync` 뒤 남은 explore 태스크와 그 후속을 `vibe loop --tasks`에 맡긴다.
-- `stalled`: 원인을 inbox `parked`·보고서에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
-- 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 보고서 checks에 남긴다. 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).
-- 결과의 `published.pushed`가 false면 그 묶음은 이 기기에만 있다. `reason`·`next`를 보고서에 남긴다.
+- `stalled`: 원인을 inbox `parked`에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
+- 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 끝 요약에 알린다(자리는 실행 기록). 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).
+- 결과의 `published.pushed`가 false면 그 묶음은 이 기기에만 있다. `reason`·`next`를 끝 요약에 알린다(자리는 실행 기록).

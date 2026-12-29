@@ -1,7 +1,7 @@
 import test from 'node:test'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { recordTiming, readTimings, timingKey } from '../src/check-cache.mjs'
@@ -69,9 +69,11 @@ test('batch boundaries start no checks or extra worktrees before closing', async
   // The run is over, so its own supervisor exits at any moment: this live process stands in for it.
   manifest.supervisor = { ...manifest.supervisor, pid: process.pid }
   manifest.status = 'unit'
-  const reportPath = path.join(root, result.report)
+  manifest.report = 'spec/reports/261101-t070.md'
+  const reportPath = path.join(root, manifest.report)
+  await mkdir(path.dirname(reportPath), { recursive: true })
   const oldLine = '- earlier check: pass (old log)'
-  await writeFile(reportPath, (await readFile(reportPath, 'utf8')).replace('## checks', `## checks\n${oldLine}`))
+  await writeFile(reportPath, `## checks\n${oldLine}\n`)
   await writeFile(result.manifest, JSON.stringify(manifest))
   const status = await vibeLoop({ targetRoot: root, tag: 't070', status: true })
   assert.equal(status.ok, true)

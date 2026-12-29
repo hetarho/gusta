@@ -6,17 +6,21 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { promisify } from 'node:util'
+import { fileURLToPath } from 'node:url'
+import { vibeClaim, vibeStatus } from '../src/vibe.mjs'
 import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { openProposals } from '../src/exhibits.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
-import { create, PROGRESS, readProposals, readRegistered, readSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { create, PROGRESS, readLanes, readProposals, readRegistered, readSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { routes as roomRoutes } from '../src/web-rooms.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { archiveTask, fixture, git } from './helpers/vibe-fixture.mjs'
 
 const execute = promisify(execFile)
 const AT = '2026-01-01T00:00:00.000Z', NOW = Date.parse(AT)
 const none = { question: null, tool: null, model: null, account: null }
+const NO_TASKS = { remaining: 0, working: 0, waiting: 0, lanes: [] }
 
 // Whatever the read may not use throws when it is touched: the inbox, the conversations and the rights requests.
 const untouched = name => new Proxy({}, { get: (target, key) => { throw new Error(`${name}.${String(key)} was read`) } })
@@ -31,11 +35,16 @@ function setup({ readSessions, proposals = [], previews = [], projectAccess = as
       previews: { standing: id => previews.filter(({ project }) => project === id) },
       inbox: untouched('inbox'), conversations: untouched('conversations'), rights: untouched('rights'), rooms: untouched('rooms'),
     },
-    deps: { projectAccess, readSessions: async root => { calls.push(root); return readSessions ? readSessions() : [] }, readProposals: async () => proposals },
+    deps: { projectAccess, readSessions: async root => { calls.push(root); return readSessions ? readSessions() : [] }, readProposals: async () => proposals, readLanes: async () => NO_TASKS },
   }
-  const service = create(context), [route] = routes(context, service)
+  const service = create(context), [route, ...others] = routes(context, service)
+  assert.deepEqual(others, [])
   return { service, calls, time, listeners, get: id => route.handler({ params: { id } }), emit: event => { for (const fn of listeners) fn(event) }, route }
 }
+
+test('no room route reads a report', () => {
+  assert.deepEqual(roomRoutes({}, {}).filter(({ path }) => path.includes('/reports')), [])
+})
 
 test('the route answers the Yammy candidates and the sessions, and nothing of branch previews, tasks or the inbox', async () => {
   const preview = (kind, name, project = 'a') => ({ id: `${project}-${name}`, project, kind, name, url: `https://${name}.example`, port: 4000, openedAt: AT, lastSeenAt: AT })
@@ -47,6 +56,7 @@ test('the route answers the Yammy candidates and the sessions, and nothing of br
   // A sketch or a comparison without a choice and a branch's working screen are in the exhibits read (WEB-53).
   assert.deepEqual(await get('a'), {
     at: AT,
+    ...NO_TASKS,
     proposals: [{ kind: 'yammy', id: 'yammy:a', title: 'title yammy' }],
     running: { count: 1, sessions },
   })
@@ -57,7 +67,7 @@ test('the project is read as the second user when there is one', async () => {
   const invoked = []
   const { get, calls } = setup({ projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return [] } }) })
   await get('a')
-  assert.deepEqual([invoked, calls], [[['./web-progress.mjs', 'readSessions', '/srv/a'], ['./web-progress.mjs', 'readProposals', '/srv/a']], []])
+  assert.deepEqual([invoked, calls], [['readSessions', 'readProposals', 'readLanes'].map(name => ['./web-progress.mjs', name, '/srv/a']), []])
 })
 
 test('requests share a read, and its result is kept until it is old or the room changed', async () => {
@@ -234,11 +244,48 @@ test('the sessions of the coordination record are read without its inbox, the ta
   assert.deepEqual(rows.map(({ tag, doing, inbox, unlanded }) => [tag, doing, inbox, unlanded]), [['night', 'T001', undefined, undefined]])
 })
 
-test('a project without Git or without spec/ answers no session and no proposal', async t => {
+test('the answer carries the tasks and lanes that `vibe status --section progress` prints, and nothing changes', async t => {
+  const { root } = await fixture(t, 3)
+  for (const [id, lane] of [['T001', 'a'], ['T002', 'a']]) {
+    await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/ | lane:${lane}\n\n## result\n`)
+  }
+  await archiveTask(root, 'T001')
+  await git(root, 'add', '-A')
+  await git(root, 'commit', '-qm', 'lanes')
+  await vibeClaim({ targetRoot: root, tag: 'night', task: 'T002', mode: 'autopilot' })
+  const context = { env: {}, journal: { subscribe: () => () => {} }, services: { projects: { find: async id => ({ id, root }) } }, deps: { projectAccess: async () => null } }
+  const before = await snapshot(root)
+  const answer = await create(context).progress('a')
+  assert.deepEqual(await snapshot(root), before)
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const print = async () => JSON.parse((await execute(process.execPath, [cli, 'vibe', 'status', '--section', 'progress', '--target', root])).stdout)
+  const printed = await print()
+  const { remaining, working, waiting, lanes } = answer
+  assert.deepEqual({ remaining, working, waiting, lanes }, printed)
+  assert.deepEqual([remaining, working, waiting, lanes.map(({ lane, state, done, total }) => [lane, state, done, total])],
+    [2, 1, 0, [['a', 'working', 1, 2], [null, 'waiting', null, null]]])
+
+  // Another clone claims the task without a lane, and the remote holds that. Neither the endpoint nor the CLI
+  // fetches it. Once this clone has taken it in, both show it.
+  const remote = path.join(path.dirname(root), 'remote.git'), other = path.join(path.dirname(root), 'other')
+  await git(root, 'init', '-q', '--bare', '-b', 'main', remote)
+  await git(root, 'remote', 'add', 'origin', remote)
+  await git(root, 'push', '-q', 'origin', 'main')
+  await git(root, 'clone', '-q', remote, other)
+  for (const [key, value] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['commit.gpgsign', 'false']]) await git(other, 'config', key, value)
+  await vibeClaim({ targetRoot: other, tag: 'far', task: 'T003', mode: 'autopilot', host: 'far' })
+  assert.deepEqual([await readLanes(root), await print()], [printed, printed])
+  await vibeStatus({ targetRoot: root, section: 'summary' })
+  const taken = await readLanes(root)
+  assert.equal(taken.lanes.at(-1).state, 'working')
+  assert.deepEqual(await print(), taken)
+})
+
+test('a project without Git or without spec/ answers no session, no proposal and no task', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-progress-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   for (const step of [() => {}, () => git(root, 'init', '-q')]) {
     await step()
-    assert.deepEqual([await readSessions(root), await readProposals(root)], [[], []])
+    assert.deepEqual([await readSessions(root), await readProposals(root), await readLanes(root)], [[], [], NO_TASKS])
   }
 })

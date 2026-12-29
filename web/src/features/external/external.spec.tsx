@@ -350,7 +350,7 @@ it('counts the devices that may reconnect in one line, whose sheet lists them an
   const view = await open();
   expect(view.text()).not.toContain('Devices that may reconnect');
   await view.change({ rights: [right('d1', 'Safari on iOS'), { ...right('d2', 'Firefox on Linux'), projects: ['sample', 'other'], lobby: true }] });
-  expect(view.lineText('Devices that may reconnect')).toBe('Devices that may reconnect2›');
+  expect(view.lineText('Devices that may reconnect')).toBe('Devices that may reconnect2');
   expect(view.text()).not.toContain('Safari on iOS');
 
   await view.line('Devices that may reconnect');

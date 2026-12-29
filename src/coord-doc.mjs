@@ -1,9 +1,11 @@
 // SESSIONS.md: what running sessions coordinate on — who is working, which task each holds, the
-// owner's inbox, the log and the finished tasks not landed yet. It lives alone on the coordination
-// branch (src/coord-branch.mjs), not in spec/STATE.md. Everything here is text in, text out.
+// owner's inbox and the requests its answers left, the log and the finished tasks not landed yet. It
+// lives alone on the coordination branch (src/coord-branch.mjs), not in spec/STATE.md. Everything
+// here is text in, text out.
 import { createHash } from 'node:crypto'
 import { SkillPackageError } from './errors.mjs'
 import { tableRows, yymmdd, INBOX_LINE, ISO_UTC, SESSION_TAG, TASK_ID } from './spec-format.mjs'
+import { readGraded } from './inbox-level.mjs'
 import { SESSION_ACTIVE_HEADER, parseState, renderState, upsertActive, appendInbox, closeTasks, mergeState } from './state-doc.mjs'
 
 export const SESSIONS_FILE = 'SESSIONS.md'
@@ -48,13 +50,13 @@ const activeRows = (body) => tableRows(body).map((row) => ({ ...record(ACTIVE_KE
 // The session rows alone: no line of another section is read as data.
 export const readActive = (text) => activeRows(parseState(text ?? '').find((block) => block.name === 'active')?.body ?? [])
 
-// The four sections as data. A six-cell active row (carried over from STATE) reads with `-` in
+// The sections as data. A six-cell active row (carried over from STATE) reads with `-` in
 // the cells it lacks.
 export function readSessions(text) {
   const blocks = parseState(text ?? '')
   const body = (name) => blocks.find((block) => block.name === name)?.body ?? []
   const bullets = (name) => body(name).map((line) => line.trimEnd()).filter((line) => line.startsWith('- '))
-  return { active: activeRows(body('active')), inbox: bullets('inbox'), log: bullets('log'),
+  return { active: activeRows(body('active')), inbox: bullets('inbox'), requests: bullets('requests'), log: bullets('log'),
     unlanded: tableRows(body('unlanded')).map(record(UNLANDED_KEYS)) }
 }
 
@@ -69,7 +71,7 @@ export const legacySections = (stateText) => LEGACY_SECTIONS.filter((name) => se
 // Lines come from `stateText`; rows also from `activeFrom` (another copy of STATE, e.g. the
 // remote's), earlier texts first. `settled`: inbox lines SESSIONS once held; STATE's copy of one is stale.
 export function mergeLegacy(doc, stateText, { activeFrom = [], settled = [] } = {}) {
-  const merged = { active: [...doc.active], inbox: [...doc.inbox], log: [...doc.log], unlanded: [...doc.unlanded] }
+  const merged = { active: [...doc.active], inbox: [...doc.inbox], requests: [...doc.requests], log: [...doc.log], unlanded: [...doc.unlanded] }
   for (const text of [...activeFrom, stateText]) {
     for (const row of readSessions(text ?? '').active) if (!merged.active.some((entry) => entry.tag === row.tag)) merged.active.push({ ...row, legacy: true })
   }
@@ -83,10 +85,22 @@ export function mergeLegacy(doc, stateText, { activeFrom = [], settled = [] } = 
   return merged
 }
 
-// Inbox lines as data. id names a line without quoting it (`vibe inbox resolve --id`).
+// Inbox lines as data. id names a line without quoting it (`vibe inbox resolve --id`). text is the whole text as
+// stored; level, subject and the parts are null for a line saved without them (ARCH-48).
 export const lineId = (line) => createHash('sha1').update(line.trim()).digest('hex').slice(0, 8)
 export const inboxEntries = (lines) => lines.map((line) => line.trim().match(INBOX_LINE)).filter(Boolean)
-  .map(([line, date, kind, refs, text]) => ({ id: lineId(line), line, date, kind, refs: refs.split(/\s+/), text }))
+  .map(([line, date, kind, refs, text]) => ({ id: lineId(line), line, date, kind, refs: refs.split(/\s+/), text, ...readGraded(text) }))
+
+// A line of `## requests`: the day, the answer, its id, for a rejected decision whether it is built, and the entry
+// exactly as it was saved.
+const REQUEST_LINE = /^- (\d{6}) (approve|reject) ([0-9a-f]{8})(?: (built|not-built|unknown))?: (- .+)$/
+const requestLine = ({ date, answer, answerId, built, line }) => `- ${date} ${answer} ${answerId}${built ? ` ${built}` : ''}: ${line}`
+export const requestEntries = (lines) => lines.map((line) => line.trim().match(REQUEST_LINE)).filter(Boolean)
+  .map(([line, date, answer, answerId, built, saved]) => ({ id: lineId(line), line, date, answer, answerId, ...(built ? { built } : {}), entry: inboxEntries([saved])[0] })).filter(({ entry }) => entry)
+
+// The entries whose tasks nobody starts now: parked for the owner, waiting on work outside any session, or answered with
+// a request that no planning has taken yet.
+export const heldEntries = (doc) => [...inboxEntries(doc.inbox).filter(({ kind }) => ['parked', 'waiting'].includes(kind)), ...requestEntries(doc.requests).map(({ entry }) => entry)]
 
 // A saved inbox line with another text: the date, the kind and the refs stay as written. null
 // when the result is not an inbox line (an empty text, a line break).
@@ -201,19 +215,20 @@ export function claimTask(text, { tag, task, now, live, host, mode, branch, comm
   return { text: beat.text, changed: beat.changed || holders.length > 0, released: holders.map((row) => row.tag) }
 }
 
-// Replace the unlanded table. An empty table leaves no section; a new one goes before log.
-function writeUnlanded(text, rows) {
+// Replace a section. An empty body leaves none; a new one goes before the first of `before` there is.
+function writeSection(text, name, body, before) {
   const blocks = parseState(text)
-  const index = blocks.findIndex((block) => block.name === 'unlanded')
-  const body = [...UNLANDED_HEADER, ...rows.map((row) => rowLine(UNLANDED_KEYS.map((key) => row[key])))]
-  if (!rows.length) { if (index !== -1) blocks.splice(index, 1) }
+  const index = blocks.findIndex((block) => block.name === name)
+  if (!body.length) { if (index !== -1) blocks.splice(index, 1) }
   else if (index !== -1) blocks[index].body = body
   else {
-    const log = blocks.findIndex((block) => block.name === 'log')
-    blocks.splice(log === -1 ? blocks.length : log, 0, { name: 'unlanded', body })
+    const next = blocks.findIndex((block) => before.includes(block.name))
+    blocks.splice(next === -1 ? blocks.length : next, 0, { name, body })
   }
   return renderState(blocks)
 }
+const writeUnlanded = (text, rows) => writeSection(text, 'unlanded', rows.length ? [...UNLANDED_HEADER, ...rows.map((row) => rowLine(UNLANDED_KEYS.map((key) => row[key])))] : [], ['log'])
+const writeRequests = (text, lines) => writeSection(text, 'requests', lines, ['unlanded', 'log'])
 
 const EVENTS = {
   // This session's row. `changed` is false when only `at` moved: the text carries the new time,
@@ -266,6 +281,38 @@ const EVENTS = {
     if (!block || body.every((entry, index) => entry === block.body[index])) return { text, changed: false }
     block.body = body
     return { text: renderState(blocks), changed: true }
+  },
+  // The owner's answer: every line of `lines` leaves the inbox, those of `requests` ({ line, built? }) wait as requests of
+  // answer `id`, and each of `log` is a log line. `before` and `log` in the result are what taking it back needs.
+  'inbox-answer'(text, { id, answer, lines, requests = [], log = [], now }) {
+    const { inbox, requests: waiting } = readSessions(text), date = dated(now), gone = new Set(lines)
+    const before = inbox.map((line, index) => ({ index, line })).filter(({ line }) => gone.has(line))
+    if (!before.length) return { text, changed: false, before, log: [] }
+    let next = before.reduce((current, { line }) => EVENTS['inbox-resolve'](current, { line }).text, text)
+    if (requests.length) next = writeRequests(next, [...waiting, ...requests.map((request) => requestLine({ ...request, date, answer, answerId: id }))])
+    const written = log.map((note) => `- ${date} ${note}`)
+    for (const line of written) next = EVENTS.log(next, { line }).text
+    return { text: next, changed: true, before, log: written }
+  },
+  // An answer taken back: its lines stand where they stood (at the end when that place is gone), its requests and what
+  // the log still keeps of it go.
+  'inbox-undo'(text, { id, before, log = [] }) {
+    const doc = readSessions(text), body = [...(parseState(text).find((block) => block.name === 'inbox')?.body ?? [])], kept = [...doc.log]
+    const restored = before.filter(({ line }) => !doc.inbox.includes(line)).map(({ line }) => line)
+    for (const { index, line } of before) {
+      if (!restored.includes(line)) continue
+      const places = body.flatMap((entry, place) => entry.startsWith('- ') ? [place] : [])
+      body.splice(places[index] ?? body.length, 0, line)
+    }
+    for (const line of log) if (kept.includes(line)) kept.splice(kept.indexOf(line), 1)
+    const ours = new Set(requestEntries(doc.requests).filter(({ answerId }) => answerId === id).map(({ line }) => line))
+    const next = writeSection(writeRequests(writeSection(text, 'inbox', body, ['requests', 'unlanded', 'log']), doc.requests.filter((line) => !ours.has(line))), 'log', kept, [])
+    return { text: next, changed: next !== text, restored, requests: ours.size, logged: doc.log.length - kept.length }
+  },
+  // A planning takes the waiting requests: they leave the record, whose history keeps them.
+  'requests-take'(text) {
+    const requests = requestEntries(readSessions(text).requests), taken = new Set(requests.map(({ line }) => line))
+    return { text: requests.length ? writeRequests(text, readSessions(text).requests.filter((line) => !taken.has(line))) : text, changed: requests.length > 0, requests }
   },
   // `line`, or text·now to build it. Newest on top, the STATE log limit kept.
   log(text, { line, text: note, now }) {

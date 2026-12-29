@@ -517,7 +517,7 @@ async function pruneLoopCopies(context, tags) {
     // Found by its record alone: only when that record's work branch is gone from this device.
     const branch = tags.includes(tag) ? null : await recordedBranch(root, tag)
     if (!tags.includes(tag) && (!branch || await commitOf(root, `refs/heads/${branch}`))) continue
-    const copy = await dropLoopCopy(context, tag, { keep: (ref) => view.doc.inbox.some((line) => line.includes(ref)) })
+    const copy = await dropLoopCopy(context, tag, { keep: (ref) => [...view.doc.inbox, ...view.doc.requests].some((line) => line.includes(ref)) })
     pruned.push(...copy.pruned); kept.push(...copy.kept)
   }
   return { pruned, kept }

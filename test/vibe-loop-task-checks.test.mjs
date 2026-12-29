@@ -2,28 +2,31 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { git } from './helpers/vibe-fixture.mjs'
+import { git, runEnd } from './helpers/vibe-fixture.mjs'
 import { COMMAND, DECLARED, older, project, run } from './helpers/task-check-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 import { mergeIntegration, openSessionWorkspace } from '../src/integration-run.mjs'
 
 test('a task whose last runs passed merges with no comparison', async (t) => {
-  const { compared, loop, shows, report } = await project(t, 1, { T001: [{ last: [run(true)] }] })
+  const { compared, loop, shows, checks } = await project(t, 1, { T001: [{ last: [run(true)] }] })
   const result = await loop()
   assert.deepEqual([result.error, compared, await shows('delivery-next', 'T001.txt')], [null, [], 'T001 1'])
-  assert.doesNotMatch(await report(result), /task check T001/)
+  assert.deepEqual(await checks(result), [])
 })
 
 test('an added failure reopens the task for one repair unit, and its passing last run merges it', async (t) => {
-  const { jobs, compared, loop, shows, report } = await project(t, 2, { T001: [{ last: [run(false)] }, { last: [run(true)] }], T002: [{ last: [run(true)] }] })
+  const { jobs, compared, loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(false)] }, { last: [run(true)] }], T002: [{ last: [run(true)] }] })
   const result = await loop()
   assert.deepEqual([result.error, jobs.map(({ id }) => id), compared.length], [null, ['T001', 'T001', 'T002'], 1])
   assert.deepEqual([jobs[1].open, jobs[1].next, jobs[2].next], [true, null, 'T001 2'], 'held while it is repaired, merged before the next task')
   const prompt = recoveryText(jobs[1].job.recovery, 'gate0001')
   assert.ok(prompt.includes(COMMAND) && prompt.includes('adds two numbers'), prompt)
   assert.equal(await shows('delivery-next', 'T002.txt'), 'T002 1')
-  assert.match(await report(result), /T001: held by a failed task check[\s\S]*task check T001 \(unit 1\): failure added by the task/)
+  const { record, summary } = await runEnd(result)
+  assert.deepEqual(record.dispatches.map(({ outcome }) => outcome), ['held by a failed task check', 'completed', 'completed'])
+  assert.match(record.dispatches[0].checkGate.notes.join(), /failure added by the task/)
+  assert.deepEqual([summary.finished, summary.leftParked, summary.checks.count], [['T001', 'T002'], [], 0], 'a failure repaired since is not open')
 })
 
 test('a failure that remains parks the task, the loop goes on, and nothing of the session merges until the owner resolves it', async (t) => {
@@ -65,7 +68,7 @@ test('a restart keeps the spent repair turn, the commit before the first unit an
 
 const unanswered = { 'answered notCompared': () => ({ added: [], older: [], notCompared: [{ command: COMMAND, reason: 'no\nworkspace' }] }), threw: () => { throw new Error('no\nworkspace') } }
 for (const [name, compare] of Object.entries(unanswered)) test(`a comparison that ${name} parks the task with no repair unit and holds the merges after it`, async (t) => {
-  const { jobs, loop, shows, report } = await project(t, 2, { T001: [{ last: [run(false)] }, { last: [run(true)] }], T002: [{ last: [run(true)] }] }, compare)
+  const { jobs, loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(false)] }, { last: [run(true)] }], T002: [{ last: [run(true)] }] }, compare)
   const result = await loop()
   assert.deepEqual([result.error, jobs.map(({ id }) => id)], [null, ['T001', 'T002']])
   const { inbox } = await vibeInbox({ targetRoot: result.cwd, step: 'list' }), parked = inbox.filter(({ refs }) => refs.includes('T001'))
@@ -73,7 +76,9 @@ for (const [name, compare] of Object.entries(unanswered)) test(`a comparison tha
   assert.ok(parked[0].text.includes(`\`${COMMAND}\` (no workspace)`) && !parked[0].text.includes('absent on'), parked[0].text)
   assert.deepEqual([result.integration.held, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt'), await shows('delivery', 'T002.txt')], [{ reason: 'task-check', task: 'T001' }, null, null, null])
   assert.match(await readFile(path.join(result.cwd, 'spec/tasks/T001.example.md'), 'utf8'), /st:todo/)
-  assert.equal((await report(result)).split('\n').filter((line) => /task check T001 \(unit 1\): failed check not compared .*no workspace/.test(line)).length, 1)
+  assert.equal((await checks(result)).filter((line) => /^task check T001: failed check not compared .*no workspace/.test(line)).length, 1)
+  const { summary } = await runEnd(result)
+  assert.deepEqual([summary.finished, summary.leftParked, summary.parked], [['T002'], ['T001'], 1], 'a held task is parked, not finished')
   // A restart keeps the hold. Once the line is resolved the task runs again, and its passing check merges it.
   const again = await loop()
   assert.deepEqual([again.error, jobs.length, await shows('delivery-next', 'T002.txt')], [null, 2, null])
@@ -83,7 +88,7 @@ for (const [name, compare] of Object.entries(unanswered)) test(`a comparison tha
 })
 
 test('an older failure merges the task and leaves one repair task that names it, outside the scope of the loop', async (t) => {
-  const { jobs, loop, shows, report } = await project(t, 2, { T001: [{ last: [run(false)] }] }, older)
+  const { jobs, loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(false)] }] }, older)
   const result = await loop({ tasks: 'T001' })
   assert.deepEqual([result.error, jobs.map(({ id }) => id), result.scope, result.priorityTask, result.continuation.pendingRepairTasks, await shows('delivery-next', 'T001.txt')], [null, ['T001'], ['T001'], null, [], 'T001 1'])
   const task = await shows('delivery-next', 'spec/tasks/T003.older-failure.md'), part = (name) => task.split(`## ${name}\n`)[1].split('\n## ')[0]
@@ -91,12 +96,12 @@ test('an older failure merges the task and leaves one repair task that names it,
   assert.ok(part('impl notes').includes(jobs[0].head) && part('impl notes').includes(`- failing: ${COMMAND} :: adds two numbers\n`), task)
   assert.match(task, /^> st:todo .*run:-$/m)
   assert.match(await shows('delivery-next', 'spec/STATE.md'), /^\| T003 \| .* \| todo \|$/m)
-  assert.equal((await report(result)).split('\n').filter((line) => /task check T001 \(unit 1\): failed before the task too, at \w{12}: .*adds two numbers.*; repair task T003 created$/.test(line)).length, 1)
+  assert.equal((await checks(result)).filter((line) => /^task check T001: failed before the task too, at \w{12}: .*adds two numbers.*; repair task T003 created$/.test(line)).length, 1)
 })
 
 test('a change outside spec/ with only the declared command is merged and reported', async (t) => {
-  const { loop, shows, report } = await project(t, 2, { T001: [{ last: [run(true, DECLARED)] }], T002: [{ file: 'spec/note.txt' }] })
+  const { loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(true, DECLARED)] }], T002: [{ file: 'spec/note.txt' }] })
   const result = await loop()
   assert.deepEqual([result.error, await shows('delivery-next', 'T001.txt')], [null, 'T001 1'])
-  assert.deepEqual((await report(result)).match(/task check T\d+ .*no task check besides the declared command/g)?.map((entry) => entry.slice(11, 15)), ['T001'])
+  assert.deepEqual(await checks(result), ['task check T001: changed files outside spec/ with no task check besides the declared command'])
 })

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
-import { fixture, configure, git, execute } from './helpers/vibe-fixture.mjs'
+import { fixture, configure, git, execute, runEnd } from './helpers/vibe-fixture.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { vibeTask } from '../src/vibe-task.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
@@ -11,6 +11,7 @@ import { vibePrune } from '../src/prune.mjs'
 import { loopCommand } from '../src/loop-control.mjs'
 import { vibeSession } from '../src/vibe.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, dropLoopCopy } from '../src/loop-remote.mjs'
+import { said } from './helpers/inbox.mjs'
 
 // Whenever a loop session stops, what another device needs to go on is on the remote: the work branch
 // after every unit, the uncommitted work of unfinished units and the ladder beside it — never land.
@@ -126,7 +127,7 @@ test('a session cut on one device goes on from that point on another: branch, ke
   const b = path.join(temporary, 'device-b')
   await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
   // A session that still shows life on another host is not taken over, and the refusal says where it runs.
-  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], log: [], unlanded: [] } })
+  const alive = async () => ({ doc: { active: [{ tag, host: 'other-device', at: new Date().toISOString(), doing: 'T001' }], inbox: [], requests: [], log: [], unlanded: [] } })
   await assert.rejects(vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, view: alive, execute: () => assert.fail('no unit') }), /other-device에서 실행 중입니다/)
   const jobs = []
   const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: async (options, job) => {
@@ -141,9 +142,9 @@ test('a session cut on one device goes on from that point on another: branch, ke
     [['T001', 'interrupted', 'T001', snapshot.ref, snapshot.commit, 'committed half\n', true]])
   assert.deepEqual([second.continued.branch, second.continued.snapshots], [first.sessionWorkspace.branch, 1])
   assert.ok((await events(second)).some((entry) => entry.type === 'session-continued' && entry.recovery === 'interrupted'))
-  // One report for the session: B went on in the one A wrote.
-  assert.equal(second.report, first.report)
-  assert.match(await readFile(path.join(second.sessionWorkspace.root, second.report), 'utf8'), /T001: cut \(unit-timeout\)[\s\S]*T001: completed/)
+  // Each run's record tells what that run did: B's holds its own unit, and neither wrote a report.
+  assert.deepEqual([first, second].map(({ report }) => report), [null, null])
+  assert.deepEqual([(await runEnd(first)).record, (await runEnd(second)).record].map(({ dispatches }) => dispatches.map(({ task, outcome }) => `${task} ${outcome}`)), [['T001 cut (unit-timeout)'], ['T001 completed']])
   // The finished task's snapshot is gone from the remote, the record names B's branch and nothing waits.
   const after = await record(remote, tag)
   assert.deepEqual([after.branch, after.recovery, await remoteRefs(remote, 'refs/gusta/units/')], [second.sessionWorkspace.branch, null, {}])
@@ -236,7 +237,8 @@ test('a host whose session another device went on with stops after its unit and 
   assert.equal(await remoteHead(remote, result.sessionWorkspace.branch), await git(result.sessionWorkspace.root, 'rev-parse', 'HEAD'))
   assert.deepEqual(await remoteRefs(remote, 'refs/gusta/loops/'), { [`refs/gusta/loops/${tag}`]: foreign })
   assert.equal(await remoteHead(remote, 'delivery'), land)
-  assert.match(await readFile(path.join(result.sessionWorkspace.root, result.report), 'utf8'), /loop stopped: session-moved — 다른 기기가 같은 tag의 작업을 이어 갔습니다/)
+  const end = await runEnd(result)
+  assert.equal(end.record.reason, 'session-moved'); assert.match(end.summary.hint, /^다른 기기가 같은 tag의 작업을 이어 갔습니다/)
   // A record this version cannot read is neither taken over nor replaced: the next start says so before any unit.
   await assert.rejects(vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: () => assert.fail('no unit') }), /기록을 이 버전이 읽지 못합니다/)
   assert.deepEqual(await remoteRefs(remote, 'refs/gusta/loops/'), { [`refs/gusta/loops/${tag}`]: foreign })
@@ -275,7 +277,7 @@ await vibeLoop(${JSON.stringify({ targetRoot: root, tag, provider: 'codex', maxU
   const head = await git(session, 'rev-parse', 'HEAD')
   assert.deepEqual([recovered.sessionBranch.head, await remoteHead(remote, branch)], [head, head])
   assert.equal(await git(remote, 'show', `${branch}:work.txt`), 'work')
-  assert.match(await git(remote, 'show', `${branch}:${state.report}`), /loop stopped: host-lost/)
+  assert.equal(await git(remote, 'ls-tree', '-r', '--name-only', branch, 'spec/reports'), '')
   assert.equal((await read()).sessionBranch.pushed, true)
   assert.equal((await record(remote, tag)).branch, branch)
 })
@@ -292,7 +294,7 @@ test('prune removes a landed session\'s snapshots and record here and on the rem
   assert.match(kept, new RegExp(`^refs/gusta/units/${tag}/`))
   // The session's commits are in land on the remote: its checkout and branch can go.
   await git(root, 'push', '-q', 'origin', `${await git(session, 'rev-parse', 'HEAD')}:refs/heads/delivery`)
-  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], text: `last attempt kept at ${kept}` })
+  await vibeInbox({ targetRoot: root, step: 'add', tag, kind: 'parked', ref: ['T001'], ...said(`last attempt kept at ${kept}`) })
   const held = await vibePrune({ targetRoot: root })
   assert.ok(held.pruned.includes(branch), JSON.stringify(held))
   assert.ok(held.kept.some((entry) => entry.ref === kept), JSON.stringify(held.kept))

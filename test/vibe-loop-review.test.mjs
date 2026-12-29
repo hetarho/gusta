@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFile, readdir, writeFile, mkdir, rename } from 'node:fs/promises'
 import path from 'node:path'
 import { vibeLoop } from './helpers/unit-policy.mjs'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { loopReviewRisk } from '../src/vibe-loop.mjs'
 import { reserveTaskIds } from '../src/vibe-plan.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -46,7 +46,7 @@ test('--review all: each completed task goes to a read-only reviewer before the 
   assert.deepEqual(manifest.reviews.map(({ task, verdict, fix }) => [task, verdict, fix ?? null]), [['T001', 'changes_requested', 'T003'], ['T003', 'approved', null], ['T002', 'approved', null]])
   // The fix is the next task, not a gate repair the closing window would wait for.
   assert.deepEqual(manifest.continuation.pendingRepairTasks, [])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- review T001 \(unit 1\): changes_requested by claude.*2 findings → T003/)
+  assert.deepEqual([manifest.reviews[0].unit, manifest.reviews[0].findings.length], [1, 2]); assert.match(manifest.reviews[0].route, /^claude/)
 })
 
 test('--review risky: only a unit with a reason is reviewed; a review that cannot run is reported as not run', async (t) => {
@@ -63,7 +63,7 @@ test('--review risky: only a unit with a reason is reviewed; a review that canno
   assert.ok(reviewed[0][1].includes('no test file changed'), JSON.stringify(reviewed))
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual(manifest.reviews.map(({ task, verdict }) => [task, verdict]), [['T001', 'skipped'], ['T002', 'not-run']])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- review T002 \(unit 2\): not-run.*\(reviewer crashed\)/)
+  assert.ok((await runEnd(result)).checks.includes('review T002: not-run (reviewer crashed)'))
 })
 
 test('loop review risk names each reason a reviewer should look first', () => {
@@ -81,7 +81,7 @@ test('--review: findings that survive two fix rounds are parked for the owner in
   assert.deepEqual(manifest.reviews.map(({ task, fix, parked }) => [task, fix ?? null, parked ?? false]), [['T001', 'T002', false], ['T002', 'T003', false], ['T003', null, true]])
   const { readSessions } = await import('../src/coord-doc.mjs')
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox
-  assert.ok(inbox.some((line) => / parked T001: T001: review findings remain after 2 fix rounds/.test(line)), JSON.stringify(inbox))
+  assert.ok(inbox.some((line) => / parked T001: L3 quality ¦ .* ¦ T001: .*\[review-findings@T001\]/.test(line)), JSON.stringify(inbox))
 })
 
 const once = (seen) => async (options, job) => {
@@ -164,7 +164,7 @@ async function assertSetBack({ root, manifest, starts, reviewed, first, result }
   assert.ok(first.reason.includes(first.ref), first.reason)
   assert.equal(first.fix, undefined)
   assert.deepEqual(starts.map(([task]) => task), ['T001', 'T002'])
-  // Only the loop's own report commit may sit between the reviewed commit and the next unit.
+  // Nothing but a spec commit may sit between the reviewed commit and the next unit.
   const [, branch, head, left] = starts[1]
   assert.deepEqual([branch, left], [reviewed.branch, ''])
   await git(root, 'merge-base', '--is-ancestor', reviewed.commit, head)
@@ -173,7 +173,7 @@ async function assertSetBack({ root, manifest, starts, reviewed, first, result }
   for (const commit of commits) await git(root, 'merge-base', '--is-ancestor', commit, first.ref)
   for (const file of files) assert.equal(await git(root, 'show', `${first.ref}:${file}`), file)
   assert.equal(manifest.reviews.length, 2)
-  assert.ok((await readFile(path.join(root, result.report), 'utf8')).includes(first.ref))
+  assert.ok((await runEnd(result)).checks.some((line) => line.startsWith('review T001: not-run') && line.includes(first.ref)))
 }
 
 test('a commit of a reviewer goes to a local ref with its uncommitted files; the review is not run', async (t) => {

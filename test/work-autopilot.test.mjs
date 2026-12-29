@@ -20,6 +20,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { recordLimit, recordUsage } from '../src/provider-limits.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 const execute = promisify(execFile)
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -124,7 +125,7 @@ async function answer(setup, group, decided, { legacy = false } = {}) {
   await edit('spec/STATE.md', '| ITEM | 1 | 1 | - | 0 |', '| ITEM | 2 | 2 | - | 0 |')
   const text = `${decided.attempt.decision.question} → 10 (alt: unlimited)`
   if (legacy) await edit('spec/STATE.md', '## ssot\n', `## inbox\n- 261013 decided ITEM-2 T001: ${text}\n\n## ssot\n`)
-  else await vibeInbox({ targetRoot: plan, step: 'add', tag: 'coord', kind: 'decided', ref: ['ITEM-2', 'T001'], text })
+  else await vibeInbox({ targetRoot: plan, step: 'add', tag: 'coord', kind: 'decided', ref: ['ITEM-2', 'T001'], ...said(text) })
   assert.deepEqual((await lintSpec({ targetRoot: plan })).errors, [])
   await commit(plan, 'gusta-update-ssot ITEM r2 (provisional)')
   return updateWork({ ...setup, attempt: decided.attempt.id, status: 'doing', note: 'ITEM-2 r2: a user keeps at most 10 items' })
@@ -149,7 +150,7 @@ for (const provider of ['claude', 'codex']) test(`맡김 ${provider}: 기획 공
   assert.equal(decided.attempt.decision.recommendation, '10')
   assert.match(decided.instruction, /recommendation으로 gusta-update-ssot/)
   // The unattended instruction records the decision with one CLI call: no STATE edit, no compound command.
-  assert.match(decided.instruction, /vibe inbox add --kind decided --ref <T###\|ID-n> --text <한 줄> 한 번 호출/)
+  assert.match(decided.instruction, /vibe inbox add --kind decided --ref <T###\|ID-n> --about <주제> --why <이유> --result <승인 뒤 제품> --detail <[^>]+> 한 번 호출/)
   assert.doesNotMatch(decided.instruction, /STATE|&&|;/)
   const legacy = provider === 'codex'
   await answer(setup, group, decided, { legacy })
@@ -183,7 +184,7 @@ for (const provider of ['claude', 'codex']) test(`맡김 ${provider}: 기획 공
   // those tasks unlanded until the shared final candidate is verified and landed.
   const shared = readSessions((await execute('git', ['--git-dir', setup.remote, 'show', 'gusta:SESSIONS.md'], { encoding: 'utf8' })).stdout)
   if (legacy) { assert.match(working, /## inbox\n- 261013 decided ITEM-2 T001/); assert.deepEqual(shared.inbox, []) }
-  else { assert.doesNotMatch(working, /## inbox/); assert.deepEqual(shared.inbox.map((line) => line.replace(/^- \d{6} /, '')), ['decided ITEM-2 T001: How many items may a user keep? → 10 (alt: unlimited)']) }
+  else { assert.doesNotMatch(working, /## inbox/); assert.deepEqual(shared.inbox.map((line) => line.replace(/^- \d{6} /, '')), [`decided ITEM-2 T001: ${saidText('How many items may a user keep? → 10 (alt: unlimited)')}`]) }
   assert.deepEqual([shared.log.map((line) => line.replace(/^- \d{6} /, '')).sort(), shared.active], [['T001 integrated', 'T002 integrated'], []])
   assert.deepEqual(shared.unlanded.map(({ id, branch }) => [id, branch]).sort(), [['T001', group.branch], ['T002', group.branch]])
   assert.doesNotMatch(working, /integrated/)

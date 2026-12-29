@@ -25,9 +25,11 @@ import {
 import { heldKit, kitPath, lackedTool, readKitChange, type KitChange, type ToolKit } from '../api/kit';
 import { memoryPath, readMemory, type MemoryEntry } from '../api/memory';
 import { createDefaultActions, type DefaultActions, type LearnedList } from '../api/defaults';
-import { confirmPath, inboxPath, readInboxPage, type InboxActions, type UnsavedEntries } from '../api/inbox';
+import {
+  inboxAnswerPath, inboxLevelPath, inboxPath, inboxUndoPath, readInboxAnswer, readInboxPage, readLevelAnswer, UNDO_ENDED, type InboxActions,
+  type InboxCounts,
+} from '../api/inbox';
 import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } from '../api/workspaces';
-import { reportPath, type ReportFile, type ReportResult } from '../api/reports';
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
@@ -64,7 +66,7 @@ import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, pars
 /** The tabs of the lobby's Settings (WEB-61). */
 export type SettingsTab = 'screen' | 'gusta' | 'connection';
 export type View = {
-  stream: string; id?: string; title?: string; report?: string;
+  stream: string; id?: string; title?: string;
   /** The conversation a link leads to. It is opened and not kept with the view. */
   conversation?: string;
   screen?: 'accounts' | 'settings' | 'additions' | 'memory' | 'owner';
@@ -91,8 +93,8 @@ export type HistoryState = {
   /** It was read before, and reading it again failed: what is shown may be behind. */
   behind?: true;
 };
-/** The list of every conversation of a place, as far as it was read. */
-export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' };
+/** The list of every conversation of a place, as far as it was read. `unsupported`: the server has no such list. */
+export type PastList = { ids: string[]; next: string | null; state: 'loading' | 'ready' | 'failed' | 'unsupported' };
 
 export const ownerView = ({ id }: OwnerScreen): View => ({ stream: `screen:${id}`, screen: 'owner', screenId: id });
 // A key names one conversation: `<stream>/<conversation id>`, or the stream alone with a server that has one
@@ -122,6 +124,8 @@ export type State = {
   tabErrors: Record<string, { id: string; reason: true | string }>;
   /** By key, as every record below but the lists of rooms, projects and streams. */
   drafts: Record<string, string>;
+  /** By key, what was typed and attached before a request that is sent by itself. It comes back when that one is sent or emptied. */
+  heldDrafts: Record<string, { text: string; photos: Attachment[] }>;
   unread: Record<string, boolean>;
   pairError: PairResult | null;
   pairing: boolean;
@@ -165,12 +169,10 @@ export type State = {
   live: Record<string, LiveRoom>;
   /** By project id, the requests to publish of the rooms this page opened. */
   publishes: Record<string, RoomPublishes>;
-  /** By project id, how many inbox entries wait for an answer, as last read. */
-  inboxWaiting: Record<string, number>;
+  /** By project id, the counts of the inbox as last read. */
+  inboxCounts: Record<string, InboxCounts>;
   /** By project, the learned defaults and the candidates as the server last answered (WEB-56). */
   learned: Record<string, LearnedList>;
-  /** By project id, the confirmations that were not saved and that the owner did not put away. */
-  inboxUnsaved: Record<string, UnsavedEntries>;
   domain: Domain | null;
   domainError: boolean;
   domainProgress: DomainProgress | null;
@@ -378,6 +380,8 @@ function answersPress(frame: ChatFrame, key: PressKey) {
 const framePath = (stream: string) => stream === lobbyStream ? routes.lobbyFrame.path
   : routes.roomFrame.path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
 const shownStorageKey = (stream: string) => `hyper:shown:${stream}`;
+// One for the device, whatever the room (WEB-54).
+const STATUS_TAB_KEY = 'gusta:status-tab';
 
 export function orderRooms(rooms: Room[], unread: State['unread']) {
   const rank = ({ id, state }: Room) => {
@@ -410,9 +414,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
+    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
-    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -457,7 +461,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The key of a temporary or a replaced conversation → the one its draft and messages went to.
   const moved = new Map<string, string>();
   // The photos being prepared, each with the conversation it goes to.
-  const picks = new Set<{ key: string }>();
+  const picks = new Set<{ key: string; held?: boolean }>();
   const retries = new Set<ReturnType<typeof setTimeout>>();
   // Keys this page opened, and the language each engine was last told (undefined = not sure).
   const opened = new Set<string>();
@@ -747,10 +751,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
-      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
+      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxWaiting: {}, inboxUnsaved: {}, learned: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -878,23 +882,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       // No event brings the earlier ones.
       else if (!(error instanceof HttpError && error.status === 404)) later(() => void loadNotices());
     }
-  }
-
-  async function loadReport(roomId: string, name: string): Promise<ReportResult> {
-    const path = reportPath(roomId, name);
-    if (!path || state.phase !== 'home') return {};
-    const current = generation;
-    try {
-      const file = await transport.get<ReportFile>(path);
-      if (current === generation && file?.name === name && typeof file.text === 'string') return { file };
-    } catch (error) {
-      if (current !== generation) return {};
-      if (error instanceof HttpError) {
-        if (error.status === 401) unpair();
-        else if (refusalText(error)) return { error: refusalText(error) };
-      }
-    }
-    return {};
   }
 
   const progress = createRecordReads(transport, () => {
@@ -1161,10 +1148,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function handover(): Handover {
+    const keys = [...new Set([state.drafts, state.attachments, state.heldDrafts].flatMap((record) => Object.keys(record)))];
+    // The new page has one draft for each box: what was held stands behind the other, so that no command leads.
+    const whole = keys.map((key) => [key, joinDrafts(draftOf(key), state.heldDrafts[key])] as const);
     return {
       view: state.view,
-      drafts: Object.fromEntries(Object.entries(state.drafts).filter(([, text]) => text)),
-      attachments: Object.fromEntries(Object.entries(state.attachments).filter(([, photos]) => photos.length)),
+      drafts: Object.fromEntries(whole.flatMap(([key, { text }]) => text ? [[key, text]] : [])),
+      attachments: Object.fromEntries(whole.flatMap(([key, { photos }]) => photos.length ? [[key, photos]] : [])),
     };
   }
 
@@ -1527,6 +1517,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     try { return storage?.getItem(shownStorageKey(stream)) ?? null; } catch { return null; }
   }
 
+  // An external session keeps nothing on the device (WEB-32).
+  function statusTab() {
+    if (state.external) return null;
+    try { return storage?.getItem(STATUS_TAB_KEY) ?? null; } catch { return null; }
+  }
+
+  function keepStatusTab(tab: string) {
+    if (!state.external) keep(STATUS_TAB_KEY, tab);
+  }
+
   // Events that arrive during a read share one more read: the last word is the server's.
   async function loadTabs(stream: string) {
     const running = tabLoads.get(stream);
@@ -1622,6 +1622,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (queue) imageQueues.set(to, Promise.all([other, queue]).then(() => {}));
     set({
       drafts: one(state.drafts, (kept, added) => [kept, added].filter(Boolean).join('\n')),
+      heldDrafts: one(state.heldDrafts, (kept, added) => kept ? joinDrafts(kept, added) : added),
       attachments: one(state.attachments, (kept, added) => [...kept ?? [], ...added]),
       preparing: one(state.preparing, (kept, added) => (kept ?? 0) + added),
       imageIssues: one(state.imageIssues, (kept, added) => added ?? kept),
@@ -1773,7 +1774,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   /** The list of every conversation of a place from its start, or with `more` its next page. */
   async function loadPast(stream: string, more = false) {
-    if (single || state.phase !== 'home') return;
+    if (state.phase !== 'home') return;
+    // A server with one conversation for each place is known by having no route for the list.
+    if (single) return set({ past: { ...state.past, [stream]: { ids: [], next: null, state: 'unsupported' } } });
     enter(stream);
     const before = state.past[stream];
     if (before?.state === 'loading' || (more && !before?.next)) return;
@@ -2290,6 +2293,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
   });
 
+  const joinDrafts = (first: Draft, second?: Draft): Draft => second
+    ? { text: [first.text, second.text].filter(Boolean).join('\n'), photos: [...first.photos, ...second.photos] } : first;
+
+  /** The box as it is once its request has left: what was held for it comes back. */
+  const releasePatch = (stream: string, photos: Draft['photos'] = []) => ({
+    ...draftPatch(stream, joinDrafts({ text: '', photos }, state.heldDrafts[stream])), heldDrafts: without(state.heldDrafts, stream),
+  });
+
   function draftPatch(stream: string, { text, photos }: Draft) {
     return { drafts: { ...state.drafts, [stream]: text }, attachments: { ...state.attachments, [stream]: photos } };
   }
@@ -2590,7 +2601,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     openByMessage(stream);
     return addToOutbox(view, message, message.origin === 'draft' ? {
-      ...draftPatch(stream, { text: '', photos: [] }),
+      ...releasePatch(stream),
       imageIssues: { ...state.imageIssues, [stream]: undefined },
     } : {});
   }
@@ -2630,12 +2641,27 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function editDraft(stream: string, text: string) {
+    if (!text && state.heldDrafts[stream]) return set(releasePatch(stream, state.attachments[stream]));
     set({ drafts: { ...state.drafts, [stream]: text } });
   }
 
   function restoreDraft(stream: string, text: string) {
     const draft = state.drafts[stream] ?? '';
     if (!draft.includes(text)) editDraft(stream, draft.trim() ? `${draft}\n${text}` : text);
+  }
+
+  /**
+   * Words put into the box to be sent. `alone`: as a message of their own. What stands in the box is held meanwhile. So it is
+   * for a command, which would take the words for its arguments.
+   */
+  function quoteInDraft(stream: string, text: string, alone = false) {
+    const draft = draftOf(stream);
+    if (draft.text === text || !(alone || draft.text.trimStart().startsWith('/'))) return restoreDraft(stream, text);
+    // Photos still being prepared belong to what is held, not to these words.
+    const pending = [...picks].filter(({ key }) => key === stream);
+    if (!draft.text.trim() && !draft.photos.length && !pending.length) return editDraft(stream, text);
+    for (const pick of pending) pick.held = true;
+    set({ heldDrafts: { ...state.heldDrafts, [stream]: joinDrafts(draft, state.heldDrafts[stream]) }, ...draftPatch(stream, { text, photos: [] }) });
   }
 
   const imageLimit = (stream: string) => state.conversations[stream]?.images ?? DEFAULT_IMAGE_LIMIT;
@@ -2648,7 +2674,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!files.length || state.phase !== 'home') return Promise.resolve();
     const current = generation;
     const key = realKey(from);
-    const pick = { key };
+    const pick: { key: string; held?: boolean } = { key };
+    // Once the held draft is back in the box, its photos go there again.
+    const heldDraft = () => pick.held ? state.heldDrafts[pick.key] : undefined;
     picks.add(pick);
     set({ preparing: { ...state.preparing, [key]: (state.preparing[key] ?? 0) + files.length } });
     setImageIssue(key);
@@ -2656,12 +2684,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const run = (imageQueues.get(key) ?? Promise.resolve()).then(async () => {
       for (const file of files) {
         const limit = imageLimit(pick.key);
-        const full = () => (state.attachments[pick.key]?.length ?? 0) >= limit.count;
+        const full = () => ((heldDraft()?.photos ?? state.attachments[pick.key])?.length ?? 0) >= limit.count;
         const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
         if (current !== generation) return;
-        const stream = pick.key;
+        const stream = pick.key, held = heldDraft();
         if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
         else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
+        else if (held) set({ heldDrafts: { ...state.heldDrafts, [stream]: { ...held, photos: [...held.photos, result.image] } } });
         else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
         set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
       }
@@ -3253,9 +3282,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     },
   };
 
-  // By project, the confirmations that are on their way: a read waits for them, or it could show their entries again.
-  const confirming = new Map<string, Promise<void>>();
-  // By project, the number of the read the waiting count is from: an older answer never replaces a newer one.
+  // By project, the answers that are on their way: a read waits for them, or it could show their entries again.
+  const answering = new Map<string, Promise<void>>();
+  // By project, the number of the read the counts are from: an older answer never replaces a newer one.
   const waitingFrom = new Map<string, number>();
   // The card of a conversation and the menu's sheet show one list: every answer of the route replaces it, a read or a
   // press, unless a later request was answered first.
@@ -3279,35 +3308,36 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   };
 
   let inboxReads = 0;
+  /** Every answer changes the same record, and a read asked for meanwhile waits for it. */
+  function changeInbox<T>(project: string, path: string, body: unknown, read?: (data: unknown) => T | undefined) {
+    const sent = ask<T>(() => transport.post(path, body), read);
+    answering.set(project, Promise.all([sent, answering.get(project)]).then(() => {}));
+    return sent;
+  }
   const inboxActions: InboxActions = {
-    async load(project, kind, before) {
-      await confirming.get(project);
+    async load(project, level, before) {
+      await answering.get(project);
       const read = ++inboxReads;
-      const answer = await ask(() => transport.get(inboxPath(project, kind, before)), readInboxPage);
+      const answer = await ask(() => transport.get(inboxPath(project, level, before)), readInboxPage);
       if (answer.ok && read > (waitingFrom.get(project) ?? 0)) {
         waitingFrom.set(project, read);
-        set({ inboxWaiting: { ...state.inboxWaiting, [project]: answer.data.counts.waiting } });
+        set({ inboxCounts: { ...state.inboxCounts, [project]: answer.data.counts } });
       }
       return answer;
     },
-    confirm(project, entries) {
-      if (!entries.length) return;
-      const current = generation;
-      const sent = Promise.all(entries.map((entry) => ask(() => transport.post(confirmPath(project, entry), {}))));
-      confirming.set(project, Promise.all([sent, confirming.get(project)]).then(([answers]) => {
-        if (current !== generation) return;
-        // Only the entries that were sent change: what is known of another one stays.
-        const unsaved = { ...state.inboxUnsaved[project] };
-        answers.forEach((answer, index) => {
-          if (answer.ok) delete unsaved[entries[index]];
-          else unsaved[entries[index]] = answer.refusal;
-        });
-        if (Object.keys(unsaved).length) set({ inboxUnsaved: { ...state.inboxUnsaved, [project]: unsaved } });
-        else inboxActions.dismissFailures(project);
-      }));
-    },
-    dismissFailures(project) {
-      if (state.inboxUnsaved[project] !== undefined) set({ inboxUnsaved: without(state.inboxUnsaved, project) });
+    answer: (project, entry, answer) => changeInbox(project, inboxAnswerPath(project, entry), { answer }, readInboxAnswer),
+    approveLevel: (project, level, ids) => changeInbox(project, inboxLevelPath(project, level), ids ? { ids } : { dryRun: true }, readLevelAnswer),
+    async undo(project, answerId) {
+      let reason: unknown;
+      const answer = await ask(async () => {
+        try {
+          return await transport.post(inboxUndoPath(project), { answerId });
+        } catch (error) {
+          if (error instanceof HttpError) reason = (error.data as { reason?: unknown } | null)?.reason;
+          throw error;
+        }
+      });
+      return answer.ok ? answer : { ...answer, final: UNDO_ENDED.includes(String(reason)) };
     },
   };
 
@@ -3533,7 +3563,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   return {
-    start, pair, enterExternal, logout, loadReport, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
+    start, pair, enterExternal, logout, statusTab, keepStatusTab, progress: roomReads, setLanguage, chooseTheme, editSheet, saveSheet, closeSheet,
     // A screen names a place or a conversation. A place means the conversation it shows.
     send: (view: View) => send(inConversation(view)),
     choose: (view: View, text: string) => choose(inConversation(view), text),
@@ -3547,8 +3577,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     inboxActions,
     /** The learned defaults of a room (WEB-56). */
     defaultActions,
-    /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
-    quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
+    /** Words put into a conversation's input box, after what is typed there or `alone`. Nothing is sent. */
+    quoteInDraft: (stream: string, text: string, alone?: boolean) => quoteInDraft(keyOf(stream), text, alone),
     quoteInLinked,
     dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
     openYammy: (view: View) => openYammy(inConversation(view)),

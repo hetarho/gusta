@@ -39,7 +39,7 @@ test('splitState: active·inbox·log만 떼어 내고 나머지 바이트는 그
   // 무엇을 옮길지 고를 수 있다: 섹션은 STATE에서 모두 빠지고, 고르지 않은 행·줄은 SESSIONS에 가지 않는다.
   const picked = splitState(HEAD + ACTIVE + INBOX + MIDDLE + LOG, { rows: false, line: (line) => !line.includes('T000') && !line.includes('parked') })
   assert.deepEqual([picked.state, picked.moved], [HEAD + MIDDLE, ['active', 'inbox', 'log']])
-  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], log: ['- 261012 gusta-create-task ARCH'], unlanded: [] })
+  assert.deepEqual(readSessions(picked.sessions), { active: [], inbox: ['- 261013 decided ARCH-1: runtime → node (alt: deno)'], requests: [], log: ['- 261012 gusta-create-task ARCH'], unlanded: [] })
   assert.equal(splitState(HEAD + ACTIVE + MIDDLE, { rows: false }).sessions, EMPTY_SESSIONS)
 })
 
@@ -284,6 +284,6 @@ test('이관 전 STATE: 옛 섹션을 알아보고 SESSIONS에 없는 행·줄�
   assert.deepEqual(mergeLegacy(readSessions(sessions), HEAD + MIDDLE), readSessions(sessions))
   // inbox 줄은 id로 가리킨다: 같은 줄은 같은 id, 형식이 아닌 줄은 빠진다.
   const entries = inboxEntries(['- 261013 parked T002 T003: needs "a" | decision', '  - 261013 parked T002 T003: needs "a" | decision  ', 'not a line'])
-  assert.deepEqual(entries.map(({ id, ...entry }) => entry), Array(2).fill({ line: '- 261013 parked T002 T003: needs "a" | decision', date: '261013', kind: 'parked', refs: ['T002', 'T003'], text: 'needs "a" | decision' }))
+  assert.deepEqual(entries.map(({ id, ...entry }) => entry), Array(2).fill({ line: '- 261013 parked T002 T003: needs "a" | decision', date: '261013', kind: 'parked', refs: ['T002', 'T003'], text: 'needs "a" | decision', level: null, subject: null, why: null, result: null, detail: null }))
   assert.deepEqual([entries[0].id, entries[0].id.length], [lineId('- 261013 parked T002 T003: needs "a" | decision'), 8])
 })

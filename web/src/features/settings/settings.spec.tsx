@@ -4,7 +4,7 @@ import { afterEach, expect, it } from 'vitest';
 import { SETTINGS } from '../../../../src/settings.mjs';
 import { HttpError, lobbyStream } from '../../api/transport';
 import type { SettingRow } from '../../api/settings';
-import { settingText } from '../../i18n/strings';
+import { settingName } from '../../i18n/strings';
 import { mount, openSettings, roomView } from '../../test/harness';
 
 const ROOM = '/api/rooms/sample/settings';
@@ -12,7 +12,8 @@ const EVERY = '/api/settings';
 const settingsView = { stream: 'settings', screen: 'settings' } as const;
 
 const row = (key: string, group: string, kind: SettingRow['kind'], value: string | boolean, more: Partial<SettingRow> = {}): SettingRow =>
-  ({ key, group, kind, values: null, value, own: false, inherited: value, confirm: null, lobbyOnly: false, note: `note of ${key}`, ...more });
+  ({ key, group, kind, values: null, value, own: false, inherited: value, confirm: null, lobbyOnly: false, note: `note of ${key}`,
+    about: { en: `What ${key} does.`, ko: `${key} 설명.` }, ...more });
 const PUSH_CONFIRM = 'Finished work is published to the remote.';
 const rows = [
   row('web-port', 'server', 'text', '4600', { lobbyOnly: true }),
@@ -22,7 +23,7 @@ const rows = [
   row('ab-mode', 'sessions', 'choice', 'balanced', { values: ['speed', 'balanced', 'tokens'] }),
   row('observe', 'sessions', 'switch', false),
   row('agents', 'agents', 'sheet', 'claude, then codex'),
-  row('later-key', 'sessions', 'text', 'x'),
+  row('later-key', 'sessions', 'text', 'x', { about: undefined }),
 ];
 const list = (settings = rows) => ({ settings, errors: [] });
 const changed = (key: string, more: Partial<SettingRow>) => list(rows.map((item) => item.key === key ? { ...item, ...more } : item));
@@ -56,7 +57,7 @@ async function room(options: Parameters<typeof mount>[0] = {}) {
   await app.open();
   if (options.language !== 'ko') return app.fromMenu('Project settings');
   await press(app.button('작업방 메뉴')!);
-  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][1]);
+  await press([...dialog()!.querySelectorAll<HTMLButtonElement>('.menu-row')][0]);
 }
 async function lobby(options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ answers: { [EVERY]: list() }, ...options });
@@ -72,12 +73,17 @@ function holdSave() {
   };
 }
 
-it('has a name and a line in both languages for every key of the registry', () => {
-  for (const key of Object.keys(SETTINGS)) {
-    for (const lang of ['en', 'ko'] as const) expect(settingText(lang, key)?.every(Boolean), `${lang} ${key}`).toBe(true);
+it('has a name in both languages for every key of the registry', () => {
+  for (const key of Object.getOwnPropertyNames(SETTINGS)) {
+    for (const lang of ['en', 'ko'] as const) expect(settingName(lang, key), `${lang} ${key}`).toBeTruthy();
   }
-  expect(settingText('en', 'host-tools-update')?.[1]).toContain('own automatic update is not affected');
-  expect(settingText('ko', 'host-tools-update')?.[1]).toContain('자동 업데이트에는 영향 없음');
+});
+
+it.each([['en', 'First line.', 'Second line.'], ['ko', '첫 줄.', '둘째 줄.']])('shows the description of a row line by line in %s', async (language, first, second) => {
+  const about = { en: 'First line.\nSecond line.', ko: '첫 줄.\n둘째 줄.' };
+  await room({ language, answers: { [ROOM]: list([row('observe', 'sessions', 'switch', false, { about })]) } });
+  const line = setting('observe').querySelector('.setting-line')!;
+  expect([...line.childNodes].map((node) => node.textContent || node.nodeName)).toEqual([first, 'BR', second]);
 });
 
 it('lists the keys by purpose over the room, each with its name, line, key and control', async () => {
@@ -87,15 +93,16 @@ it('lists the keys by purpose over the room, each with its name, line, key and c
     .toEqual(['Landing', 'Sessions', 'Yammy', 'AI tools', 'Server']);
   expect(setting('ab-mode').querySelector('strong')!.textContent).toBe('Comparison mode');
   expect(setting('ab-mode').querySelector('code')!.textContent).toBe('ab-mode');
-  expect(setting('ab-mode').textContent).toContain('Favor speed or fewer tokens when building variants.');
+  expect(setting('ab-mode').querySelector('.setting-line')!.textContent).toBe('What ab-mode does.');
+  expect(setting('ab-mode').querySelector('.setting-line br')).toBeNull();
   expect(buttons('ab-mode').map((button) => button.textContent)).toEqual(['speed', 'balanced', 'tokens']);
   expect(chosen('ab-mode')).toEqual(['balanced']);
   expect(toggle('observe').getAttribute('aria-checked')).toBe('false');
   expect(field('land').value).toBe('main');
   expect(named('land', 'Save').disabled).toBe(true);
-  // A key the client has no text for keeps its key and the registry's note.
+  // A key the client has no name for keeps its key, and a row with no description has no line.
   expect(setting('later-key').querySelector('strong')!.textContent).toBe('later-key');
-  expect(setting('later-key').textContent).toContain('note of later-key');
+  expect(setting('later-key').querySelector('.setting-line')).toBeNull();
   // A setting of the server is only read in a project.
   expect(setting('web-port').querySelector('input, button')).toBeNull();
   expect(setting('web-port').textContent).toContain('4600');
@@ -248,9 +255,8 @@ it('gives an external session neither place', async () => {
   app = await mount({ answers: { '/api/session':
     { plane: 'external', state: 'active', projects: 'all', lobby: true, minutes: 30, language: 'en' } } });
   await app.open();
-  await press(app.button('Room menu')!);
-  expect(dialog()!.textContent).not.toContain('Project settings');
-  await press([...dialog()!.querySelectorAll('button')].find((button) => button.textContent === 'Close')!);
+  // Project settings are a row of the room's menu, which an external session does not have.
+  expect(app.button('Room menu')).toBeFalsy();
   await app.open(settingsView);
   expect(app.host.textContent).not.toContain('GUSTA settings');
   expect(app.get.mock.calls.map(([path]) => path).filter((path) => path.endsWith('/settings'))).toEqual([]);

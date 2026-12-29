@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { createHash } from 'node:crypto'
-import { MIGRATIONS, CAP_NOTE, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
+import { cliLine, gradedText } from '../src/inbox-level.mjs'
+import { MIGRATIONS, CAP_NOTE, CAP_NOTE_KO, runMigrations, sessionSections, migrateSpec, syncFormat, formatDrift, previousTemplate } from '../src/migrate.mjs'
 import { getPackageInfo } from '../src/package-info.mjs'
 import { EMPTY_SESSIONS, SESSIONS_FILE, applyEvent, readSessions } from '../src/coord-doc.mjs'
 import { COORD_BRANCH } from '../src/coord-branch.mjs'
@@ -36,7 +37,7 @@ test('sessions-branch: STATE의 active·inbox·log를 조정 문서로 옮기고
   assert.equal(once.state, HEAD + REST)
   assert.equal(once.settings, null)
   assert.ok(once.sessions.startsWith(EMPTY_SESSIONS) && once.sessions.includes(SESSION_ACTIVE_HEADER.join('\n')))
-  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [],
+  assert.deepEqual(readSessions(once.sessions), { active: [K3F9], unlanded: [], requests: [],
     inbox: ['- 261013 decided ARCH-1 T002: runtime unknown → node (alt: bun | deno)', '- 261013 parked T001: needs a force push'],
     log: ['- 261013 T001 done', '- 261012 gusta-create-task ARCH'] })
   // 멱등: 이관된 입력은 그 객체 그대로 돌아온다.
@@ -142,9 +143,13 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   const capNotes = MIGRATIONS.find((entry) => entry.id === 'adapter-cap-notes')
   const held = apply(EMPTY_SESSIONS, ...[UNCAPPED[0], ...CAPPED, UNCAPPED[1]].map((line) => ({ type: 'inbox-add', line })))
   const once = capNotes.run({ state: null, settings: null, sessions: held, today: '261222' })
-  const note = `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`
+  const note = `- 261222 suggest T020 T021 T030: ${gradedText('upkeep', cliLine('oldCapNotes', 'en', CAP_NOTE))}`
   assert.deepEqual(readSessions(once.sessions).inbox, [...readSessions(held).inbox, note])
   assert.equal(capNotes.run(once), once)
+  // The note is one in either language: a change of cfg.lang adds no second one.
+  const korean = capNotes.run({ state: '# STATE\n\n## cfg\n- lang: ko\n', settings: null, sessions: held, today: '261222' })
+  assert.ok(readSessions(korean.sessions).inbox.at(-1).endsWith(CAP_NOTE_KO))
+  for (const state of [null, korean.state]) for (const { sessions } of [once, korean]) assert.equal(capNotes.run({ state, settings: null, sessions }).sessions, sessions)
   // Resolved since: the branch held the note once, so it does not come back.
   const resolved = { state: null, settings: null, sessions: held, today: '261230', history: { existed: true, lines: [note] } }
   assert.equal(capNotes.run(resolved), resolved)
@@ -156,15 +161,19 @@ test('adapter-cap-notes: entries that worked around the old adapter input cap ge
   const parked = { state: null, settings: null, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${error}` }), today: '261222' }
   assert.match(error, /adapter input for T040 is \d+ chars, over the 1048576-char limit/)
   assert.equal(capNotes.run(parked), parked)
+  // Nor does the Korean refusal of a project whose cfg.lang is ko.
+  const { refusal } = adapterInput({ taskId: 'T040', brief: null, pad: 'x'.repeat(1024 * 1024) })
+  const korean2 = { ...parked, sessions: apply(EMPTY_SESSIONS, { type: 'inbox-add', line: `- 261221 parked T040: ${refusal[1]}` }) }
+  assert.equal(capNotes.run(korean2), korean2)
 })
 
 // A coordination branch that lives in memory: what migrateSpec asks of deps.coord.
-function fakeCoord({ text = EMPTY_SESSIONS, onUpdate, dieAfterUpdate = false } = {}) {
+function fakeCoord({ text = EMPTY_SESSIONS, sync, onUpdate, dieAfterUpdate = false } = {}) {
   const store = { text, commit: text === EMPTY_SESSIONS ? null : 'c0', calls: [], die: dieAfterUpdate }
   store.open = async (context) => {
     store.calls.push(`open ${context.branch} push:${context.push}`)
     return {
-      branch: context.branch,
+      branch: context.branch, ...(sync ? { sync } : {}),
       read: async () => { store.calls.push('read'); return { commit: store.commit, text: store.text } },
       update: async (mutate, options) => {
         const next = await mutate(store.text, { now: '2026-10-13T07:44Z', commit: store.commit })
@@ -236,8 +245,65 @@ test('migrateSpec: a note added to the coordination branch alone is written and 
   const report = await migrateSpec({ targetRoot: root }, { coord: coord.open, now: () => Date.parse('2026-12-22T09:00:00Z') })
   assert.deepEqual(report.applied, [{ id: 'adapter-cap-notes', summary: MIGRATIONS.at(-1).summary, files: [`${COORD_BRANCH}:${SESSIONS_FILE}`] }])
   assert.deepEqual(coord.calls, [`open ${COORD_BRANCH} push:true`, 'read', 'update gusta: migrate adapter-cap-notes', 'publish'])
-  assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${CAP_NOTE}`)
+  assert.equal(readSessions(coord.text).inbox.at(-1), `- 261222 suggest T020 T021 T030: ${gradedText('upkeep', cliLine('oldCapNotes', 'ko', CAP_NOTE_KO))}`)
   assert.equal(await git(root, 'status', '--porcelain'), '')
+})
+
+test('migrateSpec removes the tracked session reports through Git and names what stays and why', async (t) => {
+  const { root } = await fixture(t, 1)
+  const report = (to) => `# REPORT x\n> mode:autopilot | host:mbp | from:2026-10-13T01:00Z | to:${to} | push:-\n`
+  const write = (name, text) => writeFile(path.join(root, 'spec/reports', name), text)
+  const closed = report('2026-10-13T02:10:00.000Z')
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  // Closed; open with its session registered; open with no session left; closed and edited since; no to: field.
+  for (const [name, text] of [['261013-aa11.md', closed], ['261013-k3f9.md', report('-')], ['261013-gone.md', report('-')], ['261014-bb22.md', closed], ['notes.md', 'mine\n']]) await write(name, text)
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'reports')
+  await write('261015-cc33.md', closed)
+  // A staged edit is no more in the history than one in the file.
+  await write('261014-bb22.md', `${closed}\nedited\n`); await git(root, 'add', 'spec/reports/261014-bb22.md')
+  const coord = fakeCoord({ text: apply(EMPTY_SESSIONS, { type: 'beat', tag: 'k3f9', host: 'mbp', mode: 'autopilot', now: '2026-10-13T02:10Z', doing: '-', branch: '-', commit: '-' }) })
+  const run = (options) => migrateSpec({ targetRoot: root, ...options }, { coord: coord.open })
+  const removed = ['spec/reports/261013-aa11.md', 'spec/reports/261013-gone.md']
+  const kept = [
+    { file: 'spec/reports/261013-k3f9.md', reason: 'open (to:-) and session k3f9 is registered' },
+    { file: 'spec/reports/261014-bb22.md', reason: 'uncommitted change' },
+    { file: 'spec/reports/261015-cc33.md', reason: 'untracked' },
+    { file: 'spec/reports/notes.md', reason: 'no readable to: field, so it may still be open' },
+  ]
+  const before = await git(root, 'status', '--porcelain')
+  const planned = await run({ dryRun: true })
+  assert.deepEqual([planned.applied.map(({ id, files }) => ({ id, files })), planned.reports], [[{ id: 'reports-removed', files: removed }], { removed, kept }])
+  assert.equal(await git(root, 'status', '--porcelain'), before)
+  const done = await run()
+  assert.deepEqual([done.applied, done.reports], [planned.applied, planned.reports])
+  assert.deepEqual((await git(root, 'diff', '--cached', '--name-status', '--no-renames')).split('\n').filter(Boolean), [...removed.map((file) => `D\t${file}`), 'M\tspec/reports/261014-bb22.md'])
+  assert.deepEqual((await readdir(path.join(root, 'spec/reports'))).sort(), kept.map(({ file }) => path.basename(file)))
+  // Before the caller commits, a second run changes nothing and still names what stays.
+  const after = await git(root, 'status', '--porcelain'), again = await run()
+  assert.deepEqual([again.applied, again.reports, await git(root, 'status', '--porcelain')], [[], { removed: [], kept }, after])
+})
+
+test('migrateSpec keeps an open report while the remote\'s sessions cannot be read', async (t) => {
+  const { root } = await fixture(t, 1)
+  const open = 'spec/reports/261013-k3f9.md', closed = 'spec/reports/261013-aa11.md'
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  await writeFile(path.join(root, open), '# REPORT 261013-k3f9\n> to:-\n'); await writeFile(path.join(root, closed), '# REPORT 261013-aa11\n> to:2026-10-13T02:10Z\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'reports')
+  const run = async (sync) => (await migrateSpec({ targetRoot: root }, { coord: fakeCoord({ sync }).open })).reports
+  const kept = (why) => [{ file: open, reason: `open (to:-) and the remote's sessions could not be read (${why})` }]
+  assert.deepEqual(await run(async () => ({ action: 'none', reason: 'backoff', lost: [] })), { removed: [closed], kept: kept('backoff') })
+  assert.deepEqual(await run(async () => { throw new Error('moved') }), { removed: [], kept: kept('sync-failed') })
+  // No remote: this clone's sessions are all there are.
+  assert.deepEqual(await run(async () => ({ action: 'none', reason: 'no-remote', lost: [] })), { removed: [open], kept: [] })
+})
+
+test('migrateSpec removes the reports folder once nothing is left in it', async (t) => {
+  const { root } = await fixture(t, 1)
+  await mkdir(path.join(root, 'spec/reports'), { recursive: true })
+  await writeFile(path.join(root, 'spec/reports/261013-aa11.md'), '# REPORT 261013-aa11\n> to:2026-10-13T02:10Z\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-q', '-m', 'report')
+  assert.deepEqual((await migrateSpec({ targetRoot: root }, { coord: fakeCoord().open })).reports, { removed: ['spec/reports/261013-aa11.md'], kept: [] })
+  await assert.rejects(readdir(path.join(root, 'spec/reports')), { code: 'ENOENT' })
 })
 
 test('migrateSpec --dry-run: 조정 브랜치도 STATE도 쓰지 않고 무엇이 옮겨질지만 보고한다', async (t) => {

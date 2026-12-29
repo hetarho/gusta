@@ -6,6 +6,7 @@ import path from 'node:path'
 import { COMMAND, project, run } from './helpers/task-check-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
+import { said } from './helpers/inbox.mjs'
 
 test('a repair unit that parks its task leaves the failure on record, and nothing of the session merges', async (t) => {
   const { jobs, loop, shows } = await project(t, 2, { T001: [{ last: [run(false)] }, { outcome: 'parked' }, { last: [run(true)] }], T002: [{ last: [run(true)] }] })
@@ -16,7 +17,7 @@ test('a repair unit that parks its task leaves the failure on record, and nothin
   assert.match(await readFile(path.join(result.cwd, 'spec/tasks/T001.example.md'), 'utf8'), /st:todo/)
   assert.deepEqual([result.integration.held, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt')], [{ reason: 'task-check', task: 'T001' }, null, null])
   // Its cause is over: the task runs again, and its passing check settles the line the host wrote.
-  await vibeInbox({ targetRoot: result.cwd, step: 'add', tag: 'gate0001', kind: 'parked', ref: ['T001'], text: 'no input yet', until: 'true' })
+  await vibeInbox({ targetRoot: result.cwd, step: 'add', tag: 'gate0001', kind: 'parked', ref: ['T001'], ...said('no input yet'), until: 'true' })
   const second = await loop()
   assert.deepEqual([second.error, jobs[3]?.id, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt')], [null, 'T001', 'T001 3', 'T002 1'])
   assert.deepEqual((await vibeInbox({ targetRoot: result.cwd, step: 'list' })).inbox.filter(({ kind }) => kind === 'parked'), [])
@@ -27,7 +28,7 @@ test('a repair unit cut until its task is parked leaves the failure on record', 
   const result = await loop()
   const parked = (await vibeInbox({ targetRoot: result.cwd, step: 'list' })).inbox.filter(({ kind }) => kind === 'parked')
   assert.deepEqual([result.error, parked.length], [null, 1])
-  assert.match(parked[0].text, /units kept ending .* a task check it broke still fails at [0-9a-f]{40}/)
+  assert.match(parked[0].text, /단위 세션이 끝내지 못하고 멈췄다.* 태스크가 깨뜨린 검사가 아직 실패한다 \[task-check@[0-9a-f]{40}\].*\[merge-hold@/)
   assert.deepEqual([result.integration.held, await shows('delivery-next', 'T002.txt')], [{ reason: 'task-check', task: 'T001' }, null])
 })
 

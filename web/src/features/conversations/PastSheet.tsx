@@ -142,7 +142,7 @@ export function usePastSheet({ state, stream, load, show, workspaces }: Past) {
   const sheet = open && createPortal(
     <Sheet title={t(lang, 'pastConversations')} close={() => setOpen(false)} dismissable>
       {!online && <p role="status">{t(lang, connection)}</p>}
-      {online && kept === 'failed' && <p className="error" role="alert">{t(lang, 'workspacesError')}</p>}
+      {online && kept === 'failed' && past?.state !== 'unsupported' && <p className="error" role="alert">{t(lang, 'workspacesError')}</p>}
       <div ref={list} className="past-list max-h-[60dvh] space-y-1 overflow-y-auto" onScroll={loadNear}>
         {rows.length > 0 && (
           <ul className="space-y-1">
@@ -184,7 +184,8 @@ export function usePastSheet({ state, stream, load, show, workspaces }: Past) {
               <button type="button" onClick={() => request(askedMore.current)}>{t(lang, 'retry')}</button>
             </div>
           </>
-        ) : past?.state !== 'ready' ? <p role="status">{t(lang, 'loading')}</p>
+        ) : past?.state === 'unsupported' ? <p className="empty-line">{t(lang, 'pastUnsupported')}</p>
+          : past?.state !== 'ready' ? <p role="status">{t(lang, 'loading')}</p>
           : !rows.length && <p className="empty-line">{t(lang, 'pastEmpty')}</p>)}
       </div>
       <div className="chat-actions">

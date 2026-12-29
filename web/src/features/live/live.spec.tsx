@@ -355,6 +355,7 @@ async function openLive(state: unknown) {
   const answers: Record<string, unknown> = { [LIVE]: state };
   app = await mount({ answers });
   await app.open(roomView);
+  await app.click('Status');
   await app.click('Live');
   return answers;
 }
@@ -369,9 +370,10 @@ function holdPost() {
 it('is the fourth view, reads the product when it opens and sends nothing', async () => {
   app = await mount({ answers: { [LIVE]: running } });
   await app.open(roomView);
-  expect([...host().querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Sketch', 'Showcase', 'Live']);
+  expect([...host().querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Sketch', 'Showcase', 'Status']);
   const reads = () => app!.get.mock.calls.filter(([path]) => path === LIVE).length;
   expect(reads()).toBe(0);
+  await app.click('Status');
   await app.click('Live');
   expect(reads()).toBe(1);
   expect(card()).toContain('Running');
@@ -406,7 +408,7 @@ it.each([
 
 it('says how to ask for hosting and offers no publish button while nothing is set up', async () => {
   const answers = await openLive(notSetUp);
-  expect(card()).toContain('Not set up');
+  expect(card()).toContain('No hosted product.');
   expect(card()).toContain('ask for it in this room’s chat');
   expect([primary(), pressed('Start'), pressed('Stop'), view().querySelector('a')]).toEqual([null, undefined, undefined, null]);
   // Values are entered, and a failed build is read, before anything is published.
@@ -620,6 +622,7 @@ it('drops a late refusal of a press that a reconnection settled, and leaves the 
 it('has no English left in Korean', async () => {
   app = await mount({ language: 'ko', answers: { [LIVE]: { ...running, addresses: [], valuesNewer: true, commit: { ...commit, id: '1234567', subject: '정리' } } } });
   await app.open(roomView);
+  await app.click('상태');
   await app.click('라이브');
   expect(label()).toBe('배포 · 4커밋 앞섬');
   expect(view().textContent).not.toMatch(/[A-Za-z]{2,}/);
@@ -769,6 +772,7 @@ it.each([
   expect([status(), cardAlert(), locked()]).toEqual([UNSURE, undefined, [true, true]]);
   expect(host().textContent).toContain('Could not load the requests to publish.');
   // Also in a card that was left and opened again.
+  await app!.click('Status');
   await app!.click('Live');
   await app!.click('Chat');
   expect([status(), locked()]).toEqual([UNSURE, [true, true]]);

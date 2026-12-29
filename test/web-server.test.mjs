@@ -220,11 +220,15 @@ test('a stream sends no earlier notice of an ordinary answer after a reconnect',
   const last = notice({ kind: 'question', alert: 'question' })
   // An earlier version recorded these while the device was away.
   const hidden = notice({ kind: 'done' })
-  const kept = [notice({ kind: 'done', alert: 'ended' }), notice({ kind: 'done', links: { report: 'spec/reports/r.md' } }), notice({ kind: 'stopped' })]
+  const linked = { room: '/rooms/a', report: 'spec/reports/r.md' }
+  const kept = [notice({ kind: 'done', alert: 'ended', links: linked }), notice({ kind: 'stopped' })]
   const stream = await open('GET', '/api/events', { headers: { ...headers, 'last-event-id': String(last) } })
-  const live = notice({ kind: 'question', alert: 'question' })
+  const live = notice({ kind: 'question', alert: 'question', links: linked })
   const sent = await events(stream, kept.length + 1)
   assert.deepEqual(sent.map(({ id }) => id), [...kept, live])
+  // Neither a replayed nor a live notice links a report. The journal stays as it is.
+  assert.deepEqual(sent.map(({ event }) => event.data.links), [{ room: '/rooms/a' }, { room: '/rooms/a' }, { room: '/rooms/a' }])
+  assert.deepEqual(journal.since(last).filter(({ id }) => id === kept[0] || id === live).map(({ data }) => data.links), [linked, linked])
   assert.ok(journal.since(last).some(({ id }) => id === hidden), 'nothing is deleted')
 })
 

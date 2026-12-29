@@ -214,7 +214,7 @@ native('status reads first quotes without sending long bodies, lint still checks
   assert.equal(status.code, 0)
   assert.deepEqual(status, await result(process.execPath, args, js))
   const parsed = JSON.parse(status.stdout)
-  assert.deepEqual(parsed.openReports, ['spec/reports/' + names[0]])
+  assert.deepEqual([parsed.unfinished, 'openReports' in parsed], [[], false])
   assert.equal(parsed.remaining[0].run, 'codex/demo@high')
   const lint = [cli, 'lint', '--target', root]
   const checked = await result(process.execPath, lint)

@@ -3,7 +3,7 @@ import { vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit } from '../src/vibe-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -77,9 +77,8 @@ test('한도에 걸린 단위는 같은 태스크를 agents 안 다음 후보로
   // The block is in the clone's shared record until its reset; the snapshot went with the finished task.
   assert.deepEqual((await readLimits(runtime)).entries.map(({ tool, reason, resetAt: at, source }) => [tool, reason, at, source]), [['claude', 'usage-limit', resetAt, 'reported']])
   assert.equal(await git(root, 'for-each-ref', 'refs/gusta/units'), '')
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /- task T001: completed · codex\/sol@high \(← claude limit, resets (\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
-  assert.match(report, /- task T002: completed · codex\/sol@high \(/)
+  assert.deepEqual(manifest.dispatches.map(({ task, outcome, route, fallback }) => [task, outcome, route.tool, (fallback ?? []).map((hit) => [hit.tool, hit.resetAt])]).slice(0, 3),
+    [['T001', 'ended by a limit (usage-limit)', 'claude', []], ['T001', 'completed', 'codex', [['claude', resetAt]]], ['T002', 'completed', 'codex', []]])
 })
 
 test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출 없이 기다렸다가 같은 태스크를 다시 띄운다', async (t) => {
@@ -98,7 +97,8 @@ test('모든 후보가 막히고 리셋이 작업 시간 안이면 모델 호출
   const wait = seen.find((event) => event.type === 'limit-wait')
   assert.equal(wait.limits[0].tool, 'claude'); assert.equal(wait.limits[0].source, 'estimated')
   assert.deepEqual([result.units, result.reason], [1, 'max-units'])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- task T001: completed · claude\/opus@high \(← claude limit, resets ~(\d{2}-\d{2} )?\d{2}:\d{2}\) \(/)
+  const last = (await runEnd(result)).record.dispatches.at(-1)
+  assert.deepEqual([last.outcome, last.fallback.map(({ tool, estimated }) => [tool, estimated])], ['completed', [['claude', true]]])
 })
 
 test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관문·보고서는 그대로) 같은 clone의 다음 loop는 그 기록을 보고 다른 도구로 간다', async (t) => {
@@ -110,8 +110,8 @@ test('리셋이 작업 시간 밖이면 usage-limit으로 멈추고(마감 관�
   assert.deepEqual([stopped.ok, stopped.reason, stopped.units, first.calls.length], [true, 'usage-limit', 0, 1])
   assert.match(stopped.hint, /^claude (\d{2}-\d{2} )?\d{2}:\d{2}까지 사용량 한도 — 그 뒤 다시 실행하세요$/)
   assert.equal(state.sleeps.length, 0, 'no wait for a reset past the work window')
-  const report = await readFile(path.join(root, stopped.report), 'utf8')
-  assert.match(report, /- loop stopped: usage-limit — claude .*까지 사용량 한도/)
+  const { record } = await runEnd(stopped)
+  assert.deepEqual([record.reason, record.hint], ['usage-limit', stopped.hint])
   // The owner's notice asks for attention: the run names when to rerun.
   const terminal = JSON.parse(await readFile(path.join(path.dirname(stopped.manifest), 'terminal-event.json'), 'utf8'))
   assert.deepEqual([terminal.level, terminal.reason, terminal.hint], ['attention', 'usage-limit', stopped.hint])
@@ -161,7 +161,8 @@ test('시작할 때 가득 찬 창의 리셋이 작업 시간 밖이면 리셋 �
   const result = await run({ tag: 'full2', maxHours: 1 })
   assert.deepEqual([result.ok, result.reason, result.units, calls.length, await probed(), state.sleeps.length], [true, 'usage-limit', 0, 0, 0, 0], result.error)
   assert.match(result.hint, /^claude (\d{2}-\d{2} )?\d{2}:\d{2}까지 사용량 한도 — 그 뒤 다시 실행하세요$/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /- loop stopped: usage-limit — claude .*까지 사용량 한도/)
+  const { record } = await runEnd(result)
+  assert.deepEqual([record.reason, record.hint], ['usage-limit', result.hint])
 })
 
 test('과부하는 차단하지 않고 같은 후보로 한 번 짧게 다시 띄운 뒤 다음 후보로 간다', async (t) => {
@@ -184,8 +185,9 @@ test('로그인 실패는 그 도구를 이번 실행에서 빼고 다음 후보
   assert.equal(result.ok, true, result.error)
   assert.deepEqual(calls.map(({ task, route }) => [task, route]), [['T001', 'claude/opus'], ['T001', 'codex/sol'], ['T002', 'codex/sol']])
   assert.deepEqual((await readLimits(runtime)).entries, [])
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /## parked\n- \d{6} parked -: claude needs a login: a headless unit failed sign-in \(Invalid API key · Please run \/login\)\./)
+  const { summary } = await runEnd(result)
+  assert.deepEqual([summary.inbox.parked, summary.parked], [1, 1])
+  assert.match(summary.leftParked[0], /^claude 로그인이 필요하다: 헤드리스 단위의 로그인이 실패했다\(Invalid API key/)
 })
 
 test('내장 어댑터 단위의 한도 실패는 종료 코드 75와 failure로 receipt에 실린다', async (t) => {

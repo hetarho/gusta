@@ -1,11 +1,8 @@
-import fs from 'node:fs/promises'
-import path from 'node:path'
 import { DEFAULT_ACCOUNT, signInPlace, signInSide } from './accounts.mjs'
+import { CONTRACT } from './web-contract.mjs'
 import { COPIES, fileRecord, TOOLS_UPDATE } from './host-tools.mjs'
-import { projectAccess } from './host-users.mjs'
-import { findWorkspace } from './web-workspaces.mjs'
 
-export const NOTICE = { summaryChars: 240, signInCheckMs: 10 * 60_000 }
+export const NOTICE = { summaryChars: 240, factChars: 600, signInCheckMs: 10 * 60_000 }
 
 function summary(value) {
   const text = (typeof value === 'string' ? value : value == null ? '' : JSON.stringify(value)).trim()
@@ -19,6 +16,23 @@ function runText(value) {
   if (!value || typeof value !== 'object') return value
   const saved = value.saved ?? [], held = value.held ?? []
   return `Saved: ${saved.length}${saved.length ? ` (${saved.map(item => item.title).filter(Boolean).join(', ')})` : ''}. Held: ${held.length}.${value.unavailable ? ' Candidate list unavailable.' : ''}${value.limit ? ` Usage limit until ${value.limit}.` : ''}`
+}
+
+const strings = value => Array.isArray(value) && value.every(item => typeof item === 'string')
+const count = value => Number.isSafeInteger(value) && value >= 0
+const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value)
+// The five facts a `vibe loop` run ends with (ARCH-47). `inbox` is null when the run could not read it, `next` when there is none.
+const isEnd = facts => isObject(facts) && strings(facts.finished) && strings(facts.leftParked) &&
+  (facts.inbox === null || (isObject(facts.inbox) && Object.values(facts.inbox).every(count))) &&
+  isObject(facts.checks) && strings(facts.checks.items) && count(facts.checks.more) && (facts.next === null || typeof facts.next === 'string')
+const fact = value => { const text = value.replace(/\s+/g, ' ').trim(); return text.length > NOTICE.factChars ? `${text.slice(0, NOTICE.factChars - 1)}…` : text }
+// A line or a list for each fact.
+function endText({ finished, inbox, leftParked, checks, next }) {
+  const names = values => values.map(fact).join(', ') || 'none'
+  const added = inbox ? names(Object.entries(inbox).filter(([, lines]) => lines).map(([kind, lines]) => `${lines} ${kind}`)) : 'unknown'
+  const open = [...checks.items.map(fact), ...(checks.more ? [`and ${checks.more} more`] : [])].map(item => `\n- ${item}`).join('')
+  return [`Tasks finished: ${names(finished)}`, `Inbox lines added: ${added}`, `Left parked: ${names(leftParked)}`,
+    `Checks not run or not passed:${open || ' none'}`, `Next step: ${next ? fact(next) : 'none'}`].join('\n')
 }
 
 // `side` is named for an account with two sign-ins, so the owner knows which one to renew.
@@ -35,26 +49,18 @@ const NOT_WORKING = { copy: 'copy does not start', account: 'account is signed o
 const notWorkingText = ({ name, newest, notWorking }) => `${name} does not work after its update to ${newest}: ${notWorking.map(({ copy, what }) => `${copy} ${NOT_WORKING[what]}`).join(', ')}.`
 const label = value => typeof value === 'string' ? value : value?.label ?? ''
 const roomLink = id => id ? `/rooms/${encodeURIComponent(id)}` : null
-// An earlier version posted a notice for an ordinary answer too. A run's end has a report link or an alert.
+// An earlier version posted a notice for an ordinary answer too. A run's end has an alert.
 // Neither the list nor an event stream shows such a one (WEB-4).
-export const isHiddenNotice = ({ stream, kind, data }) => stream === 'lobby' && kind === 'notice' && data?.kind === 'done' && !data.alert && !data.links?.report
-
-// The newest report in the folder's own `spec/reports/`. Exported for the call as the project user.
-export async function latestReport(folder, files = fs) {
-  const dir = path.join(folder, 'spec', 'reports')
-  try {
-    const names = (await files.readdir(dir)).filter(name => name.endsWith('.md'))
-    const stats = await Promise.all(names.map(async name => ({ name, stat: await files.stat(path.join(dir, name)) })))
-    stats.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs || b.name.localeCompare(a.name))
-    return stats[0] ? `spec/reports/${stats[0].name}` : undefined
-  } catch { return undefined }
+export const isHiddenNotice = ({ stream, kind, data }) => stream === 'lobby' && kind === 'notice' && data?.kind === 'done' && !data.alert
+// The journal of an earlier version has notices that link a report. It stays as it is, and what goes out leaves the link out.
+export function withoutReport(event) {
+  if (!event.data?.links?.report) return event
+  const { report, ...links } = event.data.links
+  return { ...event, data: { ...event.data, links } }
 }
 
 export function create(context) {
   const { journal, services } = context
-  const files = context.deps?.fs ?? fs
-  const workspaces = { findWorkspace, ...context.deps?.workspaces }
-  const access = () => (context.deps?.projectAccess ?? projectAccess)({ env: context.env })
   const states = new Map()
   // Sign-ins whose notice still stands, by tool, label and side. `id` and `at` are those of the last rejection.
   // An account with two sign-ins (ARCH-16) names its `side`, and each side stands and ends apart.
@@ -94,7 +100,10 @@ export function create(context) {
     asked.add(id)
     return starts
   }
+  // `<project id>/<run id>` of each loop run whose end was told.
+  const endedRuns = new Set()
   for (const event of journal.since(0)) {
+    if (event.stream === 'lobby' && event.kind === 'notice' && event.data?.run) endedRuns.add(`${event.data.project?.id}/${event.data.run}`)
     if (event.stream === 'system' && event.kind === 'accounts') {
       const { signedIn } = event.data ?? {}
       const signIn = event.data?.signIn && { ...event.data.signIn, side: sideOf(event.data.signIn) }
@@ -134,23 +143,6 @@ export function create(context) {
   const toolsRecord = context.deps?.toolsRecord ?? fileRecord(context.env)
   const toldTools = new Map()
 
-  // In the workspace of the conversation first, where its run wrote (WEB-41), then in the project folder.
-  async function report(project, conversation) {
-    if (!project?.root) return undefined
-    if (conversation) {
-      try {
-        const folder = (await workspaces.findWorkspace(project.root, conversation))?.folder
-        if (folder) {
-          // Git of the project named this folder, so the server's own rights do not open it.
-          const users = await access()
-          const found = await (users ? users.invoke('./web-notices.mjs', 'latestReport', folder) : latestReport(folder, files))
-          if (found) return found
-        }
-      } catch { /* The project folder is looked at all the same. */ }
-    }
-    return latestReport(project.root, files)
-  }
-
   // What a notice says of the conversation it comes from: its id and the title its lists show, '' when that is unread.
   async function about(project, id) {
     if (!project?.id || !id) return {}
@@ -158,20 +150,17 @@ export function create(context) {
     return { conversation: { id, title: listed?.conversations.find(entry => entry.id === id)?.title ?? '' } }
   }
 
+  // `run`: the id of a loop run that ended. Its text holds every fact and is not shortened.
   // `alert` marks what a device is notified of (WEB-34). A notice without it stays in the lobby only.
-  async function post(project, kind, text, at, { conversation, alert, ended = false, failed = false, accounts = false } = {}) {
+  async function post(project, kind, text, at, { conversation, alert, failed = false, accounts = false, run } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
-    if (ended) {
-      const found = await report(project, conversation)
-      if (found) links.report = found
-    }
     if (id && !failed && services.previews) {
       const previews = await services.previews.list(id)
       const urls = previews.map(preview => preview.url).filter(Boolean)
       if (urls.length) links.previews = urls
     }
-    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: summary(text), links, at, ...(alert && { alert }) })
+    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: run ? text : summary(text), links, at, ...(alert && { alert }), ...(run && { run }) })
   }
 
   // A notice of what a room waits for or what its hosted product did: it links to the room alone.
@@ -280,7 +269,7 @@ export function create(context) {
     const frame = event.data ?? {}
     const state = stateOf(event)
     if (frame.type === 'start') { state.turnNotice = false; state.active = true; return }
-    let kind, text, alert, ended = false
+    let kind, text, alert
     if (frame.type === 'answer') {
       kind = frame.error === true ? 'stopped' : frame.approval && !frame.completed ? 'question' : 'done'
       if (kind === 'question' || (kind === 'done' && frame.choices?.length)) alert = 'question'
@@ -310,7 +299,6 @@ export function create(context) {
       if (choice) state.ended.add(choice)
       kind = 'done'
       text = runText(frame.summary)
-      ended = true
       alert = 'ended'
     } else if (frame.type === 'fatal') {
       if (state.active && state.turnNotice) return
@@ -319,7 +307,7 @@ export function create(context) {
       kind = 'stopped'; text = frame.text
     } else return
     const project = await services.projects?.find(id)
-    if (project) await post(project, kind, text, event.at, { conversation: event.conversation, alert, ended })
+    if (project) await post(project, kind, text, event.at, { conversation: event.conversation, alert })
   }
   const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
   const unsubscribe = journal.subscribe(event => enqueue(() => handle(event)))
@@ -335,11 +323,31 @@ export function create(context) {
         if (standing && startedAt >= Date.parse(standing.at)) endRejection(standing)
       })
     },
-    async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice' && !isHiddenNotice(event)) },
+    // A loop run that a conversation of `project`, the one of the sender's token, started has ended. Sent again it posts nothing.
+    async ended(project, { run, conversation, summary: facts } = {}) {
+      if (typeof run !== 'string' || !/^[\w.:-]{1,100}$/.test(run) || typeof conversation !== 'string' || !isEnd(facts)) {
+        throw Object.assign(new Error('Invalid run report.'), { statusCode: 400 })
+      }
+      const room = await services.projects?.find(project)
+      if (!room || !services.conversations) throw Object.assign(new Error('There is no such conversation.'), { statusCode: 404 })
+      // Refuses a conversation that is not one of this project.
+      await services.conversations.resolve(`room:${room.id}`, conversation)
+      const key = `${room.id}/${run}`, at = new Date((context.clock ?? Date.now)()).toISOString()
+      enqueue(async () => {
+        if (endedRuns.has(key)) return
+        await post(room, 'done', endText(facts), at, { conversation, alert: 'ended', run })
+        endedRuns.add(key)
+      })
+      await queue
+    },
+    async list(after = 0) { await queue; return journal.since(after, ['lobby']).filter(event => event.kind === 'notice' && !isHiddenNotice(event)).map(withoutReport) },
     async dispose() { if (!disposed) { disposed = true; clearInterval(signInCheck); unsubscribe(); await queue } },
   }
 }
 
 export function routes(context, service) {
-  return [{ method: 'GET', path: '/api/notices', handler: ({ query }) => service.list(Math.max(0, Number(query.get('after')) || 0)) }]
+  return [
+    { method: 'GET', path: '/api/notices', handler: ({ query }) => service.list(Math.max(0, Number(query.get('after')) || 0)) },
+    { method: 'POST', path: CONTRACT.projectRoutes.runs, project: true, handler: ({ project, body }) => service.ended(project, body ?? {}) },
+  ]
 }

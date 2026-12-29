@@ -1,80 +1,21 @@
-// What Live lists of a room's project (WEB-54): its Yammy candidates without a choice, the sessions
-// at work and its reports. It only reads: no model, no session, no remote and no write. It reads no task and no inbox entry.
-import { createHash } from 'node:crypto'
-import { readdir, realpath, stat } from 'node:fs/promises'
+// What Progress shows of a room's project (WEB-54): the tasks left and the lanes, the sessions at work and the Yammy
+// candidates without a choice. It only reads: no model, no session, no remote and no write. It shows no inbox entry.
+import { readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { openProposals } from './exhibits.mjs'
 import { CONTRACT } from './web-contract.mjs'
 import { projectAccess } from './host-users.mjs'
-import { openReport, REPORT, reportConversations } from './web-rooms.mjs'
-import { findWorkspace } from './web-workspaces.mjs'
 
 // `readMs`: how long a read may take. `keepMs`: how long its result is answered again.
-export const PROGRESS = { readMs: 20_000, keepMs: 2_000, summaryChars: 240, pageSize: 30 }
+export const PROGRESS = { readMs: 20_000, keepMs: 2_000 }
 const REASON_CHARS = 300
 const JOB = '.job.json'
 
-const placeOf = id => `room:${id}`
 const refuse = (statusCode, message, data) => Object.assign(new Error(message), { statusCode, data })
 const list = value => Array.isArray(value) ? value : []
 const text = value => typeof value === 'string' && value && value !== '-' ? value : null
 const iso = value => Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null
 const latest = (...times) => times.map(iso).filter(Boolean).sort().at(-1) ?? null
-
-// Plain text for a short row, retaining the words of links and images.
-const plain = value => value.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/<[^>]*>/g, '')
-  .replace(/^\s{0,3}(?:#{1,6}\s+|>\s*|[-+*]\s+|\d+[.)]\s+)/gm, '')
-  .replace(/[*_~`\\]/g, '').replace(/\s+/g, ' ').trim()
-
-function reportText(name, content) {
-  const lines = content.split(/\r?\n/)
-  const heading = lines.findIndex(line => /^\s{0,3}#{1,6}\s+\S/.test(line))
-  const title = heading < 0 ? name : plain(lines[heading].replace(/\s+#+\s*$/, ''))
-  return { title, summary: plain(lines.slice(heading + 1).join('\n')).slice(0, PROGRESS.summaryChars) }
-}
-
-// The caller gives folders in precedence order: workspaces before the project. The first copy of a name is the row. Git
-// writes the reports it tracks anew into each worktree, so the earliest change time of the copies with the same content counts.
-export async function readReportRows(folders) {
-  const rows = new Map()
-  for (const root of new Set(folders)) {
-    const folder = path.join(root, 'spec', 'reports')
-    let names
-    try {
-      if (await realpath(folder) !== folder) continue
-      names = await readdir(folder)
-    } catch (error) {
-      if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(error.code)) continue
-      throw error
-    }
-    for (const name of names) {
-      if (!/^[^/\\\x00-\x1f\x7f]+\.md$/u.test(name) || name.includes('..')) continue
-      const known = rows.get(name)
-      let opened
-      try {
-        opened = await openReport(root, name)
-        const { size, mtime } = opened.stat, at = mtime.toISOString()
-        if (known && (known.size !== size || known.row.at <= at)) continue
-        const buffer = Buffer.alloc(Math.min(size, REPORT.maxBytes))
-        const { bytesRead } = await opened.handle.read(buffer, 0, buffer.length, 0)
-        const content = buffer.subarray(0, bytesRead), hash = createHash('sha256').update(content).digest('hex')
-        if (!known) rows.set(name, { size, hash, row: { name, ...reportText(name, content.toString('utf8')), at } })
-        else if (known.hash === hash) known.row.at = at
-      } catch (error) {
-        if (![400, 404].includes(error.statusCode)) throw error
-      } finally { await opened?.handle.close() }
-    }
-  }
-  return [...rows.values()].map(({ row }) => row)
-}
-
-// Git knows the folders; it and all report reads run as the project user.
-export async function readReports(root, conversations) {
-  const workspaces = await Promise.all(conversations.map(id => findWorkspace(root, id)))
-  return readReportRows([...workspaces.map(entry => entry?.folder).filter(Boolean), root])
-}
-
-const reportCursor = row => `${row.at}~${row.name}`
 
 // What a loop runs now: the newest job it wrote, unless that one has ended.
 async function currentJob(directory, state, readJSON) {
@@ -154,6 +95,15 @@ export async function readProposals(root) {
   return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
 }
 
+// The tasks left and the lanes, as `vibe status --section progress` reads them (ARCH-43), without the remote. It runs as
+// the project user when there is one.
+export async function readLanes(root) {
+  const { vibeStatus } = await import('./vibe.mjs')
+  // A project without spec/STATE.md gets no reading, and so has no task.
+  const { remaining = 0, working = 0, waiting = 0, lanes = [] } = await vibeStatus({ targetRoot: root, section: 'progress' })
+  return { remaining, working, waiting, lanes }
+}
+
 const session = ({ kind, tag, task, question, tool, model, account, startedAt, seenAt }) => ({
   kind, tag: text(tag), task: text(task), question: text(question), tool: text(tool), model: text(model), account: text(account),
   startedAt: iso(startedAt), seenAt: iso(seenAt),
@@ -181,15 +131,15 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 
   async function project(root) {
     const users = await access()
-    return Promise.all(Object.entries({ readSessions, readProposals }).map(([name, own]) =>
+    return Promise.all(Object.entries({ readSessions, readProposals, readLanes }).map(([name, own]) =>
       users ? users.invoke('./web-progress.mjs', name, root) : (deps[name] ?? own)(root)))
   }
 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
-    const [sessions, proposals] = await project(root)
+    const [sessions, proposals, lanes] = await project(root)
     // A sketch, a comparison and a branch's working screen stand in the exhibits read (WEB-53).
-    return { at, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
+    return { at, ...lanes, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }
   }
 
   async function limited(entry) {
@@ -233,18 +183,6 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
         throw error
       }
     },
-    /** @returns {Promise<import('./web-contract.mjs').ReportPage>} */
-    async reports(id, before) {
-      const entry = await services.projects.find(id)
-      if (!entry) throw refuse(404, 'There is no such room.')
-      const ids = services.conversations ? await reportConversations(services.conversations, placeOf(id)) : []
-      const users = await access()
-      const rows = await (users ? users.invoke('./web-progress.mjs', 'readReports', entry.root, ids) : (deps.readReports ?? readReports)(entry.root, ids))
-      const rest = rows.sort((a, b) => reportCursor(a) < reportCursor(b) ? 1 : reportCursor(a) > reportCursor(b) ? -1 : 0)
-        .filter(row => before === undefined || reportCursor(row) < before)
-      const reports = rest.slice(0, PROGRESS.pageSize)
-      return { count: rows.length, reports, next: rest.length > reports.length ? reportCursor(reports.at(-1)) : null }
-    },
     dispose: () => unsubscribe(),
   }
 }
@@ -252,6 +190,5 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 export function routes(context, service) {
   return [
     { ...CONTRACT.routes.roomProgress, handler: ({ params }) => service.progress(params.id) },
-    { ...CONTRACT.routes.roomReports, handler: ({ params, query }) => service.reports(params.id, query?.get('before') ?? undefined) },
   ]
 }

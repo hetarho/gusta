@@ -3,7 +3,7 @@ import { vibeLoop, runVibeCheck } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
 
 const options = (root) => ({ targetRoot: root, tag: 'reliable', provider: 'codex', maxUnits: 8, pushEachUnit: true })
@@ -69,7 +69,8 @@ test('repairs after a failed gate run until the deadline, which ends the loop wi
   })
   assert.deepEqual([checks, units, result.reason, result.codePushed], [1, 2, 'max-hours', false])
   assert.equal(result.continuation.deadline, new Date(start + 2 * 3600000).toISOString())
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /verification: 1 rounds, 1 failed; pending repair: T\d+; code pushed: false/)
+  const { verification } = (await runEnd(result)).summary
+  assert.deepEqual([verification.attempts, verification.failures, verification.pendingRepairTasks.length], [1, 1, 1])
 })
 
 test('live deadline and reserve apply at the next boundary in the same host with exact receipt', async (t) => {

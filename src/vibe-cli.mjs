@@ -103,7 +103,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 결정 원문 블록·필수 의존·전역 규칙·flow·constraints·stale base 이후 chg.
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
-  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+  vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary|progress | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
+                                                progress: 남은 태스크 수와 lane마다의 상태·끝난 수·남은 태스크. 원격을 읽지 않는다.
                                                 --compact는 remaining 표에 태스크 상태와 실행 가능 여부를 함께 표시한다.
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛
@@ -149,15 +150,28 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 done@날짜·tasks/done/ 이동·STATE 행 삭제·next (커밋은 호출자). 조정 브랜치에는
                                                 unlanded 행(land에 들어갈 때까지 다른 세션이 다시 집지 않게)과 log 한 줄.
                                                 acceptance 미체크·빈 result·다른 tag(--force-other는 사용자 지시 때만)면 거절
-  vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] (--text <text> | --file <path>) [--tag <tag>]
+  vibe inbox add --kind decided|parked|suggest|waiting [--ref <T###|ID-n|review/<slug>|ideation/<slug>> ...] --about <subject> (--why <text> --result <text> --detail <text> | --file <path>) [--tag <tag>]
     [--until <command>]                        parked|waiting: 이 기기에서 0으로 끝나면 원인이 사라진 것 — loop 호스트가 확인해 줄을 해소하고 태스크를 다시 큐에 둔다
-                                                결정함에 한 줄(- YYMMDD kind refs: text, 날짜는 CLI가). 따옴표·|가 섞인 본문은 --file,
+                                                결정함에 한 줄(날짜와 단계는 CLI가). about은 direction|cost|deletion|privacy|security(1단계)·experience(2)·
+                                                quality|speed|upkeep(3)·record(4), why는 owner가 골라야 하는 이유, result는 승인하면 제품이 어떻게 되는지,
+                                                detail은 질문·고른 안·다른 안·이유. 따옴표가 섞이면 --file에 why:·result:·detail: 세 줄,
                                                 이미 완성된 한 줄은 --line '<줄>'(--kind·--ref 없이).
                                                 형식과, 참조한 태스크·결정·문서가 이 checkout에 있는지를 쓰는 시점에 검사한다
   vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>) [--log <text>] [--tag <tag>]
                                                 owner가 확인한 줄 삭제(+ --log 한 줄). id는 list·add·status가 준다
-  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다. 파일은 한 줄에 <id> <새 본문>(따옴표·| 그대로). 결과: replaced(id→newId)·skipped(id·reason)
-  vibe inbox list [--kind <kind>] [--ref <ref>] [--no-fetch]
+  vibe inbox rewrite --file <path> [--tag <tag>]   저장된 줄의 본문만 한 번에 바꾼다(번역, 단계 없는 줄의 등급 매기기). 파일은 한 줄에 하나:
+                                                단계 없는 줄의 번역은 <id> <새 본문>(따옴표·| 그대로), JSON {"id","about","why","result","detail"}는
+                                                about으로 단계를 매기고(level은 받지 않는다), about 없이는 단계 있는 줄의 세 부분을 바꾼다.
+                                                결과: replaced(id→newId)·skipped(id·reason·part)
+  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--answers] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄.
+                                                --answers는 줄마다 승인·거절이 할 일(answers: leave|request|refused)과 기다리는 요청 수(requests)를 더한다
+  vibe inbox approve|reject --id <id> ... [--tag <tag>]
+                                                owner의 답을 모델 없이 처리. decided 승인·suggest 거절은 줄을 지우고 log 한 줄, 나머지는 ## requests에 요청으로 남긴다
+                                                (아무것도 시작하지 않는다). until을 기다리는 waiting 줄은 답을 받지 않는다. 결과의 answerId로 되돌린다
+  vibe inbox approve --level 2|3|4 (--dry-run | --yes | --ids <id,...>)
+                                                단계 전체 승인. --dry-run(또는 --yes·--ids 없이)은 stay·leave·requests 수만 보여 준다. --ids는 그 줄만 승인한다
+  vibe inbox undo --answer <answer-id>            그 답의 줄을 제자리에 되돌리고 요청을 지운다. 기획이 요청을 가져간 뒤에는 거절
+  vibe inbox requests [--take]                    기다리는 요청 목록. --take는 요청문 하나로 돌려주고 목록에서 지운다(기획을 시작할 때)
   vibe log [--text <text> | --file <path>] [--tag <tag>] [--no-fetch]
                                                 활동 기록 한 줄(최신이 위, 20줄 유지; 세션 행이 있으면 그 세션의 다음 사건과 함께, 없으면 바로 올라간다). 본문 없으면 목록.
                                                 inbox·log·beat·claim은 작업 묶음의 워커·리뷰어 checkout에서 거절한다
@@ -175,7 +189,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
                                                 있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나거나, 원격이 정리를 거절하면 통째로 보존하고
                                                 다음 실행에서 다시 한다. 선택은 기본 원격의 것을 따르므로 --remote를 받지 않는다. 언제나 summary 한 줄을 낸다
-  vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원
+  vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...] [--json]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원. --json이 없으면 값 아래에 설명
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
                                                 usage-measurement=true일 때만 Claude 네이티브 부모·하위 로그의 기준선/사용량 스냅샷.
@@ -275,14 +289,14 @@ const allowed = {
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
-  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'text', 'file', 'line', 'id', 'log', 'until', 'remote'], log: ['tag', 'text', 'file', 'remote'],
+  claim: ['tag', 'task', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
 const checkPreference = async (options) => { if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options) }
 // Keep unrelated providers, servers and orchestration code off short command paths.
@@ -456,6 +470,10 @@ export async function runVibeCLI(args, { check } = {}) {
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else if (action === 'settings' && !options.json) {
+      const { out, note } = (await import('./settings.mjs')).renderSettings(result)
+      process.stdout.write(out)
+      process.stderr.write(note)
     } else if (action === 'showcase' && !options.json) {
       const { out, note } = await (await import('./branch-serve.mjs')).renderShowcase(options.step, result)
       process.stdout.write(out)

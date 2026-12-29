@@ -18,8 +18,9 @@ import * as projectsModule from '../src/web-projects.mjs'
 import * as rightsModule from '../src/host-rights.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
+import { callProject } from '../src/web-project-channel.mjs'
 import { createWebServer } from '../src/web-server.mjs'
-import { announceAccountSwitch } from '../src/loop-control.mjs'
+import { announceAccountSwitch, finishedEvent, finishedSummary } from '../src/loop-control.mjs'
 import { lockKit } from './helpers/kit.mjs'
 
 // The real server and route modules. The engine and the list of projects are stand-ins.
@@ -94,6 +95,37 @@ test('a session announces its previews and account changes with its project toke
   await announceAccountSwitch({ tool: 'claude', account: 'team' }, { tool: 'claude', account: 'backup' }, { root: other.root, ...options })
   const events = server.context.journal.since(0, ['system']).filter(({ kind }) => kind === 'accounts').map(({ data }) => data)
   assert.deepEqual(events, [{ switch: { tool: 'claude', from: 'team', to: 'backup', project: { id: app.id, name: 'app' } } }])
+})
+
+test('the end of a loop run posts one notice in the conversation of its own project that started it', { timeout: 20_000 }, async t => {
+  const { server, projects: [app, other], session } = await serve(t)
+  const { conversations, notices } = server.context.services
+  const conversation = session[PROJECT_ENV.conversation], foreign = (await conversations.create(`room:${other.id}`)).id
+  const directory = mkdtempSync(path.join(os.tmpdir(), 'gusta-run-end-'))
+  t.after(() => rmSync(directory, { recursive: true, force: true }))
+  const summary = finishedSummary({ status: 'stopped', reason: 'no-work', finished: ['T001', 'T002'], continuation: { next: 'publish the work' },
+    batches: [{ command: 'npm test', ok: false, exitCode: 1, log: 'a.log' }] },
+  { added: ['- 261111 decided T001: one', '- 261111 parked T003: needs the owner'], inbox: ['- 261111 parked T003: needs the owner'] })
+  // The fixture's folders are no Git checkouts, so the session's own check of its folder is left out.
+  const env = { ...session, ...underBothNames({ [PROJECT_ENV.project]: undefined }) }
+  // A report without all five facts is refused, and leaves the run's id free for the whole one.
+  const report = facts => callProject(CONTRACT.projectRoutes.runs, { run: 'run-1', conversation, summary: facts }, { env })
+  for (const facts of [{}, ...['finished', 'inbox', 'leftParked', 'checks', 'next'].map(name => ({ ...summary, [name]: undefined }))]) await assert.rejects(report(facts), { statusCode: 400 })
+  const posted = new Promise(resolve => server.context.journal.subscribe(({ kind, data }) => { if (kind === 'notice') resolve(data) }))
+  await finishedEvent(directory, { runId: 'run-1', tag: 'ctrl01', cwd: app.root }, summary, { env })
+  const { at, ...notice } = await posted
+  assert.deepEqual(notice, { project: { id: app.id, name: 'app' }, conversation: { id: conversation, title: '' }, kind: 'done', links: { room: `/rooms/${app.id}` }, alert: 'ended', run: 'run-1',
+    summary: `Tasks finished: T001, T002\nInbox lines added: 1 decided, 1 parked\nLeft parked: T003\nChecks not run or not passed:\n- ${summary.checks.items[0]}\nNext step: publish the work` })
+  const send = body => callProject(CONTRACT.projectRoutes.runs, body, { env })
+  await send({ run: 'run-1', conversation, summary })
+  await assert.rejects(send({ run: 'run-2', conversation: foreign, project: other.id, summary }), { statusCode: 404 })
+  await assert.rejects(send({ run: 'run-2', summary }), { statusCode: 400 })
+  assert.equal((await notices.list()).length, 1)
+  // A restarted service reads from the journal which ends it told.
+  const again = noticesModule.create(server.context)
+  await again.ended(app.id, { run: 'run-1', conversation, summary })
+  assert.equal((await again.list()).length, 1)
+  await again.dispose()
 })
 
 test('a project token opens no route that hands over a request, issues a pairing code, lists devices or adds a project', { timeout: 20_000 }, async t => {

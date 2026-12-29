@@ -3,7 +3,7 @@ import { vibeLoop, vibePush, vibeTask } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
 import { vibeStatus, vibeBeat, vibeClaim, vibeCheckpoint } from '../src/vibe.mjs'
 
@@ -12,6 +12,7 @@ import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { agentPrompt } from '../src/agent-adapter.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 // What a loop coordinates on: the session's row, its claims, the inbox and the finished tasks live
 // on the coordination branch (SESSIONS.md), never in the working tree or in a commit of STATE.
@@ -89,7 +90,6 @@ test('a refused claim skips that task for the run and goes on to the next; nothi
   const refused = (await events(result)).filter((event) => event.type === 'claim-refused')
   assert.deepEqual(refused.map(({ task, owner, reason }) => ({ task, owner, reason })), [{ task: 'T001', owner: 'aaaa', reason: 'claimed' }])
   assert.deepEqual(JSON.parse(await readFile(result.manifest, 'utf8')).refused, [{ task: 'T001', owner: 'aaaa', reason: 'claimed' }])
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /^- held by another session: T001 \(aaaa, claimed\)$/m)
   // The other session still holds T001; this run left it alone: todo here, no inbox line about it.
   const doc = await sessions(root)
   assert.deepEqual([doc.active.map((row) => `${row.tag} ${row.doing}`), doc.inbox], [['aaaa T001'], []])
@@ -253,21 +253,20 @@ test('a project that has not moved its STATE sections yet still runs: the old ro
   const result = await vibeLoop(opts(root), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
     execute: async (options, job) => {
       units.push(job.brief.taskId)
-      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T003'], text: 'retry twice (alt: once)' })
+      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T003'], ...said('retry twice (alt: once)') })
       return lifecycleClose(root, job.brief.taskId, options.tag)
     } })
   assert.equal(result.ok, true, result.error)
   assert.deepEqual([units, result.reason], [['T003'], 'parked-only'])
   // The old sections are exactly as they were (gusta migrate moves them); everything this run
-  // recorded went to the branch, and the report lists both inboxes.
+  // recorded went to the branch, and the summary counts only what this run added.
   const state = await readFile(stateFile, 'utf8')
   for (const kept of ['| aaaa | other-host | autopilot |', '## inbox\n- 261112 parked T002: needs production credentials\n\n## ssot', '## log\n- 261112 gusta-create-task ARCH\n']) assert.ok(state.includes(kept), kept)
   assert.doesNotMatch(state, /t060|T003 done|retry twice/)
   const doc = await sessions(root)
-  assert.deepEqual([doc.active, doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.unlanded.map((row) => row.id)], [[], ['decided T003: retry twice (alt: once)'], ['T003']])
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /## decided\n- \d{6} decided T003: retry twice \(alt: once\)\n/)
-  assert.match(report, /## parked\n- 261112 parked T002: needs production credentials\n/)
+  assert.deepEqual([doc.active, doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.unlanded.map((row) => row.id)], [[], [`decided T003: ${saidText('retry twice (alt: once)')}`], ['T003']])
+  const { summary } = await runEnd(result)
+  assert.deepEqual([summary.inbox, summary.parked, summary.leftParked], [{ decided: 1, parked: 0, suggest: 0, waiting: 0 }, 0, []])
   assert.equal(await git(root, 'status', '--porcelain'), '')
 })
 
@@ -360,7 +359,7 @@ test('a task another device took while this session was away is stopped here and
     execute: async (options, job) => { units.push(job.brief.taskId); return completeTask(root, job.brief.taskId) } })
   assert.equal(units.includes('T001'), false, JSON.stringify(units))
   assert.ok((await events(result)).some((event) => event.type === 'claim-lost' && event.task === 'T001'))
-  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: T001 was taken by bbbb while this session was away/)
+  assert.match((await sessions(root)).inbox.join('\n'), /decided T001: L4 record ¦ [^\n]* ¦ 이 세션이 자리를 비운 사이 다른 세션\(bbbb\)이 태스크 T001 작업을 가져갔다/)
 })
 
 test('--request-file: the first unit plans the request, then only the tasks it made and their unfinished deps run', async (t) => {
@@ -409,7 +408,7 @@ test('--wait-event counts only the current run (or --run): an earlier run of the
   const unit = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', after: '0', waitMs: '0' })
   assert.deepEqual([unit.runId, unit.event.task], [later.runId, 'T002'])
   const stop = await vibeLoop({ ...opts(root), waitEvent: 'finished', after: '0', waitMs: '0' })
-  assert.deepEqual([stop.runId, stop.event.type, stop.event.reason], [later.runId, 'stopped', 'max-units'])
+  assert.deepEqual([stop.runId, stop.event.type, stop.event.reason], [later.runId, 'finished', 'max-units'])
   const pinned = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', after: '0', run: earlier.runId, waitMs: '0' })
   assert.deepEqual([pinned.runId, pinned.event.task, pinned.running], [earlier.runId, 'T001', false])
   // Pinned to that run once it has nothing left: ended. A run not started yet is waited for, not ended.

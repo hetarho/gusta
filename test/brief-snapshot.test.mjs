@@ -8,6 +8,7 @@ import { briefCommand, briefSnapshot } from '../src/brief-delivery.mjs'
 import { vibeBrief, renderBriefView } from '../src/vibe-brief.mjs'
 import { vibeBeat } from '../src/vibe.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
@@ -49,7 +50,7 @@ test('a pinned page survives commits that only move the coordination branch and 
   // The unit's own log line, another session's beat, an inbox line this brief does not serve.
   await vibeLog({ ...session, text: 'half-way' })
   await vibeBeat({ targetRoot: root, tag: 'bbbb', mode: 'pair' })
-  await vibeInbox({ ...session, step: 'add', kind: 'suggest', text: 'consider a follow-up' })
+  await vibeInbox({ ...session, step: 'add', kind: 'suggest', ...said('consider a follow-up') })
   const moved = await brief({ ref: head })
   assert.notEqual(moved.source.inbox.commit, first.source.inbox.commit)
   assert.deepEqual(moved.inbox, first.inbox)
@@ -59,7 +60,7 @@ test('a pinned page survives commits that only move the coordination branch and 
   assert.match(second, /^next: .* --only MORE --offset 4 --limit 2$/m)
   assert.match(await follow(summary), /view:page .* at 0\n/)
 
-  await vibeInbox({ ...session, step: 'add', kind: 'parked', ref: ['ARCH-1'], text: 'hold for the owner' })
+  await vibeInbox({ ...session, step: 'add', kind: 'parked', ref: ['ARCH-1'], ...said('hold for the owner') })
   const held = await brief({ ref: head })
   assert.equal(held.inbox.length, 1)
   assert.notEqual(briefSnapshot(held), briefSnapshot(first))

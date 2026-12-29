@@ -5,12 +5,13 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { machines, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
-import { openIntegrationBranch, mergeSession, reviewRepair, REVIEW_REMAINS, MERGE_ATTEMPTS } from '../src/integration-branch.mjs'
+import { openIntegrationBranch, mergeSession, reviewRepair, reviewRemains, checkRemains, mergeHold, heldCommit, MERGE_ATTEMPTS } from '../src/integration-branch.mjs'
 import { mergeIntegration } from '../src/integration-run.mjs'
 import { runRemote } from '../src/session-publish.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { openIntegration } from '../src/integration-gate.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
+import { said } from './helpers/inbox.mjs'
 
 const NAME = 'main-next'
 const commit = async (root, file, text) => {
@@ -233,7 +234,7 @@ test('unfinished work is not merged: a task the session is doing, an open review
   assert.deepEqual(await held(), [false, 'held', 'review-repair', 'T003'])
   await archiveTask(root, 'T003'); await commit(root, 'fixed.txt', 'fixed\n')
   // Out of repair rounds: the owner's open inbox line holds it.
-  const inbox = await vibeInbox({ targetRoot: root, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], text: `T001: ${REVIEW_REMAINS} 2 fix rounds (P2 a.js:1); decide how to proceed` })
+  const inbox = await vibeInbox({ targetRoot: root, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], ...said('T001: review findings remain after 2 fix rounds (P2 a.js:1); decide how to proceed') })
   assert.deepEqual(await held(), [false, 'held', 'review-findings', 'T001'], JSON.stringify(inbox))
   const [line] = (await vibeInbox({ targetRoot: root, step: 'list' })).inbox
   await vibeInbox({ targetRoot: root, step: 'resolve', tag: 'aa', id: [line.id] })
@@ -257,7 +258,7 @@ test('what another session landed with an open review repair or open findings ho
   await writeFile(path.join(a, `spec/tasks/T003.${reviewRepair('T001')}.md`), repair)
   const landed = await commit(a, 'spec/STATE.md', (await readFile(path.join(a, 'spec/STATE.md'), 'utf8')).replace('\n\n## next', '\n| T003 | fix | ARCH | - | todo |\n\n## next'))
   await git(a, 'push', '-q', 'origin', 'main')
-  await vibeInbox({ targetRoot: a, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], text: `T001: ${REVIEW_REMAINS} 2 fix rounds (P2 a.js:1); decide how to proceed` })
+  await vibeInbox({ targetRoot: a, step: 'add', tag: 'aa', kind: 'parked', ref: ['T001'], ...said(`T001: 리뷰 지적이 남았다 (P2 a.js:1) [${reviewRemains('T001')}]`) })
   await commit(session.root, 'own.txt', 'own\n')
   const merged = await merge(session, 'bb')
   assert.deepEqual([merged.ok, merged.held, await holds(remote, `refs/heads/${NAME}`, landed)], [true, undefined, true], JSON.stringify(merged))
@@ -311,4 +312,11 @@ test('a project branch, an improvement pull request and a project without the br
   await assert.rejects(mergeIntegration({ targetRoot: a }), /--tag/)
   const cli = await execute(process.execPath, [fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url)), 'vibe', 'integration', 'merge', '--tag', 'dd'], { cwd: improvement.root }).catch((error) => error)
   assert.equal(JSON.parse(cli.stdout).reason, 'outside-until-picked')
+})
+
+test('a failed check line holds its session by literals in any language, and lines saved in English words still count', () => {
+  const commit = 'a'.repeat(40)
+  for (const text of [`검사가 실패한다 [${checkRemains(commit)}] 합쳐지지 않는다 [${mergeHold('aa')}]`, `a task check it broke still fails at ${commit}: x. Nothing of session aa merges until this line is resolved`]) {
+    assert.deepEqual([heldCommit(text, 'aa'), heldCommit(text, 'a'), heldCommit(text, 'bb')], [commit, null, null], text)
+  }
 })

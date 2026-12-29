@@ -44,11 +44,6 @@ const preview = (projectId: string, slug: string, name: string, kind: Preview['k
   url: `https://${slug}--${projectId}.preview.example/`,
 });
 
-export const reportLink = (projectId: string, slug: string): Link => ({
-  kind: 'report',
-  label: '보고서',
-  url: `https://reports.preview.example/${projectId}/${slug}`,
-});
 export const previewLink = (item: Preview): Link => ({ kind: 'preview', label: item.name, url: item.url });
 
 const projects: Project[] = [
@@ -122,7 +117,7 @@ const shopReport: Report = {
     { label: '실제 기기 확인', state: 'not-run' },
   ],
   next: ['미리보기에서 합계 위치 확인', '쿠폰 규칙 결정'],
-  links: [reportLink('shop', 'cart-summary'), previewLink(previews.shop[1])],
+  links: [previewLink(previews.shop[1])],
 };
 
 const rooms: Record<string, Room> = {
@@ -293,7 +288,7 @@ const notices: Notice[] = [
     summary: '효과음 추가가 마감 시간에 멈췄습니다. 세 단계 중 두 단계를 마쳤습니다.',
     at: ago(205),
     read: true,
-    links: [reportLink('game', 'sound-effects')],
+    links: [],
   },
 ];
 
@@ -494,14 +489,31 @@ export function runReport(id: string, at: number, room: Room, steps: string[], c
       { label: '전체 테스트', state: stopped ? 'not-run' : 'passed' },
     ],
     next: stopped ? ['이어서 할지 결정'] : ['미리보기에서 결과 확인'],
-    links: [reportLink(room.projectId, id), ...live.map(previewLink)],
+    links: live.map(previewLink),
   };
 }
 
+const task = (id: string, title: string, state: string) => ({ id, title, state });
+/** The answer of the progress read (WEB-54): a lane at work, one in review, one waiting and the tasks without a lane. */
+export const progressRecord = {
+  at: new Date(MOCK_START).toISOString(),
+  remaining: 6, working: 1, waiting: 1,
+  lanes: [
+    { lane: 'checkout', state: 'working', done: 3, total: 5, left: 2,
+      tasks: [task('T041', '장바구니 수량 바꾸기', 'working'), task('T042', '결제 실패 안내', 'waiting')] },
+    { lane: 'search', state: 'review', done: 1, total: 2, left: 1, tasks: [task('T043', '검색어 자동 완성', 'review')] },
+    { lane: 'settings', state: 'waiting', done: 0, total: 2, left: 2,
+      tasks: [task('T044', '알림 설정 화면', 'waiting'), task('T045', '언어 선택', 'waiting')] },
+    { lane: null, state: 'waiting', done: null, total: null, left: 1, tasks: [task('T046', '문서 오타 고치기', 'waiting')] },
+  ],
+  proposals: [],
+  running: { count: 1, sessions: [{ kind: 'worker', tag: 'checkout', task: 'T041', question: null, tool: 'claude',
+    model: null, account: null, startedAt: new Date(ago(40)).toISOString(), seenAt: new Date(ago(1)).toISOString() }] },
+};
+
 const releaseNames = ['0.4.0', '0.3.1', '0.3.0', '0.2.0', '0.1.0'];
-/** The answer of the release read (WEB-55), two releases a page. A project without a product has no record. */
-export function releaseRecord(hosted: boolean, before?: string) {
-  if (!hosted) return { record: false, newest: null, published: null, waiting: [], releases: [], next: null };
+/** The answer of the release read (WEB-55), two releases a page. A project without a product has no published release. */
+export function releaseRecord(publishedAt: string | null, before?: string) {
   const all = releaseNames.map((name, index) => ({
     name, date: `2601${String(14 - index * 3).padStart(2, '0')}`,
     entries: [{ task: `T0${40 - index}`, text: `${name}에 들어간 변경` }, { task: null, text: '작은 수정' }],
@@ -509,8 +521,75 @@ export function releaseRecord(hosted: boolean, before?: string) {
   const from = before === undefined ? 0 : all.findIndex(({ name }) => name === before) + 1 || all.length;
   const releases = all.slice(from, from + 2);
   return {
-    record: true, newest: { name: all[0].name, date: all[0].date }, published: { name: all[1].name, date: all[1].date },
+    record: true, newest: { name: all[0].name, date: all[0].date }, published: publishedAt ? { name: all[1].name, date: all[1].date } : null, publishedAt,
     waiting: [{ task: 'T041', text: '장바구니 수량 바꾸기' }], releases,
     next: from + releases.length < all.length ? releases.at(-1)!.name : null,
+  };
+}
+
+type MockEntry = { id: string; level: number | null; kind: string; why: string | null; result: string | null; detail: string | null; refs: string[]; date: string; text: string };
+const inboxLine = (id: string, level: number, kind: string, why: string, result: string, detail: string, date = '260114'): MockEntry =>
+  ({ id, level, kind, why, result, detail, refs: ['T041'], date, text: `${why} ${result} ${detail}` });
+/** Newest first. Level 4 has three pages of the read. */
+const inboxLines: MockEntry[] = [
+  inboxLine('10000001', 1, 'parked', '끝난 작업의 브랜치를 자동으로 지울지 정해야 합니다.', '원격에 사본이 있는 것만 지워져 목록이 짧아집니다.', '지금은 브랜치를 남깁니다. 다른 방법: 모두 남기기'),
+  inboxLine('10000002', 1, 'waiting', '결제 심사가 끝나야 합니다.', '심사가 끝나면 결제가 열립니다.', '심사 결과를 기다립니다 — until@host: npm run review'),
+  inboxLine('20000001', 2, 'decided', '알림을 어디까지 보일지 정했습니다.', '완료와 질문만 보입니다.', '다른 방법: 계정 알림도 보이기'),
+  inboxLine('20000002', 2, 'suggest', '검색 결과에 미리보기가 없습니다.', '결과마다 첫 줄이 보입니다.', '목록을 열지 않고 고를 수 있습니다.'),
+  inboxLine('20000003', 2, 'parked', '빈 화면에 그림을 둘지 정해야 합니다.', '첫 화면에 그림이 보입니다.', '추천: 그림 하나'),
+  inboxLine('30000001', 3, 'decided', '검사를 나누는 방법을 정했습니다.', '검사가 빨라집니다.', '다른 방법: 그대로 두기'),
+  inboxLine('30000002', 3, 'suggest', '오래된 도구가 있습니다.', '설치가 빨라집니다.', '도구 하나를 바꿉니다.'),
+  ...Array.from({ length: 64 }, (_, index) =>
+    inboxLine(`400000${String(index + 10)}`, 4, 'decided', `기록 ${index + 1}을 남겼습니다.`, '제품은 그대로입니다.', '바뀐 문서 이름')),
+  { id: '50000001', level: null, kind: 'parked', why: null, result: null, detail: null, refs: [], date: '251220', text: '이전 형식으로 적힌 줄' },
+];
+
+/** One project's inbox as the server answers it (WEB-45). It holds what was answered, so that an answer can be taken back. */
+export function inboxMock() {
+  type Answered = { ids: string[]; requests: number };
+  const answers = new Map<string, Answered>();
+  let lastAnswer = 0;
+  const left = () => {
+    const gone = new Set([...answers.values()].flatMap(({ ids }) => ids));
+    return inboxLines.filter(({ id }) => !gone.has(id));
+  };
+  const outcome = ({ kind, detail }: MockEntry, answer: 'approve' | 'reject') => kind === 'waiting' && detail?.includes('until@')
+    ? { outcome: 'refused', reason: 'until-command' }
+    : { outcome: kind === 'decided' && answer === 'approve' || kind === 'suggest' && answer === 'reject' ? 'leave' : 'request',
+      ...(kind === 'decided' && answer === 'reject' && { built: 'built' }) };
+  const act = (entries: MockEntry[], answer: 'approve' | 'reject', dryRun = false) => {
+    const count = (name: string) => entries.filter((entry) => outcome(entry, answer).outcome === name).length;
+    const ids = entries.filter((entry) => outcome(entry, answer).outcome !== 'refused').map(({ id }) => id);
+    const answerId = !dryRun && ids.length ? String(++lastAnswer).padStart(8, '0') : null;
+    if (answerId) answers.set(answerId, { ids, requests: count('request') });
+    return { answerId, stay: count('refused'), leave: count('leave'), requests: count('request') };
+  };
+  return {
+    read(level?: string, before?: string) {
+      const all = left();
+      const rows = all.filter((entry) => !level || String(entry.level ?? 'none') === level);
+      const start = before ? rows.findIndex(({ id }) => id === before) + 1 : 0;
+      const entries = rows.slice(start, start + 30);
+      const count = (wanted: number | null) => all.filter((entry) => entry.level === wanted).length;
+      return {
+        counts: { 1: count(1), 2: count(2), 3: count(3), 4: count(4), none: count(null),
+          requests: [...answers.values()].reduce((sum, { requests }) => sum + requests, 0), waiting: all.filter(({ kind }) => kind === 'waiting').length },
+        entries: entries.map((entry) => ({ ...entry, subject: null, answers: { approve: outcome(entry, 'approve'), reject: outcome(entry, 'reject') } })),
+        next: start + 30 < rows.length ? entries.at(-1)!.id : null,
+      };
+    },
+    answer(id: string, answer: 'approve' | 'reject') {
+      const { answerId } = act(left().filter((entry) => entry.id === id), answer);
+      return { answerId, already: !answerId };
+    },
+    approveLevel(level: string, ids?: string[]) {
+      const entries = left().filter((entry) => String(entry.level) === level && (!ids || ids.includes(entry.id)));
+      return { ...act(entries, 'approve', !ids), skipped: ids ? ids.length - entries.length : null, ...(!ids && { ids: entries.map(({ id }) => id) }) };
+    },
+    undo(answerId: string) {
+      const answered = answers.get(answerId);
+      answers.delete(answerId);
+      return answered && { answerId, restored: answered.ids.length };
+    },
   };
 }

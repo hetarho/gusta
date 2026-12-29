@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './vibe-fixture.mjs'
 import { vibeLoop } from '../../src/vibe-loop.mjs'
 
 export const COMMAND = 'node --test "a b.test.mjs" | cat', DECLARED = 'node --version'
@@ -41,5 +41,5 @@ export async function project(t, count, units, compare = added, { plan, injected
     }, ...injected }
   const shows = (ref, file) => git(root, 'show', `${ref}:${file}`).catch(() => null)
   const loop = (options = {}) => vibeLoop({ targetRoot: root, tag: 'gate0001', provider: 'codex', integrationWait: false, ...options }, deps)
-  return { root, jobs, compared, loop, shows, report: (result) => readFile(path.join(result.cwd, result.report), 'utf8') }
+  return { root, jobs, compared, loop, shows, checks: async (result) => (await runEnd(result)).checks }
 }

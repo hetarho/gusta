@@ -1,4 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../../api/conversations.fake';
@@ -12,7 +11,6 @@ import { proposalRequest, RECORD_VIEW } from './Record';
 const LIVE = `/api/rooms/${project.id}/live`;
 const RECORD = `/api/rooms/${project.id}/progress`;
 const REPORTS = `/api/rooms/${project.id}/reports`;
-const opened = (name: string) => `${REPORTS}/${name}`;
 const BOX = '.composer textarea';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -38,8 +36,6 @@ const full = () => ({
 });
 const row = (name: string, title: string, at = '2026-01-05T03:00:00.000Z'): ReportRow =>
   ({ name, title, at, summary: `First lines of ${title}` });
-const page = (reports: ReportRow[], next: string | null = null, count: number | undefined = reports.length) => ({ count, reports, next });
-
 const host = () => app!.host;
 const press = (element: Element | null | undefined) => act(async () => (element as HTMLElement).click());
 const lines = () => [...host().querySelectorAll<HTMLButtonElement>('.record-line')];
@@ -49,54 +45,47 @@ const rows = () => [...host().querySelectorAll('.record li')];
 const pressed = () => host().querySelector('.room-tabs [aria-pressed="true"]')!.textContent;
 const reads = (path = RECORD) => app!.get.mock.calls.filter(([asked]) => asked === path).length;
 
-/** The room at its Live view. */
+/** The room at its Status view, on the Progress tab. */
 async function openLive(answers: Record<string, unknown>, options: Parameters<typeof mount>[0] = {}) {
   app = await mount({ ...options, answers });
   await app.open(roomView);
-  await app.click(options.language === 'ko' ? '라이브' : 'Live');
+  await app.click(options.language === 'ko' ? '상태' : 'Status');
 }
 
-it('lists up to three folded lines with their counts under the product, and none for a part without a row', async () => {
-  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([row('a.md', 'Night run')], null, 60) });
-  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1', 'Reports 60']);
+it('lists up to two folded lines with their counts on Progress, and none for a part without a row', async () => {
+  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), });
+  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1']);
+  // No report is read (ARCH-47).
+  expect(reads(REPORTS)).toBe(0);
   // Folded: no row is shown before a press.
-  expect(lines().map((line) => line.getAttribute('aria-expanded'))).toEqual(['false', 'false', 'false']);
+  expect(lines().map((line) => line.getAttribute('aria-expanded'))).toEqual(['false', 'false']);
   expect(rows()).toEqual([]);
   const view = host().querySelector('.chat-scroll')!;
-  // The product stands first, also where nothing is hosted: it says how to ask.
-  expect(view.firstElementChild!.matches('section.chat-card')).toBe(true);
-  expect(view.firstElementChild!.textContent).toContain('ask for it in this room’s chat');
+  // Nothing of the hosted product stands on Progress.
+  expect(view.textContent).not.toContain('ask for it in this room’s chat');
   expect(view.textContent).toContain('stays in the inbox of the menu');
   await app!.unmount();
 
-  await openLive({ [LIVE]: notSetUp, [RECORD]: { ...empty(), proposals: full().proposals }, [REPORTS]: page([]) });
+  await openLive({ [LIVE]: notSetUp, [RECORD]: { ...empty(), proposals: full().proposals } });
   expect(lineTexts()).toEqual(['Proposals to choose 1']);
   await app!.unmount();
 
-  await openLive({ [LIVE]: notSetUp, [RECORD]: empty(), [REPORTS]: page([]) });
+  await openLive({ [LIVE]: notSetUp, [RECORD]: empty() });
   expect(lines()).toEqual([]);
   expect(host().querySelector('.record')).toBeNull();
-});
-
-it('has no Progress view and no text of it', async () => {
-  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([]) });
-  expect([...host().querySelectorAll('.room-tabs button')].map((tab) => tab.textContent)).toEqual(['Chat', 'Sketch', 'Showcase', 'Live']);
-  const words = readFileSync('src/i18n/strings.ts', 'utf8');
-  expect(words.match(/^  (progress|hold[A-Z]|requestTask)\w*:/gm)).toBeNull();
-  expect(words).not.toMatch(/'Progress'|진행 상황|진행 태스크/);
-  expect(existsSync('src/features/progress')).toBe(false);
+  expect(host().querySelector('.chat-scroll')!.textContent).toBe('No session is at work and no candidate waits for a choice.');
 });
 
 it('names the lines and the rows in Korean', async () => {
-  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([row('a.md', 'Night run')]) }, { language: 'ko' });
-  expect(lineTexts()).toEqual(['고를 제안 1', '실행 중인 세션 1', '보고서 1']);
+  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), }, { language: 'ko' });
+  expect(lineTexts()).toEqual(['고를 제안 1', '실행 중인 세션 1']);
   await unfold('실행 중인 세션');
   expect(rows()[0]!.textContent).toContain('작업자 · group-a');
   expect(rows()[0]!.textContent).toContain('마지막 신호');
 });
 
 it('lists no branch screen and shows a session with its kind, task, tool, model and times', async () => {
-  await openLive({ [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([]) });
+  await openLive({ [LIVE]: notSetUp, [RECORD]: full() });
   await unfold('Proposals to choose');
   await unfold('Sessions at work');
   expect(host().querySelector('.record')!.textContent).not.toContain('feature-list');
@@ -114,7 +103,7 @@ async function withConversations(room: Record<string, unknown> = {}) {
   const server = conversationServer([lobbyStream, roomView.stream], { pageSize: 9 });
   const open = server.add(roomView.stream, [['First', 'One']]);
   app = await mount({ rooms: [{ ...project, state: 'idle', status: '', ...room }], answers: {
-    [LIVE]: notSetUp, [RECORD]: full(), [REPORTS]: page([]),
+    [LIVE]: notSetUp, [RECORD]: full(),
     ...Object.fromEntries([lobbyStream, roomView.stream].map((stream) => [openTabsPath(stream), server.get(openTabsPath(stream))])),
   } });
   const other = app.get.getMockImplementation()!;
@@ -127,7 +116,7 @@ async function withConversations(room: Record<string, unknown> = {}) {
 it('prepares the request of a proposal in a new conversation and sends nothing', async () => {
   const open = await withConversations();
   await app!.type(BOX, 'Typed before');
-  await app!.click('Live');
+  await app!.click('Status');
   await unfold('Proposals to choose');
   expect(rows()[0]!.textContent).toContain('Night candidate');
   await app!.click('Choose');
@@ -143,7 +132,7 @@ it('prepares the request of a proposal in a new conversation and sends nothing',
 
 it('offers a held room and a lost connection no pick that starts work, and still shows the record', async () => {
   await withConversations({ kit: { state: 'older', installed: '1.0.0', server: '2.0.0' } });
-  await app!.click('Live');
+  await app!.click('Status');
   expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1']);
   await unfold('Proposals to choose');
   expect(rows()[0]!.textContent).toContain('Night candidate');
@@ -151,7 +140,7 @@ it('offers a held room and a lost connection no pick that starts work, and still
   await app!.unmount();
 
   await withConversations();
-  await app!.click('Live');
+  await app!.click('Status');
   await unfold('Proposals to choose');
   expect(rows()[0]!.querySelector('button')!.textContent).toBe('Choose');
   await app!.connect('lost');
@@ -159,52 +148,10 @@ it('offers a held room and a lost connection no pick that starts work, and still
   expect(host().querySelector('.chat-scroll')!.textContent).toContain('No connection. The record is read again after reconnecting.');
 });
 
-it('opens a report from its row, leads back to the rows and reads more of them while scrolling', async () => {
-  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(1000);
-  const cursor = '2026-01-05T03:00:00.000Z~b.md';
-  await openLive({
-    [LIVE]: notSetUp, [RECORD]: empty(),
-    // An older server gives no count.
-    [REPORTS]: { reports: [row('b.md', 'Later')], next: cursor },
-    [`${REPORTS}?before=${encodeURIComponent(cursor)}`]: { reports: [row('a.md', 'Earlier', '2026-01-04T03:00:00.000Z')], next: null },
-    [opened('b.md')]: { name: 'b.md', text: '## Findings\n\nAll of it.' },
-  });
-  expect(lineTexts()).toEqual(['Reports 1+']);
-  // Folded, nothing more is asked for.
-  expect(reads(`${REPORTS}?before=${encodeURIComponent(cursor)}`)).toBe(0);
-  await unfold('Reports');
-  const list = host().querySelector<HTMLElement>('.chat-scroll')!;
-  Object.defineProperty(list, 'scrollTop', { value: 950, writable: true });
-  await act(async () => list.dispatchEvent(new Event('scroll', { bubbles: true })));
-  expect(rows().map((entry) => entry.querySelector('strong')!.textContent)).toEqual(['Later', 'Earlier']);
-  expect(rows()[0]!.textContent).toContain('First lines of Later');
-  expect(lineTexts()).toEqual(['Reports 2']);
-
-  await press(rows()[0]!.querySelector('button'));
-  expect(host().querySelector('article')!.textContent).toContain('All of it.');
-  expect(lines()).toEqual([]);
-  await app!.click('Back to the list');
-  expect(host().querySelector('article')).toBeNull();
-  expect(rows()).toHaveLength(2);
-});
-
-it('opens Live with the report that a link names', async () => {
-  app = await mount({ answers: {
-    [LIVE]: notSetUp, [RECORD]: empty(), [REPORTS]: page([row('b.md', 'Later')]), [opened('b.md')]: { name: 'b.md', text: 'All of it.' },
-  } });
-  await app.open({ ...roomView, report: 'b.md' });
-  expect(pressed()).toBe('Live');
-  expect(host().querySelector('article')!.textContent).toContain('All of it.');
-  expect(reads(opened('b.md'))).toBe(1);
-  await app.click('Back to the list');
-  // Back at the reports, unfolded.
-  expect(rows().map((entry) => entry.querySelector('strong')!.textContent)).toEqual(['Later']);
-});
-
 it('reads again on time and on a change of the room, only while the view is open, and keeps what it has', async () => {
   let broken: HttpError | undefined;
   const room = { ...project, state: 'idle', status: '' };
-  const answers: Record<string, unknown> = { '/api/rooms': [room], [LIVE]: notSetUp, [REPORTS]: page([row('a.md', 'Night run')]) };
+  const answers: Record<string, unknown> = { '/api/rooms': [room], [LIVE]: notSetUp };
   Object.defineProperty(answers, RECORD, { enumerable: true, get: () => {
     if (broken) throw broken;
     return full();
@@ -213,7 +160,7 @@ it('reads again on time and on a change of the room, only while the view is open
   vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
   await app.open(roomView);
   expect(reads()).toBe(0);
-  await app.click('Live');
+  await app.click('Status');
   expect(reads()).toBe(1);
   expect(RECORD_VIEW.refreshMs).toBeLessThanOrEqual(60_000);
   const wait = () => act(async () => { await vi.advanceTimersByTimeAsync(RECORD_VIEW.refreshMs); });
@@ -230,7 +177,7 @@ it('reads again on time and on a change of the room, only while the view is open
   broken = new HttpError(424, { error: 'The progress could not be read: no Git', reason: 'failed' });
   await wait();
   expect(alertText()).toBe('The progress could not be read: no Git');
-  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1', 'Reports 1']);
+  expect(lineTexts()).toEqual(['Proposals to choose 1', 'Sessions at work 1']);
   broken = new HttpError(424, { error: 'Reading the progress took too long. Try again.', reason: 'timeout' });
   await app.click('Try again');
   expect(alertText()).toBe('Reading the record took too long.');
@@ -244,11 +191,12 @@ it('reads again on time and on a change of the room, only while the view is open
   expect(reads()).toBe(before);
 });
 
-it('shows the product without a record on a server that has none', async () => {
+it('shows the product on Live without a record on a server that has none', async () => {
   await openLive({ [LIVE]: notSetUp });
-  expect(host().querySelector('.chat-scroll [role="alert"]')).toBeNull();
   expect(lines()).toEqual([]);
-  expect(host().querySelector('.chat-scroll section')!.textContent).toContain('Not set up');
+  await app!.click('Live');
+  expect(host().querySelector('.chat-scroll [role="alert"]')).toBeNull();
+  expect(host().querySelector('.chat-scroll section')!.textContent).toContain('No hosted product.');
 });
 
 it('trusts no field of an answer and keeps older report rows over a new first page', () => {
@@ -261,6 +209,7 @@ it('trusts no field of an answer and keeps older report rows over a new first pa
     running: { sessions: [{ kind: 'unheard', tag: 7, task: '', tool: 'claude' }, null] },
     tasks: { ready: [{ id: 'T001' }] }, inbox: { decided: 3 },
   })).toEqual({
+    remaining: null, working: null, waiting: null, lanes: [],
     proposals: [{ id: 'y', title: 'y' }],
     sessions: [{ kind: 'session', tag: null, task: null, question: null, tool: 'claude', model: null, startedAt: null, seenAt: null }],
   });

@@ -11,7 +11,15 @@
 - route repair(FORMAT 밖 st, 손으로 닫은 태스크)면 문서·STATE를 FORMAT에 맞게 복구하고 gusta-implement-task 5절로 마감한 뒤 lint한다. 정상 완료 기록은 보존한다.
 
 ## 판단은 위임받았다
-- 되돌릴 수 있는 기획·기술 판단은 추천안으로 정한다. 질문·선택·대안·이유를 `vibe inbox add --kind decided --ref <ID> --text '<한 줄>'` 한 번으로 남긴다. inbox 줄의 글은 cfg.lang으로 쓰고 ID·명령·경로·리터럴은 그대로 둔다(따옴표·`|`가 섞이면 `--file`). SSOT에는 일반 `[o]`만 쓴다. "사용자 결정 필요"만으로 멈추지 않는다.
+- 되돌릴 수 있는 기획·기술 판단은 추천안으로 정한다. "사용자 결정 필요"만으로 멈추지 않는다. SSOT에는 일반 `[o]`만 쓴다.
+- 정한 판단과 주차는 `vibe inbox add --kind decided|parked --ref <ID> --about <주제> --why <글> --result <글> --detail <글>` 한 번으로 남긴다.
+  - why는 소유자가 골라야 하는 이유다.
+  - result는 승인하면 제품이 어떻게 되는지다.
+  - detail은 질문·선택·대안·이유이고, 주차면 필요한 것도 쓴다.
+  - 주제는 direction|cost|deletion|privacy|security|experience|quality|speed|upkeep|record에서 고른다. 단계(level)는 쓰지 않는다.
+  - 되돌릴 수 있는 판단은 닿는 것(experience·quality·speed·upkeep·record)을 고른다. direction은 제품 방향이 바뀔 때만이다.
+  - inbox 줄의 글은 cfg.lang으로 쓰고 ID·명령·경로·리터럴은 그대로 둔다.
+  - 따옴표가 섞이면 `--file`에 why:·result:·detail: 세 줄을 쓴다(주제는 `--about`).
 - 해당 작업만 parked(`--kind parked`)로 두는 경우: 과금·데이터 삭제·개인정보·보안 정책(`[?]`), 되돌리기 어려운 일(배포·게시·force push·브랜치 삭제·전역 설정·외부 메시지·공유 데이터 변경), 실제 권한·인증 부재.
 - 이미 승인된 선행 작업·CI 수정이 막고 있으면 실제 dep·touches를 확인해 미착수 태스크 순서를 바꾼다(태스크와 STATE의 dep을 함께). 완료기준을 낮추거나 검사를 빼지 않는다.
 
@@ -21,7 +29,7 @@
 - `rm -rf`·`kill`·`sudo`·`chmod`·`curl`/`wget`·전역 설치·`git push --force`/`reset --hard`/`clean`/브랜치 삭제·권한 설정 수정·부하 에이전트는 쓰지 않는다. 그래도 필요한 일은 parked로 남긴다.
 
 ## 호스트 몫
-preflight, 세션 등록·종료와 선점(`vibe beat`·`vibe claim`), 보고서, batch 검사, push, CI 대기는 호스트가 한다. 태스크는 이미 선점돼 있다(`vibe task start` 반복은 무해하다).
+preflight, 세션 등록·종료와 선점(`vibe beat`·`vibe claim`), batch 검사, push, CI 대기는 호스트가 한다. 태스크는 이미 선점돼 있다(`vibe task start` 반복은 무해하다).
 
 ## 커밋
 단위마다 관련 파일만 커밋한다.

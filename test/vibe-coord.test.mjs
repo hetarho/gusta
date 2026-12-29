@@ -6,17 +6,19 @@ import path from 'node:path'
 import test from 'node:test'
 import { vibePush, vibeTask } from './helpers/unit-policy.mjs'
 import { fileURLToPath } from 'node:url'
-import { vibeStatus, vibeSync, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight } from '../src/vibe.mjs'
+import { vibeStatus, vibeSync, vibeClaim, vibeBeat, vibeCheckpoint, vibePreflight, vibeSession as sessionContext } from '../src/vibe.mjs'
+import { waitText } from '../src/external-wait.mjs'
 
-import { coordFor, sessionActivity } from '../src/vibe-coord.mjs'
+import { coordFor, coordWrite, sessionActivity } from '../src/vibe-coord.mjs'
 import { vibeInbox, vibeLog } from '../src/vibe-inbox.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { vibeSession } from '../src/vibe-session.mjs'
 import { publishSessionBranch } from '../src/session-publish.mjs'
-import { readSessions, ClaimError } from '../src/coord-doc.mjs'
+import { readSessions, applyEvent, lineId, ClaimError } from '../src/coord-doc.mjs'
 import { upsertActive } from '../src/state-doc.mjs'
 import { fixture, machines, git, execute } from './helpers/vibe-fixture.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const NOW = '2026-10-13T07:44:00Z'
@@ -130,7 +132,7 @@ test('원격 선점: 먼저 올린 쪽이 이기고, 닿지 못한 push는 작�
   assert.deepEqual((await vibeStatus({ targetRoot: a, tag: 'aaaa' })).coordination.lost, [{ task: 'T001', owner: 'bbbb', reason: 'claimed' }])
   await assert.rejects(vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' }), refused({ owner: 'bbbb', reason: 'claimed', lost: false }))
   // 다음 사건이 밀린 것까지 올린다.
-  const parked = await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', ref: ['T001'], text: 'lost to bbbb; reverted', tag: 'aaaa' })
+  const parked = await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', ref: ['T001'], ...said('lost to bbbb; reverted'), tag: 'aaaa' })
   assert.deepEqual([parked.coordination.push.pushed, parked.coordination.unpublished], [true, false])
   assert.equal(await git(remote, 'rev-parse', 'gusta'), await git(a, 'rev-parse', 'gusta'))
   assert.deepEqual((await sessions(remote)).active.map((row) => `${row.tag}:${row.doing}`).sort(), ['aaaa:-', 'bbbb:T001'])
@@ -144,7 +146,7 @@ test('coord-push false: 이 clone 안에서만 조정하고 조정 브랜치를 
   await vibeBeat({ targetRoot: a, tag: 'aaaa', mode: 'pair' }, never)
   const claimed = await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' }, never)
   assert.deepEqual([claimed.claimed, claimed.unpublished, claimed.coordination.push], [true, false, { pushed: false, reason: 'disabled' }])
-  await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', text: 'tidy the fixtures' }, never)
+  await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', ...said('tidy the fixtures') }, never)
   const status = await vibeStatus({ targetRoot: a, tag: 'aaaa' }, never)
   assert.deepEqual([status.coordination.push, status.coordination.sync], [{ enabled: false, remote: 'origin', reason: 'disabled', unpublished: false, last: status.coordination.push.last }, { action: 'none', reason: 'disabled' }])
   assert.equal(status.self.doing, 'T001')
@@ -176,7 +178,7 @@ test('사람에게 남기는 inbox 줄과 세션 끝은 backoff 중에도 조정
   const quiet = await vibeBeat({ targetRoot: a, tag: 'cccc', mode: 'pair' })
   assert.deepEqual([quiet.coordination.push.reason, quiet.coordination.unpublished, (await sessions(remote)).log], ['backoff', true, []])
   // 사람에게 남기는 줄: 세션이 거기서 멈출 수 있으므로 backoff를 기다리지 않고 밀린 것까지 한 번에 올린다.
-  const parked = await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', text: 'which plan?', tag: 'aaaa' })
+  const parked = await vibeInbox({ targetRoot: a, step: 'add', kind: 'parked', ...said('which plan?'), tag: 'aaaa' })
   assert.deepEqual([parked.coordination.push.pushed, parked.coordination.unpublished, parked.coordination.next], [true, false, undefined])
   let shared = await sessions(remote)
   assert.deepEqual([shared.active.map((row) => row.tag).sort(), shared.inbox.length, shared.log.map((line) => line.slice(9))], [['aaaa', 'cccc'], 1, ['half way']])
@@ -199,7 +201,7 @@ test('사람에게 남기는 inbox 줄과 세션 끝은 backoff 중에도 조정
   // 원격에 닿지 못하면 backoff 중에도 줄마다 한 번만 시도하고, 올리지 못했다고 말한다.
   await git(a, 'remote', 'set-url', 'origin', gone)
   for (const text of ['first', 'second']) {
-    const local = await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', text })
+    const local = await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', ...said(text) })
     assert.deepEqual([local.added, local.coordination.push.reason, local.coordination.unpublished], [true, 'network', true])
   }
   // 원격이 돌아오면, 바꿀 것이 없는 세션 끝도 이 clone에 밀린 것을 올린다.
@@ -214,36 +216,37 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
   const at = clock(NOW)
   // 따옴표·|·백틱이 섞인 본문은 파일로 받는다.
   const bodyFile = path.join(temporary, 'body.txt')
-  await writeFile(bodyFile, 'runtime → node "LTS" | alt: `deno` (owner\'s call: yes/no)\n')
-  const decided = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1', 'T001'], file: bodyFile, tag: 'aaaa' }, at)
-  assert.deepEqual([decided.ok, decided.added, decided.line], [true, true, '- 261013 decided ARCH-1 T001: runtime → node "LTS" | alt: `deno` (owner\'s call: yes/no)'])
+  await writeFile(bodyFile, 'why: it fixes the hosts we run on\nresult:  one runtime everywhere \ndetail: runtime → node "LTS" | alt: `deno` (owner\'s call: yes/no)\n')
+  const decided = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1', 'T001'], about: 'direction', file: bodyFile, tag: 'aaaa' }, at)
+  assert.deepEqual([decided.ok, decided.added, decided.line], [true, true, '- 261013 decided ARCH-1 T001: L1 direction ¦ it fixes the hosts we run on ¦ one runtime everywhere ¦ runtime → node "LTS" | alt: `deno` (owner\'s call: yes/no)'])
   assert.deepEqual([decided.coordination.branch, decided.coordination.changed, decided.coordination.push], ['gusta', true, { pushed: false, reason: 'no-remote' }])
   assert.match(decided.id, /^[0-9a-f]{8}$/)
   // 같은 줄은 두 번 쌓이지 않는다.
-  assert.equal((await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1', 'T001'], file: bodyFile }, at)).added, false)
-  const parked = await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T002'], text: 'needs the owner: billing change' }, at)
-  const plain = await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'tidy the fixtures' }, at)
-  assert.equal(plain.line, '- 261013 suggest -: tidy the fixtures')
+  assert.equal((await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1', 'T001'], about: 'direction', file: bodyFile }, at)).added, false)
+  const parked = await vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ref: ['T002'], ...said('needs the owner: billing change') }, at)
+  const plain = await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', ...said('tidy the fixtures') }, at)
+  assert.equal(plain.line, `- 261013 suggest -: ${saidText('tidy the fixtures')}`)
   // 형식·참조 오류는 아무것도 쓰지 않는다: 이 checkout에 없는 태스크·결정·문서, 알 수 없는 kind, 여러 줄, 빈 본문.
   const before = await commits(root)
-  const add = (extra) => vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', text: 'x', ...extra }, at)
+  const add = (extra) => vibeInbox({ targetRoot: root, step: 'add', kind: 'parked', ...said('x'), ...extra }, at)
   await assert.rejects(add({ ref: ['T999'] }), (error) => /이 checkout에 없습니다/.test(error.message) && /T999/.test(error.details[0]))
   await assert.rejects(add({ ref: ['ARCH-9'] }), (error) => /ARCH-9: 이 checkout의 ssot에 없는 결정/.test(error.details[0]))
   await assert.rejects(add({ ref: ['review/missing'] }), (error) => /review\/missing: 문서가 없습니다/.test(error.details[0]))
   await assert.rejects(add({ ref: ['whatever'] }), (error) => /알 수 없는 참조/.test(error.details[0]))
   await assert.rejects(add({ kind: 'done' }), /--kind는 decided\|parked\|suggest/)
-  await assert.rejects(add({ text: 'two\nlines' }), /한 줄입니다/)
-  await assert.rejects(add({ text: '   ' }), /비어 있습니다/)
-  await assert.rejects(add({ text: undefined }), /비어 있습니다/)
-  await assert.rejects(add({ file: path.join(temporary, 'missing.txt'), text: undefined }), /--file을 읽지 못했습니다/)
+  await assert.rejects(add({ detail: 'two\nlines' }), /detail에 줄바꿈/)
+  await assert.rejects(add({ detail: '   ' }), /빠진 부분: detail/)
+  await assert.rejects(add({ detail: undefined }), /빠진 부분: detail/)
+  await assert.rejects(add({ file: path.join(temporary, 'missing.txt') }), /--file을 읽지 못했습니다/)
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', line: 'parked without a date' }, at), /inbox 줄 형식 오류/)
-  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', line: '- 261013 parked T999: gone' }, at), /이 checkout에 없습니다/)
+  await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', line: `- 261013 parked T999: ${saidText('gone')}` }, at), /이 checkout에 없습니다/)
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'move' }, at), /vibe inbox add/)
   assert.equal(await commits(root), before)
+  const keptLine = `- 261001 decided T000: ${saidText('kept as is (alt: redo)')}`
   // 완성된 줄(--line)은 그대로 들어간다. 완료 태스크도 참조할 수 있다.
   await mkdir(path.join(root, 'spec/tasks/done'), { recursive: true })
   await writeFile(path.join(root, 'spec/tasks/done/T000.seed.md'), '# T000 seed\n> st:done@261001 | ssot:ARCH-1 | base:ARCH@1 | dep:-\n')
-  assert.equal((await vibeInbox({ targetRoot: root, step: 'add', line: '- 261001 decided T000: kept as is (alt: redo)' }, at)).added, true)
+  assert.equal((await vibeInbox({ targetRoot: root, step: 'add', line: keptLine }, at)).added, true)
   // list: id·kind·refs·text, kind·ref로 거른다.
   const listed = await vibeInbox({ targetRoot: root, step: 'list' })
   assert.deepEqual(listed.inbox.map((entry) => [entry.kind, entry.refs, entry.id.length]), [['decided', ['ARCH-1', 'T001'], 8], ['parked', ['T002'], 8], ['suggest', ['-'], 8], ['decided', ['T000'], 8]])
@@ -257,7 +260,7 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
   // resolve: id로 지우고 같은 호출에서 log 한 줄을 남긴다.
   const resolved = await vibeInbox({ targetRoot: root, step: 'resolve', id: [decided.id, parked.id], log: 'inbox confirmed: ARCH-1 node, T002 billing', tag: 'aaaa' }, at)
   assert.deepEqual([resolved.ok, resolved.resolved, resolved.missing, resolved.logged], [true, [decided.line, parked.line], [], true])
-  assert.deepEqual((await sessions(root)).inbox, [plain.line, '- 261001 decided T000: kept as is (alt: redo)'])
+  assert.deepEqual((await sessions(root)).inbox, [plain.line, keptLine])
   assert.deepEqual((await sessions(root)).log, ['- 261013 inbox confirmed: ARCH-1 node, T002 billing'])
   // 이미 없는 줄은 missing으로 알리고 log도 남기지 않는다. --line·--file로도 지운다.
   const gone = await vibeInbox({ targetRoot: root, step: 'resolve', id: [decided.id], log: 'again' }, at)
@@ -265,7 +268,7 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
   const linesFile = path.join(temporary, 'lines.txt')
   await writeFile(linesFile, `${plain.line}\n`)
   assert.deepEqual((await vibeInbox({ targetRoot: root, step: 'resolve', file: linesFile }, at)).resolved, [plain.line])
-  assert.deepEqual((await vibeInbox({ targetRoot: root, step: 'resolve', line: '- 261001 decided T000: kept as is (alt: redo)' }, at)).resolved, ['- 261001 decided T000: kept as is (alt: redo)'])
+  assert.deepEqual((await vibeInbox({ targetRoot: root, step: 'resolve', line: keptLine }, at)).resolved, [keptLine])
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'resolve' }, at), /--id <id>/)
   assert.deepEqual((await sessions(root)).inbox, [])
   // log: 최신이 위. 본문 없이 부르면 목록이다. 본문은 --file로도.
@@ -283,7 +286,13 @@ test('vibe inbox add·resolve·list와 vibe log: 쓰는 시점에 형식과 참�
 test('vibe inbox rewrite: 저장된 줄의 본문만 한 번의 쓰기로 바꾸고 날짜·kind·refs·until 절은 그대로 둔다', async (t) => {
   const { root, temporary } = await fixture(t)
   const at = clock(NOW)
-  const add = (extra) => vibeInbox({ targetRoot: root, step: 'add', ...extra }, at)
+  // Lines saved before the rule: they have no level, and a new text gives them none.
+  const context = await sessionContext({ targetRoot: root })
+  const add = async ({ kind, ref = ['-'], text, until }) => {
+    const line = `- 261013 ${kind} ${ref.join(' ')}: ${until ? waitText(text, until) : text}`
+    await coordWrite(context, (current) => applyEvent(current, { type: 'inbox-add', line }))
+    return { line, id: lineId(line) }
+  }
   const decided = await add({ kind: 'decided', ref: ['ARCH-1', 'T001'], text: 'runtime → node (alt: deno)' })
   const parked = await add({ kind: 'parked', ref: ['T002'], text: 'needs the owner: billing change' })
   const waiting = await add({ kind: 'waiting', ref: ['T003'], text: 'the long run', until: 'test -f done.txt' })
@@ -320,6 +329,8 @@ test('vibe inbox rewrite: 저장된 줄의 본문만 한 번의 쓰기로 바꾸
   const mixed = await rewrite([`${held} 설명 — until@other: \`true\` (예시)`, `${other.id} 다른 제안`])
   assert.deepEqual([mixed.replaced.map((entry) => entry.line), mixed.skipped], [['- 261013 suggest -: 다른 제안'], [{ id: held, reason: 'format' }]])
   assert.ok((await sessions(root)).inbox.includes(second))
+  // A translation cannot write a level by hand into a line that has none.
+  assert.deepEqual((await rewrite([`${parked.id} L1 cost ¦ a ¦ b ¦ c`])).skipped, [{ id: parked.id, reason: 'format' }])
   // 같은 id 두 번, id 없는 줄, 빈 파일, --file 없음은 호출을 거절하고 아무것도 쓰지 않는다.
   const after = await commits(root)
   await assert.rejects(rewrite([`${parked.id} one`, `${parked.id} two`]), (error) => /같은 id가 두 번/.test(error.message) && error.details[0] === parked.id)
@@ -450,7 +461,7 @@ test('죽은 세션 행은 다른 세션이 쓸 때 걷어 내고, 태스크를 
   const doc = await sessions(root)
   assert.deepEqual([doc.active.map((row) => `${row.tag}:${row.doing}`), doc.log.map((line) => line.slice(9))], [['held:-', 'aaaa:T002'], ['released stale held from T002']])
   // tag를 모르는 쓰기는 아무 행도 걷지 않는다(자기 행일 수 있다). 다음 tag 있는 쓰기가 걷는다.
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'tidy' })
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', ...said('tidy') })
   assert.deepEqual((await sessions(root)).active.map((row) => row.tag), ['held', 'aaaa'])
   assert.deepEqual((await vibeBeat({ targetRoot: root, tag: 'aaaa', doing: '-' })).coordination.swept, ['held'])
 })
@@ -461,7 +472,7 @@ test('등록했던 세션의 행이 걷힌 뒤에도 task start·claim·checkpoi
   await git(root, 'worktree', 'add', '-q', '-b', 'feat/other', other)
   // aa가 등록하고 90분 넘게 쉬었다. 그사이 tag 없는 자기 쓰기(inbox, vibe push의 landed 기록)는 aa 행을 걷지 않는다.
   await vibeBeat({ targetRoot: root, tag: 'aa', mode: 'autopilot', host: 'mbp' }, clock(minutes(-120)))
-  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'tidy the fixtures' })
+  await vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', ...said('tidy the fixtures') })
   await vibePush({ targetRoot: root })
   assert.deepEqual((await sessions(root)).active.map((row) => row.tag), ['aa'])
   // 다른 세션의 쓰기가 aa 행을 걷는다.
@@ -488,7 +499,7 @@ test('작업 묶음의 unlanded tag work는 예약어다: 세션이 그 tag로 �
   const { root } = await fixture(t)
   for (const run of [() => vibeBeat({ targetRoot: root, tag: 'work', mode: 'pair' }), () => vibeClaim({ targetRoot: root, tag: 'work', task: 'T001' }),
     () => vibeTask({ targetRoot: root, step: 'start', task: 'T001', tag: 'work' }), () => vibeCheckpoint({ targetRoot: root, tag: 'work' }),
-    () => vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', text: 'x', tag: 'work' })]) await assert.rejects(run(), /세션 tag work는 예약어/)
+    () => vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', ...said('x'), tag: 'work' })]) await assert.rejects(run(), /세션 tag work는 예약어/)
   assert.equal(await git(root, 'status', '--porcelain'), '')
   assert.equal(await git(root, 'branch', '--list', 'gusta'), '')
 })
@@ -498,7 +509,7 @@ test('원격 backoff: 닿지 못한 publish 뒤 10분은 원격을 부르지 않
   await vibeBeat({ targetRoot: a, tag: 'aaaa', mode: 'autopilot' })
   const url = await git(a, 'remote', 'get-url', 'origin')
   await git(a, 'remote', 'set-url', 'origin', path.join(path.dirname(url), 'gone.git'))
-  const failed = await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', text: 'first', tag: 'aaaa' })
+  const failed = await vibeInbox({ targetRoot: a, step: 'add', kind: 'suggest', ...said('first'), tag: 'aaaa' })
   assert.equal(failed.coordination.push.reason, 'network')
   // 원격이 돌아와도 backoff 동안은 부르지 않는다: claim은 로컬에서 이기고 unpublished로 남는다.
   await git(a, 'remote', 'set-url', 'origin', url)
@@ -566,7 +577,7 @@ test('워커·리뷰어 checkout에서는 inbox·log·beat·claim을 거절하�
     for (const run of [
       () => vibeBeat({ targetRoot: checkout, tag: 'wwww', mode: 'autopilot' }),
       () => vibeClaim({ targetRoot: checkout, tag: 'wwww', task: 'T001', mode: 'autopilot' }),
-      () => vibeInbox({ targetRoot: checkout, step: 'add', kind: 'parked', ref: ['T001'], text: 'needs a decision' }),
+      () => vibeInbox({ targetRoot: checkout, step: 'add', kind: 'parked', ref: ['T001'], ...said('needs a decision') }),
       () => vibeInbox({ targetRoot: checkout, step: 'list' }),
       () => vibeLog({ targetRoot: checkout, text: 'worker note' }),
     ]) await assert.rejects(run(), /워커·리뷰어 checkout에서는 vibe (beat|claim|inbox|log)를 쓰지 않습니다/)
@@ -592,10 +603,10 @@ test('조정 쓰기 뒤에도 작업 트리·HEAD·index는 그대로다', async
     state: await readFile(path.join(a, 'spec/STATE.md'), 'utf8') })
   const before = await checkout(), indexBefore = await index()
   const bodyFile = path.join(temporary, 'body.txt')
-  await writeFile(bodyFile, 'decided "x" | y\n')
+  await writeFile(bodyFile, 'why: a\nresult: b\ndetail: decided "x" | y\n')
   await vibeBeat({ targetRoot: a, tag: 'aaaa', mode: 'autopilot' })
   await vibeClaim({ targetRoot: a, tag: 'aaaa', task: 'T001' })
-  await vibeInbox({ targetRoot: a, step: 'add', kind: 'decided', ref: ['ARCH-1'], file: bodyFile, tag: 'aaaa' })
+  await vibeInbox({ targetRoot: a, step: 'add', kind: 'decided', ref: ['ARCH-1'], about: 'direction', file: bodyFile, tag: 'aaaa' })
   const listed = await vibeInbox({ targetRoot: a, step: 'list' })
   await vibeInbox({ targetRoot: a, step: 'resolve', id: [listed.inbox[0].id], log: 'confirmed' })
   await vibeLog({ targetRoot: a, text: 'note', tag: 'aaaa' })
@@ -627,7 +638,7 @@ test('이관 전 프로젝트: 조정 문서와 STATE의 옛 active·inbox·log�
   // 첫 쓰기가 조정 브랜치를 만든다(묻지 않는다). 새 행의 host·mode는 옛 행에서 잇는다.
   const beat = await vibeBeat({ targetRoot: root, tag: 'aaaa' })
   assert.deepEqual([beat.changed, beat.row.host, beat.row.mode, beat.row.branch], [true, 'old-mbp', 'pair', 'main'])
-  const added = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1'], text: 'runtime → node (alt: deno)', tag: 'aaaa' }, clock(NOW))
+  const added = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1'], ...said('runtime → node (alt: deno)'), tag: 'aaaa' }, clock(NOW))
   await vibeLog({ targetRoot: root, text: 'new line', tag: 'aaaa' }, clock(NOW))
   assert.equal((await vibeClaim({ targetRoot: root, tag: 'aaaa', task: 'T001' })).row.doing, 'T001')
   // 합쳐 읽기: 같은 tag는 조정 브랜치의 행이 이긴다. inbox·log는 둘 다 보인다.
@@ -741,14 +752,14 @@ test('커밋이 없는 git 저장소: beat·log·inbox·claim은 조정 브랜�
   const beat = await vibeBeat({ targetRoot: root, tag: 'ab12', mode: 'pair', host: 'mbp' })
   // Where the session stands before the first commit: the unborn branch, no commit.
   assert.deepEqual([beat.row.branch, beat.row.commit, beat.row.doing], ['main', '-', '-'])
-  await vibeInbox({ targetRoot: root, step: 'add', tag: 'ab12', kind: 'suggest', text: 'name the first domain' })
+  await vibeInbox({ targetRoot: root, step: 'add', tag: 'ab12', kind: 'suggest', ...said('name the first domain') })
   const claimed = await vibeClaim({ targetRoot: root, tag: 'ab12', task: 'T001' })
   assert.deepEqual([claimed.claimed, claimed.row.doing, claimed.row.commit], [true, 'T001', '-'])
   // Everything is on the orphan branch, which holds SESSIONS.md alone; STATE is byte for byte as it was.
   assert.equal(await git(root, 'ls-tree', '--name-only', 'gusta'), 'SESSIONS.md')
   const doc = await sessions(root)
   assert.deepEqual([doc.active.map((row) => `${row.tag} ${row.mode} ${row.doing} ${row.branch} ${row.commit}`), doc.inbox.map((line) => line.replace(/^- \d{6} /, '')), doc.log.map((line) => line.replace(/^- \d{6} /, ''))],
-    [['ab12 pair T001 main -'], ['suggest -: name the first domain'], ['gusta-create-architecture start']])
+    [['ab12 pair T001 main -'], [`suggest -: ${saidText('name the first domain')}`], ['gusta-create-architecture start']])
   assert.equal(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), state)
   assert.doesNotMatch(state, /^## (active|inbox|log)\b/m)
   // HEAD is still unborn and nothing was staged: the first commit is the project's own.
@@ -798,14 +809,19 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
     return { code: result.code ?? 0, json: JSON.parse(result.stdout) }
   }
   const bodyFile = path.join(temporary, 'body.txt')
-  await writeFile(bodyFile, 'cache key → "user|locale" (alt: `user` only)\n')
-  const added = await run('inbox', 'add', '--kind', 'decided', '--ref', 'ARCH-1', '--ref', 'T001', '--file', bodyFile, '--tag', 'aaaa')
-  assert.deepEqual([added.code, added.json.added, added.json.line.endsWith('decided ARCH-1 T001: cache key → "user|locale" (alt: `user` only)')], [0, true, true])
-  const invalid = await run('inbox', 'add', '--kind', 'parked', '--ref', 'T999', '--text', 'nothing here')
+  await writeFile(bodyFile, 'why: a\nresult: b\ndetail: cache key → "user|locale" (alt: `user` only)\n')
+  const added = await run('inbox', 'add', '--kind', 'decided', '--ref', 'ARCH-1', '--ref', 'T001', '--about', 'speed', '--file', bodyFile, '--tag', 'aaaa')
+  assert.deepEqual([added.code, added.json.added, added.json.line.endsWith('decided ARCH-1 T001: L3 speed ¦ a ¦ b ¦ cache key → "user|locale" (alt: `user` only)')], [0, true, true])
+  const invalid = await run('inbox', 'add', '--kind', 'parked', '--ref', 'T999', '--about', 'speed', '--why', 'a', '--result', 'b', '--detail', 'nothing here')
   assert.deepEqual([invalid.code, invalid.json.ok], [1, false])
   assert.match(invalid.json.details[0], /T999/)
   const listed = await run('inbox', 'list', '--kind', 'decided', '--no-fetch')
+  assert.deepEqual((await run('inbox', 'list', '--level', 'none', '--json', '--no-fetch')).json.inbox, [])
   assert.deepEqual(listed.json.inbox.map((entry) => entry.id), [added.json.id])
+  // --answers: what each answer would do, without giving one (ARCH-43).
+  const answers = await run('inbox', 'list', '--level', '3', '--answers', '--no-fetch')
+  assert.deepEqual([answers.json.inbox.map((entry) => entry.answers), answers.json.requests], [[{ approve: { outcome: 'leave' }, reject: { outcome: 'request', built: 'not-built' } }], 0])
+  assert.equal(listed.json.inbox[0].answers, undefined)
   const resolved = await run('inbox', 'resolve', '--id', added.json.id, '--log', 'inbox confirmed')
   assert.deepEqual([resolved.code, resolved.json.resolved.length, resolved.json.logged], [0, 1, true])
   assert.equal((await run('inbox', 'resolve', '--id', added.json.id)).code, 1)
@@ -819,16 +835,16 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
   const status = await run('status', '--tag', 'bbbb', '--no-fetch')
   assert.deepEqual([status.json.held, status.json.coordination.sync], [[{ id: 'T001', tag: 'aaaa', reason: 'claimed' }], { action: 'none', reason: 'no-fetch' }])
   const help = (await execute(process.execPath, [cli, 'vibe', '--help'], { encoding: 'utf8' })).stdout
-  for (const usage of ['vibe inbox add --kind decided|parked|suggest', 'vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>)', 'vibe inbox list', 'vibe log [--text <text> | --file <path>]', 'vibe claim --tag <tag> [--task T###] [--mode pair|autopilot]']) assert.ok(help.includes(usage), usage)
+  for (const usage of ['vibe inbox add --kind decided|parked|suggest', 'vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>)', 'vibe inbox list', '[--answers]', 'vibe log [--text <text> | --file <path>]', 'vibe claim --tag <tag> [--task T###] [--mode pair|autopilot]']) assert.ok(help.includes(usage), usage)
 })
 
 test('vibe inbox add --file takes a whole FORMAT line as that line; --kind with a whole line is refused', async (t) => {
   const { root, temporary } = await fixture(t)
   const at = clock(NOW)
   const file = path.join(temporary, 'line.txt')
-  await writeFile(file, '- 261012 suggest T001: split "the" fixture | later\n')
+  await writeFile(file, '- 261012 suggest T001: L3 upkeep ¦ a ¦ b ¦ split "the" fixture | later\n')
   const added = await vibeInbox({ targetRoot: root, step: 'add', file }, at)
-  assert.deepEqual([added.ok, added.line], [true, '- 261012 suggest T001: split "the" fixture | later'])
+  assert.deepEqual([added.ok, added.line], [true, '- 261012 suggest T001: L3 upkeep ¦ a ¦ b ¦ split "the" fixture | later'])
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', kind: 'suggest', file }, at), /이미 완성된 inbox 줄/)
   await writeFile(file, 'just a body\n')
   await assert.rejects(vibeInbox({ targetRoot: root, step: 'add', file }, at), /--kind는 decided\|parked\|suggest\|waiting입니다. 완성된 줄/)
@@ -839,8 +855,8 @@ test('vibe inbox add --file takes a whole FORMAT line as that line; --kind with 
 test('vibe inbox --ref takes a list; vibe <command> --help shows that command; plan-sync accepts the session tag', async (t) => {
   const { root } = await fixture(t)
   const at = clock(NOW)
-  const added = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1 T001,T002'], text: 'listed refs' }, at)
-  assert.equal(added.line, '- 261013 decided ARCH-1 T001 T002: listed refs')
+  const added = await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['ARCH-1 T001,T002'], ...said('listed refs') }, at)
+  assert.equal(added.line, `- 261013 decided ARCH-1 T001 T002: ${saidText('listed refs')}`)
   const run = (...args) => execute(process.execPath, [cli, 'vibe', ...args], { encoding: 'utf8' }).catch((error) => error)
   const help = (await run('inbox', '--help')).stdout
   assert.match(help, /vibe inbox add/); assert.doesNotMatch(help, /vibe loop/); assert.match(help, /^공통:/m)

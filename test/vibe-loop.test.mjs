@@ -3,7 +3,7 @@ import { vibeLoop } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
+import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 import { executeVibeUnit, closingReserve, unitStatus, UNIT_LISTED } from '../src/vibe-loop.mjs'
 import { timingKey } from '../src/check-cache.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
@@ -11,6 +11,7 @@ import { vibeStatus } from '../src/vibe.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
+import { said, saidText } from './helpers/inbox.mjs'
 
 const passed = async () => ({ ok: true, checks: [] })
 const unit = (outcome = 'completed') => ({ exitCode: 0, result: { kind: 'task', id: 'T001', outcome, pushed: false, next: 'implementation' } })
@@ -49,11 +50,11 @@ test('dry-run has zero model calls or mutations; options and ARCH tier plan are 
   await assert.rejects(vibeLoop({ ...opts(root), dryRun: true, permissionMode: 'plan' }), /--permission-mode/)
 })
 
-test('command adapter runs one new process/session per task, preflights once, and shares one report/tag', async (t) => {
+test('command adapter runs one new process/session per task, preflights once, and shares one tag', async (t) => {
   const { root, temporary } = await fixture(t)
   const records = path.join(temporary, 'records.jsonl')
   const adapter = await fakeAdapter(temporary, `
-    fs.appendFileSync(${JSON.stringify(records)},JSON.stringify({pid:process.pid,tag:job.tag,report:job.report,base:job.diffBase,resume:job.resume,mode:job.permissionMode})+'\\n');
+    fs.appendFileSync(${JSON.stringify(records)},JSON.stringify({pid:process.pid,tag:job.tag,named:'report' in job,base:job.diffBase,resume:job.resume,mode:job.permissionMode})+'\\n');
     fs.writeFileSync(job.sessionFile,'session-'+process.pid);
     const stateFile='spec/STATE.md';let state=fs.readFileSync(stateFile,'utf8');
     const id=job.brief.taskId;state=state.split('\\n').filter(line=>!line.startsWith('| '+id+' |')).join('\\n');fs.writeFileSync(stateFile,state);
@@ -65,14 +66,13 @@ test('command adapter runs one new process/session per task, preflights once, an
   assert.equal(result.ok, true, result.error); assert.equal(result.units, 3); assert.equal(preflights, 1)
   const rows = (await readFile(records, 'utf8')).trim().split('\n').map(JSON.parse)
   assert.equal(new Set(rows.map((row) => row.pid)).size, 3)
-  assert.equal(new Set(rows.map((row) => row.report)).size, 1)
+  assert.ok(rows.every((row) => row.named === false), 'no unit is given a report to write')
   assert.ok(rows.every((row) => row.tag === 't060' && row.resume === undefined && row.mode === 'bypass'))
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.equal(new Set(manifest.dispatches.map((row) => row.session)).size, 3)
   assert.equal(manifest.dispatches.filter((row) => row.log).length, 3)
   assert.ok(pushes <= 2)
   await sessionGone(root)
-  assert.doesNotMatch(await readFile(path.join(root, result.report), 'utf8'), /to:-/)
 })
 
 for (const [name, execute, expected] of [
@@ -116,7 +116,6 @@ test('untasked SSOT deltas end the loop as needs-sketch without a unit; tasks no
   assert.equal(result.ok, true, result.error); assert.equal(result.units, 0)
   assert.equal(result.reason, 'needs-sketch'); assert.equal(result.hint, '/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요')
   assert.match(result.continuation.next, /\/gusta sketch/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /^- loop stopped: needs-sketch — \/gusta sketch로 태스크까지 만든 뒤 다시 실행하세요$/m)
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.equal(manifest.hint, result.hint)
   const notices = await readdir(path.join(path.dirname(result.manifest), 'notifications'))
@@ -162,7 +161,7 @@ test('the closing window starts no new work and still runs the one gate and push
   assert.equal(result.reserve.source, 'unmeasured')
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.equal(Date.parse(manifest.workDeadline), start + 8 * 3600000)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /node --version: pass/)
+  assert.deepEqual(manifest.batches.map(({ command, ok }) => [command, ok]), [['node --version', true]])
   await assert.rejects(vibeLoop({ ...opts(root), tag: 't063', maxHours: 2, finalReserveHours: 2, dryRun: true }), /final-reserve-hours/)
   // The unit durations of this run are now measured; the gate is not (the check was injected).
   assert.equal((await vibeLoop({ ...opts(root), tag: 't063', maxHours: 8, dryRun: true })).reserve.ms, 96 * 60000)
@@ -227,13 +226,13 @@ test('CI failure at the unit limit preserves a prioritized fix task with evidenc
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'max-units'); assert.equal(result.priorityTask, 'T004')
   assert.match(await readFile(path.join(root, 'spec/tasks/T004.fix-ci.md'), 'utf8'), /Regression/)
   assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /gusta-implement-task T004/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /priority task: T004/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /CI .*failure https:\/\/example.test\/run\/1/)
-  assert.equal((await readFile(path.join(root, result.report), 'utf8')).match(/task T001: completed/g).length, 1)
+  const { record, summary, checks } = await runEnd(result)
+  assert.match(checks.join('\n'), /^CI .*: failure https:\/\/example.test\/run\/1$/m)
+  assert.deepEqual([summary.finished, record.dispatches.map(({ outcome }) => outcome)], [['T001'], ['completed']])
   assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).priorityTask, 'T004')
 })
 
-test('unchecked CI (nobody can read it) neither stops the run nor queues a repair; the report asks the owner to check later', async (t) => {
+test('unchecked CI (nobody can read it) neither stops the run nor queues a repair; the summary asks the owner to check later', async (t) => {
   const { root } = await fixture(t)
   const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed,
     execute: async (options, job) => { return completeTask(root, job.brief.taskId, '// code\n') },
@@ -242,13 +241,12 @@ test('unchecked CI (nobody can read it) neither stops the run nor queues a repai
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'max-units'); assert.equal(result.priorityTask, null)
   assert.ok(!(await readdir(path.join(root, 'spec/tasks'))).some((name) => name.includes('fix-ci')))
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.match(report, /- CI \w+: unchecked \(no-auth\) https:\/\/github.com\/owner\/project\/commit\//)
-  assert.match(report, /- check CI later: \w+ https:\/\/github.com\/owner\/project\/commit\/\w+ — No authenticated transport\./)
-  assert.match(report, /## next[\s\S]*- check CI later: \w+ https:\/\/github.com\/owner\/project\/commit\//)
+  const { summary, checks } = await runEnd(result)
+  assert.match(checks.join('\n'), /^CI \w+: unchecked \(no-auth\) https:\/\/github.com\/owner\/project\/commit\/\w+ — No authenticated transport\.$/m)
+  assert.equal(summary.level, 'attention')
 })
 
-test('a post-land check waits for the landed commit CI in the report next, not for the gate', async (t) => {
+test('a post-land check waits for the landed commit CI in the summary, not for the gate', async (t) => {
   const { root } = await fixture(t)
   const check = { id: 'T001-AC1', scenario: 'Browser suite passes on the land CI', steps: ['Watch the first land CI run'], expected: 'browser jobs pass', status: 'not-run', reason: 'Runs only in CI after the land push', stage: 'post-land' }
   const result = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed,
@@ -257,7 +255,7 @@ test('a post-land check waits for the landed commit CI in the report next, not f
     ci: async ({ commit }) => ({ ok: true, outcome: 'success', commit, runUrl: 'https://example.test/run/2', jobs: [] }),
   })
   assert.equal(result.ok, true, result.error)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /## next[\s\S]*- post-land check T001-AC1: Browser suite passes on the land CI — CI \w+ success https:\/\/example.test\/run\/2/)
+  assert.match((await runEnd(result)).checks.join('\n'), /^post-land check T001-AC1: Browser suite passes on the land CI — CI \w+: success https:\/\/example.test\/run\/2$/m)
 })
 
 test('a pending CI repair keeps priority when the same loop is restarted after a limit', async (t) => {
@@ -276,7 +274,7 @@ test('a pending CI repair keeps priority when the same loop is restarted after a
   assert.equal(resumed.ok, true, resumed.error); assert.equal(resumed.priorityTask, null)
 })
 
-test('batch boundaries only record the report; the gate, push and CI run once the work runs out', async (t) => {
+test('batch boundaries only save the record; the gate, push and CI run once the work runs out', async (t) => {
   const { root } = await fixture(t)
   const selected = []; let waits = 0, checks = 0, probes = 0, pushes = 0
   const result = await vibeLoop({ ...opts(root), batchSize: 1, maxUnits: 6 }, {
@@ -337,7 +335,7 @@ test('a blocked-only task gets a planning recovery unit, then resumes implementa
         assert.equal(job.status.parkedOnly, true)
         assert.equal(job.recovery.reason, 'blocked-task'); assert.equal(job.recovery.taskId, 'T001')
         await writeFile(stateFile, (await readFile(stateFile, 'utf8')).replace('blocked@261020', 'todo'))
-        await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T001'], text: 'approved prerequisite first (alt: wait) — no implementation dependency' })
+        await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'decided', ref: ['T001'], ...said('approved prerequisite first (alt: wait) — no implementation dependency') })
         await writeFile(taskFile, (await readFile(taskFile, 'utf8')).replace('blocked@261020', 'todo'))
         await git(root, 'add', 'spec'); await git(root, 'commit', '-q', '-m', 'resolve planning')
         return { exitCode: 0, result: { kind: 'planning', id: 'T001', outcome: 'completed', pushed: false, next: 'implementation' } }
@@ -348,9 +346,9 @@ test('a blocked-only task gets a planning recovery unit, then resumes implementa
     check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'no-work'); assert.equal(calls, 3)
-  // The decision the unit recorded is on the coordination branch and in the report, not in STATE.
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /^- \d{6} decided T001: approved prerequisite first/m)
-  assert.deepEqual((await sessions(root)).inbox.map((line) => line.replace(/^- \d{6} /, '')), ['decided T001: approved prerequisite first (alt: wait) — no implementation dependency'])
+  // The decision the unit recorded is on the coordination branch and counted in the summary, not in STATE.
+  assert.deepEqual((await runEnd(result)).summary.inbox, { decided: 1, parked: 0, suggest: 0, waiting: 0 })
+  assert.deepEqual((await sessions(root)).inbox.map((line) => line.replace(/^- \d{6} /, '')), [`decided T001: ${saidText('approved prerequisite first (alt: wait) — no implementation dependency')}`])
   await sessionGone(root)
 })
 
@@ -362,15 +360,16 @@ test('parked authorization affects only that task while other runnable tasks con
       const id = job.brief.taskId; selected.push(id); assert.equal(job.recovery, undefined)
       if (id === 'T002') return completeTask(root, id)
       // Parking is one inbox line on the coordination branch: no file, no commit — and still progress.
-      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: ['T001'], text: 'production deploy needs authorization' })
+      await vibeInbox({ targetRoot: root, step: 'add', tag: options.tag, kind: 'parked', ref: ['T001'], ...said('production deploy needs authorization') })
       assert.equal(await git(root, 'status', '--porcelain'), '')
       return unit('parked')
     }, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
   })
   assert.equal(result.ok, true, result.error); assert.equal(result.reason, 'parked-only')
   assert.deepEqual(selected, ['T001', 'T002'])
-  assert.match((await sessions(root)).inbox.join('\n'), /parked T001: production deploy needs authorization/)
-  assert.match(await readFile(path.join(root, result.report), 'utf8'), /## parked\n- \d{6} parked T001: production deploy needs authorization/)
+  assert.match((await sessions(root)).inbox.join('\n'), /parked T001: [^\n]*production deploy needs authorization/)
+  const { summary } = await runEnd(result)
+  assert.deepEqual([summary.finished, summary.leftParked, summary.parked], [['T002'], ['T001'], 1])
   await sessionGone(root)
 })
 
@@ -454,7 +453,7 @@ test('a built-in Claude unit carries the optional flags the installed CLI lists'
   assert.ok(JSON.parse(await readFile(args, 'utf8')).includes(flag))
 })
 
-test('detached host survives parent return and writes its final manifest with one shared report', async (t) => {
+test('detached host survives parent return and writes its final manifest', async (t) => {
   const source = await fixture(t)
   const { temporary } = source
   // The detached production host receives a real session-owned linked checkout.
@@ -485,13 +484,13 @@ test('detached host survives parent return and writes its final manifest with on
   assert.equal(state?.running, false, `no final manifest: ${JSON.stringify({ status: state?.status, reason: state?.reason, units: state?.units })}\n${await readFile(result.log, 'utf8')}`)
   assert.equal(state.reason, 'no-progress')
   assert.equal(state.units, 2)
-  assert.doesNotMatch(await readFile(path.join(root, state.report), 'utf8'), /to:-/)
   // The final manifest is written before the host and its supervisor finish their last event
   // writes; removing the fixture under them races (ENOTEMPTY). Wait for both to exit.
   const alive = (pid) => { try { process.kill(pid, 0); return true } catch { return false } }
   while (Date.now() < until && [result.pid, state.supervisor?.pid].some((pid) => pid && alive(pid))) await new Promise((resolve) => setTimeout(resolve, 50))
   const notices = (await readFile(notified, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
-  assert.deepEqual(notices.map(({ type, level, reason, units, report }) => ({ type, level, reason, units, report })), [{ type: 'finished', level: 'info', reason: 'no-progress', units: 2, report: state.report }])
+  assert.deepEqual(notices.map(({ type, level, reason, units }) => ({ type, level, reason, units })), [{ type: 'finished', level: 'info', reason: 'no-progress', units: 2 }])
+  assert.equal('report' in notices[0], false)
   assert.deepEqual([notices[0].objectiveComplete, notices[0].continuation.kind], [false, 'user'])
   // The start output's runId and cursor are where a host waits from.
   const waited = await vibeLoop({ ...opts(root), waitEvent: 'unit-finished', run: result.runId, after: String(result.cursor), waitMs: '0' })
@@ -586,7 +585,7 @@ test('time breakdown separates model, task-check, gate, CI and host time and nam
   assert.doesNotMatch(timeLine({ ...time, tokens: null }), /cache read/)
 })
 
-test('the loop result, manifest and closing report carry the time breakdown', async (t) => {
+test('the loop result and the run record carry the time breakdown', async (t) => {
   const { root } = await fixture(t)
   let calls = 0
   const result = await vibeLoop({ ...opts(root), maxUnits: 2 }, { preflight: passed,
@@ -598,8 +597,6 @@ test('the loop result, manifest and closing report carry the time breakdown', as
   assert.equal(result.time.units.implementation.units, 2); assert.equal(result.time.units.implementation.checkMs, 2000)
   assert.equal(result.time.gateMs, 120000); assert.deepEqual(result.time.tokens, { input: 2, cacheWrite: 4, cacheRead: 6, output: 8 })
   assert.equal(JSON.parse(await readFile(result.manifest, 'utf8')).time.units.implementation.units, 2)
-  const report = await readFile(path.join(root, result.report), 'utf8')
-  assert.equal(report.match(/^- time: /gm)?.length, 1); assert.match(report, /- time: .*implementation \d+m\/2.*gate 2m/)
 })
 
 test('a unit session records its vibe check runs and token usage for the breakdown', async (t) => {
@@ -612,17 +609,6 @@ test('a unit session records its vibe check runs and token usage for the breakdo
   const r = await executeVibeUnit({ adapter, tag: 't060' }, { workspace: root, role: 'unit', diffBase: initial }, directory, { stopFile: path.join(directory, 'STOP'), deadline: Date.now() + 60000, timeoutMs: 60000 })
   assert.equal(r.result.id, 'T001'); assert.deepEqual(r.usage, { input: 3, cacheWrite: 4, cacheRead: 5, output: 6 })
   assert.equal(r.checks.runs, 1); assert.equal(r.checks.cached, 0); assert.ok(r.checks.ms >= 50)
-  // Its task-tier runs per command: what the closing report's task checks line and slow suggestions read.
+  // Its task-tier runs per command: what the run record's task checks and slow suggestions read.
   assert.deepEqual(r.checks.task.map(({ command, runs }) => [command, runs]), [['node -e "setTimeout(()=>{},50)"', 1]])
-})
-
-test('rewriting the report agent acceptance block any number of times keeps its headings apart', async () => {
-  const { withAgentTable } = await import('../src/vibe-loop.mjs')
-  const start = '# report\n\n## checks\n\n## next\n- continue\n'
-  let text = start
-  for (let round = 0; round < 5; round++) text = withAgentTable(withAgentTable(text, '| T001-AC1 |'), round % 2 ? '' : '| T001-AC1 | pass |')
-  assert.match(text, /## checks\n(<!-- gusta:agent-acceptance -->\n[\s\S]*?<!-- gusta:agent-acceptance:end -->\n)?\n## next\n/)
-  assert.equal(withAgentTable(text, ''), start)
-  // A report an older writer glued together is split again.
-  assert.equal(withAgentTable('# report\n\n## checks## next\n- continue\n', ''), start)
 })

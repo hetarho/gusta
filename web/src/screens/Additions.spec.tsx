@@ -44,14 +44,14 @@ it('draws an opened screen with the rooms, goes back and follows its links', asy
     ]),
     screen('next', 'Next screen', [{ part: 'link', label: 'Room', target: 'room:sample' }]),
   ]) });
-  await app.click('▦Status›');
+  await app.click('▦Status');
   expect(heading()).toBe('Status');
   expect(app.host.querySelector('.conversation p')!.textContent).toBe('Sample project');
   await app.click('Back to rooms');
   await gone(); // The history entry and then the exit animation.
   expect(app.store.getState().view).toBeNull();
 
-  await app.click('▦Status›');
+  await app.click('▦Status');
   await app.click('Missing room');
   await app.click('Missing screen');
   expect(app.store.getState().view).toMatchObject({ screenId: 'status' });
@@ -65,7 +65,7 @@ it('draws an opened screen with the rooms, goes back and follows its links', asy
 
 it.each([['lobby', 'Lobby'], ['accounts', 'Accounts'], ['settings', 'Settings']])('opens %s from a link', async (target, title) => {
   app = await mount({ answers: answers([screen('status', 'Status', [{ part: 'link', label: 'Go', target }])]) });
-  await app.click('▦Status›');
+  await app.click('▦Status');
   await app.click('Go');
   await gone();
   expect(heading()).toBe(title);
@@ -75,7 +75,7 @@ it('sends a button’s request to the lobby and opens it, unless the lobby is an
   app = await mount({ answers: answers([
     screen('status', 'Status', [{ part: 'button', label: 'Check', action: 'check' }], { check: { request: 'Check the build' } }),
   ]) });
-  await app.click('▦Status›');
+  await app.click('▦Status');
   await app.frame({ type: 'start', text: 'Hi' }, 'lobby');
   expect(app.button('Check')!.disabled).toBe(true);
   await app.frame({ type: 'answer', text: 'Hello' }, 'lobby');
@@ -100,7 +100,7 @@ it('disables a button while the connection is lost, and reads the screens again 
   await view.connect('lost');
   await view.connect('online');
   await gone();
-  await view.click('▦Status›');
+  await view.click('▦Status');
   expect(view.button('Check')!.disabled).toBe(false);
   await view.connect('lost');
   expect(view.button('Check')!.disabled).toBe(true);

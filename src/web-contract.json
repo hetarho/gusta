@@ -29,7 +29,7 @@
   "learnedRefusals": ["value", "gone", "full", "failed"],
   "settingRefusals": ["value", "confirm", "sheet", "lobby-only", "failed"],
   "inboxKinds": ["waiting", "parked", "decided", "suggest"],
-  "inboxRefusals": ["failed", "waiting"],
+  "inboxRefusals": ["failed", "until-command", "remote", "level", "gone", "taken", "undone"],
   "inboxView": { "pageSize": 30 },
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "signed-out-in-rooms"],
   "externalLengths": [30, 60, 240, 480, 1440],
@@ -92,6 +92,8 @@
     "roomWorkspaces": { "method": "GET", "path": "/api/rooms/:id/workspaces" },
     "removeRoomWorkspace": { "method": "DELETE", "path": "/api/rooms/:id/workspaces/:conversation" },
     "roomInbox": { "method": "GET", "path": "/api/rooms/:id/inbox" },
+    "undoInboxAnswer": { "method": "POST", "path": "/api/rooms/:id/inbox/undo" },
+    "approveInboxLevel": { "method": "POST", "path": "/api/rooms/:id/inbox/level/:level" },
     "confirmInboxEntry": { "method": "POST", "path": "/api/rooms/:id/inbox/:entry" },
     "roomKit": { "method": "GET", "path": "/api/rooms/:id/kit" },
     "changeRoomKit": { "method": "POST", "path": "/api/rooms/:id/kit" },
@@ -169,6 +171,7 @@
     "preview": "/project/preview",
     "accounts": "/project/accounts",
     "live": "/project/live",
-    "liveValues": "/project/live/values"
+    "liveValues": "/project/live/values",
+    "runs": "/project/runs"
   }
 }
