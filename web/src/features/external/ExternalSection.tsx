@@ -1,14 +1,15 @@
 // External access on a trusted device: connect the host name, open the sheet that issues a code and answers the request it
-// or a reconnection opens, end sessions, remove the devices that may reconnect (WEB-30, WEB-31, WEB-52, WEB-62).
+// or a reconnection opens, end sessions, open the devices that may reconnect and the address (WEB-30, WEB-31, WEB-52, WEB-62).
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
-import type { External, ExternalActions, ExternalGrant, ExternalHost, ExternalRequest, ExternalScope } from '../../api/external';
+import type { External, ExternalActions, ExternalGrant, ExternalHost, ExternalRequest } from '../../api/external';
 import type { Room } from '../../api/transport';
-import { clockLabel, fill, type Language, lengthLabel, t } from '../../i18n/strings';
+import { fill, type Language, t } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
 import { Sheet } from '../accounts/Sheet';
 import { ExternalAnswer } from './ExternalAnswer';
+import { DevicesSheet, Line, SessionCard } from './ExternalCards';
 import { ExternalSheet, type MadeCode } from './ExternalSheet';
 import { HostCard } from './HostCard';
 
@@ -20,7 +21,8 @@ export type ExternalProps = {
 const MINUTE = 60_000;
 
 /** What the sheet shows. The approval keeps its request, which the server stops listing when it ends. */
-type Shown = { view: 'scope'; expired: boolean } | { view: 'code' } | { view: 'answer'; request: ExternalRequest; reconnect: boolean };
+type Shown = { view: 'scope'; expired: boolean } | { view: 'code' } | { view: 'devices' }
+  | { view: 'answer'; request: ExternalRequest; reconnect: boolean };
 
 /** The minutes a code has left. Mount one for each code: it starts from the time it is mounted. */
 export function Countdown({ expiresAt, text, over }: { expiresAt: string; text: string; over: () => void }) {
@@ -42,33 +44,6 @@ export function Countdown({ expiresAt, text, over }: { expiresAt: string; text: 
   }, [expiresAt, left]);
 
   return left > 0 ? <p>{fill(text, { n: Math.ceil(left / MINUTE) })}</p> : null;
-}
-
-export function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
-  if (scope === 'all') return t(lang, 'externalEveryProject');
-  return scope.map((id) => rooms.find((room) => room.id === id)?.name ?? id).join(', ');
-}
-
-export const lobbyName = (lang: Language, readable: boolean) => t(lang, readable ? 'externalLobbyShown' : 'externalLobbyHidden');
-
-// A rule, not a clock time: each use moves the end, and the list is not read again for it.
-export const idleLine = (lang: Language, minutes: number) =>
-  fill(t(lang, 'externalIdleLine'), { time: lengthLabel(lang, minutes) });
-
-const clockTime = (lang: Language, at: string) =>
-  clockLabel(lang, new Date(at), { month: 'numeric', day: 'numeric' });
-
-/** One line of the card that opens the sheet. */
-function Line({ name, detail, disabled, press }: { name: string; detail?: string; disabled: boolean; press: () => void }) {
-  return (
-    <button type="button" className="menu-row disabled:opacity-45" aria-haspopup="dialog" disabled={disabled} onClick={press}>
-      <span className="menu-text">
-        <span>{name}</span>
-        {detail && <span className="menu-reason">{detail}</span>}
-      </span>
-      <span className="chevron" aria-hidden="true">›</span>
-    </button>
-  );
 }
 
 export function ExternalSection({ lang, online, external, failed, hostName, hostFailed, rooms, actions }: ExternalProps & {
@@ -112,10 +87,15 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
     if (!connected) setSheet((shown) => shown?.view === 'answer' ? shown : null);
   }, [connected]);
 
-  // The button pressed last leaves with its state of the sheet, so the focus goes back to the sheet itself.
+  // Neither the sheet of devices without a device in it.
+  const rights = external?.rights ?? [];
+  const listsNone = sheet?.view === 'devices' && !rights.length;
+  useEffect(() => { if (listsNone) setSheet(null); }, [listsNone]);
+
+  // The button pressed last leaves with its state of the sheet or with its device, so the focus goes back to the sheet itself.
   useEffect(() => {
     content.current?.closest<HTMLElement>('[role="dialog"]')?.focus({ preventScroll: true });
-  }, [sheet?.view]);
+  }, [sheet?.view, sheet?.view === 'devices' && rights.length]);
 
   const off = !online || busy !== null;
 
@@ -155,11 +135,20 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
     ...external.reconnects.map((request) => ({ request, reconnect: true })),
   ] : [];
   const requestName = (reconnect: boolean) => t(lang, reconnect ? 'externalReconnectRequest' : 'externalRequest');
+  const title = (shown: Shown) => shown.view === 'answer' ? requestName(shown.reconnect)
+    : t(lang, shown.view === 'devices' ? 'externalRights' : 'externalAllow');
 
   return (
     <section className="chat-card" aria-label={t(lang, 'externalAccess')}>
-      <strong>{t(lang, 'externalAccess')}</strong>
-      <HostCard lang={lang} online={online} status={hostName} failed={hostFailed} actions={actions} />
+      <strong className="flex flex-wrap items-center justify-between gap-x-3">
+        {t(lang, 'externalAccess')}
+        {external?.host && (
+          <span className="flex items-center gap-2 type-secondary font-normal text-muted">
+            <span className="value-dot" data-state={external.sessions.length ? 'saved' : undefined} aria-hidden="true" />
+            {fill(t(lang, 'externalActive'), { n: external.sessions.length })}
+          </span>
+        )}
+      </strong>
       {!external && !failed && <p role="status">{t(lang, 'loading')}</p>}
       {failed && (
         <>
@@ -171,6 +160,7 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
       )}
       {external?.host && (
         <>
+          <p>{t(lang, 'externalPurpose')}</p>
           <div className="chat-actions">
             <button type="button" className="primary" disabled={off} onClick={() => open({ view: 'scope', expired: false })}>
               {t(lang, 'externalAllow')}
@@ -192,59 +182,32 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               ))}
             </div>
           )}
-          <p><strong>{t(lang, 'externalSessions')}</strong></p>
           {!external.sessions.length && <p>{t(lang, 'externalNoSessions')}</p>}
-          <ul className="view-list" aria-label={t(lang, 'externalSessions')}>
-            {external.sessions.map((session) => (
-              <li key={session.id} className={`session-row${busy === session.id || busy === 'all' ? ' text-muted' : ''}`}>
-                <p>{session.device}</p>
-                <p>{scopeName(lang, session.projects, rooms)}</p>
-                <p>{lobbyName(lang, session.lobby)}</p>
-                <p>{fill(t(lang, 'externalStarted'), { start: clockTime(lang, session.startedAt) })}</p>
-                <p>{idleLine(lang, session.minutes)}</p>
-                <div className="chat-actions">
-                  <PendingButton lang={lang} pending={busy === session.id} type="button" disabled={off} onClick={() => void run(session.id, () => actions.end(session.id))}>
-                    {t(lang, 'externalEnd')}
-                  </PendingButton>
-                </div>
-              </li>
-            ))}
-          </ul>
           {external.sessions.length > 0 && (
+            <ul className="list-none space-y-2 pl-0" aria-label={t(lang, 'externalSessions')}>
+              {external.sessions.map((session) => (
+                <SessionCard key={session.id} lang={lang} rooms={rooms} session={session} disabled={off}
+                  pending={busy === session.id} dimmed={busy === session.id || busy === 'all'}
+                  end={() => void run(session.id, () => actions.end(session.id))} />
+              ))}
+            </ul>
+          )}
+          {external.sessions.length > 1 && (
             <div className="chat-actions">
               <PendingButton lang={lang} pending={busy === 'all'} type="button" disabled={off} onClick={() => void run('all', actions.endAll)}>{t(lang, 'externalEndAll')}</PendingButton>
             </div>
           )}
-          {external.rights.length > 0 && (
-            <>
-              <p><strong>{t(lang, 'externalRights')}</strong></p>
-              <ul className="view-list" aria-label={t(lang, 'externalRights')}>
-                {external.rights.map((right) => (
-                  <li key={right.id} className={`session-row${busy === `right ${right.id}` || busy === 'rights' ? ' text-muted' : ''}`}>
-                    <p>{right.device}</p>
-                    <p>{scopeName(lang, right.projects, rooms)}</p>
-                    <p>{lobbyName(lang, right.lobby)}</p>
-                    <p>{fill(t(lang, 'externalRightUntil'), { time: clockTime(lang, right.until) })}</p>
-                    <div className="chat-actions">
-                      <PendingButton lang={lang} pending={busy === `right ${right.id}`} type="button" disabled={off}
-                        onClick={() => void run(`right ${right.id}`, () => actions.removeRight(right.id))}>
-                        {t(lang, 'remove')}
-                      </PendingButton>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="chat-actions">
-                <PendingButton lang={lang} pending={busy === 'rights'} type="button" disabled={off} onClick={() => void run('rights', actions.removeRights)}>{t(lang, 'externalRemoveAll')}</PendingButton>
-              </div>
-            </>
+          {rights.length > 0 && (
+            <Line name={t(lang, 'externalRights')} aside={rights.length} disabled={busy !== null}
+              press={() => open({ view: 'devices' })} />
           )}
         </>
       )}
+      <HostCard lang={lang} online={online} status={hostName} failed={hostFailed} actions={actions} />
       {error !== null && !sheet && <p className="error" role="alert">{error}</p>}
       {/* Outside the card, whose rules for its lines would restyle the sheet, and outside the view, which slides. */}
       {sheet && createPortal(
-        <Sheet title={sheet.view === 'answer' ? requestName(sheet.reconnect) : t(lang, 'externalAllow')} dismissable
+        <Sheet title={title(sheet)} dismissable
           close={() => { if (busy === null) open(null); }}>
           <div ref={content} className="space-y-3">
             {sheet.view === 'answer' ? (
@@ -252,6 +215,10 @@ export function ExternalSection({ lang, online, external, failed, hostName, host
               <ExternalAnswer lang={lang} online={online} rooms={rooms} request={sheet.request} busy={busy} error={error}
                 ended={busy === null && !requests.some(({ request }) => request.id === sheet.request.id)}
                 answer={(approve) => void reply(sheet.request.id, approve)} />
+            ) : sheet.view === 'devices' ? (
+              <DevicesSheet lang={lang} online={online} rooms={rooms} rights={rights} busy={busy} error={error}
+                remove={(id) => void run(`right ${id}`, () => actions.removeRight(id))}
+                removeAll={() => void run('rights', actions.removeRights)} />
             ) : (
               <ExternalSheet lang={lang} online={online} rooms={rooms} host={external?.host ?? ''}
                 made={sheet.view === 'code' ? made : null} expired={sheet.view === 'scope' && sheet.expired}
