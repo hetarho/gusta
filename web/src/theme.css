@@ -395,16 +395,23 @@
   .screen-card { @apply min-w-0 space-y-3 rounded-xl border border-edge bg-panel px-3 py-2; }
   .code-chip { @apply rounded bg-raised px-1; }
   .chat-card { @apply mx-2 mt-2 space-y-1 bg-panel; }
-  .progress-bar { @apply h-1.5 w-full overflow-hidden rounded-full bg-canvas; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px var(--color-edge); }
-  .progress-bar > span { @apply block h-full rounded-full bg-accent; }
+  /* One groove, or one for each part of the whole. The parts share the width that their gaps leave strictly by their amounts. */
+  .progress-bar { @apply flex h-1.5 w-full gap-1; }
+  .progress-groove { @apply min-w-0 flex-1 overflow-hidden rounded-full bg-canvas; box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.9), 0 1px var(--color-edge); }
+  .progress-groove > span { @apply block h-full rounded-full bg-accent; }
   /* Of unknown length: a faint full one that reads as no share. It runs through the groove for as long as the work lasts. */
-  .progress-bar:not([aria-valuenow]) > span { @apply opacity-45; }
+  .progress-bar:not([aria-valuenow]) .progress-groove > span { @apply opacity-45; }
   @media (prefers-reduced-motion: no-preference) {
-    .progress-bar > span { transition: width 0.2s ease-out; }
-    .progress-bar:not([aria-valuenow]) > span { animation: progress-run 1.6s ease-in-out infinite; }
+    .progress-groove > span { transition: width 0.2s ease-out; }
+    .progress-bar:not([aria-valuenow]) .progress-groove > span { animation: progress-run 1.6s ease-in-out infinite; }
   }
   @keyframes progress-run { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-  .plan-steps li { @apply flex; }
+  /* A step: its mark, its title and, at the right edge beside the first line of the title, the count of its tasks. The delegated work is under
+     the title. */
+  .plan-steps > li { @apply grid; grid-template-columns: auto minmax(0, 1fr); overflow-wrap: anywhere; }
+  .plan-step-title, .plan-step-count { align-self: baseline; }
+  .plan-step-count { @apply type-secondary font-normal text-muted; grid-column: 3; }
+  .plan-steps .plan-delegated { grid-column: 2; }
   .plan-steps li[data-state="later"] { @apply text-muted; }
   .plan-panel [aria-current="step"] { @apply font-semibold; }
   /* Signed in is filled, signed out is outlined and unknown is plain, so colour is never the only difference. */
@@ -1202,7 +1209,7 @@
   .plan-now dl > div { @apply flex gap-2; }
   .plan-now dt { @apply text-muted; }
   .plan-now dd { @apply m-0 font-medium; }
-  /* The count stands at the end of its bar, on one line. */
+  /* The share, or the count of work without a plan, stands at the end of its bar, on one line. */
   .sheet .plan-panel { @apply grid items-center gap-3 px-1 pt-1; grid-template-columns: minmax(0, 1fr) auto; }
   .sheet .plan-panel > * { grid-column: 1 / -1; }
   .sheet .plan-panel > .progress-bar { grid-area: 1 / 1; }
@@ -1211,9 +1218,9 @@
   .sheet .plan-heading strong { @apply sr-only; }
   .sheet .plan-heading span { @apply type-secondary font-semibold; }
   .sheet .plan-panel .plan-steps { @apply list-none pl-0; }
-  .sheet .plan-steps li { @apply relative gap-3 pb-3; }
-  .sheet .plan-steps li:last-child { @apply pb-1; }
-  .sheet .plan-steps li:not(:last-child)::before { content: ""; @apply absolute bottom-0; left: calc(var(--spacing) * 3 - 1px); top: calc(var(--spacing) * 6); width: 2px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
+  .sheet .plan-steps > li { @apply relative gap-x-3 pb-3; }
+  .sheet .plan-steps > li:last-child { @apply pb-1; }
+  .sheet .plan-steps > li:not(:last-child)::before { content: ""; @apply absolute bottom-0; left: calc(var(--spacing) * 3 - 1px); top: calc(var(--spacing) * 6); width: 2px; background-color: color-mix(in srgb, var(--color-ink) 14%, transparent); }
   .sheet .plan-steps li[data-state="done"]:not(:last-child)::before { background-color: color-mix(in srgb, var(--color-accent) 55%, transparent); }
   .sheet .plan-mark { @apply relative grid size-6 shrink-0 place-items-center rounded-full type-caption; }
   .sheet li[data-state="done"] .plan-mark { @apply bg-accent font-semibold text-on-accent; }

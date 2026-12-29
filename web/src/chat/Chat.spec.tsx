@@ -80,6 +80,12 @@ async function openNotices() {
 }
 
 const openStatus = (host: HTMLElement) => act(async () => host.querySelector<HTMLButtonElement>('.status-open')!.click());
+/** The plan in the sheet of the status. */
+const planCard = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
+const planLines = () => [...planCard().querySelectorAll('.plan-steps > li')].map((li) => li.textContent);
+const planFills = () => [...planCard().querySelectorAll<HTMLElement>('[role="progressbar"] > * > *')];
+/** Of each part of the plan's bar: its share of the width, and how much of it is filled in percent. */
+const planParts = () => planFills().map((fill) => [Number(fill.parentElement!.style.flexGrow), parseFloat(fill.style.width)]);
 
 it('renders history, streamed text, a plan, approval choices and a fatal error', async () => {
   await renderApp(async ({ host, store, frame, post }) => {
@@ -359,7 +365,7 @@ it('reads no report until one is opened in Live, and shows the server error when
   }, 'idle', { count: 1, reports: [{ name: 'result.md', title: 'A result', at: '2026-12-22T14:00:00Z', summary: '' }], next: null });
 });
 
-it('shows the plan count over a named bar and marks finished, current and later steps', async () => {
+it('shows the share of the plan that is done at a named bar and marks finished, current and later steps', async () => {
   await renderApp(async ({ host, store, frame }) => {
     await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
     await frame({ type: 'start', text: 'Proceed' });
@@ -368,27 +374,31 @@ it('shows the plan count over a named bar and marks finished, current and later 
     await openStatus(host);
     // The steps are in the sheet, outside the scrolling conversation.
     expect(host.querySelector('.chat-scroll [aria-label="Plan"]')).toBeNull();
-    const card = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
-    const bar = () => card().querySelector('[role="progressbar"]');
+    const bar = () => planCard().querySelector('[role="progressbar"]');
     const values = () => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar()?.getAttribute(name));
-    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan3/7');
-    expect(values()).toEqual(['Plan', '3', '7']);
-    expect([...card().querySelectorAll('li')].map((li) => li.textContent).slice(2, 5)).toEqual(['✓Three', '●Four', '○Five']);
-    expect(card().querySelector('[aria-current="step"]')!.textContent).toBe('●Four');
-    const drawn = bar();
+    // Without their tasks the steps are of one amount: 3 of 7, rounded down.
+    expect(planCard().querySelector('.plan-heading')!.textContent).toBe('Plan42%');
+    expect(values()).toEqual(['Plan', '42', '100']);
+    expect(planParts()).toEqual([100, 100, 100, 0, 0, 0, 0].map((filled) => [1, filled]));
+    expect(planLines().slice(2, 5)).toEqual(['✓Three', '●Four', '○Five']);
+    expect(planCard().querySelector('[aria-current="step"]')!.textContent).toBe('●Four');
+    const drawn = [bar(), ...planFills()];
     await frame({ type: 'plan', snapshot: { plan: { steps, completed: 4 } } });
-    // The same element grows from its old length.
-    expect(bar()).toBe(drawn);
-    expect(values()).toEqual(['Plan', '4', '7']);
+    // The same elements grow from their old length.
+    [bar(), ...planFills()].forEach((element, at) => expect(element).toBe(drawn[at]));
+    expect(planParts().map(([, filled]) => filled)).toEqual([100, 100, 100, 100, 0, 0, 0]);
+    expect(values()).toEqual(['Plan', '57', '100']);
 
     await frame({ type: 'plan', snapshot: { work: { completed: 2, total: 5 } } });
-    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan2/5');
+    expect(planCard().querySelector('.plan-heading')!.textContent).toBe('Plan2/5');
+    expect(host.querySelector('.plan-count')!.textContent).toBe('2/5');
     expect(values()).toEqual(['Plan', '2', '5']);
+    expect(planParts()).toEqual([[5, 40]]);
 
     await frame({ type: 'plan', snapshot: { check: { index: 1, total: 2, elapsed: 252_000, quiet: 8000 } } });
     expect(bar()).toBeNull();
-    expect(card().querySelector('.plan-heading')!.textContent).toBe('Plan');
-    expect(card().textContent).toContain('Verification · 1/2 · 4m 12s · Time since last output 8s');
+    expect(planCard().querySelector('.plan-heading')!.textContent).toBe('Plan');
+    expect(planCard().textContent).toContain('Verification · 1/2 · 4m 12s · Time since last output 8s');
   });
 });
 
@@ -399,13 +409,11 @@ it('shows delegated tasks under the current step and first in the status', async
     const plan = { steps: ['One', 'Two', 'Three'], completed: 1 };
     await frame({ type: 'plan', snapshot: { plan, delegated: [] } });
     const pill = () => ['.status-label', '.status-step', '.plan-count'].map((name) => host.querySelector(name)?.textContent);
-    expect(pill()).toEqual(['Working', 'Two', '1/3']);
+    expect(pill()).toEqual(['Working', 'Two', '33%']);
     await openStatus(host);
-    const card = () => document.body.querySelector('[role="dialog"] [aria-label="Plan"]')!;
-    const lines = () => [...card().querySelectorAll('.plan-delegated li')].map((li) => li.textContent);
-    const steps = () => [...card().querySelectorAll('.plan-steps > li')].map((li) => li.textContent);
+    const lines = () => [...planCard().querySelectorAll('.plan-delegated li')].map((li) => li.textContent);
     expect(lines()).toEqual([]);
-    expect(steps()).toEqual(['✓One', '●Two', '○Three']);
+    expect(planLines()).toEqual(['✓One', '●Two', '○Three']);
 
     const delegated = [
       { task: 'T12', phase: 'review', completed: 2, total: 4 },
@@ -415,15 +423,19 @@ it('shows delegated tasks under the current step and first in the status', async
     await frame({ type: 'plan', snapshot: { plan, delegated, work: { completed: 2, total: 4 } } });
     // A phase the client does not know is left out.
     expect(lines()).toEqual(['T12 review · 2/4', 'T14 implementation · 2/4']);
-    expect(card().querySelector('[aria-current="step"] .plan-delegated')).not.toBeNull();
-    expect(card().textContent).toContain('Tasks integrated 2/4');
-    // The step element that only a wide window shows: the words and the count stay as they were.
-    expect(pill()).toEqual(['Working', 'T12 review · 2/4', '1/3']);
+    expect(planCard().querySelector('[aria-current="step"] .plan-delegated')).not.toBeNull();
+    expect(planCard().textContent).toContain('Tasks integrated 2/4');
+    // The step element that only a wide window shows: the words and the share stay as they were.
+    expect(pill()).toEqual(['Working', 'T12 review · 2/4', '33%']);
     expect(host.querySelector('.chat-scroll .plan-delegated')).toBeNull();
 
     await frame({ type: 'plan', snapshot: { plan, delegated: [delegated[2]], check: { task: 'T14', index: 1, total: 2, elapsed: 5000, quiet: 1000 } } });
     expect(lines()).toEqual(['T14 implementation · 2/4']);
-    expect(card().textContent).toContain('T14 · Verification · 1/2 · 5s');
+    expect(planCard().textContent).toContain('T14 · Verification · 1/2 · 5s');
+
+    // They stand under the title, after the count of the step.
+    await frame({ type: 'plan', snapshot: { plan: { ...plan, tasks: [2, 4, 3], done: 2 }, delegated } });
+    expect(planLines()).toEqual(['✓One2/2', '●Two2/4T12 review · 2/4T14 implementation · 2/4', '○Three0/3']);
 
     // Without a plan of its own the lines stand alone.
     await frame({ type: 'plan', snapshot: { delegated: [delegated[0]] } });
@@ -432,9 +444,58 @@ it('shows delegated tasks under the current step and first in the status', async
 
     await frame({ type: 'plan', snapshot: { plan } });
     expect(lines()).toEqual([]);
-    expect(steps()).toEqual(['✓One', '●Two', '○Three']);
-    expect(pill()).toEqual(['Working', 'Two', '1/3']);
+    expect(planLines()).toEqual(['✓One', '●Two', '○Three']);
+    expect(pill()).toEqual(['Working', 'Two', '33%']);
   });
+});
+
+it('gives each step a part of the bar as wide as its tasks and shows the share of them that is done (WEB-36)', async () => {
+  await renderApp(async ({ host, store, frame }) => {
+    await act(async () => store.navigate({ ...project, stream: 'room:sample' }));
+    await frame({ type: 'start', text: 'Proceed' });
+    await frame({ type: 'plan', snapshot: { plan: { steps: ['One', 'Two', 'Three'], completed: 1, tasks: [2, 1, 0], done: 0 } } });
+    await openStatus(host);
+    const shares = () => ['.plan-count', '.sheet .plan-heading > .tabular-nums'].map((name) => document.body.querySelector(name)!.textContent);
+    expect(shares()).toEqual(['50%', '50%']);
+    expect(planParts()).toEqual([[2, 100], [1, 0], [1, 0]]);
+    // A step without tasks has no count.
+    expect(planLines()).toEqual(['✓One2/2', '●Two0/1', '○Three']);
+    // One bar for a screen reader, whose value is the share that is shown.
+    const bars = planCard().querySelectorAll('[role="progressbar"]');
+    expect([...bars].map((bar) => ['aria-label', 'aria-valuenow', 'aria-valuemax'].map((name) => bar.getAttribute(name)))).toEqual([['Plan', '50', '100']]);
+
+    await frame({ type: 'plan', snapshot: { plan: { steps: ['One', 'Two'], completed: 1, tasks: [1, 3], done: 2 } } });
+    expect(shares()).toEqual(['75%', '75%']);
+    expect(planParts()).toEqual([[1, 100], [3, expect.closeTo(200 / 3, 2)]]);
+    expect(planLines()).toEqual(['✓One1/1', '●Two2/3']);
+  });
+});
+
+it('gives every step the amount one without valid tasks, and keeps a wrong number of done tasks inside its step', async () => {
+  const { planShare } = await import('./Plan');
+  const share = (plan: object) => {
+    const { label, parts } = planShare({ plan: { steps: ['One', 'Two', 'Three'], completed: 1, ...plan } })!;
+    return [label, ...parts!.map(({ done, amount, tasks }) => `${done} of ${amount}, ${tasks} tasks`)];
+  };
+  for (const tasks of [undefined, null, 'abc', [4, 1], [4, 1, 1, 1], [4, -1, 1], [4, 1.5, 1], [4, '1', 1]]) {
+    expect(share({ tasks, done: 1 }), JSON.stringify(tasks)).toEqual(['33%', '1 of 1, 0 tasks', '0 of 1, 0 tasks', '0 of 1, 0 tasks']);
+  }
+  const tasks = [1, 3, 0];
+  for (const [done, label, held] of [[undefined, '20%', 0], [-1, '20%', 0], [1.5, '20%', 0], ['2', '20%', 0], [2, '60%', 2], [9, '80%', 3]]) {
+    expect(share({ tasks, done }), String(done)).toEqual([label, '1 of 1, 1 tasks', `${held} of 3, 3 tasks`, '0 of 1, 0 tasks']);
+  }
+  // A step without tasks has nothing done until it is finished.
+  expect(share({ tasks, completed: 2, done: 1 })[0]).toBe('80%');
+});
+
+it('rounds the share of the plan down, so that only a finished plan is whole', async () => {
+  const { planShare } = await import('./Plan');
+  const label = (plan: { completed: number; tasks: number[]; done?: number }) => planShare({ plan: { steps: ['One', 'Two', 'Three'], ...plan } })!.label;
+  expect(label({ completed: 2, tasks: [100, 99, 1] })).toBe('99%');
+  expect(label({ completed: 3, tasks: [100, 99, 1] })).toBe('100%');
+  expect(label({ completed: 0, tasks: [1, 1, 1] })).toBe('0%');
+  // The share itself is no fraction below 29.
+  expect(label({ completed: 1, tasks: [29, 70, 1] })).toBe('29%');
 });
 
 it('writes the phase of a delegated task in Korean', async () => {
@@ -1496,7 +1557,7 @@ it('names the current step in the status and takes the status away with the turn
     expect(host.querySelector('.status-step')).toBeNull();
     await frame({ type: 'plan', snapshot: { plan: { steps: ['One', 'Two'], completed: 1 } } });
     expect(host.querySelector('.status-step')!.textContent).toBe('Two');
-    expect(host.querySelector('.plan-count')!.textContent).toBe('1/2');
+    expect(host.querySelector('.plan-count')!.textContent).toBe('50%');
     // It stands outside the list, with a spinner of its own.
     expect(host.querySelector('.chat-scroll .status-spinner')).toBeNull();
     expect(host.querySelector('.status-pill .status-spinner')).not.toBeNull();
