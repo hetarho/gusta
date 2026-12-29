@@ -83,13 +83,15 @@ function Entry({ lang, entry }: { lang: Language; entry: InboxEntry }) {
   );
 }
 
-export function Inbox({ lang, project, connection, actions, quote }: {
+export function Inbox({ lang, project, connection, actions, quote, late }: {
   lang: Language;
   project: string;
   connection: Connection;
   actions: InboxActions;
-  /** Closes the sheet and puts the words into the input box of the open conversation. */
-  quote: (text: string) => void;
+  /** Closes the sheet and puts the words into the input box of the open conversation, `alone` as a message of their own. */
+  quote: (text: string, alone?: boolean) => void;
+  /** Tells on the page what was refused after the sheet had closed. */
+  late: (text: string) => void;
 }) {
   const online = connection === 'online';
   const id = useId();
@@ -110,6 +112,12 @@ export function Inbox({ lang, project, connection, actions, quote }: {
   const asked = useRef(0);
   const newest = useRef<Partial<Record<InboxLevel, number>>>({});
   const counted = useRef(0);
+
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => { closed.current = true; };
+  }, []);
 
   const list = lists[level];
   const entries = list?.entries ?? [];
@@ -192,7 +200,12 @@ export function Inbox({ lang, project, connection, actions, quote }: {
     move(at + 1, read.list.entries);
   }
 
-  const refused = (key: Key, reason: string) => setSaid({ level, error: true, text: [t(lang, key), reason].filter(Boolean).join(' ') });
+  /** `about`: what was answered, for a page on which the entry no longer stands. */
+  function refused(key: Key, reason: string, about: string) {
+    const text = [t(lang, key), reason].filter(Boolean).join(' ');
+    if (closed.current) late(`${about} — ${text}`);
+    else setSaid({ level, error: true, text });
+  }
 
   async function answer(row: InboxEntry, which: InboxAnswer) {
     if (busy) return;
@@ -202,7 +215,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
     const sent = await actions.answer(project, row.id, which);
     setBusy(null);
     if (!sent.ok) {
-      refused('inboxNotAnswered', sent.refusal);
+      refused('inboxNotAnswered', sent.refusal, row.why || row.text);
       // Without an answer of the server it may have been taken all the same.
       if (!sent.status) void again();
       return;
@@ -244,7 +257,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
       setPlaces((all) => ({ ...all, [level]: START }));
       await load(level, START);
     } else {
-      refused('inboxNotAnswered', answered.refusal);
+      refused('inboxNotAnswered', answered.refusal, levelName(lang, level));
       if (!answered.status) await again();
     }
     setBusy(null);
@@ -266,7 +279,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
       setChosen(last.level);
       setPlaces((all) => ({ ...all, [last.level]: back }));
       await load(last.level, back);
-    } else refused('inboxNotUndone', undone.refusal);
+    } else refused('inboxNotUndone', undone.refusal, levelName(lang, last.level));
     setBusy(null);
   }
 
@@ -278,8 +291,8 @@ export function Inbox({ lang, project, connection, actions, quote }: {
   const failed = failure?.level === level ? failure : null;
   const plan = planned?.level === level ? planned : null;
   const told = said?.level === level ? said : null;
-  const closed = entry && entry.answers.approve.outcome === 'refused' && entry.answers.reject.outcome === 'refused';
-  const reason = closed && t(lang, entry.answers.approve.reason === 'until-command' ? 'inboxUntil' : 'inboxNoAnswer');
+  const shut = entry && entry.answers.approve.outcome === 'refused' && entry.answers.reject.outcome === 'refused';
+  const reason = shut && t(lang, entry.answers.approve.reason === 'until-command' ? 'inboxUntil' : 'inboxNoAnswer');
   const describedBy = [!online && `${id}-offline`, entry && `${id}-does`].filter(Boolean).join(' ') || undefined;
   // One request at a time. The pressed button stays enabled, so that the focus stays on it.
   const off = (own: Busy) => !online || busy !== null && busy !== own;
@@ -369,7 +382,7 @@ export function Inbox({ lang, project, connection, actions, quote }: {
         {counts && counts.requests > 0 && (
           <div className="chat-actions inbox-line">
             <p>{fill(t(lang, 'inboxRequests'), { n: counts.requests })}</p>
-            <button type="button" onClick={() => quote(t(lang, 'inboxPlanningText'))}>{t(lang, 'inboxPlanning')}</button>
+            <button type="button" onClick={() => quote(t(lang, 'inboxPlanningText'), true)}>{t(lang, 'inboxPlanning')}</button>
           </div>
         )}
       </div>

@@ -355,6 +355,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           refusal={lacks ? lacks.refusal : state.kitRefusals[project]} working={roomWorks}
           online={!offline} external={external} press={() => void (lacks ? store.installToolKit(view) : store.changeKit(project))}
           dismiss={() => store.dismissKitResult(project)} />)}
+        {viewOnly(!boxTaken && !kitHeld && state.heldDrafts[view.stream] && <p className="type-secondary text-muted" role="status">{t(lang, 'draftHeld')}</p>)}
         {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={boxError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => andShow(() => void store.send(view))}

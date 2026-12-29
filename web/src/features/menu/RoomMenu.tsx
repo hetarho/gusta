@@ -44,7 +44,9 @@ export function RoomMenu({ lang, settings, learned, inbox }: {
     project: string; connection: Connection; actions: InboxActions; roomState?: string;
     counts?: InboxCounts;
     /** Puts words into the input box of the open conversation and shows it. */
-    quote: (text: string) => void;
+    quote: (text: string, alone?: boolean) => void;
+    /** Tells what was refused once the sheet has closed. */
+    late: (text: string) => void;
   };
 }) {
   const [open, setOpen] = useState<'menu' | 'projectSettings' | 'learnedDefaults' | 'inbox' | null>(null);
@@ -95,7 +97,8 @@ export function RoomMenu({ lang, settings, learned, inbox }: {
       ) : open === 'inbox' ? (
         <Sheet key={open} title={t(lang, open)} close={close} dismissable>
           <Inbox lang={lang} project={project} connection={connection} actions={actions}
-            quote={(text) => leaveFor(() => inbox.quote(text))()} />
+            late={inbox.late}
+            quote={(text, alone) => leaveFor(() => inbox.quote(text, alone))()} />
           {closeButton}
         </Sheet>
       ) : open === 'menu' ? (

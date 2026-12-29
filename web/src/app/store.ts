@@ -124,6 +124,8 @@ export type State = {
   tabErrors: Record<string, { id: string; reason: true | string }>;
   /** By key, as every record below but the lists of rooms, projects and streams. */
   drafts: Record<string, string>;
+  /** By key, what was typed and attached before a request that is sent by itself. It comes back when that one is sent or emptied. */
+  heldDrafts: Record<string, { text: string; photos: Attachment[] }>;
   unread: Record<string, boolean>;
   pairError: PairResult | null;
   pairing: boolean;
@@ -412,7 +414,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
+    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
@@ -749,7 +751,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
-      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
+      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
@@ -1146,10 +1148,13 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function handover(): Handover {
+    const keys = [...new Set([state.drafts, state.attachments, state.heldDrafts].flatMap((record) => Object.keys(record)))];
+    // The new page has one draft for each box: what was held stands behind the other, so that no command leads.
+    const whole = keys.map((key) => [key, joinDrafts(draftOf(key), state.heldDrafts[key])] as const);
     return {
       view: state.view,
-      drafts: Object.fromEntries(Object.entries(state.drafts).filter(([, text]) => text)),
-      attachments: Object.fromEntries(Object.entries(state.attachments).filter(([, photos]) => photos.length)),
+      drafts: Object.fromEntries(whole.flatMap(([key, { text }]) => text ? [[key, text]] : [])),
+      attachments: Object.fromEntries(whole.flatMap(([key, { photos }]) => photos.length ? [[key, photos]] : [])),
     };
   }
 
@@ -1617,6 +1622,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (queue) imageQueues.set(to, Promise.all([other, queue]).then(() => {}));
     set({
       drafts: one(state.drafts, (kept, added) => [kept, added].filter(Boolean).join('\n')),
+      heldDrafts: one(state.heldDrafts, (kept, added) => kept ? joinDrafts(kept, added) : added),
       attachments: one(state.attachments, (kept, added) => [...kept ?? [], ...added]),
       preparing: one(state.preparing, (kept, added) => (kept ?? 0) + added),
       imageIssues: one(state.imageIssues, (kept, added) => added ?? kept),
@@ -2287,6 +2293,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
   });
 
+  const joinDrafts = (first: Draft, second?: Draft): Draft => second
+    ? { text: [first.text, second.text].filter(Boolean).join('\n'), photos: [...first.photos, ...second.photos] } : first;
+
+  /** The box as it is once its request has left: what was held for it comes back. */
+  const releasePatch = (stream: string, photos: Draft['photos'] = []) => ({
+    ...draftPatch(stream, joinDrafts({ text: '', photos }, state.heldDrafts[stream])), heldDrafts: without(state.heldDrafts, stream),
+  });
+
   function draftPatch(stream: string, { text, photos }: Draft) {
     return { drafts: { ...state.drafts, [stream]: text }, attachments: { ...state.attachments, [stream]: photos } };
   }
@@ -2587,7 +2601,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     openByMessage(stream);
     return addToOutbox(view, message, message.origin === 'draft' ? {
-      ...draftPatch(stream, { text: '', photos: [] }),
+      ...releasePatch(stream),
       imageIssues: { ...state.imageIssues, [stream]: undefined },
     } : {});
   }
@@ -2627,12 +2641,24 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function editDraft(stream: string, text: string) {
+    if (!text && state.heldDrafts[stream]) return set(releasePatch(stream, state.attachments[stream]));
     set({ drafts: { ...state.drafts, [stream]: text } });
   }
 
   function restoreDraft(stream: string, text: string) {
     const draft = state.drafts[stream] ?? '';
     if (!draft.includes(text)) editDraft(stream, draft.trim() ? `${draft}\n${text}` : text);
+  }
+
+  /**
+   * Words put into the box to be sent. `alone`: as a message of their own. What stands in the box is held meanwhile. So it is
+   * for a command, which would take the words for its arguments.
+   */
+  function quoteInDraft(stream: string, text: string, alone = false) {
+    const draft = draftOf(stream);
+    if (draft.text === text || !(alone || draft.text.trimStart().startsWith('/'))) return restoreDraft(stream, text);
+    if (!draft.text.trim() && !draft.photos.length) return editDraft(stream, text);
+    set({ heldDrafts: { ...state.heldDrafts, [stream]: joinDrafts(draft, state.heldDrafts[stream]) }, ...draftPatch(stream, { text, photos: [] }) });
   }
 
   const imageLimit = (stream: string) => state.conversations[stream]?.images ?? DEFAULT_IMAGE_LIMIT;
@@ -3545,8 +3571,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     inboxActions,
     /** The learned defaults of a room (WEB-56). */
     defaultActions,
-    /** Words put into a conversation's input box, after what is typed there. Nothing is sent. */
-    quoteInDraft: (stream: string, text: string) => restoreDraft(keyOf(stream), text),
+    /** Words put into a conversation's input box, after what is typed there or `alone`. Nothing is sent. */
+    quoteInDraft: (stream: string, text: string, alone?: boolean) => quoteInDraft(keyOf(stream), text, alone),
     quoteInLinked,
     dismissSuggestion: (stream: string) => dismissSuggestion(keyOf(stream)),
     openYammy: (view: View) => openYammy(inConversation(view)),

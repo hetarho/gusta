@@ -51,6 +51,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const chatView = view && !view.screen ? { ...view, stream: shownKey(state, view.stream) } : null;
   const chatRoom = chatView ? conversationRoom(state, room, chatView.stream) : undefined;
   const [reading] = useState<ReadingPlaces>(() => new Map());
+  // What became of inbox answers that were refused after their sheet had closed (WEB-45).
+  const [lateAnswers, tellLate] = useState<string[]>([]);
   // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
   const [switchPlace, setSwitchPlace] = useState<HTMLElement | null>(null);
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
@@ -239,9 +241,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     void store.openSetting(chat, key);
   }
   // What the inbox puts into the input box of the room's open conversation (WEB-45). The owner sends it.
-  function quoteInRoom(view: View, chat: View, text: string) {
+  function quoteInRoom(view: View, chat: View, text: string, alone?: boolean) {
     showChat(view);
-    store.quoteInDraft(chat.stream, text);
+    store.quoteInDraft(chat.stream, text, alone);
   }
   // What the rows of the record in a room's Live lead to (WEB-54). None sends or starts anything.
   function recordPicks(view: View, id: string): RecordPicks {
@@ -332,6 +334,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
         <>
           {state.connection !== 'online' && <p className="banner connection-banner" role="status">{t(lang, state.connection)}</p>}
           {state.dev && <p className="banner" role="status">{t(lang, 'devBanner')}</p>}
+          {lateAnswers.length > 0 && (
+            <div className="inbox-late">
+              {lateAnswers.map((text, index) => <p key={index} className="error" role="alert">{text}</p>)}
+              <div className="chat-actions"><button type="button" onClick={() => tellLate([])}>{t(lang, 'close')}</button></div>
+            </div>
+          )}
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
               {view ? (
@@ -376,7 +384,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           counts: state.inboxCounts[room.id],
-                          quote: (text) => quoteInRoom(view, chatView, text) }} />
+                          quote: (text, alone) => quoteInRoom(view, chatView, text, alone),
+                          late: (text) => tellLate((all) => [...all, `${room.name}: ${text}`]) }} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (

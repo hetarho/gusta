@@ -544,6 +544,7 @@ const en = {
   // A plain message: the chat keeps `/` for its own commands. `gusta-start 요청 기획` is what the skills take the waiting requests by.
   inboxPlanningText: 'gusta-start 요청 기획: plan all requests that wait in the inbox.',
   inboxMustJudge: 'Level 1: {n}',
+  draftHeld: 'What you had typed comes back when this message is sent or emptied.',
   inboxEmpty: 'Nothing here.',
   inboxUnread: 'Could not read the inbox.',
   conversationTabs: 'Open conversations',
@@ -1294,6 +1295,7 @@ const ko: Record<Key, string> = {
   inboxPlanning: '기획 시작',
   inboxPlanningText: 'gusta-start 요청 기획: Inbox의 대기 요청을 모두 기획해 줘.',
   inboxMustJudge: 'Level 1 {n}건',
+  draftHeld: '쓰던 글은 이 메시지를 보내거나 비우면 돌아옵니다.',
   inboxEmpty: '항목이 없습니다.',
   inboxUnread: 'Inbox를 읽지 못했습니다.',
   conversationTabs: '열린 대화',

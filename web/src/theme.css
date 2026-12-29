@@ -545,6 +545,7 @@
   .inbox-meta { @apply flex flex-wrap items-baseline gap-2 type-secondary text-muted; }
   .inbox-kind { @apply font-semibold; }
   .inbox-entry { @apply mx-0 space-y-3; white-space: pre-line; }
+  .inbox-late { @apply shrink-0 space-y-2 border-b border-edge px-5 py-2; overflow-wrap: anywhere; }
   .inbox-foot { @apply shrink-0 space-y-2; }
   .inbox-line { @apply flex items-center justify-between gap-2; }
   /* The last row of buttons, not a row of choices in a fieldset. */

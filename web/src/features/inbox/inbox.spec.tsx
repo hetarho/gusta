@@ -285,15 +285,60 @@ it('puts an entry and the start of planning into the input box and sends nothing
   await app!.type('.composer textarea', '');
   await openInbox();
   await press(button('Approve'));
-  await app!.type('.composer textarea', 'Mind the budget.');
   await press(button('Start planning'));
   expect(dialog()).toBeNull();
-  // A plain message, behind a draft too: the chat refuses an unknown command.
-  expect(tables.en.inboxPlanningText).toMatch(/^gusta-start 요청 기획/);
-  expect(composer().value).toBe(`Mind the budget.\n${tables.en.inboxPlanningText}`);
+  expect(composer().value).toBe(tables.en.inboxPlanningText);
   expect(app!.post).toHaveBeenCalledTimes(1);
+});
+
+const sent = () => app!.frames().flatMap((frame) => (frame as { type: string }).type === 'send' ? [(frame as { text: string }).text] : []);
+const PLANNING = tables.en.inboxPlanningText;
+
+it('sends the planning by itself and gives the draft back, a command too', async () => {
+  await start();
+  await openInbox();
+  await choose('Level 2');
+  await press(button('Reject'));
+  await app!.type('.composer textarea', '/status');
+  // Twice: what is held is not lost.
+  for (let round = 0; round < 2; round++) {
+    if (round) await openInbox();
+    await press(button('Start planning'));
+    expect(composer().value).toBe(PLANNING);
+  }
+  expect(app!.host.textContent).toContain('What you had typed comes back');
+  expect(sent()).toEqual([]);
   await act(async () => { await app!.store.send(roomView); });
-  expect(app!.frames().filter((frame) => (frame as { type: string }).type === 'send')).toEqual([{ type: 'send', text: `Mind the budget.\n${tables.en.inboxPlanningText}` }]);
+  expect(sent()).toEqual([PLANNING]);
+  expect(composer().value).toBe('/status');
+  expect(app!.host.textContent).not.toContain('What you had typed comes back');
+
+  // Emptied instead of sent. An entry never becomes the argument of a command either.
+  await openInbox();
+  await press(button('Detail in Chat'));
+  expect(composer().value).toMatch(/^Inbox /);
+  await app!.type('.composer textarea', '');
+  expect(composer().value).toBe('/status');
+});
+
+it('tells an answer that was refused after the sheet had closed', async () => {
+  await start();
+  await openInbox();
+  await choose('Level 2');
+  let refuse!: () => void;
+  app!.post.mockImplementation(() => new Promise((_resolve, reject) => {
+    refuse = () => reject(new HttpError(409, { error: 'The remote is away.', reason: 'remote' }));
+  }));
+  await press(button('Approve'));
+  await press(button('Close'));
+  await act(async () => app!.store.navigate(null));
+  const told = () => app!.host.querySelector('.inbox-late');
+  expect(told()).toBeNull();
+  await act(async () => refuse());
+  expect(told()!.querySelector('[role="alert"]')!.textContent)
+    .toBe('Sample project: 알림을 어디까지 보일지 정했습니다. — The answer may not have been saved. The remote is away.');
+  await press(told()!.querySelector('button')!);
+  expect(told()).toBeNull();
 });
 
 it('asks for the grading and the planning in the words that the start skill takes', () => {
