@@ -825,6 +825,7 @@ gusta-kind: sessions
 - 261229 decided ARCH-47: 끝나지 않은 세션을 무엇으로 아나 → 이 기기의 실행 기록과 조정 기록으로 `vibe status`가 `unfinished`를 준다. 작업 트리에 표시 파일을 두지 않는다 (alt: 열린 세션 표시 파일 하나)
 - 261229 decided T775: 이미 spec/reports/가 있는 프로젝트의 이관 → `gusta migrate`가 Git이 추적하는 보고서만 지운다. 추적 안 된 것·커밋 안 된 수정·아직 열린 것(`to:-`)은 남기고 이름을 알린다. lint는 그 폴더를 검사도 거절도 하지 않는다 (alt: 폴더가 있으면 lint 오류) ← 옛 버전 세션이 아직 보고서를 쓰는 동안 오류를 내면 그 실행이 멈춘다
 - 261229 decided WEB-54: Status 세부(요청문에 없음) → Progress 카드를 누르면 그 줄기의 태스크가 펼쳐진다. 줄기 없는 태스크는 카드 하나로 묶고 줄기 이름은 적힌 그대로 보인다. 선택 안 한 Yammy 후보는 Progress에 접힌 한 줄로 옮긴다. Status는 이 기기가 마지막에 본 탭으로, 처음에는 Progress로 열린다 (alt: 숫자만 보이기 | 줄기마다 제목 두기 | 후보를 Live에 두기 | 늘 Progress로 열기)
+- 261229 decided WEB-55: 배포한 제품이 없는 방의 Live 탭 → 릴리스 기록의 최신 버전과 날짜만 보인다. 화면 맨 위의 릴리스 한 줄과 그 줄로 여는 기록은 없애고 Change Log 탭이 대신한다 (alt: 제품이 없으면 Live 탭을 숨긴다)
 
 ## log
 - 261229 sketch yammy-proposals start
