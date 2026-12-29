@@ -41,7 +41,6 @@ const SIDE = `# SIDE Side rules
 ## chg
 - r1 260109 initial
 `
-const REPORT = (name, decided, parked) => `# REPORT ${name}\n> mode:autopilot | host:h | from:- | to:- | push:-\n\n## done\n- T003\n\n## decided\n${decided.join('\n')}\n\n## parked\n${parked.join('\n')}\n\n## checks\n- -\n\n## next\n- T009: not a decision\n`
 const INBOX = [
   '- 260112 decided CORE-1 T003: which order the rows take → by key, ties in input order (alt: by name | by arrival)',
   '- 260113 parked T004: whether the panel may call the pricing service',
@@ -67,10 +66,7 @@ async function project(t) {
   }
   for (const [name, text] of Object.entries(done)) await writeFile(path.join(root, 'spec/tasks/done', `${name}.md`), text)
   await writeFile(path.join(root, 'spec/tasks/T005.follow-up.md'), task('T005', 'Round once', { st: 'todo', ssot: 'CORE-3', goal: 'The T002 helper still rounds per row.' }))
-  await mkdir(path.join(root, 'spec/reports'), { recursive: true }); await mkdir(path.join(root, 'src'), { recursive: true })
-  await writeFile(path.join(root, 'spec/reports/260112-ab12.md'), REPORT('260112-ab12', ['- T003: sort in place (alt: a sorted copy | an index) — a copy doubled the memory', '  for a million rows.', '- T009: something outside every scope (alt: nothing)'], ['- T004 needs the pricing service']))
-  await writeFile(path.join(root, 'spec/reports/260113-cd34.md'), REPORT('260113-cd34', ['- T003: sort in place (alt: a sorted copy | an index) — a copy doubled the memory for a million rows.', '- 260113 decided SIDE-1 T004: panel layout → one column (alt: two columns)', '- 260113 suggest T003: a faster sort'], ['- -']))
-  await writeFile(path.join(root, 'spec/reports/notes.md'), '## decided\n- T003: not a session report\n')
+  await mkdir(path.join(root, 'src'), { recursive: true })
   await writeFile(path.join(root, 'src/sum.js'), 'export const sum = () => 0\n')
   return root
 }
@@ -124,20 +120,8 @@ test('a scoped harvest tells corrected work from reused work and gives the whole
   assert.deepEqual(result.explore, [{ id: 'T002', title: 'Add the sum helper', explore: '30m', exit: 'record the drift measured so far and stop.', outcome: 'per-row rounding drifts by one in a thousand rows' }])
   assert.deepEqual(result.device, { observed: false, commits: false }); assert.deepEqual(result.notes, [])
   assert.equal(byId.get('T001').units, null); assert.equal(byId.get('T001').commits, null)
-  assert.match(result.next, /태스크 파일\(spec\/tasks\/done\/\)의 acceptance·result[^\n]*--json\(decisions\[\]\.block·changes, reports\[\]\)[^\n]*없어진 경로는 →의 태스크[^\n]*--ref <결정 ID>로 다시/)
+  assert.match(result.next, /태스크 파일\(spec\/tasks\/done\/\)의 acceptance·result[^\n]*--json\(decisions\[\]\.block·changes, inbox\[\]\)[^\n]*없어진 경로는 →의 태스크[^\n]*--ref <결정 ID>로 다시/)
   assert.doesNotMatch(result.next, /vibe brief/)
-})
-
-test('session reports keep what was decided and parked after the inbox was cleared: each line once, with the report that first says it', async (t) => {
-  const root = await project(t)
-  assert.deepEqual((await toolkitHarvest({ targetRoot: root, ref: ['CORE'] }, offline)).reports, [
-    // A wrapped line is one entry; a later report repeating it adds nothing; a line about a task outside the scope stays out.
-    { file: 'spec/reports/260112-ab12.md', date: '260112', kind: 'decided', text: 'T003: sort in place (alt: a sorted copy | an index) — a copy doubled the memory for a million rows.', refs: ['T003'] },
-    { file: 'spec/reports/260112-ab12.md', date: '260112', kind: 'parked', text: 'T004 needs the pricing service', refs: ['T004'] },
-    // An inbox line a report carries as it stood keeps its own date and kind; a suggestion is not a decision.
-    { file: 'spec/reports/260113-cd34.md', date: '260113', kind: 'decided', text: 'SIDE-1 T004: panel layout → one column (alt: two columns)', refs: ['SIDE-1', 'T004'] },
-  ])
-  assert.deepEqual((await toolkitHarvest({ targetRoot: root, tasks: ['T001'] }, offline)).reports, [])
 })
 
 test('the inbox adds what an unattended session decided, the options it did not take and what it parked', async (t) => {
@@ -150,6 +134,9 @@ test('the inbox adds what an unattended session decided, the options it did not 
   ])
   assert.deepEqual((await toolkitHarvest({ targetRoot: root, tasks: ['T001'] }, offline)).inbox.map((line) => line.refs), [['CORE-1', 'T003']])
   assert.deepEqual((await toolkitHarvest({ targetRoot: root, tasks: ['T002'] }, offline)).inbox, [])
+  // The whole line as written counts once; the same text on another date is another line.
+  const twice = { ...offline, inbox: async () => [INBOX[1], INBOX[1], INBOX[1].replace('260113', '260114')] }
+  assert.deepEqual((await toolkitHarvest({ targetRoot: root, ref: ['CORE'] }, twice)).inbox.map((line) => line.date), ['260113', '260114'])
   // A clone that cannot read the inbox still harvests.
   assert.deepEqual((await toolkitHarvest({ targetRoot: root, ref: ['CORE'] }, { workspace: offline.workspace, git: offline.git })).inbox, [])
 })
@@ -280,9 +267,11 @@ test('the command prints a bounded reading list and the whole record as JSON', a
     /^다시 고친 태스크 [^\n]*\n {2}T001 Write the rows\n {4}T003 goal: T001 wrote rows as they arrived, so two runs of one input differed\.$/m,
     /^나중 태스크들이 기대는 태스크 [^\n]*\n {2}T002 Add the sum helper\n {4}T004 acceptance: The panel shows the total the T002 helper returns\.\n {4}T003 impl notes: Keep the T002 helper as it is\.$/m,
     /… 외 1개 \(--top <n> 또는 --json\)/, /^ {2}CORE-1 · 2\/2 · ✎2 — Rows are sorted by key/m, /^ {4}r4 260112 sorted by name→sorted by key$/m, /^ {2}CORE-2 \[x\] Rows are written as they arrive/m,
-    /^ {2}CORE-4 삭제 r4 260112 the cache of written rows$/m, /^맡김이 정한 것과 버린 대안·남긴 일 [^\n]*\n {2}260113 decided SIDE-1 T004: panel layout → one column \(alt: two columns\) \[260113-cd34\.md\]$/m,
+    /^ {2}CORE-4 삭제 r4 260112 the cache of written rows$/m,
     /^건드린 경로 \(태스크 수\): src\/rows\.js \(2, 없음\) · src\/panel\.js \(1, 없음\) · src\/sort\.js \(1, 없음\) · src\/sum\.js \(1\)$/m, /explore 태스크/, /^다음: 위 태스크 파일/m]) assert.match(text, pattern)
   assert.doesNotMatch(text, /CORE-3 ·/)
+  // This project has no inbox to read, and a report file is no substitute.
+  assert.doesNotMatch(text, /맡김이 정한 것/)
   const matched = (await cli(['harvest', '--match', 'rows', '--match', 'panel', '--target', root])).stdout
   assert.match(matched, /^범위: 끝난 태스크 3개 \(T001–T004, 260110–260113\) · rows panel$/m)
   assert.match(matched, /^이 낱말이 있는 결정 [^\n]*--ref로 범위를 다시 잡는다:\n {2}CORE-1 · 2 — Rows are sorted by key[^\n]*\n {2}CORE-2 \[x\] · 0 — Rows are written as they arrive/m)
@@ -294,15 +283,12 @@ test('the command prints a bounded reading list and the whole record as JSON', a
   assert.equal(refused.code, 1); assert.match(JSON.parse(refused.stdout).error, /AUTH 도메인이 없습니다/)
 })
 
-test('the reading list puts the lines about the scope\'s own decisions and their untaken options first, reports and inbox together', async (t) => {
+test('the reading list puts the lines about the scope\'s own decisions and their untaken options first', async (t) => {
   const lines = harvestLines(await toolkitHarvest({ targetRoot: await project(t), ref: ['CORE'] }, offline))
-  const at = lines.indexOf('맡김이 정한 것과 버린 대안·남긴 일 (세션 보고서 spec/reports/·결정함):')
-  assert.deepEqual(lines.slice(at + 1, at + 7), [
-    '  260113 decided SIDE-1 T004: panel layout → one column (alt: two columns) [260113-cd34.md]',
+  const at = lines.indexOf('맡김이 정한 것과 버린 대안·남긴 일 (결정함):')
+  assert.deepEqual(lines.slice(at + 1, at + 4), [
     '  260112 decided CORE-1 T003: which order the rows take → by key, ties in input order (alt: by name | by arrival)',
     '  260113 decided T004 SIDE-1: panel layout → one column',
-    '  260112 decided T003: sort in place (alt: a sorted copy | an index) — a copy doubled the memory for a million rows. [260112-ab12.md]',
-    '  260112 parked T004 needs the pricing service [260112-ab12.md]',
     '  260113 parked T004: whether the panel may call the pricing service',
   ])
   // A scope too large to read is not listed task by task.

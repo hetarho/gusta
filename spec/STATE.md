@@ -57,8 +57,6 @@ gusta-registered: true
 | T771 | A run writes no report and keeps its facts in the run record | ARCH | - | todo |
 | T772 | `vibe status` names an unfinished session without a report | ARCH | T771 | todo |
 | T773 | `vibe status --section progress` gives the tasks left and the state of each lane | ARCH WEB | T772 | todo |
-| T774 | Toolkit authoring and verification read no report | ARCH | - | todo |
-| T775 | Lint passes over `spec/reports/` and one migration removes the saved reports | ARCH | T774 | todo |
 | T776 | An inbox line carries a subject, a level the CLI derives, why, result and detail | ARCH | - | todo |
 | T777 | Approve and reject settle an inbox entry in the core, and requests wait in the coordination record | ARCH | T776 | todo |
 | T778 | Saved inbox lines are graded by one command a session feeds | ARCH | T777 | todo |
@@ -110,7 +108,7 @@ gusta-registered: true
 | owncloud | 8 | 43 | 43 | 0 | 0 | 0 | 0 | 2026-12-23T06:41:47.899Z | [history](work/owncloud.json) |
 | onebrand | 4 | 19 | 19 | 0 | 0 | 0 | 0 | 2026-12-28T16:29:26.210Z | [history](work/onebrand.json) |
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
-| sttabs | 4 | 28 | 1 | 27 | 5 | 4 | 0 | 2026-12-29T07:17:03.777Z | [history](work/sttabs.json) |
+| sttabs | 4 | 28 | 3 | 25 | 3 | 4 | 0 | 2026-12-29T07:21:38.891Z | [history](work/sttabs.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)

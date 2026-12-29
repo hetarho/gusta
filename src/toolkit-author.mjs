@@ -107,30 +107,6 @@ function namings(tasks) {
   return named
 }
 
-// Session reports keep what an unattended session decided (with the options it did not take) and what it
-// parked, long after the owner cleared those lines from the inbox: every entry of their decided·parked sections.
-async function readReports(root, deps) {
-  const entries = []
-  for (const name of (await deps.readdir(path.join(root, 'spec/reports')).catch(absent) ?? []).filter((entry) => /^\d{6}-.+\.md$/.test(entry)).sort()) {
-    const parts = sections(await deps.readFile(path.join(root, 'spec/reports', name), 'utf8'))
-    for (const kind of ['decided', 'parked']) {
-      let open = null
-      for (const line of parts.get(kind) ?? []) {
-        if (/^- \S/.test(line)) { open = { file: `spec/reports/${name}`, date: name.slice(0, 6), kind, text: line.slice(2).trim() }; if (open.text !== '-') entries.push(open) }
-        else if (open && /^\s+\S/.test(line)) open.text += ` ${line.trim()}`
-      }
-    }
-  }
-  // A report may carry an inbox line as it stood (`<date> <kind> <refs>: …`), and later reports repeat a line
-  // that is still open: the line's own date and kind count, and its first report is where it is read.
-  const seen = new Set()
-  return entries.map((entry) => { const line = `- ${entry.text}`.match(INBOX_LINE); return line ? { ...entry, date: line[1], kind: line[2], text: `${line[3]}: ${line[4]}` } : entry })
-    .filter((entry) => ['decided', 'parked'].includes(entry.kind) && !seen.has(entry.text) && seen.add(entry.text))
-}
-const ID_TOKEN = /\b(?:T\d{3,}|[A-Z]{2,6}-\d+)\b/g
-// What a line is about: the IDs before its first colon, or every ID it names when it has no such subject.
-const subject = (text) => { const head = text.slice(0, text.indexOf(': ') >>> 0).match(ID_TOKEN); return head ?? text.match(ID_TOKEN) ?? [] }
-
 function taskIds(values) {
   const ids = new Set()
   for (const value of values) {
@@ -218,7 +194,7 @@ export async function toolkitHarvest(options = {}, injected = {}) {
   if (!scope.length) fail('그 범위에 끝난(done) 태스크가 없습니다.', [
     ...(matched.length ? [`그 낱말이 있는 결정: ${matched.slice(0, 8).map((entry) => `${entry.id}(태스크 ${entry.tasks})`).join(' ')} — --ref <결정 ID>로 범위를 잡으세요.`] : []),
     '범위 없이 gusta toolkit harvest를 실행하면 도메인별 태스크 수를 봅니다.'])
-  const [device, commits, inbox, reports] = await Promise.all([deviceRecord({ targetRoot: root }, deps), commitCounts(root, deps), deps.inbox(root), readReports(root, deps)])
+  const [device, commits, inbox] = await Promise.all([deviceRecord({ targetRoot: root }, deps), commitCounts(root, deps), deps.inbox(root)])
   const inScope = new Set(scope.map((task) => task.id))
   const entries = [...scope].sort((a, b) => number(a.id) - number(b.id)).map((task) => {
     const seen = device?.units.get(task.id)
@@ -267,20 +243,19 @@ export async function toolkitHarvest(options = {}, injected = {}) {
   // What an unattended session decided for the owner, with the options it did not take, and what it left open:
   // lines about a task in scope or a decision that is mostly this scope's.
   const own = new Set([...inScope, ...refs, ...[...cited.keys()].filter(mostly)])
-  const about = (text) => [...new Set(subject(text))].filter((id) => own.has(id))
-  const left = inbox.map((line) => String(line).trim().match(INBOX_LINE)).filter((entry) => entry && ['decided', 'parked'].includes(entry[2]) && entry[3].split(/\s+/).some((ref) => own.has(ref)))
+  // A line saved twice as written counts once.
+  const left = [...new Set(inbox.map((line) => String(line).trim()))].map((line) => line.match(INBOX_LINE)).filter((entry) => entry && ['decided', 'parked'].includes(entry[2]) && entry[3].split(/\s+/).some((ref) => own.has(ref)))
     .map((entry) => ({ date: entry[1], kind: entry[2], refs: entry[3].split(/\s+/), text: entry[4] }))
-  const reported = reports.map((entry) => ({ ...entry, refs: about(entry.text) })).filter((entry) => entry.refs.length)
   const notes = (device?.notes ?? []).filter((note) => (note.text.match(TASK_TOKEN) ?? []).some((id) => inScope.has(id))).map((note) => ({ date: note.date, text: note.text }))
   const dates = scope.map((task) => task.date).filter(Boolean).sort(), sorted = scope.map((task) => task.id).sort((a, b) => number(a) - number(b))
   return {
     schemaVersion: 1, ok: true,
     scope: { match: [options.match ?? []].flat(), ref: refs, tasks: [options.tasks ?? []].flat(), paths, count: scope.length, first: sorted[0], last: sorted.at(-1), from: dates[0] ?? null, to: dates.at(-1) ?? null },
-    top, corrected: corrected.map((entry) => entry.id), reused: reused.map((entry) => entry.id), tasks: entries, decisions: decided, matched, rejected, removed, reports: reported, inbox: left,
+    top, corrected: corrected.map((entry) => entry.id), reused: reused.map((entry) => entry.id), tasks: entries, decisions: decided, matched, rejected, removed, inbox: left,
     paths: places.sort((a, b) => b.tasks - a.tasks || a.path.localeCompare(b.path)),
     explore: entries.filter((entry) => entry.explore).map((entry) => ({ id: entry.id, title: entry.title, explore: entry.explore, exit: entry.exit, outcome: entry.outcome })),
     notes, device: { observed: Boolean(device && (device.units.size || device.notes.length)), commits: commits !== null },
-    next: '위 태스크 파일(spec/tasks/done/)의 acceptance·result를 읽는다. 결정의 전문과 바뀐 이력 전부, 잘린 줄의 전체는 --json(decisions[].block·changes, reports[])에 있다. 지금 되는 값은 코드에 있다 — 건드린 경로에서 시작하고, 없어진 경로는 →의 태스크가 옮긴 곳을 따라간다. 낱말로 찾았으면 그 기능의 결정을 골라 --ref <결정 ID>로 다시 돌린다',
+    next: '위 태스크 파일(spec/tasks/done/)의 acceptance·result를 읽는다. 결정의 전문과 바뀐 이력 전부, 잘린 줄의 전체는 --json(decisions[].block·changes, inbox[])에 있다. 지금 되는 값은 코드에 있다 — 건드린 경로에서 시작하고, 없어진 경로는 →의 태스크가 옮긴 곳을 따라간다. 낱말로 찾았으면 그 기능의 결정을 골라 --ref <결정 ID>로 다시 돌린다',
   }
 }
 

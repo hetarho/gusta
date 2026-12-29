@@ -947,23 +947,14 @@ test('run 추천은 형식만 오류로 보고(필드 없음·-·done 아카이�
   }
 })
 
-test('보고서는 파일명·제목·인용줄·골격을 검사한다', async () => {
-  const report = '# REPORT 261013-k3f9\n> mode:autopilot | host:mbp | from:2026-10-13T01:00Z | to:- | push:main\n\n## done\n- T002 api, 1a2b3c4\n\n## decided\n- ARCH-2: 정적 호스팅으로 진행\n\n## parked\n- -\n\n## checks\n- npm test: pass\n\n## next\n- inbox 확인\n'
-  const root = await mkdtemp(path.join(tmpdir(), 'spec-lint-'))
-  try {
-    await writeFixture(root)
+test('spec/reports/의 파일은 어떤 모습이어도 검사하지 않는다', async () => {
+  await withFixture({}, async (root) => {
+    const before = await lintSpec({ targetRoot: root })
     await mkdir(path.join(root, 'spec/reports'), { recursive: true })
-    await writeFile(path.join(root, 'spec/reports/261013-k3f9.md'), report)
-    assert.deepEqual((await lintSpec({ targetRoot: root })).errors, [])
-    await writeFile(path.join(root, 'spec/reports/261013-k3f9.md'), report.replace('## checks', '## notes').replace('host:mbp | ', ''))
-    await writeFile(path.join(root, 'spec/reports/today.md'), report)
-    const { errors } = await lintSpec({ targetRoot: root })
-    for (const pattern of [/골격 밖 섹션이 있습니다: ## notes/, /## checks 섹션이 없습니다/, /host: 필드가 없습니다/, /today\.md: <YYMMDD>-<tag>\.md/]) {
-      assert.ok(errors.some((error) => pattern.test(error)), `${pattern} not in ${errors.join('\n')}`)
-    }
-  } finally {
-    await rm(root, { recursive: true, force: true })
-  }
+    await writeFile(path.join(root, 'spec/reports/261013-k3f9.md'), '---\ngusta-kind: report\n---\n# REPORT 261013-k3f9\n> to:-\n\n## notes\n- STORE-9\n')
+    await writeFile(path.join(root, 'spec/reports/today.md'), 'no skeleton\n')
+    assert.deepEqual(await lintSpec({ targetRoot: root }), before)
+  })
 })
 
 test('SSOT 참조: typed 참조가 깨지면 오류, 미분류 참조가 깨지면 경고, 정본 위임은 [o]를 가리키고 순환하지 않는다', async () => {

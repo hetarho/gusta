@@ -11,16 +11,19 @@ import { writeSettings, readSettings } from './settings.mjs'
 import { vibeLoop } from './vibe-loop.mjs'
 import { loadToolkit } from './toolkit-manifest.mjs'
 import { toolkitAdd } from './toolkit.mjs'
-import { STATE, runShell, taskIndex, taskSt, listFiles } from './toolkit-project.mjs'
+import { STATE, runShell, taskIndex, taskSt } from './toolkit-project.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 export const VERIFY_TAG = 'kitv'
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const present = (file) => stat(file).then(() => true, () => false)
 
-async function copyInto(from, to) {
+// A copy filter that leaves out the session reports an older version keeps in a project.
+const withoutReports = (root) => (source) => path.relative(path.join(root, 'spec/reports'), source).split(path.sep)[0] === '..'
+
+async function copyInto(from, to, filter) {
   await mkdir(path.dirname(to), { recursive: true })
-  await cp(from, to, { recursive: true })
+  await cp(from, to, { recursive: true, filter })
 }
 
 export async function toolkitVerify(options = {}, injected = {}) {
@@ -34,8 +37,10 @@ export async function toolkitVerify(options = {}, injected = {}) {
   const temporary = await mkdtemp(path.join(deps.tmpdir ?? os.tmpdir(), 'gusta-toolkit-verify-'))
   const project = path.join(temporary, 'project'), secretsHome = path.join(temporary, 'secrets'), env = { ...deps.env, GUSTA_SECRETS_HOME: secretsHome }
   try {
-    // A copy without the sample's Git history: no remote to push to, no runtime state of another run.
-    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' })
+    // A copy without the sample's Git history: no remote to push to, no runtime state of another run,
+    // and none of the session reports an older version left in it.
+    const wanted = withoutReports(sample)
+    await cp(sample, project, { recursive: true, filter: (source) => path.basename(source) !== '.git' && wanted(source) })
     await git(project, ['init', '--quiet', '-b', 'main'])
     await mkdir(path.join(temporary, 'no-hooks'))
     for (const [key, value] of [['user.name', 'gusta toolkit verify'], ['user.email', 'toolkit-verify@localhost'], ['commit.gpgsign', 'false'], ['core.hooksPath', path.join(temporary, 'no-hooks')]]) await git(project, ['config', key, value])
@@ -60,17 +65,15 @@ export async function toolkitVerify(options = {}, injected = {}) {
       const run = await deps.shell(command, { cwd: session, env })
       commands.push({ command, code: run.code, ok: run.code === 0, ...(run.code === 0 ? {} : { tail: run.tail }) })
     }
-    const report = loop.report && await present(path.join(session, loop.report)) ? loop.report : null
     // A run refused at its preflight says which checks failed (the loop keeps them next to its manifest).
     const refused = loop.error && loop.manifest ? await readFile(path.join(path.dirname(loop.manifest), 'preflight.json'), 'utf8').then((text) => JSON.parse(text).checks.filter((check) => !check.ok).map((check) => `${check.name}: ${check.detail}`), () => []) : []
     let out = null
     if (options.out) {
       out = path.resolve(options.out)
-      for (const output of outputs.filter((entry) => entry.present)) await copyInto(path.join(session, output.path), path.join(out, 'outputs', output.path))
-      for (const file of await listFiles(path.join(session, 'spec/reports'))) await copyInto(path.join(session, 'spec/reports', file), path.join(out, 'reports', file))
+      for (const output of outputs.filter((entry) => entry.present)) await copyInto(path.join(session, output.path), path.join(out, 'outputs', output.path), withoutReports(session))
     }
     const ok = tasks.every((task) => task.st.startsWith('done')) && outputs.every((output) => output.present) && commands.every((command) => command.ok)
-    return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands, report: report && out ? path.join(out, 'reports', path.basename(report)) : report,
+    return { schemaVersion: 1, ok, kit: { name: manifest.name, version: manifest.version }, tasks, outputs, commands,
       loop: { reason: loop.reason ?? null, units: loop.units ?? 0, ...(loop.error ? { error: loop.error } : {}), ...(refused.length ? { details: refused } : {}) }, ...(out ? { out } : {}), ...(options.keep ? { project, session } : {}) }
   } finally {
     // Secret values never outlive the run, kept project or not.
