@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { chmod, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
 import { vibeBeat, vibeClaim } from '../src/vibe.mjs'
-import { readSessions } from '../src/coord-doc.mjs'
+import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { HOLD_WAIT } from '../src/task-holds.mjs'
 import { sessionHolds } from '../src/loop-control.mjs'
 
@@ -88,6 +88,8 @@ test('a task that joins the scope while another session holds it is named, and t
   assert.deepEqual(sleeps, [HOLD_WAIT.pollMs, HOLD_WAIT.pollMs])
   assert.deepEqual((await events(result, 'task-held')).map(({ task, owner, reason }) => [task, owner, reason]), [['T003', 'aaaa', 'reserved']])
   assert.deepEqual((await events(result, 'held-wait')).map(({ waits }) => waits), [[{ task: 'T003', owner: 'aaaa', reason: 'reserved' }]])
+  // It ran in the end, and the receipt still says who had held it.
+  assert.deepEqual([result.heldByOthers, result.heldSeen, result.finishedSummary.heldSeen], [undefined, ...Array(2).fill([{ task: 'T003', owner: 'aaaa', reason: 'reserved' }])])
   assert.deepEqual([paused, (await sessions(root)).inbox], [[['t060', 'held-wait']], []])
 })
 
@@ -122,6 +124,57 @@ test('a part the remote had first is named and the run goes on with the rest; a 
   assert.deepEqual(result.heldByOthers, [{ task: 'T002', owner: 'aaaa', reason: 'reserved', lost: true }])
   assert.deepEqual((await events(result, 'task-held')).map(({ task, owner }) => [task, owner]), [['T002', 'aaaa']])
   assert.equal(await reserved(root), undefined)
+})
+
+// A project with a remote that takes every branch but the coordination branch while `block` stands.
+async function published(t, count) {
+  const root = await project(t, count), remote = path.join(path.dirname(root), 'remote.git'), hook = path.join(remote, 'hooks/pre-receive')
+  await git(root, 'init', '-q', '--bare', '-b', 'main', remote); await git(root, 'remote', 'add', 'origin', remote); await git(root, 'push', '-q', '-u', 'origin', 'main', 'gusta')
+  const block = async () => { await writeFile(hook, '#!/bin/sh\nwhile read old new ref; do [ "$ref" = refs/heads/gusta ] && { echo "coordination refused" >&2; exit 1; }; done\nexit 0\n'); await chmod(hook, 0o755) }
+  return { root, block, open: () => rm(hook), there: async () => readSessions(await git(remote, 'show', 'gusta:SESSIONS.md')) }
+}
+
+test('no unit starts while the remote does not take the reservation and the claim: tried again, then the run ends with the cause', async (t) => {
+  const { root, block, there } = await published(t, 1)
+  await block()
+  const { result, units, sleeps } = await run(root, { tasks: 'T001' })
+  assert.deepEqual([result.reason, units, sleeps], ['claim-unpublished', [], Array(3).fill(HOLD_WAIT.pollMs)], result.error)
+  assert.match(result.unpublished.error, /coordination refused|pre-receive/)
+  assert.match(result.continuation.next, /the remote did not take the coordination branch \(push-failed: /)
+  // Nothing of this session was ever there, so nothing is left there to end.
+  assert.deepEqual([result.unreleased, (await there()).reserved], [undefined, []])
+})
+
+test('a claim the remote takes on a later try starts the unit, with the reservation visible there', async (t) => {
+  const { root, block, open, there } = await published(t, 1)
+  await block()
+  const seen = []
+  const { result, units, sleeps } = await run(root, { tasks: 'T001' }, { waited: open, unit: async () => { seen.push((await there()).reserved.map(({ tag, tasks }) => [tag, tasks])) } })
+  assert.deepEqual([result.reason, result.ok, units.length, sleeps.length, result.unpublished], ['scope-done', true, 1, 1, undefined], result.error)
+  assert.deepEqual([seen, (await there()).reserved], [[[['t060', ['T001']]]], []])
+})
+
+for (const tasks of ['T001', undefined]) test(`an end of the reservation that the remote does not take is named with the command that sends it (${tasks ? 'a scope' : 'no scope'})`, async (t) => {
+  const { root, block, open, there } = await published(t, 1)
+  const { result } = await run(root, { tasks }, { unit: block })
+  assert.deepEqual([result.units, result.ok], [1, false], result.error)
+  assert.deepEqual([result.unreleased.tasks, result.unreleased.command], [['T001'], 'vibe beat --tag t060 --end'])
+  assert.match(result.continuation.next, /still shows session t060 holding T001, .*vibe beat --tag t060 --end ends it there/)
+  await open()
+  await vibeBeat({ targetRoot: root, tag: 't060', end: true })
+  assert.deepEqual([(await there()).reserved, (await there()).active.map(({ tag }) => tag)], [[], ['aaaa']])
+})
+
+test('a claim refused in a race is tried again once the next status calls the task free; one that is always refused ends the run', async (t) => {
+  for (const [refusals, ran, reason] of [[1, ['T001'], 'no-work'], [Infinity, [], 'no-work']]) {
+    const root = await project(t, 1)
+    let claims = 0
+    const { result, units } = await run(root, {}, { claim: async (options) => {
+      if (++claims <= refusals) throw new ClaimError('T001 waits', { task: 'T001', owner: 'aaaa', reason: 'files', file: 'a.js' })
+      return vibeClaim(options)
+    } })
+    assert.deepEqual([units.map(([id]) => id), result.reason, claims], [ran, reason, 2], result.error)
+  }
 })
 
 test('only what waits for a session alone counts, and a run without a scope leaves the tasks of others to them', () => {
