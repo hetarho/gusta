@@ -820,6 +820,7 @@ gusta-kind: sessions
 | T751 | taskenv | gusta-session-start-taskenv-3d42e401 | 71005487e73c | 2026-12-29T01:05Z |
 
 ## log
+- 261229 ARCH r77, T753 planned; T740 T742 T744 T748 T750 T751 closed as not needed
 - 261229 T751 done
 - 261229 T750 done
 - 261229 T748 done
@@ -839,4 +840,3 @@ gusta-kind: sessions
 - 261228 sketch plan-amount-steps converted: ARCH r76 WEB r88, T747 T745 T746
 - 261228 gusta-update-ssot ARCH WEB start
 - 261228 sketch plan-amount-steps start
-- 261228 T743 done
