@@ -308,7 +308,8 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
   }
   const serverCommands = `,Bash(gusta web:*),Bash(gusta vps:*),Bash(gusta hyper:*),Bash(${node} web:*),Bash(${node} vps:*),Bash(${node} hyper:*)`
   const allowed = bypass ? tools : 'Read,Glob,Grep' + (instructions && writes ? serverCommands : '') +
-    (inRoom && writes ? `,Bash(gusta ${folderCommand}),Bash(${node} ${folderCommand})` : '')
+    (inRoom && writes ? `,Bash(gusta ${folderCommand}),Bash(${node} ${folderCommand})` : '') +
+    (writes && onPlan ? `,Bash(gusta vibe turn-plan:*),Bash(${node} vibe turn-plan:*)` : '')
   // One conversation is one native session (ARCH-12). `briefed`: it has the ordinary rules and guide. `placed`: it knows its folder.
   let session, briefed = false, placed = false
   // The session was given by `resume` and its tool has not gone on in it yet.
@@ -412,7 +413,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
   async function run(prompt, signal, yammy, denial, attached) {
     const tracker = writes && onPlan ? await watchTurn({ root: place, project, guarded, env, signal, notify: onPlan, launcher }).catch(() => null) : null
     try {
-      const instructions = tracker && !session ? planInstruction + '\n' + settingInstruction + '\n' : ''
+      const instructions = tracker && !session ? planInstruction(cli) + '\n' + settingInstruction + '\n' : ''
       const model = await turnModel(signal)
       const known = model ?? (session && !agy ? given?.model : undefined)
       if (known) onModel?.(known)

@@ -3,16 +3,18 @@ import { constants, closeSync, ftruncateSync, openSync, unlinkSync, writeSync } 
 import { lstat, mkdtemp, open, readdir, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { settingSuggestion, turnProgress } from './chat-frames.mjs'
+import { PLAN_STEPS, STEP_TASKS, settingSuggestion, turnProgress, validStepTitle, validTask } from './chat-frames.mjs'
 import { conversationGuard } from './secret-guard.mjs'
 import { SESSION_TAG } from './spec-format.mjs'
 
-export const planInstruction = 'For each multi-step request, publish a short user-facing plan before work and update it after each step and before long checks. Overwrite $GUSTA_CHAT_PROGRESS/plan.json with JSON {"steps":["first step","next step"],"completed":0}. Use 2–12 concise titles in the user’s language and the count of finished steps in order. No secrets, logs or commands. The folder changes each turn. Skip if unavailable or denied. Never request more access for progress.'
+// `cli`: the path of the bundled CLI, named as the coordinator's other commands name it.
+export const planInstruction = cli => `For each multi-step request, give the user-facing plan before work: run node ${JSON.stringify(cli)} vibe turn-plan --step '<title>=T001,T002' --step '<title>', once per step, 2–12 in order, with concise titles in the user's language. Every task you delegate belongs to a step: name its ID after =. The CLI finishes such a step when its tasks are integrated. Finish a step without tasks by the same command with --finish <number from 1> alone, after all before it and before you go on. Preparing, reporting and other short work is no step of its own. Give the whole plan again when tasks become known or change; then finish again. Each turn starts without a plan. No secrets, logs or commands in titles. Skip if unavailable or denied. Never request more access for progress.`
 export const settingInstruction = 'If a GUSTA skill stops because this request needs a different `agents` policy or a wider `yammy-level`, overwrite $GUSTA_CHAT_PROGRESS/setting.json with JSON {"key":"agents"|"yammy-level","value":"<policy text or level>","why":"<one short line in the user\'s language>"} and say in one line that Chat shows a card to change it. Change a setting only when the user asks. Skip if unavailable.'
 
 // One bounded read. A writer may be halfway through replacing the contents.
-const limit = 8192
-async function read(file) {
+export const TURN_FILE_LIMIT = 8192
+export async function readTurnFile(file) {
+  const limit = TURN_FILE_LIMIT
   let handle
   try {
     if (!(await lstat(file)).isFile()) return
@@ -32,8 +34,38 @@ const validWork = name => typeof name === 'string' && name.length <= 60 && /^[a-
 const worksOf = value => Array.isArray(value?.works) && value.works.length <= workLimit && value.works.every(validWork)
   ? [...new Set(value.works)] : undefined
 
-// A turn has its own private directory on the project machine. The coordinator writes plan.json
-// and setting.json, its CLI commands yammy.json and runs.json. Simultaneous checks, loops and work runs each own one other file.
+// The plan as `vibe turn-plan` writes it (src/turn-plan.mjs): the titles, the tasks of each step, the steps
+// without tasks that the coordinator finished and the tasks that were integrated when the plan was given.
+export const PLAN_FILE = 'turn-plan.json'
+export function planRecord(value) {
+  const { steps, tasks, finished, integrated } = value ?? {}
+  if (!Array.isArray(steps) || !steps.length || steps.length > PLAN_STEPS || !steps.every(validStepTitle)) return null
+  if (!Array.isArray(tasks) || tasks.length !== steps.length ||
+      !tasks.every(list => Array.isArray(list) && list.length <= STEP_TASKS && list.every(validTask))) return null
+  if (!Array.isArray(finished) || !finished.every(n => Number.isSafeInteger(n) && n >= 1 && n <= steps.length)) return null
+  if (!Array.isArray(integrated) || !integrated.every(validTask)) return null
+  return { steps, tasks, finished, integrated }
+}
+
+// `reported`: the tasks the delegated commands of this turn integrated. `completed` is the first step that is not finished.
+export function planSnapshot({ steps, tasks, finished, integrated }, reported = new Set()) {
+  const closed = id => integrated.includes(id) || reported.has(id)
+  const open = tasks.findIndex((list, index) => list.length ? !list.every(closed) : !finished.includes(index + 1))
+  const completed = open < 0 ? steps.length : open
+  return { steps, completed, tasks: tasks.map(list => list.length), done: tasks[completed]?.filter(closed).length ?? 0 }
+}
+
+// Adds what the delegated commands of the turn have integrated so far (`reportIntegrated`).
+export async function readIntegrated(directory, entries, into = new Set()) {
+  for (const name of entries.filter(n => /^integrated-[a-f0-9-]{36}\.json$/.test(n))) {
+    const value = await readTurnFile(path.join(directory, name))
+    for (const id of Array.isArray(value?.tasks) ? value.tasks : []) if (validTask(id)) into.add(id)
+  }
+  return into
+}
+
+// A turn has its own private directory on the project machine. The coordinator writes setting.json,
+// its CLI commands turn-plan.json, yammy.json and runs.json. Simultaneous checks, loops and work runs each own one other file.
 // `guarded()`: see conversationGuard in src/secret-guard.mjs.
 // `launcher` starts the coordinator as another user, who gets the directory for the turn.
 export async function watchTurn({ root, project = root, guarded, env, signal, notify, launcher, interval = 1000 }) {
@@ -45,14 +77,16 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
   }
   try { await launcher?.give(directory) } catch (error) { await discard(); throw error }
   let closed = false, pending, last = turnProgress()
+  // Kept between polls: a file that cannot be read for a moment takes no finished step back.
+  const integrated = new Set()
   async function poll() {
     const entries = await readdir(directory)
     const next = { plan: last.plan }
     let yammy = last.yammy
     if (entries.includes('yammy.json')) {
-      const tag = (await read(path.join(directory, 'yammy.json')))?.tag
+      const tag = (await readTurnFile(path.join(directory, 'yammy.json')))?.tag
       if (validTag(tag)) {
-        const works = (entries.includes('runs.json') ? worksOf(await read(path.join(directory, 'runs.json'))) : undefined) ??
+        const works = (entries.includes('runs.json') ? worksOf(await readTurnFile(path.join(directory, 'runs.json'))) : undefined) ??
           (yammy?.tag === tag ? yammy.works : [])
         try {
           guard([tag, ...works].join('\n'))
@@ -60,21 +94,23 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
         } catch { /* Never forward a held secret. */ }
       }
     }
-    if (entries.includes('plan.json')) {
-      const plan = turnProgress({ plan: await read(path.join(directory, 'plan.json')) }).plan
+    await readIntegrated(directory, entries, integrated)
+    if (entries.includes(PLAN_FILE)) {
+      const record = planRecord(await readTurnFile(path.join(directory, PLAN_FILE)))
+      const plan = record && turnProgress({ plan: planSnapshot(record, integrated) }).plan
       if (plan) {
         try { guard(plan.steps.join('\n')); next.plan = plan } catch { /* Never forward a held secret. */ }
       }
     }
     if (entries.includes('setting.json')) {
-      const setting = settingSuggestion(await read(path.join(directory, 'setting.json')))
+      const setting = settingSuggestion(await readTurnFile(path.join(directory, 'setting.json')))
       if (setting) {
         try { guard(setting.value + '\n' + setting.why); next.setting = setting } catch { /* Never forward a held secret. */ }
       }
     }
     const delegated = []
     for (const name of entries.filter(n => /^(work|check|loop)-[a-f0-9-]{36}\.json$/.test(n)).sort().slice(0, 32)) {
-      const kind = name.split('-')[0], data = await read(path.join(directory, name))
+      const kind = name.split('-')[0], data = await readTurnFile(path.join(directory, name))
       // A loop writes its one running task. A work run lists its attempts beside its totals.
       if (kind === 'loop') { delegated.push(data); continue }
       if (kind === 'work' && Array.isArray(data?.delegated)) delegated.push(...data.delegated)
@@ -105,7 +141,7 @@ export async function watchTurn({ root, project = root, guarded, env, signal, no
 // The directory itself is closed to others. Its group is the server's when the two run as different users.
 const REPORT_MODE = 0o640
 
-function turnDirectory(env) {
+export function turnDirectory(env) {
   const directory = env.GUSTA_CHAT_PROGRESS
   if (directory && path.isAbsolute(directory) && /^gusta-turn-[\w-]+$/.test(path.basename(directory))) return directory
 }
@@ -134,12 +170,16 @@ export function turnReporter(kind, env = process.env) {
 }
 
 // These files outlive the command that writes them. The rename replaces the name and never follows it.
-async function keep(directory, name, value) {
+export async function keep(directory, name, value) {
   const draft = path.join(directory, randomUUID() + '.tmp')
   try {
     await writeFile(draft, JSON.stringify(value), { flag: 'wx', mode: REPORT_MODE })
     await rename(draft, path.join(directory, name))
-  } catch { await rm(draft, { force: true }).catch(() => {}) }
+    return true
+  } catch {
+    await rm(draft, { force: true }).catch(() => {})
+    return false
+  }
 }
 
 export async function reportYammy(tag, env = process.env) {
@@ -151,8 +191,24 @@ export async function reportYammy(tag, env = process.env) {
 export async function reportWorkRun(name, env = process.env) {
   const directory = turnDirectory(env)
   if (!directory || !validWork(name)) return
-  const works = worksOf(await read(path.join(directory, 'runs.json'))) ?? []
+  const works = worksOf(await readTurnFile(path.join(directory, 'runs.json'))) ?? []
   await keep(directory, 'runs.json', { works: [...works.filter(work => work !== name), name].slice(-workLimit) })
+}
+
+// The tasks a delegated command integrated, for the plan of the turn. Each process has a file of its
+// own and leaves it, so commands that write at once lose none: a reader takes the union.
+const integratedName = 'integrated-' + randomUUID() + '.json'
+const integratedLimit = PLAN_STEPS * STEP_TASKS // as many as a plan can name
+let integrating
+
+export function reportIntegrated(task, env = process.env) {
+  const directory = turnDirectory(env)
+  if (!directory || !validTask(task)) return
+  return integrating = Promise.resolve(integrating).then(async () => {
+    const value = await readTurnFile(path.join(directory, integratedName))
+    const tasks = Array.isArray(value?.tasks) ? value.tasks.filter(id => validTask(id) && id !== task) : []
+    await keep(directory, integratedName, { tasks: [...tasks, task].slice(-integratedLimit) })
+  })
 }
 
 // The running task of one delegated command, written at each change of phase. `tasks` are the

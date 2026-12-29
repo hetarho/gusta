@@ -62,8 +62,6 @@ gusta-registered: true
 | T744 | Repair a check that failed before T743 | ARCH | - | todo |
 | T748 | Repair a check that failed before T736 | ARCH | - | todo |
 | T746 | The plan sheet and the pill of the web client show the share of the work that is done | WEB | T745 | todo |
-| T745 | The coordinator gives a turn's plan by a command and the CLI finishes its steps | ARCH | T747 | todo |
-| T747 | Delegated commands tell a turn which tasks are integrated | ARCH | - | todo |
 | T750 | Repair a check that failed before T747 | ARCH | - | todo |
 
 ## work
@@ -123,3 +121,4 @@ gusta-registered: true
 - gusta-sketch review/token-cost-261224 (F4, F5, F7 and F9 wait for the owner's choice)
 - gusta-implement-task T739 (a conversation without a folder of its own: T739 first, then T736, T737, T738 last; T735 and T741 are independent)
 - gusta-implement-task T747 (a turn's plan by a command that shows the share done: T747 first, then T745, T746 last)
+- gusta-implement-task T741

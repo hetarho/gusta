@@ -54,7 +54,7 @@ import { openIntegrationBranch, reviewRepair, REVIEW_REMAINS, checkRemains } fro
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
 import { hostWaits, waitText, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
-import { delegatedReporter } from './chat-progress.mjs'
+import { delegatedReporter, reportIntegrated } from './chat-progress.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 // The owner ended the run: no repair follows on its own.
@@ -747,7 +747,18 @@ export async function vibeLoop(options = {}, injected = {}) {
   const metadata = new LoopMetadata(root, directory, report, options.tag, runId, { fault: deps.fault, beat: deps.beat })
   // The plan of a chat turn that waits for this run: the host writes the running task and its phase,
   // with no session and no model. openTasks: the scope's open tasks at the last boundary or after the last unit.
-  const turn = delegatedReporter('loop', { ...process.env, ...options.env })
+  const turnEnv = { ...process.env, ...options.env }
+  const turn = delegatedReporter('loop', turnEnv)
+  // Closed tasks the turn has not heard of as integrated: ID → the commit that holds its close. A merge
+  // of this branch takes them all; after the close's own merge, tip says which ones it holds.
+  const unmerged = new Map()
+  const tellIntegrated = async (tip) => {
+    for (const [id, commit] of unmerged) {
+      if (tip && await git(root, ['merge-base', '--is-ancestor', commit, tip], [1, 128]) === null) continue
+      await reportIntegrated(id, turnEnv)
+      unmerged.delete(id)
+    }
+  }
   let openTasks = [...initialIds].filter(inScope), lastFinished = null
   const controller = new AbortController()
   let stopReason = null, watching = null, checkpointAt = start
@@ -1489,7 +1500,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       turn.tell(mergeDue, 'integration')
       const brought = await takeLanding(context, (await git(root, ['rev-parse', 'HEAD'])).trim(), { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the closing repair ${mergeDue} into ${context.branches.integration}` })
       await event(brought.ok ? 'repair-merged' : 'repair-merge-waits', { unit: count, task: mergeDue, ...brought })
-      if (brought.ok) mergeDue = null
+      if (brought.ok) { mergeDue = null; await tellIntegrated() }
       return
     }
     const task = mergeDue, prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
@@ -1498,6 +1509,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     await tookIn(result.took ?? [], prior)
     if (result.ok) {
       mergeDue = mergeRejected = null
+      await tellIntegrated()
       await event('integration-merged', { unit: count, task, branch: result.branch ?? null, scope: result.scope ?? null, head: result.merged, took: (result.took ?? []).length })
       return
     }
@@ -1582,6 +1594,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       const checked = await specGate(root, id, { lint: async () => lint })
       if (!checked.ok) { specRejected.set(id, checked.violations); continue }
       specRejected.delete(id)
+      unmerged.set(id, (await git(root, ['rev-parse', 'HEAD'])).trim())
+      if (!deps.integration || !context.branches.integration) await tellIntegrated()
       if (recovery?.reason === 'spec-gate' && recovery.taskId === id) recovery = null
       if (priorityTask === id) priorityTask = null
       await event('spec-gate-reconciled', { task: id, evidence: 'archive, dated status, STATE removal, lint' })
@@ -1647,6 +1661,11 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       turn.tell(lastFinished, 'verification')
       integrationState = await finish()
+      // The close can merge what no boundary did, and its answer does not always say so.
+      if (unmerged.size) {
+        const tip = (await openIntegrationBranch(context, {}, { create: false }).catch(() => null))?.tip
+        if (tip) await tellIntegrated(tip)
+      }
       // Nothing another session does is waited for. Only while the remote does not answer does the host
       // try again, with no model call. A stop the user asked for ends after this one attempt.
       if (options.integrationWait !== false && !['stop-after-unit', 'signal'].includes(reason)) {
@@ -2259,6 +2278,8 @@ export async function vibeLoop(options = {}, injected = {}) {
                 await reviewUnit({ taskId: id, baseCommit: repaired ?? before.head, commit: after.head, workerRoute: route, status, brief, touches: await touchesOf(id), decided })
               }
               turn.finish(id); lastFinished = id
+              unmerged.set(id, after.head)
+              if (!deps.integration || !context.branches.integration) await tellIntegrated()
             }
           }
         }
