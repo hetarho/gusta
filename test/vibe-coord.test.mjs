@@ -818,6 +818,10 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
   const listed = await run('inbox', 'list', '--kind', 'decided', '--no-fetch')
   assert.deepEqual((await run('inbox', 'list', '--level', 'none', '--json', '--no-fetch')).json.inbox, [])
   assert.deepEqual(listed.json.inbox.map((entry) => entry.id), [added.json.id])
+  // --answers: what each answer would do, without giving one (ARCH-43).
+  const answers = await run('inbox', 'list', '--level', '3', '--answers', '--no-fetch')
+  assert.deepEqual([answers.json.inbox.map((entry) => entry.answers), answers.json.requests], [[{ approve: { outcome: 'leave' }, reject: { outcome: 'request', built: 'not-built' } }], 0])
+  assert.equal(listed.json.inbox[0].answers, undefined)
   const resolved = await run('inbox', 'resolve', '--id', added.json.id, '--log', 'inbox confirmed')
   assert.deepEqual([resolved.code, resolved.json.resolved.length, resolved.json.logged], [0, 1, true])
   assert.equal((await run('inbox', 'resolve', '--id', added.json.id)).code, 1)
@@ -831,7 +835,7 @@ test('vibe CLI: inbox·log·claim은 JSON을 출력하고 거절된 선점은 �
   const status = await run('status', '--tag', 'bbbb', '--no-fetch')
   assert.deepEqual([status.json.held, status.json.coordination.sync], [[{ id: 'T001', tag: 'aaaa', reason: 'claimed' }], { action: 'none', reason: 'no-fetch' }])
   const help = (await execute(process.execPath, [cli, 'vibe', '--help'], { encoding: 'utf8' })).stdout
-  for (const usage of ['vibe inbox add --kind decided|parked|suggest', 'vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>)', 'vibe inbox list', 'vibe log [--text <text> | --file <path>]', 'vibe claim --tag <tag> [--task T###] [--mode pair|autopilot]']) assert.ok(help.includes(usage), usage)
+  for (const usage of ['vibe inbox add --kind decided|parked|suggest', 'vibe inbox resolve (--id <id> ... | --line <line> | --file <lines>)', 'vibe inbox list', '[--answers]', 'vibe log [--text <text> | --file <path>]', 'vibe claim --tag <tag> [--task T###] [--mode pair|autopilot]']) assert.ok(help.includes(usage), usage)
 })
 
 test('vibe inbox add --file takes a whole FORMAT line as that line; --kind with a whole line is refused', async (t) => {

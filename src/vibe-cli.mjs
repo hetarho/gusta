@@ -104,7 +104,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 기본은 작업 트리(미커밋 포함), --ref는 그 커밋만. 큰 마크다운은 블록 단위로 읽고 전체는 --full 또는 --json
   vibe format --section task|state|ssot|report|ideation|reading|settings|kit  FORMAT 발췌만
   vibe status [--tag <tag>] [--no-fetch] [--section inbox|route|summary|progress | --compact]   route: 스킬을 고를 때 볼 것만(route·settings.unset·attention·counts.inbox)
-                                                progress: 남은 태스크 수와 lane마다의 상태·끝난 수·남은 태스크.
+                                                progress: 남은 태스크 수와 lane마다의 상태·끝난 수·남은 태스크. 원격을 읽지 않는다.
                                                 --compact는 remaining 표에 태스크 상태와 실행 가능 여부를 함께 표시한다.
                                                 다른 세션(브랜치·커밋·pushed: 그 커밋이 원격에 있는지)·남은 일·추천 경로(route).
                                                 조정 브랜치(SETTINGS coord, 기본 gusta)를 원격과 맞춘 뒤 읽고, STATE에 남은 옛
@@ -163,7 +163,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 단계 없는 줄의 번역은 <id> <새 본문>(따옴표·| 그대로), JSON {"id","about","why","result","detail"}는
                                                 about으로 단계를 매기고(level은 받지 않는다), about 없이는 단계 있는 줄의 세 부분을 바꾼다.
                                                 결과: replaced(id→newId)·skipped(id·reason·part)
-  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄
+  vibe inbox list [--kind <kind>] [--ref <ref>] [--level 1|2|3|4|none] [--answers] [--no-fetch]   counts는 단계별 수, none은 단계 없이 저장된 줄.
+                                                --answers는 줄마다 승인·거절이 할 일(answers: leave|request|refused)과 기다리는 요청 수(requests)를 더한다
   vibe inbox approve|reject --id <id> ... [--tag <tag>]
                                                 owner의 답을 모델 없이 처리. decided 승인·suggest 거절은 줄을 지우고 log 한 줄, 나머지는 ## requests에 요청으로 남긴다
                                                 (아무것도 시작하지 않는다). until을 기다리는 waiting 줄은 답을 받지 않는다. 결과의 answerId로 되돌린다
@@ -295,7 +296,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference that cannot be read, or that stands beside a pin of the user, is refused before the command starts.
 const checkPreference = async (options) => { if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options) }
 // Keep unrelated providers, servers and orchestration code off short command paths.

@@ -3,7 +3,7 @@
 // (GUSTA_TIER, GUSTA_DIFF_BASE, GUSTA_TASK, GUSTA_VIBE_UNIT, ...); the code and CLI fixtures under
 // test would take it as theirs. Each test file starts without it and sets what its children need.
 // Only the developer's suite-wide switches stay. A Claude session may also carry the prompt-cache
-// lifetime the CLI gave it.
+// lifetime and the effort the CLI gave it.
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -13,6 +13,7 @@ for (const key of Object.keys(process.env)) {
   if (/^GUSTA_/i.test(key) && !keep.has(key.toUpperCase())) delete process.env[key]
 }
 delete process.env.CLAUDE_CODE_PROMPT_CACHE_TTL
+delete process.env.CLAUDE_CODE_EFFORT_LEVEL
 // The suite also runs on a host, as its project user: the accounts of that host's server are not its fixtures.
 process.env.GUSTA_SHARED_SIGN_INS = path.join(import.meta.dirname, 'no-shared-sign-ins')
 // Nor are the settings, language, taste and conversations of the machine's owner, which are read from their home where

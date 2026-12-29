@@ -279,12 +279,27 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
  * @property {() => Promise<void>} dispose
  *
- * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Live lists of the room's project (WEB-54).
- *   A time is an ISO time or null. It carries no task, no landing state and no inbox entry.
+ * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Progress shows of the room's project
+ *   (WEB-54). A time is an ISO time or null. It carries no landing state and no inbox entry. `remaining`, `working`,
+ *   `waiting` and `lanes` are what `vibe status --section progress` gives (ARCH-43), read without the remote. An external
+ *   session gets none of these four that an older production server, asked by a development one, leaves out.
  * @property {string} at when it was read
+ * @property {number} remaining the tasks left
+ * @property {number} working the lanes at work. The row without a lane is not counted here or in `waiting`.
+ * @property {number} waiting the lanes that wait
+ * @property {ProgressLane[]} lanes those with a task left. The row without a lane comes last.
  * @property {{kind: 'yammy', id: string, title: string}[]} proposals the Yammy candidates without a choice. A sketch, a
  *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
+ *
+ * @typedef {object} ProgressLane
+ * @property {string | null} lane its name as written. null: the tasks without a lane.
+ * @property {ProgressState} state
+ * @property {number | null} done its finished tasks. null without a lane.
+ * @property {number | null} total its finished and left tasks. null without a lane.
+ * @property {number} left
+ * @property {{id: string, title: string, state: ProgressState}[]} tasks those left. A title is cut at 120 characters.
+ * @typedef {'working' | 'review' | 'waiting' | 'blocked'} ProgressState
  *
  * @typedef {object} ProgressSession
  * @property {string} kind one of CONTRACT.progressKinds. `session`: one that a person talks to.
@@ -380,15 +395,49 @@ import { ENV } from './env-names.mjs'
  * `gone` (404), `full` (409, with `scope`, nothing written) and `failed` (424). Its `error` is for the owner.
  * The `answer` frame of a room's turn that counted a candidate's third conversation carries `learned` {id, line, days}.
  *
- * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?kind=&before=` (WEB-45)
- * @property {{waiting: number, parked: number, decided: number, suggest: number}} counts of the whole inbox, whatever `kind` asks
- * @property {{id: string, kind: string, refs: string[], date: string, text: string}[]} entries newest first, at most
- *   INBOX_VIEW.pageSize. `kind` is one of CONTRACT.inboxKinds and `date` is YYMMDD.
- * @property {string | null} next the `before` cursor of the following page with the same `kind`, or null on the last page.
+ * @typedef {object} InboxPage the answer of `GET /api/rooms/:id/inbox?level=&before=` (WEB-45). `level` is `1` to `4` or
+ *   `none`. Without it the entries of every level come. It is what `vibe inbox list --level` gives.
+ * @property {{1: number, 2: number, 3: number, 4: number, none: number, requests: number, waiting: number}} counts of the
+ *   whole inbox, whatever `level` asks. `none`: saved without a level. `requests`: the answers that wait for a planning.
+ *   `waiting`: the entries of that kind, counted in their level too.
+ * @property {InboxEntry[]} entries newest first, at most INBOX_VIEW.pageSize
+ * @property {string | null} next the `before` cursor of the following page with the same `level`, or null on the last page.
  *   An entry can come twice when the inbox changed between two pages, so a client keeps one row for each id.
  *
- * `POST /api/rooms/:id/inbox/:entry` takes no body, takes the entry out and answers `{already}`: true when it was settled before.
- * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424) and `waiting` (409, it needs an answer).
+ * @typedef {object} InboxEntry
+ * @property {string} id
+ * @property {number | null} level null with `subject`, `why`, `result` and `detail` for a line saved without a level
+ * @property {string | null} subject its key in ARCH-48, which the client labels
+ * @property {string | null} why
+ * @property {string | null} result
+ * @property {string | null} detail
+ * @property {string} kind one of CONTRACT.inboxKinds
+ * @property {string[]} refs
+ * @property {string} date YYMMDD
+ * @property {string} text the whole text as saved
+ * @property {{approve: InboxOutcome, reject: InboxOutcome}} answers what each answer does to this entry (ARCH-49)
+ *
+ * @typedef {object} InboxOutcome
+ * @property {'leave' | 'request' | 'refused'} outcome
+ * @property {'until-command'} [reason] of `refused`
+ * @property {'built' | 'not-built' | 'unknown'} [built] of a rejected decision
+ *
+ * `POST /api/rooms/:id/inbox/:entry` takes `{answer}`, `approve` or `reject`, and answers `{answerId, already}`. `already`: it
+ * was settled before or changed since it was read, and `answerId` is null.
+ * `POST /api/rooms/:id/inbox/undo` takes `{answerId}` and answers `{answerId, restored}`, the count of lines that came back.
+ *
+ * @typedef {object} InboxLevelAnswer the answer of `POST /api/rooms/:id/inbox/level/:level`, which approves. The body is
+ *   `{dryRun: true}`, which changes nothing, or `{ids}`, which approves those entries alone.
+ * @property {number} stay those that take no answer
+ * @property {number} leave those that leave the inbox without a request: what was decided is kept
+ * @property {number} requests
+ * @property {number | null} skipped the ids that were settled or changed since they were read. null of a dry run.
+ * @property {string | null} answerId null when nothing changed
+ * @property {string[]} [ids] of a dry run: the entries it counted
+ *
+ * A refusal carries `reason`, one of CONTRACT.inboxRefusals: `failed` (424), and with 409 `until-command` (its command settles
+ * the entry), `remote` (the latest record could not be read, so nothing changed), `level` (level 1 and `none` have no answer as a whole), and of an
+ * undo `gone` (no such answer), `taken` (a planning took a request of it) and `undone`.
  *
  * @typedef {object} LiveState what a project hosts (WEB-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.
  * @property {boolean} hosting false on a server without the project user and on dev, with `reason`

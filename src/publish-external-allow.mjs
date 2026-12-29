@@ -132,8 +132,14 @@ function roomProgress(value) {
   const rows = (part, fields) => (Array.isArray(part) ? part : []).map(row => pick(row, fields))
   const sessions = rows(value.running?.sessions, ['kind', 'tag', 'task', 'question', 'tool', 'model', 'account', 'startedAt', 'seenAt'])
     .map(({ account, ...row }) => typeof account === 'string' || account === null ? { ...row, account } : row)
+  // A count that is not a number is left out: an earlier version named a list `waiting`.
+  const counts = ['remaining', 'working', 'waiting'].filter(field => typeof value[field] === 'number')
+  const lanes = Array.isArray(value.lanes) && value.lanes.map(lane => ({
+    ...pick(lane, ['lane', 'state', 'done', 'total', 'left']), tasks: rows(lane.tasks, ['id', 'title', 'state']),
+  }))
   return {
-    ...pick(value, ['at']),
+    ...pick(value, ['at', ...counts]),
+    ...(lanes && { lanes }),
     proposals: rows(value.proposals, ['kind', 'id', 'title']).filter(({ kind }) => kind === 'yammy'),
     running: { count: sessions.length, sessions },
   }

@@ -711,10 +711,11 @@ async function unfinishedSessions(workspace, { tag, active, unlanded, open, land
 }
 
 // `vibe status --section progress`: what projectProgress says, from this checkout, the coordination record and the work
-// groups of this machine. A claim or an attempt that cannot be read is left out.
-async function progressSection(workspace, context, root, text, options, injected) {
+// groups of this machine. It asks no remote, so it says what the Progress tab says (WEB-54). A claim or an attempt that
+// cannot be read is left out.
+async function progressSection(workspace, context, root, text, injected) {
   const claims = async () => {
-    const { doc } = await coordView(context, { fetch: options.fetch !== false, injected })
+    const { doc } = await coordView(context, { fetch: false, injected })
     return (await sessionActivity(context, doc, { fetched: false })).others.filter((row) => !row.stale).map((row) => row.doing)
   }
   const attempts = async () => {
@@ -747,7 +748,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   // A repository without a commit yet has one (an orphan needs no HEAD).
   const context = preview ?? (workspace.git ? await vibeSession({ ...options, inspection: workspace }, { unborn: true, state: text }) : null)
   const settings = context?.settings ?? await readSettings({ root }, text)
-  if (options.section === 'progress') return progressSection(workspace, context, root, text, options, injected)
+  if (options.section === 'progress') return progressSection(workspace, context, root, text, injected)
   // What waits on a person at the shared gate comes first, with the commands to paste.
   let shared = context ? await openIntegration(context).then((store) => store.read({ fetch: options.fetch !== false })).catch((error) => ({ ok: false, reason: 'coordination-unknown', error: error.message })) : null
   // The code branches are fetched once, for the whole status alone; a section reads them as fetched last.
