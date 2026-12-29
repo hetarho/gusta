@@ -818,15 +818,6 @@ gusta-kind: sessions
 - 261229 decided T762: 세션 카드 아이콘의 휴대기기 판별 단어에 iOS를 더할까? → 더한다 (대안: 태스크에 적힌 iPhone, iPad, Android, Mobile, Tablet만). 이유: 서버는 iPhone과 iPad를 iOS로 적으므로 그대로 두면 컴퓨터로 보인다. 카드에서는 로비 읽기와 미사용 시간을 짧은 말로 적고 시트에는 전체 문장을 둔다
 - 261229 decided T766 WEB-10: 로비 행의 빈칸을 추천안으로 채웠습니다. 마지막 대화는 닫힌 대화까지 세고 빈 대화는 세지 않습니다. 대화가 없으면 지금의 안내 문구를 그대로 둡니다. 외부 세션에는 읽을 수 있는 열린 대화만 보이고, 없으면 안내 문구가 보입니다. 대안은 열린 대화만 세는 것이었는데, 탭을 닫으면 마지막 대화가 바뀌어 보여 고르지 않았습니다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T762 | exacc | gusta-session-start-exacc-bb9162b7 | 544f5002a03a | 2026-12-29T03:36Z |
-| T766 | lobbyrow | gusta-session-start-lobbyrow-456ee52c | 983bc4d798e5 | 2026-12-29T03:40Z |
-| T767 | exacc | gusta-session-start-exacc-bb9162b7 | 6f815a5eff12 | 2026-12-29T03:41Z |
-| T763 | exacc | gusta-session-start-exacc-bb9162b7 | 552fa25484fb | 2026-12-29T03:45Z |
-| T765 | exacc | gusta-session-start-exacc-bb9162b7 | d1417c2e7f61 | 2026-12-29T03:49Z |
-
 ## log
 - 261229 T765 done
 - 261229 T763 done
