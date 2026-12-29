@@ -811,6 +811,7 @@ gusta-kind: sessions
 - 261229 decided ARCH-15 T754: ARCH-15: 난이도가 기본이 된 뒤 agents-models의 표기는? → 선택: 도구 자체 설정은 모델 자리에 own(`<도구>:own`), `-`와 적지 않은 도구는 난이도. 이유: difficulty와 같은 모양이고, 이전 CLI가 읽어도 멈추지 않는다. 대안: 빈 모델이나 별도 설정 키.
 - 261229 decided ARCH-15 T756: ARCH-15: agents-models 줄이 없는 프로젝트는? → 선택: 업데이트와 함께 새 기본값(난이도)을 따른다. 줄을 써 넣는 이관은 없고 릴리스 기록이 되돌리는 방법(`<도구>:own`)을 알린다. 이유: 고른 적 없는 값을 고른 것처럼 남기지 않는다. 대안: 기존 프로젝트에 `<도구>:own`을 써서 지금 동작을 유지.
 - 261229 decided ARCH-9 T755: ARCH-9: 모델 선택 시트는? → 선택: 저장한 선택이 없으면 난이도를 고른 상태로 보이고, 선택지의 순서와 문구는 그대로 둔다. 난이도인 도구의 모델 목록이 없으면 컨트롤을 끄고 난이도 안내를 숨긴다. 화면과 CLI가 주고받는 값은 그대로다(null=자체 설정). 이유: 따로 업데이트되는 편집기 확장과 CLI가 서로 맞는다. 대안: 난이도를 맨 위로 옮기거나 own을 그대로 주고받기.
+- 261229 suggest ARCH-5: move task check `env -u CLAUDE_CODE_EFFORT_LEVEL -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/agent-route.test.mjs test/settings.test.mjs test/agent-briefing.test.mjs test/chat-setup.test.mjs test/session-route-prefer.test.mjs test/tui-coordinator.test.mjs test/vibe-loop-route.test.mjs test/editor-chat.test.mjs test/work-autopilot.test.mjs test/skill-rules.test.mjs` to the final gate (ARCH batch): it averaged 180s over 2 runs
 
 ## unlanded
 | id | tag | branch | commit | at |
