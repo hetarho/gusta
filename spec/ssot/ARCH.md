@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r80 | Development and verification rules for the GUSTA kit.
+> r81 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -719,20 +719,20 @@ gusta-first: [1, 3, 5]
 
 - ARCH-47 [o] GUSTA writes no session report. ← measured 261229 in one project: 97 reports held 35,079 decided lines of which 670 were distinct, and an old line read like a current rule
   - No command writes a file under `spec/reports/`, and no document has the kind `report`.
-  - What a run ends with is told in the conversation that started it and in its notice →~WEB-4: the tasks it finished, how many inbox lines it added of each kind, what it left parked, the checks that did not run and the next step.
+  - What a run ends with is told in the conversation that started it and in its notice →~WEB-4: the tasks it finished, how many inbox lines it added of each kind, what it left parked, the checks that did not run or did not pass and the next step.
   - Each fact of a run has one place, and none is copied to a second:
     | fact | place |
     |---|---|
-    | what a task did, its checks and its limits | the task's result |
+    | what a task did, its checks with its own agent checks, a check that did not run and its limits | the task's result |
     | a judgement taken for the owner, and work left for the owner | the inbox →=ARCH-48 |
     | a rule that holds, with its reason | the SSOT |
     | what a release held | the release record →=ARCH-37 |
-    | why a run stopped, its units and their routes, its agent checks, the CI result and the usage | the run record under the project's Git directory →~ARCH-33 |
+    | why a run stopped, its units and their routes, the checks of the final gate with its agent checks, the CI result and the usage | the run record under the project's Git directory →~ARCH-33 |
   - `vibe status` names a session that did not finish from the run record of this machine and from the coordination record. No file in the working tree marks one.
   - An inbox line that the owner settled is kept by the Git history of the coordination branch alone. The log keeps its newest 20 lines, and no file collects settled lines. ← a decision that holds is in the SSOT or in its task, and the settled line is only the owner's answer to it
   - `gusta migrate` removes the tracked report files of a project that still has `spec/reports/`, in one migration. Git history keeps them.
     - A report that is untracked, that has an uncommitted change or that is still open (`to:-`) stays and is named. ← history holds neither of the first two, and a session of an older version still writes the third
-  - A branch made before this rule may differ from the land branch in `spec/reports/` alone. It has landed →=ARCH-33.
+  - A branch made before this rule may differ from the land branch in `spec/reports/` alone. It has landed →=ARCH-33, and a change of that folder alone, the removal included, is no release →~ARCH-37.
   - Lint neither checks nor refuses a file under `spec/reports/`. ← a session of an older version may still write one beside a newer one
 - ARCH-48 [o] An inbox line says its level, why it needs a choice, what the product becomes and the detail. ← the owner could not judge a line that began with its detail
   - Three parts of text, each in the owner's language →=ARCH-35:
@@ -777,6 +777,7 @@ gusta-first: [1, 3, 5]
   - One answer is one coordination event. A line that changed or was settled since it was read is skipped and reported, and the other lines are still answered.
 
 ## chg
+- r81 261229 ARCH-47✎ Agent checks in the run record → a task's own in its result, the final gate's in the run record. The summary named the checks that did not run → also those that did not pass. Added: a change of `spec/reports/` alone is no release.
 - r80 261229 ARCH-18✎ ARCH-21✎ ARCH-35✎ ARCH-41✎ ARCH-42✎ ARCH-43✎ ARCH-44✎ ARCH-47+ ARCH-48+ ARCH-49+ One report for each autopilot run → none, each fact in one place. An inbox line of free text → a subject with a derived level, why, result and detail. Confirm alone → approve and reject carried out by the core. Added to the core: progress by lane and the description of a setting.
 - r79 261229 ARCH-33✎ ARCH-34✎ A landed worktree was removed while a sketch server showed wireframes from it → it stays until that server ends.
 - r78 261229 ARCH-9✎ ARCH-15✎ Delegated sessions at the tool's own setting unless a choice is saved → by difficulty, with the tool's own setting as a choice named `<tool>:own`.
