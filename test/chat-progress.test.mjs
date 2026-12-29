@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { access, chmod, readFile, readdir, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
+import { access, chmod, mkdir, readFile, readdir, rm, stat, symlink, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { setTimeout as wait } from 'node:timers/promises'
 import { fixture } from './helpers/work-fixture.mjs'
 import { fixture as vibeFixture, git, archiveTask } from './helpers/vibe-fixture.mjs'
@@ -13,6 +14,7 @@ import { fakeAgy } from './helpers/agy-fixture.mjs'
 import { settingInstruction, watchTurn, turnReporter, delegatedReporter, checkProgress, reportYammy, reportWorkRun, reportIntegrated } from '../src/chat-progress.mjs'
 import { projectLauncher } from '../src/host-launch.mjs'
 import { turnProgress } from '../src/chat-frames.mjs'
+import { vibeTurnPlan } from '../src/turn-plan.mjs'
 import { editorChat } from '../src/editor-chat.mjs'
 import { runVibeCheck } from '../src/vibe-check.mjs'
 import { runCheckCommand } from '../src/workspace-prepare.mjs'
@@ -24,33 +26,34 @@ async function watch(t, root) {
   const tracker = await watchTurn({ root, env: { OPENAI_API_KEY: 'test-private-credential-123' },
     signal: controller.signal, notify: event => events.push(event), interval: 60000 })
   t.after(() => tracker.close())
-  const file = path.join(tracker.directory, 'plan.json')
+  const file = path.join(tracker.directory, 'turn-plan.json')
   return { ...tracker, file, events, controller, env: { GUSTA_CHAT_PROGRESS: tracker.directory } }
 }
 
 test('file plans are bounded, validated, deduplicated and isolated even in the same project', async t => {
   const { root } = await fixture(t)
   const a = await watch(t, root), b = await watch(t, root)
-  const plan = { steps: ['범위 확인', '테스트'], completed: 1 }
+  const plan = { steps: ['범위 확인', '테스트'], tasks: [[], []], finished: [1], integrated: [] }
+  const shown = { steps: plan.steps, completed: 1, tasks: [0, 0], done: 0 }
   const update = async value => { await writeFile(a.file, value); await a.refresh() }
   await update(JSON.stringify({ ...plan, log: 'private' }))
   await update(JSON.stringify(plan))
   await b.refresh()
   assert.deepEqual(b.events, [])
   await update('{"steps":')
-  await update(' '.repeat(8193) + JSON.stringify({ ...plan, completed: 2 }))
-  for (const invalid of [{ completed: -1 }, { completed: 0.1 }, { completed: 3 }, { steps: [] },
+  await update(' '.repeat(8193) + JSON.stringify({ ...plan, finished: [1, 2] }))
+  for (const invalid of [{ finished: [0] }, { finished: [3] }, { tasks: [[]] }, { tasks: [['private'], []] }, { integrated: ['x'] }, { steps: [] },
     { steps: ['a'.repeat(101)] }, { steps: ['test-private-credential-123'] }, { steps: ['bad\u202e'] }]) {
     await update(JSON.stringify({ ...plan, ...invalid }))
   }
   await unlink(a.file)
-  await writeFile(b.file, JSON.stringify({ ...plan, completed: 0 }))
+  await writeFile(b.file, JSON.stringify({ ...plan, finished: [] }))
   await symlink(b.file, a.file)
   await a.refresh()
-  assert.deepEqual(a.events, [{ plan, work: null, check: null, setting: null, delegated: [] }])
+  assert.deepEqual(a.events, [{ plan: shown, work: null, check: null, setting: null, delegated: [] }])
   a.controller.abort()
   await unlink(a.file)
-  await update(JSON.stringify({ ...plan, completed: 2 }))
+  await update(JSON.stringify({ ...plan, finished: [1, 2] }))
   assert.equal(a.events.length, 1)
   await a.close()
   await assert.rejects(access(a.directory), { code: 'ENOENT' })
@@ -101,8 +104,8 @@ test('a setting suggestion reaches the snapshot only when its key, value and rea
     return tracker.events.at(-1).setting
   }
   const level = { key: 'yammy-level', value: 'ux', why: '사용자 흐름을 바꾸는 요청입니다' }
-  const plan = { steps: ['Inspect'], completed: 0 }
-  await writeFile(tracker.file, JSON.stringify(plan))
+  const plan = { steps: ['Inspect'], completed: 0, tasks: [0], done: 0 }
+  await writeFile(tracker.file, JSON.stringify({ steps: ['Inspect'], tasks: [[]], finished: [], integrated: [] }))
   assert.deepEqual(await show(JSON.stringify({ key: 'agents', value: 'claude, codex', why: ' No tools are set ', log: 'private' })),
     { key: 'agents', value: 'claude,codex', why: 'No tools are set' })
   const invalid = [{ key: 'land' }, { key: 'constructor' }, { value: 'everything' }, { value: ['ux'] }, { key: 'agents', value: '?' },
@@ -184,18 +187,19 @@ test('the wire projection drops invalid counts and unrelated data', () => {
 test('a coordinator can update the view from a file before its first answer, with no extra model request', async t => {
   const { root, temporary } = await fixture(t)
   const output = path.join(temporary, 'folders')
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
   const { env, calls } = await fakeAgy(temporary, `
 const dir = process.env.GUSTA_CHAT_PROGRESS
 if (!dir) reply('read-only')
 else {
   fs.appendFileSync(${JSON.stringify(output)}, dir + '\\n')
-  const file = require('path').join(dir, 'plan.json')
-  const save = completed => fs.writeFileSync(file, JSON.stringify({ steps: ['Inspect', 'Verify'], completed }))
-  save(0)
+  const file = require('path').join(dir, 'turn-plan.json')
+  const plan = (...args) => require('child_process').execFileSync(process.execPath, [${JSON.stringify(cli)}, 'vibe', 'turn-plan', ...args], { env: { ...process.env, GUSTA_CHAT_TASK: '' } })
+  plan('--step', 'Inspect', '--step', 'Verify')
   const timer = setInterval(() => {
     if (fs.existsSync(file + '.seen')) {
       clearInterval(timer)
-      save(1)
+      plan('--finish', '1')
       reply('done')
     }
   }, 50)
@@ -209,7 +213,7 @@ else {
   for (let i = 0; !events.some(e => e.type === 'plan') && i < 200; i++) await wait(50)
   assert.equal(events.at(-1).snapshot.plan.completed, 0)
   const folder = (await readFile(output, 'utf8')).trim()
-  await writeFile(path.join(folder, 'plan.json.seen'), '')
+  await writeFile(path.join(folder, 'turn-plan.json.seen'), '')
   await turn
   assert.equal(events.at(-1).text, 'done')
   assert.equal(events.findLast(e => e.type === 'plan').snapshot.plan.completed, 1)
@@ -217,13 +221,14 @@ else {
   await assert.rejects(access(folder), { code: 'ENOENT' })
   const requests = await calls()
   assert.equal(requests.length, 1)
-  assert.match(requests[0].prompt, /GUSTA_CHAT_PROGRESS\/plan.json/)
+  assert.match(requests[0].prompt, /node ".*gusta\.mjs" vibe turn-plan --step/)
+  assert.doesNotMatch(requests[0].prompt, /plan\.json/)
   assert.match(requests[0].prompt, /GUSTA_CHAT_PROGRESS\/setting.json/)
   const readOnly = await editorChat({ ...setup, access: 'plan' })
   t.after(() => readOnly.dispose())
   await readOnly.receive({ type: 'send', text: 'test' })
   assert.equal(events.at(-1).text, 'read-only')
-  assert.doesNotMatch((await calls()).at(-1).prompt, /GUSTA_CHAT_PROGRESS/)
+  assert.doesNotMatch((await calls()).at(-1).prompt, /GUSTA_CHAT_PROGRESS|turn-plan/)
 })
 
 async function until(tracker, predicate) {
@@ -388,3 +393,27 @@ test('a loop tells the turn of a task once its integration branch took it, not w
   assert.deepEqual(held, [[], []])
   assert.deepEqual(await integrated(tracker.directory), ['T001', 'T002'])
 })
+
+test('the finished steps of a given plan follow the tasks the turn integrated, with no command between', async t => {
+  const { root } = await fixture(t)
+  const tracker = await watch(t, root)
+  await mkdir(path.join(root, 'spec/tasks/done'), { recursive: true })
+  await writeFile(path.join(root, 'spec/tasks/done/T001.before.md'), '# T001 Before\n> st:done@261220 | dep:-\n')
+  // An archive that does not say done counts as not finished.
+  await writeFile(path.join(root, 'spec/tasks/done/T002.open.md'), '# T002 Open\n> st:todo | dep:-\n')
+  const given = await vibeTurnPlan({ step: ['Earlier=T001', 'Build=T002,T003', 'Report', 'Last=T004'], targetRoot: root }, tracker.env)
+  const snapshot = async () => { await tracker.refresh(); return tracker.events.at(-1).plan }
+  const steps = ['Earlier', 'Build', 'Report', 'Last']
+  const at = (completed, done) => ({ steps, completed, tasks: [1, 2, 0, 1], done })
+  assert.deepEqual(given.plan, at(1, 0))
+  assert.deepEqual(await snapshot(), at(1, 0))
+  await reportIntegrated('T003', tracker.env)
+  assert.deepEqual(await snapshot(), at(1, 1))
+  await reportIntegrated('T004', tracker.env)
+  await reportIntegrated('T002', tracker.env)
+  // The step without tasks waits for the coordinator, and the one after it is not counted before it.
+  assert.deepEqual(await snapshot(), at(2, 0))
+  await vibeTurnPlan({ finish: '3' }, tracker.env)
+  assert.deepEqual(await snapshot(), at(4, 0))
+})
+

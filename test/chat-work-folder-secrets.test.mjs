@@ -41,7 +41,7 @@ test('a secret that only the work folder holds reaches no plan, setting, reply p
 const word = prompt.match(/report (\\w+)$/)?.[1]
 const said = word === 'held' ? ${JSON.stringify(SECRET)} : word
 if (said) {
-  fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/plan.json', JSON.stringify({ steps: ['step ' + said, 'next'], completed: 0 }))
+  fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/turn-plan.json', JSON.stringify({ steps: ['step ' + said, 'next'], tasks: [[], []], finished: [], integrated: [] }))
   fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/setting.json', JSON.stringify({ key: 'yammy-level', value: 'ux', why: 'why ' + said }))
 }
 if (prompt.endsWith('open a run')) fs.writeFileSync(process.env.GUSTA_CHAT_PROGRESS + '/yammy.json', JSON.stringify({ tag: 'run01' }))

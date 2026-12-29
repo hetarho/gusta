@@ -114,6 +114,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
                                                 코드가 아직 land에 없는 태스크의 완료는 빼고 올린다(leftOpen) — land에는 코드와 함께 완료로 들어간다.
                                                 원격 기획 브랜치에 올리지 못하면(원격에 없음·거절·plan -) spec/ 사본(planBackup)을 별도 브랜치에 보존. ID 충돌이면 거절
+  vibe turn-plan --step '<title>=T001,T002' --step '<title>' ...    Chat 턴의 계획(2~12단계, 순서대로)을 알린다. 마지막 = 뒤는 그 단계의 태스크(한 태스크는 한 단계)
+  vibe turn-plan --finish <n>                   태스크 없는 n번(1부터) 단계를 끝낸다. 앞 단계가 모두 끝나 있어야 한다
+                                                태스크가 있는 단계는 태스크가 모두 통합되면 CLI가 끝낸다. --step을 다시 주면 계획을 바꾼다
+                                                Chat 턴 밖과 맡긴 세션에서는 아무것도 쓰지 않는다(shown:false)
   vibe claim --tag <tag> [--task T###] [--mode pair|autopilot] [--host <name>]
                                                 조정 브랜치에서 태스크 선점(같은 clone의 worktree는 하나만 성공). push 대상·깨끗한
                                                 트리·커밋이 필요 없고 작업 트리는 그대로다. 원격이 있고 coord-push가 켜져 있으면
@@ -275,6 +279,7 @@ const allowed = {
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
+  'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
 const flags = { settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch'], log: ['no-fetch'], beat: ['end'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
@@ -362,6 +367,7 @@ const actions = {
     if (!Object.hasOwn(SHOWCASE_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe showcase <${Object.keys(SHOWCASE_STEPS).join('|')}>`)
     return SHOWCASE_STEPS[options.step](options, { check })
   },
+  'turn-plan': async (options) => (await import('./turn-plan.mjs')).vibeTurnPlan(options),
   workfolder: async (options, { check }) => (await import('./work-folder.mjs')).vibeWorkFolder(options, { check }),
 }
 
@@ -427,7 +433,7 @@ export async function runVibeCLI(args, { check } = {}) {
     const value = equals === -1 ? args.shift() : argument.slice(equals + 1)
     if (value === undefined || (value.startsWith('--') && name !== 'probe')) throw new SkillPackageError(`${argument} 값이 필요합니다.`)
     const field = name === 'target' ? 'targetRoot' : name.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
-    if ((action === 'ab' && ['context', 'share'].includes(name)) || ['allow-tool', 'verify', 'copy', 'reuse', 'set', 'unset', 'decide', 'waive'].includes(name) || (['plan-push', 'yammy'].includes(action) && name === 'commit') || (action === 'inbox' && ['ref', 'id'].includes(name))) (options[field] ??= []).push(value)
+    if ((action === 'ab' && ['context', 'share'].includes(name)) || ['allow-tool', 'verify', 'copy', 'reuse', 'set', 'unset', 'decide', 'waive'].includes(name) || (['plan-push', 'yammy'].includes(action) && name === 'commit') || (action === 'inbox' && ['ref', 'id'].includes(name)) || (action === 'turn-plan' && name === 'step')) (options[field] ??= []).push(value)
     else options[field] = value
   }
   if (action === 'check') {
