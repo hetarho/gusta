@@ -133,6 +133,13 @@ export const requestEntries = (lines) => lines.map((line) => line.trim().match(R
 // a request that no planning has taken yet.
 export const heldEntries = (doc) => [...inboxEntries(doc.inbox).filter(({ kind }) => ['parked', 'waiting'].includes(kind)), ...requestEntries(doc.requests).map(({ entry }) => entry)]
 
+// The literal of a line about a review without a verdict (ARCH-55). The task is the original one: the line names a fix
+// task under review beside it.
+export const reviewMissing = (task) => `review-missing@${task}`
+const REVIEW_MISSING = /review-missing@(T\d{3,})/
+// The original task whose missing verdict the entry holds the merge for, or null.
+export const missingReview = ({ kind, line }) => kind === 'parked' ? line.match(REVIEW_MISSING)?.[1] ?? null : null
+
 // A saved inbox line with another text: the date, the kind and the refs stay as written. null
 // when the result is not an inbox line (an empty text, a line break).
 export function rewriteLine(line, text) {
@@ -468,10 +475,17 @@ const EVENTS = {
     const next = writeSection(writeRequests(writeSection(text, 'inbox', body, ['requests', 'reserved', 'unlanded', 'log']), doc.requests.filter((line) => !ours.has(line))), 'log', kept, [])
     return { text: next, changed: next !== text, restored, requests: ours.size, logged: doc.log.length - kept.length }
   },
-  // A planning takes the waiting requests: they leave the record, whose history keeps them.
+  // A planning takes the waiting requests: they leave the record, whose history keeps them. The line of a review without
+  // a verdict goes back to the inbox: no answer to it releases the merge it holds (ARCH-55).
   'requests-take'(text) {
-    const requests = requestEntries(readSessions(text).requests), taken = new Set(requests.map(({ line }) => line))
-    return { text: requests.length ? writeRequests(text, readSessions(text).requests.filter((line) => !taken.has(line))) : text, changed: requests.length > 0, requests }
+    const requests = requestEntries(readSessions(text).requests)
+    const { text: left, changed } = EVENTS['requests-settle'](text, { lines: requests.map(({ line }) => line) })
+    return { text: requests.filter(({ entry }) => missingReview(entry)).reduce((next, { entry }) => EVENTS['inbox-add'](next, { line: entry.line }).text, left), changed, requests }
+  },
+  // These requests are over. The others of the same answer stay as they are.
+  'requests-settle'(text, { lines }) {
+    const { requests } = readSessions(text), left = requests.filter((line) => !lines.includes(line))
+    return left.length === requests.length ? { text, changed: false } : { text: writeRequests(text, left), changed: true }
   },
   // `line`, or text·now to build it. Newest on top, the STATE log limit kept.
   log(text, { line, text: note, now }) {

@@ -49,17 +49,23 @@ export function answerPlan(entries, answer, { lang, built = () => 'unknown' } = 
 // its place there. log: the log lines the answer wrote.
 export const answerMessage = ({ id, answer, before, log }) => [`gusta: inbox ${answer}`, `answer ${id}`, ...before.map(({ index, line }) => `before ${index} ${line}`), ...log.map((line) => `log ${line}`)]
 export const undoMessage = (id) => ['gusta: inbox undo', `undo ${id}`]
+// title: the first line. settled: requests ({ answerId, entry }) that ended without a planning, each named with its answer.
+export const settleMessage = (title, settled) => [title, ...settled.map(({ answerId, entry }) => `settled ${answerId} ${entry.line}`)]
 export const takeMessage = (ids) => ['gusta: inbox requests taken', `taken ${ids.join(' ')}`]
 
 // What became of answer `id`, from the messages of the branch, newest first: { state: 'taken' | 'undone' }, or
-// { state: 'open', before, log }. null: no such answer.
+// { state: 'open', before, log, settled }. before: without the lines settled since, and with the places the others have
+// without them. settled: how many those are. null: no such answer.
 export function answerRecord(messages, id) {
+  const settled = new Set()
   for (const message of messages) {
     const lines = message.split('\n')
     if (lines.some((line) => line.startsWith('taken ') && line.split(' ').includes(id))) return { state: 'taken' }
     if (lines.includes(`undo ${id}`)) return { state: 'undone' }
+    for (const line of lines) if (line.startsWith(`settled ${id} `)) settled.add(line.slice(`settled ${id} `.length))
     if (!lines.includes(`answer ${id}`)) continue
-    return { state: 'open', before: lines.map((line) => line.match(/^before (\d+) (- .+)$/)).filter(Boolean).map(([, index, line]) => ({ index: Number(index), line })),
+    const all = lines.map((line) => line.match(/^before (\d+) (- .+)$/)).filter(Boolean).map(([, index, line]) => ({ index: Number(index), line })), gone = all.filter(({ line }) => settled.has(line))
+    return { state: 'open', before: all.filter((entry) => !gone.includes(entry)).map(({ index, line }) => ({ index: index - gone.filter((entry) => entry.index < index).length, line })), settled: gone.length,
       log: lines.filter((line) => line.startsWith('log - ')).map((line) => line.slice(4)) }
   }
   return null

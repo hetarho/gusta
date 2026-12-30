@@ -57,7 +57,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
-| T897 | Fix review findings of T887 | ARCH | - | todo |
+| T897 | Fix review findings of T887 | ARCH | - | doing@261230.revhold |
 | T894 | The skills hold work for shown defects and show a bug before its repair | ARCH | - | todo |
 | T895 | A finding that holds work carries its evidence | ARCH | T894 T888 T693 | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T895 | todo |

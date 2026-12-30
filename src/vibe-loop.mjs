@@ -46,7 +46,7 @@ import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, r
 import { timeBreakdown } from './loop-time.mjs'
 import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitHint, limitTarget, routingLimits } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
-import { finalizeIntegration, mergeIntegration, endClosing } from './integration-run.mjs'
+import { finalizeIntegration, mergeIntegration, repairHold, endClosing } from './integration-run.mjs'
 import { takeLanding, holdsUnlanded } from './integration-closing.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { mergeAgentAcceptance } from './agent-acceptance.mjs'
@@ -1816,7 +1816,10 @@ export async function vibeLoop(options = {}, injected = {}) {
     // A repair stays on its candidate: this branch takes no newer work in, and the integration branch
     // gets the repair from here. Anything else of this session merges when the closing is over.
     if (openRepair(gateRepair)) {
-      if (mergeDue !== gateRepair.task) return
+      // The fix of what a review found in the repair is part of it.
+      if (mergeDue !== gateRepair.task && reviewOrigin.get(mergeDue) !== gateRepair.task) return
+      const held = await repairHold(context, {}, { view: deps.view })
+      if (held) { await event('repair-merge-waits', { unit: count, task: mergeDue, ok: false, reason: 'held', held }); return }
       const { advanceBranch } = await import('./vibe.mjs')
       turn.tell(mergeDue, 'integration')
       const brought = await takeLanding(context, (await git(root, ['rev-parse', 'HEAD'])).trim(), { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the closing repair ${mergeDue} into ${context.branches.integration}` })
@@ -2015,6 +2018,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       } else if (integrationState.reason === 'integration-failed' && integrationState.gate?.closing && integrationState.gate.phase === 'failed' && integrationState.gate.owner === options.tag) {
         gateAttempts++; gateFailures++
         await closingOver('not-repairable')
+      } else if (integrationState.reason === 'held' && openRepair(gateRepair) && integrationState.gate?.token === gateRepair.token) {
+        // Its last try is over by now, and other sessions wait for this gate.
+        await closingOver('unreviewed')
       }
       if (integrationState.earlierLandings?.some(({ pushed }) => pushed)) codePushed = true
       if (integrationState.ok && integrationState.landed) gateRepair = null

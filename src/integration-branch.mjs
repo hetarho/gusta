@@ -11,7 +11,7 @@ import { commitTree } from './commit-tree.mjs'
 import { heldSecrets, leakedCommits } from './secret-guard.mjs'
 import { fetchTracking, runRemote } from './session-publish.mjs'
 import { sections, tableRows, TASK_ID } from './spec-format.mjs'
-import { inboxEntries, requestEntries } from './coord-doc.mjs'
+import { inboxEntries, requestEntries, missingReview, reviewMissing } from './coord-doc.mjs'
 import { cliLine } from './inbox-level.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -134,11 +134,6 @@ export const reviewRepair = (task) => `review-${task.toLowerCase()}`
 // keeps a literal (ARCH-35). The English words beside each are those of lines saved before.
 export const reviewRemains = (task) => `review-findings@${task}`
 const REVIEW_REMAINS = /review-findings@T\d{3,}|review findings remain after/
-// A review without a verdict (ARCH-55). The task is the original one: its line names a fix task under review beside it.
-export const reviewMissing = (task) => `review-missing@${task}`
-const REVIEW_MISSING = /review-missing@(T\d{3,})/
-// The original task whose missing verdict the line `text` holds the merge for, or null.
-export const missingReview = (text) => text.match(REVIEW_MISSING)?.[1] ?? null
 // The owner's line about a review without a verdict (ARCH-55), found by its literal whichever way the owner answered it.
 // inbox: vibeInbox. view() → the coordination as this clone has it. lang() → cfg.lang.
 export function reviewLines({ root, tag, inbox, view, lang }) {
@@ -147,9 +142,7 @@ export function reviewLines({ root, tag, inbox, view, lang }) {
     const { doc, error } = await view()
     // An unread inbox shows no line, and that must never pass for one the owner released.
     if (error) throw new SkillPackageError('조정 브랜치를 읽지 못했습니다.', [String(error.message ?? error)])
-    const ours = (entry) => entry.kind === 'parked' && missingReview(entry.line)
-    return [...inboxEntries(doc.inbox ?? []).filter(ours).map((entry) => ({ origin: ours(entry), entry })),
-      ...requestEntries(doc.requests ?? []).filter(({ entry }) => ours(entry)).map(({ entry, answer, answerId }) => ({ origin: ours(entry), entry, answer, answerId }))]
+    return [...inboxEntries(doc.inbox ?? []), ...requestEntries(doc.requests ?? []).map(({ entry }) => entry)].map((entry) => ({ origin: missingReview(entry), entry })).filter(({ origin }) => origin)
   }
   const about = async (origin) => (await all()).filter((line) => line.origin === origin)
   return {
@@ -162,15 +155,10 @@ export function reviewLines({ root, tag, inbox, view, lang }) {
         `${fix ? `${origin}의 리뷰 지적을 고친 ${task}` : task}의 리뷰가 판정을 내지 못했다(${each('리뷰 중에 호스트가 끝났다')}). 판정이 나올 때까지 세션 ${tag}의 작업이 합쳐지지 않는다 [${reviewMissing(origin)}]. 추천: vibe loop --tag ${tag} --review all로 다시 리뷰한다. 아니면 커밋을 직접 읽고 이 줄을 해소한다. 그러면 리뷰 없이 합쳐진다.`]
       await call('add', { kind: 'parked', ref: [...new Set([origin, task])], ...cliLine('reviewMissing', await lang(), text) })
     },
-    // Also a line that waits as a request: its answer is taken back, and what else that answer settled is answered again.
+    // Also a line that waits as a request, in one event: what else its answer settled keeps that answer.
     async settle(origin, log) {
-      const lines = await about(origin)
-      for (const { entry, answer, answerId } of lines) {
-        if (!answerId) continue
-        const { restored } = await call('undo', { answer: answerId }), others = restored.map(({ id }) => id).filter((id) => id !== entry.id)
-        if (others.length) await call(answer, { id: others })
-      }
-      if (lines.length) await call('resolve', { id: lines.map(({ entry }) => entry.id), log })
+      const ids = new Set((await about(origin)).map(({ entry }) => entry.id))
+      if (ids.size) await call('resolve', { id: [...ids], answered: true, log })
     },
   }
 }
@@ -193,7 +181,6 @@ export const REPAIR_FILE = /^(T\d+)\.review-(t\d+)\.md$/
 // parked: the owner's open inbox entries ({ kind, refs, line }).
 export async function unfinishedWork(root, { head, tip, land = null, tag, parked = [] }, injected = {}) {
   const git = injected.git ?? runGit
-  const files = async (commit, folder) => (await git(root, ['ls-tree', '--name-only', '-z', commit, `${folder}/`])).split('\0').filter(Boolean).map((file) => path.posix.basename(file))
   const rows = tableRows(sections(await git(root, ['show', `${head}:spec/STATE.md`], [128]) ?? '').get('tasks') ?? [])
   const doing = rows.find(([id, ...cells]) => TASK_ID.test(id ?? '') && cells.some((cell) => /^doing@/.test(cell) && cell.split('.')[1] === tag))
   if (doing) return { reason: 'task-open', task: doing[0] }
@@ -203,8 +190,16 @@ export async function unfinishedWork(root, { head, tip, land = null, tag, parked
     const broken = kind !== 'decided' ? line.match(CHECK_REMAINS)?.[1] : null
     if (broken && await holds(head, broken) && !await holds(tip, broken) && !(land && await holds(land, broken))) return { reason: 'task-check', task: refs.find((id) => TASK_ID.test(id)) }
   }
+  return reviewHold(root, { head, shared: [tip, land], parked }, { git })
+}
+
+// The part of unfinishedWork about reviews, which holds a repair of the closing too.
+// shared: the commits of what others have already, absent ones as null.
+export async function reviewHold(root, { head, shared: commits, parked = [] }, injected = {}) {
+  const git = injected.git ?? runGit
+  const files = async (commit, folder) => (await git(root, ['ls-tree', '--name-only', '-z', commit, `${folder}/`])).split('\0').filter(Boolean).map((file) => path.posix.basename(file))
   const has = (names, id) => names.some((name) => name.startsWith(`${id}.`))
-  const [own, ...shared] = await Promise.all([head, tip, land].filter(Boolean).map(async (commit) => ({ open: await files(commit, 'spec/tasks'), done: await files(commit, 'spec/tasks/done') })))
+  const [own, ...shared] = await Promise.all([head, ...commits.filter(Boolean)].map(async (commit) => ({ open: await files(commit, 'spec/tasks'), done: await files(commit, 'spec/tasks/done') })))
   const repair = own.open.map((name) => name.match(REPAIR_FILE)).find((match) => {
     if (!match) return false
     const [name, , origin] = match, reviewed = origin.toUpperCase()
@@ -212,10 +207,10 @@ export async function unfinishedWork(root, { head, tip, land = null, tag, parked
   })
   if (repair) return { reason: 'review-repair', task: repair[1] }
   // The task of such a line that is done here and not yet in what others share.
-  const named = (literal) => parked.filter(({ kind, line }) => kind === 'parked' && literal.test(line)).flatMap(({ refs }) => refs).find((id) => has(own.done, id) && !shared.some(({ done }) => has(done, id)))
-  const unread = named(REVIEW_MISSING)
+  const named = (holds) => parked.filter(holds).flatMap(({ refs }) => refs).find((id) => has(own.done, id) && !shared.some(({ done }) => has(done, id)))
+  const unread = named(missingReview)
   if (unread) return { reason: 'review-missing', task: unread }
-  const reviewed = named(REVIEW_REMAINS)
+  const reviewed = named(({ kind, line }) => kind === 'parked' && REVIEW_REMAINS.test(line))
   return reviewed ? { reason: 'review-findings', task: reviewed } : null
 }
 

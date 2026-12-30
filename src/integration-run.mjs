@@ -21,7 +21,7 @@ import { designOf } from './interactive-state.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
 import { publishSessionBranch, runRemote, workCopyRefusal } from './session-publish.mjs'
 import { PUSH_REPORT, recordPush } from './web-workspaces.mjs'
-import { mergeSession, openIntegrationBranch, outsideIntegration, unfinishedWork } from './integration-branch.mjs'
+import { mergeSession, openIntegrationBranch, outsideIntegration, reviewHold, unfinishedWork } from './integration-branch.mjs'
 import { openClosing, takeLanding, landedCommits, closingEnd, closingMs, handEntry, enterWaiting, enterHere, dropEntered } from './integration-closing.mjs'
 import { mergeCheckout } from './git-merge.mjs'
 import { commitTree } from './commit-tree.mjs'
@@ -57,6 +57,7 @@ const CLOSING_ENDS = {
   parked: 'The repair is parked.',
   unfinished: 'The full check failed on what was merged before, and this session has unfinished work, so it cannot repair that candidate.',
   'not-repairable': 'A repair unit cannot fix this failure (test timeouts alone, a failed observation, or a check that did not run).',
+  unreviewed: 'A review holds the repair, so it stays on its session branch and is not checked.',
   conflict: 'Land and the merged work conflict: merge land into a session branch, resolve it and merge again.',
 }
 // A closing that ends without a landing gives its gate back, so no other session waits for it. Land has
@@ -567,6 +568,8 @@ async function finishCandidate(options, injected, submitted, claimed = null) {
   }
   if (gate.owner !== options.tag && gate.token !== options.token) return pending('integration-owned', gate, { attention: integrationAttention({ gate, participants: {} }) })
   if (options.repair) {
+    const held = await repairHold(context, { land: gate.land, store }, injected)
+    if (held) return pending('held', gate, { held, nextAction: MERGE_NEXT.held({ held, tag: options.tag ?? gate.owner }) })
     // A plan's pass cache includes cwd. Reuse only this clone's original, clean candidate
     // worktree. Claim the repair before advancing its branch, to fence concurrent callers.
     const reuse = gate.path !== context.root && gate.executor?.host === os.hostname() &&
@@ -751,6 +754,21 @@ async function openObservations(store, tag, checks) {
   return [...added, ...recorded.filter((entry) => open(entry) && !checks.some(({ id, status }) => id === entry.id && status === 'pass'))].map(({ id }) => id)
 }
 
+// The owner's open entries. One answered with a request holds as it did: the answer is not carried out yet.
+async function parkedLines(context, injected) {
+  const { inbox = [], requests = [] } = (await (injected.view ?? coordView)(context, { fetch: false })).doc ?? {}
+  return [...inboxEntries(inbox), ...requestEntries(requests).map(({ entry }) => entry)]
+}
+// What a review holds back of the repair of a closing on this branch, or null (ARCH-55). The repair goes round
+// mergeSession, to the integration branch and to its candidate, so both ways ask here.
+export async function repairHold(context, { land = context.branches.land, store = null } = {}, injected = {}) {
+  const tip = (await openIntegrationBranch(context, injected, { create: false }))?.tip
+  // A land that cannot be read releases nothing.
+  const { base, upstream } = land ? await (store ?? await openIntegration(context, injected.store)).landBase(land).catch(() => ({})) : {}
+  const head = (await git(context.root, ['rev-parse', 'HEAD'])).trim()
+  return reviewHold(context.root, { head, shared: [tip, base, upstream], parked: await parkedLines(context, injected) })
+}
+
 // Take the others' work and land in, then merge this session's finished work into the integration
 // branch: a loop at its task boundaries (agentChecks: what its units reported), any other session with
 // `vibe integration merge --tag <tag>`. Nothing is forced, checked in full or landed here.
@@ -763,10 +781,7 @@ export async function mergeIntegration(options = {}, injected = {}) {
   if (!options.ends) await settleBefore(context, injected)
   let observations = null
   const hold = async (range) => {
-    // An entry answered with a request holds as it did: the owner's answer is not carried out yet.
-    const { inbox = [], requests = [] } = (await (injected.view ?? coordView)(context, { fetch: false })).doc ?? {}
-    const parked = [...inboxEntries(inbox), ...requestEntries(requests).map(({ entry }) => entry)]
-    const unfinished = await unfinishedWork(root, { ...range, tag: options.tag, parked })
+    const unfinished = await unfinishedWork(root, { ...range, tag: options.tag, parked: await parkedLines(context, injected) })
     if (unfinished) return unfinished
     observations ??= await openObservations(await openIntegration(context, injected.store), options.tag, validateAgentAcceptance(options.agentChecks ?? []))
     return observations.length ? { reason: 'unit-observation', checks: observations } : null

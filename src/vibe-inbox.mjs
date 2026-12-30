@@ -9,7 +9,7 @@ import path from 'node:path'
 import { inspectWorkspace } from './workspace.mjs'
 import { sections, tableRows, parseSsot, yymmdd, INBOX_LINE, SESSION_TAG, TASK_ID } from './spec-format.mjs'
 import { readSessions, applyEvent, inboxEntries, requestEntries, lineId, rewriteLine } from './coord-doc.mjs'
-import { ANSWERS, ANSWER_LEVELS, answerMessage, answerPlan, answerRecord, requestText, takeMessage, takenText, undoMessage } from './inbox-answer.mjs'
+import { ANSWERS, ANSWER_LEVELS, answerMessage, answerPlan, answerRecord, requestText, settleMessage, takeMessage, takenText, undoMessage } from './inbox-answer.mjs'
 import { cfgOf, vibeSession } from './vibe.mjs'
 import { coordFor, coordWrite, coordView, assertCoordinator, assertSessionTag } from './vibe-coord.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -317,11 +317,12 @@ async function undoAnswer(options, target) {
     if (!record) refuse('gone', '조정 브랜치에 그 답이 없습니다.', [id])
     if (record.state === 'taken') refuse('taken', '이 답의 요청을 기획이 이미 가져가 되돌리지 않습니다. 바꿀 것은 /gusta sketch에서 정하세요.', [id])
     if (record.state === 'undone') refuse('undone', '이미 되돌린 답입니다.', [id])
-    return { ...applyEvent(current, { type: 'inbox-undo', id, ...record }), wrote: record.log.length }
+    return { ...applyEvent(current, { type: 'inbox-undo', id, before: record.before, log: record.log }), wrote: record.log.length, settled: record.settled }
   }, { message: undoMessage(id), flush: 'unregistered' })
-  const { restored = [], requests, logged, wrote } = written.value
+  const { restored = [], requests, logged, wrote, settled } = written.value
+  const notes = [...(settled ? [`그사이 정리된 줄 ${settled}개는 돌아오지 않습니다.`] : []), ...(wrote ? ['활동 기록은 20줄만 남으므로, 이 답의 기록에 밀려난 예전 줄은 돌아오지 않습니다.'] : [])]
   return { schemaVersion: 1, ok: true, answerId: id, restored: restored.map((line) => ({ id: lineId(line), line })), requestsRemoved: requests, logRemoved: logged,
-    ...(wrote ? { note: '활동 기록은 20줄만 남으므로, 이 답의 기록에 밀려난 예전 줄은 돌아오지 않습니다.' } : {}), coordination: written.coordination }
+    ...(notes.length ? { note: notes.join(' ') } : {}), coordination: written.coordination }
 }
 
 // requests: what the answers left for planning, also as one request text: a start previews its run with it before it
@@ -410,14 +411,17 @@ export async function vibeInbox(options = {}, injected = {}) {
     const { doc, sessions } = await target.read()
     await adoptLegacy(target, doc.inbox.filter((line) => wanted(line) && !sessions.inbox.includes(line)))
   }
-  let resolved = []
+  // answered: a line that waits as a request is resolved too, by the host that carried the request out.
+  let resolved = [], requests = []
   const written = await target.write((current, { now }) => {
-    resolved = readSessions(current).inbox.filter(wanted)
-    let text = current
+    const saved = readSessions(current)
+    requests = options.answered ? requestEntries(saved.requests).filter(({ entry }) => wanted(entry.line)) : []
+    resolved = [...new Set([...saved.inbox.filter(wanted), ...requests.map(({ entry }) => entry.line)])]
+    let { text } = applyEvent(current, { type: 'requests-settle', lines: requests.map(({ line }) => line) })
     for (const line of resolved) text = applyEvent(text, { type: 'inbox-resolve', line }).text
     if (resolved.length && note) text = applyEvent(text, { type: 'log', line: `- ${yymmdd(new Date(now))} ${note}` }).text
     return { text, changed: text !== current }
-  }, { message: `gusta${options.tag ? ` ${options.tag}` : ''}: inbox resolve`, flush: 'unregistered' })
+  }, { message: () => settleMessage(`gusta${options.tag ? ` ${options.tag}` : ''}: inbox resolve`, requests), flush: 'unregistered' })
   // What was asked for and is not there: gone already, or still in STATE's old inbox, which this
   // command does not edit (writes go to the branch only).
   const settled = new Set([...resolved.map(lineId), ...resolved.map((line) => line.trim())])

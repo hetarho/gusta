@@ -4,7 +4,8 @@ import path from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { answerPlan } from '../src/inbox-answer.mjs'
-import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions } from '../src/coord-doc.mjs'
+import { EMPTY_SESSIONS, applyEvent, inboxEntries, mergeSessions, readSessions, reviewMissing } from '../src/coord-doc.mjs'
+import { reviewLines } from '../src/integration-branch.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
 import { execute, fixture, git, machines } from './helpers/vibe-fixture.mjs'
@@ -109,6 +110,37 @@ test('approve and reject by id are one event each; undo puts the lines back wher
   assert.match(taken.text, /^1\. 소유자가 이 결정을 거절했다\..*반영됐다[\s\S]*fourth$/)
   assert.deepEqual([taken.taken, (await inboxOf(root)).requests, (await run('requests', { take: true })).taken], [1, [], 0])
   await assert.rejects(run('undo', { answer: rejected.answerId }), /기획이 이미 가져가/)
+})
+
+const unread = (task) => `- 261012 parked ${task}: ${saidText(`no verdict [${reviewMissing(task)}]`, 'quality')}`
+
+test('a planning that takes the request of a review without a verdict leaves its line in the inbox', async (t) => {
+  const { root } = await fixture(t), run = cli(root), lines = [unread('T001'), line('parked', 'T002', 'b')]
+  const ids = await seed(run, lines)
+  for (const answer of ['approve', 'reject']) {
+    const { answerId } = await run(answer, { id: answer === 'approve' ? ids : [ids[0]] })
+    const taken = await run('requests', { take: true })
+    assert.equal(taken.taken, answer === 'approve' ? 2 : 1)
+    const doc = await inboxOf(root)
+    assert.deepEqual([doc.inbox, doc.requests], [[lines[0]], []])
+    await assert.rejects(run('undo', { answer: answerId }), /기획이 이미 가져가/)
+  }
+  assert.equal((await run('resolve', { id: [ids[0]] })).ok, true)
+  assert.deepEqual((await inboxOf(root)).inbox, [])
+})
+
+test('settling one line of an answer is one event, and the answer to the others can still be taken back', async (t) => {
+  const { root } = await fixture(t), run = cli(root)
+  const lines = [line('decided', 'T001', 'a'), unread('T001'), line('parked', 'T002', 'b'), line('suggest', '-', 'c')]
+  const ids = await seed(run, lines), { answerId } = await run('approve', { id: ids.slice(0, 3) })
+  const kept = (await inboxOf(root)).requests[1], before = Number(await git(root, 'rev-list', '--count', 'gusta'))
+  const view = async () => ({ doc: await inboxOf(root) })
+  await reviewLines({ root, tag: 'aa', inbox: (options) => vibeInbox(options, clock), view }).settle('T001', 'T001: reviewed')
+  const doc = await inboxOf(root)
+  assert.deepEqual([Number(await git(root, 'rev-list', '--count', 'gusta')) - before, doc.inbox, doc.requests, doc.log.length], [1, [lines[3]], [kept], 2])
+  const undone = await run('undo', { answer: answerId })
+  assert.deepEqual([undone.restored.map(({ line: text }) => text), undone.requestsRemoved, /1개는 돌아오지/.test(undone.note)], [[lines[0], lines[2]], 1, true])
+  assert.deepEqual((await inboxOf(root)).inbox, [lines[0], lines[2], lines[3]])
 })
 
 test('a level is answered only after its counts, never level 1 or a line without a level', async (t) => {
