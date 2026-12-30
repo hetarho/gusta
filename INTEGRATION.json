@@ -2418,10 +2418,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-revhold-704d7ef8",
-      "head": "735e840c4cdaec89fec91bb587791dc4a618884a",
+      "head": "533eb669fae8b091e5faf56b0bdb9dc6f5642c0c",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-30T04:13:52.984Z",
+      "status": "working",
+      "at": "2026-12-30T04:15:19.666Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
