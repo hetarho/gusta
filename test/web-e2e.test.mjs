@@ -156,7 +156,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.equal((await first.call('GET', '/api/rooms')).status, 401)
   const cookie = await first.pair()
   const { body: { id } } = await first.call('POST', '/api/projects', { name: 'app' })
-  assert.deepEqual(withoutKit((await first.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'idle', status: '', yammy: null, yammyRuns: [], lastChat: null, result: null }])
+  assert.deepEqual(withoutKit((await first.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'idle', status: '', yammy: null, lastChat: null, result: null }])
 
   const stream = `room:${id}`
   const { seen, until } = await first.follow(0)
@@ -205,7 +205,7 @@ test('a paired device works in a room, a hand-over reaches it, and a restart bri
   assert.equal(resumed.seen[0].id, last + 1)
   // The turn that ended before the restart is still the room's last result.
   const ended = second.server.context.journal.since(0).filter(frame(stream, 'answer')).at(-1).id
-  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', yammy: null, yammyRuns: [], lastChat: null, result: ended }])
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', yammy: null, lastChat: null, result: ended }])
   assert.deepEqual(engine.opened.at(-1), { lobby: undefined, conversation })
   engine.end()
   await resumed.until(notice('done', 'Saved: 1 (Faster start). Held: 0.'))
@@ -245,7 +245,7 @@ setInterval(() => {}, 1000)
   await resumed.until(frame(stream, 'run'))
   // The last chat has the time of the newest past conversation (WEB-10).
   const { at: lastChat, result } = (await second.call('GET', `/api/rooms/${id}/conversations`)).body.conversations[0]
-  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', yammy: null, yammyRuns: [], lastChat, result }])
+  assert.deepEqual(withoutKit((await second.call('GET', '/api/rooms')).body), [{ id, name: 'app', state: 'locked', status: '#1 · saved 0 · held 0', yammy: null, lastChat, result }])
   working = false
   const { data: { project } } = await resumed.until(notice('done', 'Saved: 0. Held: 0.'))
   assert.deepEqual(project, { id, name: 'app' })

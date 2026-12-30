@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T914 | The server opens a conversation for each next proposal | ARCH WEB | T913 | todo |
+| T914 | The server opens a conversation for each next proposal | ARCH WEB | T913 | doing@261230.yamseq |
 | T915 | The web client knows the proposals of a run and stops one or all | WEB | T914 | todo |
 | T916 | The band stops one proposal or the whole run, and the sheet lists the proposals | WEB | T915 | todo |
 | T917 | The guides and the site say that a run makes several proposals | ARCH WEB SITE | T914 T693 | todo |

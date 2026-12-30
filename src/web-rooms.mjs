@@ -300,19 +300,16 @@ export function create(context) {
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
-  // The Yammy runs that work in the room (WEB-64), the oldest first: { conversation, deadline, step, focus } each.
-  const yammyRunsOf = id => context.services.yammy?.now(id) ?? []
-  // What a client is told of them. `yammy`: the newest one or null, for a client loaded before `yammyRuns`.
-  const yammyFields = id => {
-    const yammyRuns = yammyRunsOf(id)
-    return { yammy: yammyRuns.at(-1) ?? null, yammyRuns }
-  }
+  // What a client is told of the Yammy run that works in the room (WEB-64), or null: a YammyNow of web-contract.mjs.
+  const yammyFields = id => ({ yammy: context.services.yammy?.now(id) ?? null })
+  // Whether a proposal of the run works in the conversation. Between two proposals none does.
+  const proposing = (id, conversation) => Boolean(yammyFields(id).yammy?.proposals.some(proposal => proposal.conversation === conversation && proposal.state === 'working'))
 
-  // Between two messages of a Yammy run its conversation works too, whatever the last answer asked: the planning agent answers it.
+  // Between two messages of a Yammy proposal its conversation works too, whatever the last answer asked: the planning agent answers it.
   // One that waits in a held room is idle: a client offers the update by this state, as `changeKit` allows it (WEB-46).
   function stateOf(room, talk) {
     const state = ownState(room, talk), { id } = room.project
-    if (!yammyRunsOf(id).some(run => run.conversation === talk.id) || flaggedIn(room, talk)) return state
+    if (!proposing(id, talk.id) || flaggedIn(room, talk)) return state
     return context.services.yammy.waits(id, talk.id) && !['working', 'locked'].includes(state) ? 'idle' : 'working'
   }
 
@@ -338,6 +335,8 @@ export function create(context) {
     const state = flagged(id) || asking.has(id) ? 'question' : URGENCY.find(state => views.some(view => view.state === state)) ?? 'idle'
     return { state, status: views.find(view => view.state === state)?.status ?? '' }
   }
+
+  const shownOf = id => ({ ...roomView(id), ...yammyFields(id) })
 
   // `always`: something else than the state changed too.
   function settle(room, talk, always = false) {
@@ -1342,7 +1341,7 @@ export function create(context) {
   }
 
   // Just before the owner's message is accepted, never for one that is refused: the conversation is the owner's from here
-  // on, and a Yammy run there has ended.
+  // on, and a Yammy proposal there has ended. The run goes on with its next one in another conversation (ARCH-50).
   // Its tab loses the mark of the run in the same step (WEB-64). Answers { takeOver }, the line that tells the coordinator so,
   // or undefined where the planning agent holds nothing. A failure refuses the message, because the planning agent could still write.
   const takeOver = (room, talk) => inWriting(talk, async () => {
@@ -1357,10 +1356,14 @@ export function create(context) {
     }
     conversations.unmark(room.place, talk.id)
     if (!planned) return undefined
-    context.services.yammy?.taken(room.project.id, talk.id)
+    const { yammy } = context.services
+    yammy?.taken(room.project.id, talk.id, run)
+    const goesOn = await yammy?.goesOn(room.project.id, talk.id).catch(() => false)
     // The start tells two runs of one conversation apart: the same line is kept once.
     const began = run ? ` (${run.startedAt.slice(0, 16).replace('T', ' ')} UTC)` : ''
-    const line = t(`The owner took over this conversation and its Yammy run${began} has ended. Work runs it started go on until the owner stops them.`,
+    const line = goesOn ? t(`The owner took over this conversation. The Yammy proposal${began} ended here, and Yammy goes on in another conversation. Work runs it started here go on until the owner stops them.`,
+      `소유자가 이 대화를 넘겨받아 Yammy의 제안${began}은 여기서 끝났고, Yammy는 다른 대화에서 이어 갑니다. 여기서 이미 시작한 작업 실행은 소유자가 멈출 때까지 계속됩니다.`)
+      : t(`The owner took over this conversation and its Yammy run${began} has ended. Work runs it started go on until the owner stops them.`,
       `소유자가 이 대화를 넘겨받아 Yammy 실행${began}이 끝났습니다. 이미 시작한 작업 실행은 소유자가 멈출 때까지 계속됩니다.`)
     await tell(room.project.id, line, talk.id)
     return { takeOver: line }
@@ -1456,7 +1459,7 @@ export function create(context) {
     const { conversations: tabs } = await conversations.list(room.place, { open: true })
     rights.endExternal(id, conversation => {
       const talk = room.talks.get(conversation)
-      if (tabs.some(tab => tab.id === conversation) || yammyRunsOf(id).some(run => run.conversation === conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
+      if (tabs.some(tab => tab.id === conversation) || proposing(id, conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
       if (talk?.session && !talk.session.engine) return false
       // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
       return !stored.has(conversation) || talk?.session?.run === 'ended'
@@ -1472,9 +1475,9 @@ export function create(context) {
     // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
     if (frame.type === 'send' && yammy?.starts(frame.text)) {
       await yammy.typed(id, frame, { external })
-      return { ...roomView(id), ...yammyFields(id) }
+      return shownOf(id)
     }
-    // The Stop of a run's band ends the run, not only the turn that works in it (ARCH-13).
+    // The Stop of a proposal ends it, not only the turn that works in it (ARCH-13).
     if (frame.type === 'stopRun' && conversation && await yammy?.stop(id, conversation)) return roomView(id)
     const room = way.room = await roomOf(id), works = MESSAGE_FRAMES.includes(frame.type)
     const mark = talk => { if (external || COMMAND_FRAMES.includes(frame.type)) markFor(room, talk, external) }
@@ -1611,6 +1614,8 @@ export function create(context) {
       }
     },
     state: id => roomView(id).state,
+    // The state of the room with its Yammy run: { state, status, yammy }.
+    shown: shownOf,
     // What a Yammy run asks of its conversation (src/web-yammy.mjs), see `plan` and the functions of these names.
     rests, halt, decline,
     lineOfRun: (id, text, conversation, message) => plan(id, text, conversation, { author: SERVER, message }),

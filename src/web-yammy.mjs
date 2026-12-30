@@ -1,6 +1,7 @@
-// The talk of a Yammy run under the always-on server (ARCH-50, ARCH-51, WEB-64). A route or `/gusta-yammy` starts a run in a
-// conversation of its own. From there one loop for each run gives the planning agent's message to the coordinator and the
-// coordinator's answer to the planning agent, until the run ends, and then asks the owner once.
+// The talk of a Yammy run under the always-on server (ARCH-50, ARCH-51, WEB-64). A route or `/gusta-yammy` starts a run, which
+// makes one proposal after another, each in a conversation of its own. One loop for each proposal gives the planning agent's
+// message to the coordinator and the coordinator's answer to the planning agent, until the proposal ends, and then asks the
+// owner once. `advance` then opens the conversation of the next one, until the run ends.
 // The run file (src/yammy-run.mjs) says how far the run is and the saved history who wrote what, so a restart goes on from
 // both. What stands here in memory is only what the devices are shown.
 import { spawn } from 'node:child_process'
@@ -21,14 +22,14 @@ import { runnerHealth, workRun } from './work-runner.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { startsRun, yammyCommand } from './yammy-command.mjs'
-import { changeYammyRun, readYammyRun, short, startRefusal, vibeYammyRun, workingRuns } from './yammy-run.mjs'
+import { changeYammyRun, nextRefusal, proposalsOf, readYammyRun, short, startRefusal, vibeYammyRun, workingRuns } from './yammy-run.mjs'
 
 // lookMs: how often a loop asks whether the conversation rests. readMs: how often it reads the run file meanwhile, which a
 // command can change. waitMs: before a restart or while a proposal is taken back. heldMs: while the room is held. halts: how
 // often the end of a turn is asked for. tries: failures in a row before a loop gives up. answerBytes: what the planning
 // agent gets of an answer.
 export const YAMMY = { lookMs: 250, readMs: 60_000, waitMs: 5000, heldMs: 30_000, halts: 240, tries: 8, answerBytes: 60_000, stopMs: 10_000 }
-// What a step answers beside a time: the loop ends, or the room is held and the run waits for its update.
+// What a step answers beside a time: the loop ends, or the room is held and waits for its update.
 const END = null, HELD = 'held'
 const CLI = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 
@@ -37,6 +38,14 @@ const placeOf = id => `room:${id}`
 // Whether two texts are the same line of the server: the history takes control characters and spaces out of what it was given.
 const bare = text => String(text ?? '').replace(/[^\p{L}\p{N}]+/gu, '')
 const same = (one, other) => bare(one) === bare(other) && (bare(one) !== '' || String(one).trim() === String(other).trim())
+
+const runsOf = state => [state.run, ...state.earlier].filter(Boolean)
+// A proposal as the devices see it. The request of a complete one is still written until it is told.
+const proposalOf = ({ id, conversation, number, title, state, told, takenAt, closed, refused }) => ({ id, conversation, number, title: title ?? null,
+  state: takenAt ? 'taken' : state === 'working' || state === 'complete' && !told ? 'working' : state !== 'complete' || closed || refused ? 'stopped' : 'waiting' })
+// Whether the run of a proposal that ended works on: its next one works already or can begin.
+const worksOn = (state, { series }, at) => Boolean(series) && state.series?.id === series && state.series.state === 'working' &&
+  (workingRuns(state).length > 0 || !nextRefusal(state, at))
 
 // What the sheet of an earlier client sends in place of the route.
 const SHEET = /^(\d+(?:\.\d+)?)h level:([a-z]+)(?:\s*\n([^]*))?$/
@@ -100,9 +109,13 @@ export function create(context) {
   const launcherOf = users => projectLauncher({ users, env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
   const planner = deps.askPlanner ?? askPlanner
   const words = async () => translator(await readUiLanguage())
-  // Run id → the run whose loop works: { project, id, conversation, startedAt, deadline, step, focus, ... }. `shown`: the devices see it as
-  // working. `waits`: its room is held (WEB-46). `stopped`: the owner pressed Stop. `gone`: the loop has nothing to do there any more.
+  // Proposal id → the proposal whose loop works: { project, id, series, conversation, startedAt, deadline, step, focus, ... }. `shown`: the
+  // devices see it as working. `waits`: its room is held (WEB-46). `stopped`: the owner pressed Stop. `gone`: the loop has nothing to do there any more.
   const entries = new Map()
+  // Project id → its newest run with several proposals, as the run file was last read: { project, runtime, id, deadline, focus,
+  // works, proposals }, see `proposalOf`. `going`: the step to its next proposal while that is under way. `writes`: counts the
+  // changes, so that a reading that began before one does not undo it.
+  const runs = new Map()
   // The projects where a start is under way.
   const starting = new Set()
   // The conversations whose request waits for the owner, and whether the tab of each marked conversation is open.
@@ -117,17 +130,64 @@ export function create(context) {
     return users ? users.invoke(module, work.name, ...args) : work(...args)
   }
   const runtimeOf = project => call(limitsRuntime, './provider-limits.mjs', project.root)
-  const read = async entry => call(readYammyRun, './yammy-run.mjs', entry.runtime)
-  const change = (entry, step, input = {}) => call(changeYammyRun, './yammy-run.mjs', entry.runtime, step, { id: entry.id, ...input })
-  const runsOf = state => [state.run, ...state.earlier].filter(Boolean)
+  async function read({ project, runtime }) {
+    const run = runs.get(project.id), writes = run?.writes
+    const state = await call(readYammyRun, './yammy-run.mjs', runtime)
+    if (run && run.writes === writes) keep(run, state)
+    return state
+  }
+  function keep(run, state) {
+    const mine = state.series?.id === run.id
+    run.works = mine && state.series.state === 'working'
+    if (!mine) return
+    const all = runsOf(state)
+    run.proposals = proposalsOf(state).map(({ id }) => proposalOf(all.find(run => run.id === id)))
+    for (const proposal of run.proposals) hide(proposal)
+  }
+  function hide({ id, state }) {
+    const entry = entries.get(id)
+    if (entry && state !== 'working') entry.shown = false
+  }
+  // The record of a proposal after a change.
+  function put(project, record) {
+    const run = runs.get(project), proposal = proposalOf(record)
+    hide(proposal)
+    if (!run || record.series !== run.id) return
+    run.writes++
+    const at = run.proposals.findIndex(({ id }) => id === record.id)
+    run.proposals.splice(at < 0 ? run.proposals.length : at, 1, proposal)
+  }
+  async function change({ project, runtime, id }, step, input = {}) {
+    const result = await call(changeYammyRun, './yammy-run.mjs', runtime, step, { id, ...input })
+    if (result.run) put(project.id, result.run)
+    return result
+  }
   const find = (project, conversation) => [...entries.values()].findLast(entry => entry.project.id === project && (!conversation || entry.conversation === conversation))
   const changed = entry => rooms.yammyChanged(entry.project.id, entry.conversation).catch(error => {
     if (error.statusCode !== 404) process.emitWarning(`A Yammy run is not shown: ${error.message}`)
   })
+  const lastOf = ({ project, proposals }) => ({ project, conversation: proposals.at(-1).conversation })
 
-  async function show(entry, now) {
-    if (Object.entries(now).every(([key, value]) => entry[key] === value)) return
-    Object.assign(entry, now)
+  // The working run of a project, or null: { conversation, deadline, step, focus, proposals }. Between two proposals its step
+  // is `next`. Two runs of a file of the version before stand in it as two proposals.
+  function now(project) {
+    const live = [...entries.values()].filter(entry => entry.project.id === project && entry.shown).sort((one, other) => one.startedAt.localeCompare(other.startedAt))
+    const newest = live.at(-1), run = runs.get(project)
+    const between = run?.works && Date.parse(run.deadline) > clock() && !run.proposals.some(({ state }) => state === 'working')
+    const mine = Boolean(run) && (between || newest?.series === run.id)
+    if (!mine && !newest) return null
+    const { deadline, focus } = mine ? run : newest
+    const proposals = mine ? run.proposals.map(({ conversation, number, title, state }) => ({ conversation, number, title, state }))
+      : live.map(({ conversation }, index) => ({ conversation, number: index + 1, title: null, state: 'working' }))
+    return { conversation: proposals.at(-1).conversation, deadline, step: newest?.step ?? 'next', focus, proposals }
+  }
+
+  // Tells the devices when something they see has changed.
+  async function show(entry, fields = {}) {
+    Object.assign(entry, fields)
+    const seen = JSON.stringify([now(entry.project.id), entry.shown, entry.waits])
+    if (entry.seen === seen) return
+    entry.seen = seen
     await changed(entry)
   }
 
@@ -317,7 +377,7 @@ export function create(context) {
   async function request(entry, state, run) {
     // The owner stopped it meanwhile, and the next step reads that.
     if (entry.stopped) return 0
-    await show(entry, { step: 'asking', shown: true })
+    await show(entry, { step: 'asking' })
     const topics = await topicsOf(entry, state), showcases = topics?.showcase ?? []
     if (!run.asked) {
       if (!await isOut(entry, run.id)) {
@@ -346,13 +406,12 @@ export function create(context) {
     await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text, asks: true })
     await change(entry, 'note', { told: true })
     if (entry.gone) return END
-    entry.shown = false
     await ask(entry.project.id, entry.conversation)
     return END
   }
   const requestLine = (entry, run, showcases) => [
     `GUSTA server: the Yammy run ${run.id} is complete: ${run.title}. The planning agent has left.`,
-    'Write the request to the owner now, in the owner\'s language, and do nothing else. It is the last message of the run. Say what was made, why, where it is seen and what does not work yet. Ask the owner to look at it, without option buttons.',
+    'Write the request to the owner now, in the owner\'s language, and do nothing else. It is the last message of this proposal. Say what was made, why, where it is seen and what does not work yet. Ask the owner to look at it, without option buttons.',
     showcases.length ? `A showcase was made: put this link into the message as it stands: ${showcases.map(topic => linked(entry, topic)).join(', ')}`
       : 'There is no showcase: name the branch and its measurement before and after instead of a link.',
   ].join('\n')
@@ -374,9 +433,9 @@ export function create(context) {
     return [...new Set([...(own ? [own] : []), ...await call(workBranches, './web-yammy.mjs', project.root, conversation, works)])]
   }
 
-  // The run stopped or found nothing. The turn that works is cut, the work runs end and the last message says why.
+  // The proposal stopped or found nothing. The turn that works is cut, the work runs end and the last message says why.
   async function finish(entry, state, run) {
-    await show(entry, { shown: false })
+    await show(entry)
     if (!rooms.rests(entry.project.id, entry.conversation) && (entry.halts = (entry.halts ?? 0) + 1) < YAMMY.halts) {
       rooms.halt(entry.project.id, entry.conversation)
       return YAMMY.lookMs
@@ -387,19 +446,23 @@ export function create(context) {
     else {
       await call(endWorks, './web-yammy.mjs', entry.project.root, entry.conversation, run.works).catch(error => process.emitWarning(`The work runs of a Yammy run were not stopped: ${error.message}`))
       const detail = entry.last && run.reason === 'question' ? entry.last : entry.detail ?? run.detail ?? ''
+      // Read once, so that a step that is tried again has the same words.
+      const goes = entry.goes ??= worksOn(state, run, clock())
+      const what = goes ? t('proposal', '제안을') : t('Yammy run', 'Yammy 실행을')
       const why = {
-        owner: () => t('The owner stopped this Yammy run.', '소유자가 이 Yammy 실행을 멈췄습니다.'),
+        owner: () => t(`The owner stopped this ${what}.`, `소유자가 이 ${what} 멈췄습니다.`),
         'time-limit': () => t('This Yammy run stopped at its time limit.', '이 Yammy 실행은 제한 시간이 되어 멈췄습니다.'),
         'usage-limit': () => t(`This Yammy run stopped: no allowed account has quota left. ${detail}`, `쓸 수 있는 계정의 한도가 남지 않아 이 Yammy 실행을 멈췄습니다. ${detail}`),
-        repeat: () => t('This Yammy run stopped because the talk repeated itself or grew too long.', '대화가 되풀이되거나 너무 길어져 이 Yammy 실행을 멈췄습니다.'),
-        question: () => t(`This Yammy run stopped at a question that only you can answer: ${detail}`, `소유자만 답할 수 있는 질문이 있어 이 Yammy 실행을 멈췄습니다: ${detail}`),
+        repeat: () => t(`This ${what} stopped because the talk repeated itself or grew too long.`, `대화가 되풀이되거나 너무 길어져 이 ${what} 멈췄습니다.`),
+        question: () => t(`This ${what} stopped at a question that only you can answer: ${detail}`, `소유자만 답할 수 있는 질문이 있어 이 ${what} 멈췄습니다: ${detail}`),
       }[run.reason] ?? (() => t(`This Yammy run stopped by an error. ${detail}`, `오류로 이 Yammy 실행을 멈췄습니다. ${detail}`))
       text = `${why().trim()} ${await made(entry, await topicsOf(entry, state), run)}`
+      if (goes) text += t(' Yammy goes on with its next proposal in another conversation.', ' Yammy는 다른 대화에서 다음 제안을 이어 갑니다.')
     }
     if (entry.gone) return END
     if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
     if (run.state === 'stopped' && run.reason !== 'owner') await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text })
-    // Nobody has to look at a run that found nothing. The mark is there until the owner writes.
+    // Nobody has to look at a proposal that found nothing. The mark is there until the owner writes.
     const place = placeOf(entry.project.id)
     if (run.state === 'empty') {
       const { conversation: { mark, open } } = await conversations.read(place, entry.conversation)
@@ -437,14 +500,124 @@ export function create(context) {
     }
     if (entries.get(entry.id) === entry) entries.delete(entry.id)
     entry.shown = false
-    if (!disposed) await changed(entry)
+    if (disposed) return
+    await changed(entry)
+    const run = runs.get(entry.project.id)
+    if (run && run.id === entry.series) advance(run)
   }
 
-  // Follows a run of the file. `tool`: one that can run it, for its first session.
+  // The run in memory from its record in the run file.
+  function begins(project, runtime, state) {
+    const { id, deadline, focus } = state.series
+    const run = { project, runtime, id, deadline, focus: short(focus) || null, works: false, proposals: [], writes: 0, going: null }
+    runs.set(project.id, run)
+    keep(run, state)
+    return run
+  }
+
+  // Goes on to the next proposal of the run. The run file decides whether there is one, so a call too many does nothing.
+  // One at a time: a call meanwhile has the run read again.
+  function advance(run) {
+    wake(run)
+    if (run.going || disposed || run.gone) return
+    const seen = JSON.stringify(now(run.project.id))
+    const going = run.going = steps(run).then(async () => {
+      if (!disposed && !run.gone && JSON.stringify(now(run.project.id)) !== seen) await changed(lastOf(run))
+    }).catch(error => process.emitWarning(`A Yammy run does not go on: ${error.message}`)).finally(() => {
+      run.going = null
+      loops.delete(going)
+    })
+    loops.add(going)
+  }
+  async function steps(run) {
+    let failures = 0
+    while (!disposed && !run.gone) {
+      let wait
+      run.woken = false
+      try {
+        wait = await openNext(run)
+        failures = 0
+      } catch (error) {
+        if (disposed || run.gone) break
+        process.emitWarning(`The next proposal of a Yammy run did not begin: ${error.message}`)
+        if (++failures === YAMMY.tries) return endRun(run, 'error', oneLine(error))
+        wait = YAMMY.waitMs * failures
+      }
+      if (run.woken) continue
+      if (wait === END) break
+      await sleep(run, wait === HELD ? YAMMY.heldMs : wait)
+    }
+  }
+
+  // Opens the conversation of the next proposal once the one before is over. Answers as `step` does. A run that gets no
+  // further proposal opens none.
+  async function openNext(run) {
+    const { project, runtime } = run, state = await read(run), last = runsOf(state).find(({ id }) => id === run.proposals.at(-1)?.id)
+    if (!run.works || workingRuns(state).length || !last || !(last.told || last.takenAt)) return END
+    const refused = nextRefusal(state, clock())
+    if (refused) return endRun(run, refused)
+    // As in `think`: a move that is near and a held room are waited for, and neither waits for the run.
+    if (paused() || rooms.changesKit(project.id)) return YAMMY.waitMs
+    if (await held(run)) return HELD
+    let tool
+    try { tool = await rooms.startable(project.id) } catch (error) {
+      if (error.data?.reason === 'held') return HELD
+      throw error
+    }
+    if (!tool) return endRun(run, 'usage-limit')
+    // The owner can have stopped the run meanwhile, and a move can have been told of.
+    if (disposed || run.gone || run.woken) return 0
+    if (paused()) return YAMMY.waitMs
+    // The words that steer the run came from an external session (WEB-33).
+    const commanded = services.rights?.commanded?.(project.id) ?? [], external = run.proposals.some(({ conversation }) => commanded.includes(conversation))
+    const { conversation, begun } = await openFor(project, external, { step: 'run-continue' })
+    if (!begun.ok) {
+      if (begun.reason === 'failed') throw new Error(begun.message)
+      return 0
+    }
+    put(project.id, begun.run)
+    tabs.set(conversation, true)
+    if (!disposed) follow(project, runtime, begun.run, tool)
+    return END
+  }
+
+  // A new conversation with the proposal that `options` start in it. A refused one leaves no conversation.
+  async function openFor(project, external, options) {
+    const place = placeOf(project.id), { id: conversation } = await conversations.startRun(place)
+    let begun
+    try {
+      if (external) await rooms.markExternal(project.id, conversation)
+      begun = await call(vibeYammyRun, './yammy-run.mjs', { targetRoot: project.root, conversation, ...options })
+    } catch (error) { begun = { ok: false, reason: 'failed', message: oneLine(error) } }
+    if (!begun.ok) {
+      // Nothing was written there: it is no past conversation either.
+      conversations.unmark(place, conversation)
+      await conversations.setOpen(place, conversation, false).catch(() => { /* It was no tab any more. */ })
+    }
+    return { conversation, begun }
+  }
+
+  // The run ends between two proposals. The owner is told where it stopped by a limit or an error: a run that had too little
+  // time left, or that got stuck, ended as it should.
+  async function endRun(run, reason, detail = '') {
+    await call(changeYammyRun, './yammy-run.mjs', run.runtime, 'stop', { all: true, reason, detail })
+    run.writes++
+    run.works = false
+    if (!['usage-limit', 'error'].includes(reason)) return END
+    const t = await words(), { conversation } = lastOf(run)
+    const text = reason === 'error' ? t(`This Yammy run stopped by an error before its next proposal. ${detail}`, `다음 제안을 시작하기 전에 오류로 이 Yammy 실행을 멈췄습니다. ${detail}`).trim()
+      : t('This Yammy run stopped before its next proposal: no allowed account has quota left.', '쓸 수 있는 계정의 한도가 남지 않아 다음 제안을 시작하지 않고 이 Yammy 실행을 멈췄습니다.')
+    // The run has ended already, so neither is tried again with it.
+    await rooms.tell(run.project.id, text, conversation).catch(error => process.emitWarning(`The end of a Yammy run was not written: ${error.message}`))
+    await services.notices?.yammy(run.project.id, { run: run.id, conversation, text }).catch(error => process.emitWarning(`The end of a Yammy run was not told: ${error.message}`))
+    return END
+  }
+
+  // Follows a proposal of the file. `tool`: one that can run it, for its first session.
   function follow(project, runtime, run, tool = null) {
-    const entry = { project, runtime, id: run.id, conversation: run.conversation, startedAt: run.startedAt, deadline: run.deadline ?? run.endedAt, focus: short(run.focus) || null, step: run.talk?.length ? 'planning' : 'looking', shown: run.state === 'working', waits: false, tool }
+    const entry = { project, runtime, id: run.id, series: run.series ?? null, conversation: run.conversation, startedAt: run.startedAt, deadline: run.deadline ?? run.endedAt, focus: short(run.focus) || null, step: run.talk?.length ? 'planning' : 'looking', shown: proposalOf(run).state === 'working', waits: false, tool }
     entries.set(run.id, entry)
-    const done = changed(entry).then(() => loop(entry)).finally(() => loops.delete(done))
+    const done = show(entry).then(() => loop(entry)).finally(() => loops.delete(done))
     loops.add(done)
   }
   function leave(entry) {
@@ -452,6 +625,14 @@ export function create(context) {
     entry.shown = false
     entries.delete(entry.id)
     entry.planner?.abort()
+    wake(entry)
+  }
+  // The owner stopped the proposal: what works in its conversation is cut, and its loop writes the last message.
+  async function halt(entry) {
+    entry.stopped = true
+    entry.planner?.abort()
+    rooms.halt(entry.project.id, entry.conversation)
+    await show(entry)
     wake(entry)
   }
 
@@ -464,32 +645,18 @@ export function create(context) {
     if (text !== undefined && (typeof text !== 'string' || text.length > MESSAGE_LIMIT)) throw bad(t('The text can contain up to 24,000 characters.', '내용은 24,000자까지 쓸 수 있습니다.'))
     const runtime = await runtimeOf(project)
     if (!runtime) throw refuse(409, t('This project is no Git project, so no Yammy run can start.', 'Git 프로젝트가 아니어서 Yammy를 시작할 수 없습니다.'), { reason: 'failed' })
-    // Only `working` names a run, the newest one.
+    // Only `working` names a conversation, that of the newest proposal.
     const refused = ({ reason, run, message }) => refuse(reason === 'failed' ? 424 : 409, {
-      working: interval ? t('A Yammy run already works in this project.', '이 프로젝트에서 이미 Yammy가 실행 중입니다.')
-        : t('Two Yammy runs already work in this project. Another can start once one of them ends.', '이 프로젝트에서 이미 Yammy 두 개가 실행 중입니다. 하나가 끝나면 시작할 수 있습니다.'),
-      focus: t('A Yammy run works in this project, so a second one needs a focus.', '이 프로젝트에서 Yammy가 실행 중이라 두 번째 실행에는 초점이 필요합니다.'),
-      'same-focus': t('A Yammy run already works on this focus. Give another one.', '같은 초점의 Yammy가 이미 실행 중입니다. 다른 초점을 적으세요.'),
+      working: t('A Yammy run already works in this project.', '이 프로젝트에서 이미 Yammy가 실행 중입니다.'),
     }[reason] ?? message, { reason, ...(reason === 'working' && { conversation: run.conversation }) })
-    // Asked before a conversation is opened, and run-start decides again. The interval starts no second run, and its timer
-    // logs the reason, so it is not asked for a focus.
-    const state = await read({ runtime }), working = workingRuns(state)
-    const early = interval && working.length ? { reason: 'working', run: working.at(-1) } : startRefusal(state, text?.trim())
+    // Asked before a conversation is opened, and run-start decides again.
+    const early = startRefusal(await read({ project, runtime }))
     if (early) throw refused(early)
     const tool = await rooms.startable(id)
     if (!tool) throw refuse(409, t('No allowed account can run now: each is at a usage limit or signed out.', '지금 실행할 수 있는 허용된 계정이 없습니다. 모두 사용량 한도에 있거나 로그인되지 않았습니다.'), { reason: 'quota' })
-    const { id: conversation } = await conversations.startRun(place)
-    let begun
-    try {
-      if (external) await rooms.markExternal(id, conversation)
-      begun = await call(vibeYammyRun, './yammy-run.mjs', { step: 'run-start', targetRoot: root, conversation, ...(hours !== undefined && { hours }), ...(level && { level }), ...(text?.trim() && { focus: text.trim() }), ...(interval && { interval: true }) })
-    } catch (error) { begun = { ok: false, reason: 'failed', message: oneLine(error) } }
-    if (!begun.ok) {
-      // Nothing was written there: it is no past conversation either.
-      conversations.unmark(place, conversation)
-      await conversations.setOpen(place, conversation, false).catch(() => { /* It was no tab any more. */ })
-      throw refused(begun)
-    }
+    const { conversation, begun } = await openFor(project, external, { step: 'run-start', series: true, ...(hours !== undefined && { hours }), ...(level && { level }), ...(text?.trim() && { focus: text.trim() }), ...(interval && { interval: true }) })
+    if (!begun.ok) throw refused(begun)
+    begins(project, runtime, { series: begun.series, run: begun.run, earlier: [] })
     tabs.set(conversation, true)
     follow(project, runtime, begun.run, tool)
     return conversations.read(place, conversation)
@@ -500,8 +667,9 @@ export function create(context) {
     if (find(project, conversation)) return
     const found = await services.projects.find(project), runtime = found && await runtimeOf(found)
     if (!runtime) return
-    await call(changeYammyRun, './yammy-run.mjs', runtime, 'close', { conversation })
+    await change({ project: found, runtime }, 'close', { conversation })
     await ask(project, conversation, false)
+    await changed({ project: found, conversation })
   }
   const unsubscribe = journal.subscribe(event => {
     // A sketch or a showcase opened or closed.
@@ -515,23 +683,25 @@ export function create(context) {
   async function resumeIn(project) {
     const runtime = await runtimeOf(project)
     if (!runtime) return
-    const state = await read({ runtime })
+    const state = await read({ project, runtime })
     if (!state.run) return
     const { conversations: all } = await conversations.list(placeOf(project.id), { limit: Infinity })
     // The conversation of a run that a command started elsewhere has no mark here, and that session goes on with it.
     const marked = new Map(all.filter(({ mark }) => mark).map(({ id, open }) => [id, open]))
     for (const [id, open] of marked) tabs.set(id, open)
+    // The same for a run: this server's has its mark in each conversation that the owner did not take over.
+    const own = proposalsOf(state).filter(({ conversation }) => all.some(({ id }) => id === conversation))
+    const run = own.length && own.every(({ conversation, takenAt }) => takenAt || marked.has(conversation)) ? begins(project, runtime, state) : null
     for (const run of runsOf(state).filter(({ conversation, takenAt }) => marked.has(conversation) && !takenAt)) {
       if (!run.told) follow(project, runtime, run)
       else if (run.state === 'complete' && !run.closed && !run.refused) await ask(project.id, run.conversation)
     }
+    if (run?.works && !find(project.id)) advance(run)
   }
 
   return {
-    // The working runs of a room for every device (WEB-64), the oldest first: { conversation, deadline, step, focus } each.
-    now: project => [...entries.values()].filter(entry => entry.project.id === project && entry.shown)
-      .sort((one, other) => one.startedAt.localeCompare(other.startedAt))
-      .map(({ conversation, deadline, step, focus }) => ({ conversation, deadline, step, focus })),
+    // The working run of a room for every device (WEB-64), or null, see the function of this name.
+    now,
     // The conversations of the runs in the project whose planning agent writes now. A run that waits has none.
     writes: project => [...entries.values()].filter(entry => entry.project.id === project && entry.planner).map(({ conversation }) => conversation),
     // Whether the run of the conversation waits because the room is held: the update does not wait for it (WEB-64).
@@ -556,7 +726,13 @@ export function create(context) {
       starting.add(id)
       try { return await begin(project, { hours, level, text }, { external, interval }) } finally { starting.delete(id) }
     },
-    // The owner's Stop. False: no run works in the conversation.
+    // Whether the run of the conversation works on after its proposal there ended.
+    async goesOn(project, conversation) {
+      const run = runs.get(project), state = run && await read(run)
+      const proposal = state && runsOf(state).find(run => run.conversation === conversation)
+      return Boolean(proposal) && worksOn(state, proposal, clock())
+    },
+    // The owner's Stop of one proposal: the run goes on with the next. False: none works in the conversation.
     async stop(project, conversation) {
       const entry = find(project, conversation)
       if (!entry?.shown) return false
@@ -564,24 +740,46 @@ export function create(context) {
       const { ok, run } = await change(entry, 'stop', { reason: 'owner', asking: true })
       // The request to the owner is settled already, so nothing is left to stop.
       if (!ok && run?.state === 'complete') return true
-      entry.stopped = true
-      entry.planner?.abort()
-      rooms.halt(project, conversation)
-      await show(entry, { shown: false })
-      wake(entry)
+      await halt(entry)
       return true
     },
-    // The owner wrote in the conversation. It is theirs, and the run file says so already.
-    taken(project, conversation) {
-      const entry = find(project, conversation)
-      if (entry) {
-        leave(entry)
-        changed(entry)
-      }
+    // The owner's Stop of the whole run, also between two proposals. Answers the state of the room.
+    async stopAll(id) {
+      const project = await services.projects.find(id)
+      if (project?.id !== id) throw refuse(404, 'There is no such room.')
+      if (!now(id)) throw refuse(409, (await words())('No Yammy run works in this project.', '이 프로젝트에서 실행 중인 Yammy가 없습니다.'), { ...rooms.shown(id), reason: 'no-run' })
+      const run = runs.get(id), live = [...entries.values()].filter(entry => entry.project.id === id && entry.shown)
+      if (run?.works || live.some(({ series }) => run && series === run.id)) {
+        const { run: stopped } = await change(run, 'stop', { id: undefined, all: true, reason: 'owner', asking: true })
+        run.writes++
+        run.works = false
+        wake(run)
+        const entry = stopped && entries.get(stopped.id)
+        // The next proposal can have begun in this moment.
+        if (entry) await halt(entry)
+        else await changed(lastOf(run))
+      } else for (const { conversation } of live) await this.stop(id, conversation)
+      return rooms.shown(id)
+    },
+    // The owner wrote in the conversation. It is theirs, and the run file says so already: `record` is the proposal there.
+    taken(project, conversation, record) {
+      const entry = find(project, conversation), run = runs.get(project)
+      if (entry) leave(entry)
+      if (record) put(project, record)
+      changed(entry ?? { project: { id: project }, conversation })
       unasked(project, conversation)
+      if (run) advance(run)
     },
     // The project is removed: its run ends with its sessions.
     async forget(project) {
+      const run = runs.get(project)
+      if (run) {
+        run.gone = true
+        wake(run)
+        await run.going
+        await call(changeYammyRun, './yammy-run.mjs', run.runtime, 'stop', { all: true, reason: 'owner' }).catch(error => process.emitWarning(`The Yammy run of a removed project was not stopped: ${error.message}`))
+        runs.delete(project)
+      }
       for (const entry of [...entries.values()].filter(entry => entry.project.id === project)) {
         leave(entry)
         await change(entry, 'stop', { reason: 'owner' }).catch(error => process.emitWarning(`The Yammy run of a removed project was not stopped: ${error.message}`))
@@ -601,6 +799,7 @@ export function create(context) {
     async dispose() {
       disposed = true
       unsubscribe()
+      for (const run of runs.values()) wake(run)
       for (const entry of entries.values()) {
         entry.planner?.abort()
         wake(entry)
@@ -613,5 +812,8 @@ export function create(context) {
 }
 
 export function routes(context, service) {
-  return [{ ...CONTRACT.routes.startYammy, handler: ({ params, body }) => service.start(params.id, body ?? {}) }]
+  return [
+    { ...CONTRACT.routes.startYammy, handler: ({ params, body }) => service.start(params.id, body ?? {}) },
+    { ...CONTRACT.routes.stopYammy, handler: ({ params }) => service.stopAll(params.id) },
+  ]
 }

@@ -24,9 +24,10 @@ const ROUTES = {
   events: quiet,
   theme: { ...quiet, answer: now => pick(now, ['theme']) },
   rooms: { ...quiet, answer: (rooms, grant) => rooms.filter(({ id }) => inScope(grant, id)).map(room) },
-  // `yammy` and `yammyRuns` are there when the message started a run (WEB-28).
-  roomFrame: { ...quiet, frame: true, answer: now => ({ ...pick(now, ['state', 'status']), ...runs(now) }) },
+  // `yammy` is there when the message started a run (WEB-28).
+  roomFrame: { ...quiet, frame: true, answer: now => roomNow(now) },
   startYammy: { ...commands, answer: page => conversationPage(page) },
+  stopYammy: { ...acts, answer: now => roomNow(now) },
   newRoomConversation: { ...commands, answer: record => conversation(record) },
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
@@ -97,18 +98,17 @@ const named = (table, name) => typeof name === 'string' && Object.hasOwn(table, 
 const inScope = (grant, id) => typeof id === 'string' && grant.projects.has(id)
 const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?.[field] !== undefined).map(field => [field, value[field]]))
 
-// The Yammy runs that work in a room: `yammyRuns`, and `yammy`, the newest of them or null.
-const yammyRun = value => pick(value, ['conversation', 'deadline', 'step', 'focus'])
-const runs = value => ({
-  ...(value?.yammy !== undefined && { yammy: value.yammy && yammyRun(value.yammy) }),
-  ...(value?.yammyRuns !== undefined && { yammyRuns: value.yammyRuns.map(yammyRun) }),
-})
+// The Yammy run that works in a room with its proposals, or null. An older production server names no proposals.
+const yammyRun = value => ({ ...pick(value, ['conversation', 'deadline', 'step', 'focus']), 
+  ...(value.proposals && { proposals: value.proposals.map(proposal => pick(proposal, ['conversation', 'number', 'title', 'state'])) }) })
+const run = value => value?.yammy === undefined ? {} : { yammy: value.yammy && yammyRun(value.yammy) }
+const roomNow = value => ({ ...pick(value, ['state', 'status']), ...run(value) })
 const room = value => ({
   ...pick(value, ['id', 'name', 'state', 'status']),
   ...(value?.kit !== undefined && { kit: value.kit && pick(value.kit, ['state', 'installed', 'server']) }),
   // As `kit`: the list has them, the `rooms` event does not.
   ...pick(value, ['lastChat', 'result']),
-  ...runs(value),
+  ...run(value),
 })
 const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
 // Without the owner's answer, their words and the administrator's result.
@@ -242,8 +242,10 @@ function decidable({ id, approve }, proposal) {
   return proposal?.id === id && PROPOSALS.has(proposal.action)
 }
 
-// What a refusal tells besides its message: the state of the room, and for a run that does not start its reason and the run at work.
-export const filterRefusal = (name, data) => pick(data, name === 'startYammy' ? ['reason', 'conversation'] : ['state', 'status'])
+// What a refusal tells besides its message: the state of the room, for a Yammy run also the reason, and for one that does not
+// start the conversation of the run at work.
+const REFUSALS = { startYammy: ['reason', 'conversation'], stopYammy: ['state', 'status', 'reason'] }
+export const filterRefusal = (name, data) => pick(data, named(REFUSALS, name) ?? ['state', 'status'])
 
 // Reduces the answer of an allowed route. It throws for a route without a filter, so its answer is never sent whole.
 export function filterAnswer(name, value, grant) {

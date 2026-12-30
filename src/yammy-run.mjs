@@ -57,6 +57,12 @@ export function startRefusal(state) {
   const working = workingRuns(state)
   return working.length || state.series?.state === 'working' ? refuse('working', working.at(-1) ?? state.run) : null
 }
+// Why the working run gets no next proposal at `at`, or null: `late` or `stuck`, see YAMMY_RUN.
+export function nextRefusal(state, at) {
+  const last = proposalsOf(state).slice(-YAMMY_RUN.stuck)
+  return Date.parse(state.series.deadline) - at < YAMMY_RUN.nextMs ? 'late'
+    : last.length === YAMMY_RUN.stuck && last.every((run) => STUCK_REASONS.includes(run.reason)) ? 'stuck' : null
+}
 // What the planning agent of proposal `id` is told is proposed already: the earlier proposals of its run and the titles of
 // the other waiting ones.
 export function proposedBefore(state, id) {
@@ -275,9 +281,7 @@ const CHANGES = {
     const [working] = workingRuns(state)
     if (working) return refused('working', working)
     if (heldByPlanner(state, conversation)) return refused('held', find(state, { conversation }))
-    const last = proposalsOf(state).slice(-YAMMY_RUN.stuck)
-    const why = Date.parse(series.deadline) - at < YAMMY_RUN.nextMs ? 'late'
-      : last.length === YAMMY_RUN.stuck && last.every((run) => STUCK_REASONS.includes(run.reason)) ? 'stuck' : null
+    const why = nextRefusal(state, at)
     if (why) {
       endSeries(state, at, why)
       return refused(why, state.run)

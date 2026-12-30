@@ -208,8 +208,8 @@ test('the first start on the files of 0.25.7 shows the conversations, and the fi
   }
   assert.deepEqual(await get('/api/rooms'), [
     // The status is the last progress of the turn that went on.
-    { id: old.app, name: 'app', state: 'idle', status: 'partial', kit: CURRENT_KIT, yammy: null, yammyRuns: [], ...await newest(old.app) },
-    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, yammy: null, yammyRuns: [], ...await newest(old.web) },
+    { id: old.app, name: 'app', state: 'idle', status: 'partial', kit: CURRENT_KIT, yammy: null, ...await newest(old.app) },
+    { id: old.web, name: 'web', state: 'locked', status: '#1 · saved 0 · held 0', kit: CURRENT_KIT, yammy: null, ...await newest(old.web) },
   ])
 
   for (const [name, place] of Object.entries(base(old))) {

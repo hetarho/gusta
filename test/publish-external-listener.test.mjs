@@ -44,7 +44,7 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
   }
   const reads = new Set([lobbyConversations, lobbyConversation, roomConversations, roomConversation].map(({ path }) => path))
   const own = new Set([CONTRACT.routes.events, CONTRACT.routes.session, CONTRACT.routes.pair, CONTRACT.routes.pairCode])
-  const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name) && !(rooms.startYammy && name === 'startYammy')).map(([, route]) => route)
+  const rest = Object.entries(CONTRACT.routes).filter(([name, route]) => !named.has(route) && !own.has(route) && !/external/i.test(name) && !(rooms.startYammy && ['startYammy', 'stopYammy'].includes(name))).map(([, route]) => route)
   const stubs = {
     conversations: saved && {
       create: ({ journal, clock }) => conversationsModule.createConversations({ dir: path.join(dir, 'conversations'), journal, clock, store }),
@@ -80,7 +80,8 @@ async function start(t, { settings, instance, rooms = {}, saved } = {}) {
     external: externalModule,
   }
   // The talk of the Yammy runs, where a test starts one.
-  const talk = rooms.startYammy ? { create: () => ({ start: note('startYammy', rooms.startYammy), resume: async () => {} }), routes: () => [{ ...CONTRACT.routes.startYammy, handler: note('control startYammy') }] } : null
+  const talk = rooms.startYammy ? { create: () => ({ start: note('startYammy', rooms.startYammy), resume: async () => {} }), routes: () => [{ ...CONTRACT.routes.startYammy, handler: note('control startYammy') },
+    { ...CONTRACT.routes.stopYammy, handler: ({ params }) => note('stopYammy', rooms.stopYammy)(params.id) }] } : null
   const server = await createWebServer({
     env, root: dir, instance,
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601', 'publish-external-hostname': HOST, 'publish-external-port': '0', ...settings },
@@ -273,7 +274,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/notices')).json().map(({ data }) => data), [{ kind: 'done', summary: 'a', at: 'now', project: { id: 'a', name: 'One' }, links: {} }])
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'stopYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
@@ -678,6 +679,18 @@ test('a session starts a Yammy run in a room of its scope, and one without the r
   assert.deepEqual(calls.splice(0), [['startYammy', 'a', body, { external: true }]])
   const refused = await ask('a')
   assert.deepEqual([refused.status, refused.json()], [409, { reason: 'working', conversation: uuid(9), error: 'refused' }])
+})
+
+test('a session stops the Yammy run of a room in its scope and gets the state of the room alone', async t => {
+  const answers = [() => ({ state: 'idle', status: '', yammy: null, account: SECRET }), () => { throw refusal(409, { state: 'idle', status: '', yammy: null, reason: 'no-run', account: SECRET }) }]
+  const { call, calls, session } = await start(t, { saved: { 'room:a': [uuid(1)] }, rooms: { startYammy: () => {}, stopYammy: () => answers.shift()() } })
+  const { headers } = await session(), ask = id => call('POST', `/api/rooms/${id}/yammy/stop`, { headers })
+  assert.equal((await ask('b')).status, 404)
+  assert.deepEqual(calls, [])
+  const ended = await ask('a'), refused = await ask('a')
+  assert.deepEqual([ended.status, ended.json()], [200, { state: 'idle', status: '', yammy: null }])
+  assert.deepEqual([refused.status, refused.json()], [409, { state: 'idle', status: '', reason: 'no-run', error: 'refused' }])
+  assert.deepEqual(calls, [['stopYammy', 'a'], ['stopYammy', 'a']])
 })
 
 test('a session of 24 hours keeps its cookie for 24 hours of idle time and ends on the server then', async t => {

@@ -26,7 +26,8 @@ const option = (name, address = `https://p.test/${name}`) => ({ name, ...(addres
 // A server's services with the real rooms and engine. Its Claude answers each prompt at once, and one with `work on` once it
 // is told to `finish`. One with `hold on` answers after a restart alone. `steps`: what the planning agent does in order, each as the CLI leaves it in the run file; a function
 // is called with the options of its session, and a list that is empty waits. For two runs it holds such a list for each focus.
-function setup(t, steps = [], { settings = '' } = {}) {
+// Without `settings` a run has too little time for a second proposal.
+function setup(t, steps = [], { settings = '- yammy-hours: 0.3\n' } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-web-yammy-'))), root = path.join(base, 'app'), bin = path.join(base, 'bin')
   const log = path.join(base, 'prompts'), before = process.env.XDG_STATE_HOME
   let running = []
@@ -134,14 +135,14 @@ test('a run goes from the start over talk, pick and showcase to one request with
   ]
   const room = setup(t, steps), { rooms, yammy, conversations } = await room.start(), shown = []
   room.journal.subscribe(({ kind, data, conversation }) => {
-    if (kind === 'rooms' && data.yammy) shown.push([data.yammy.step, data.state])
+    if (kind === 'rooms' && data.yammy && data.yammy.step !== 'next') shown.push([data.yammy.step, data.state])
     // The coordinator's first answer comes with wireframes.
     if (kind === 'frame' && data.type === 'answer' && !room.exhibits.sketch.waiting.length) room.exhibits.sketch.waiting = [topic(conversation, 'login', ['a', 'b'])]
   })
   const { id: mine } = await rooms.newConversation(room.id)
   const [route] = routes(room.context, yammy)
   assert.deepEqual([route.method, route.path], ['POST', '/api/rooms/:id/yammy'])
-  const page = await route.handler({ params: { id: room.id }, body: { hours: 1, level: 'ux', text: ' the login ' } })
+  const page = await route.handler({ params: { id: room.id }, body: { hours: 0.3, level: 'ux', text: ' the login ' } })
   const talk = page.conversation.id
   assert.deepEqual([page.conversation.mark, page.conversation.open, page.turns], ['yammy', true, []])
   assert.deepEqual((await conversations.list(room.place, { open: true })).conversations.map(({ id }) => id), [mine, talk])
@@ -191,7 +192,7 @@ test('the owner who writes takes the run over: the planning agent is killed and 
   await room.until(() => room.asked.length === 2)
   await rooms.receive(room.id, { type: 'send', text: 'Mine now.', conversation })
   await room.until(() => room.frames('answer').length === 2)
-  assert.deepEqual([room.asked[1].signal.aborted, (await room.state()).run.state, yammy.now(room.id), yammy.speaks(room.id, conversation)], [true, 'taken', [], false])
+  assert.deepEqual([room.asked[1].signal.aborted, (await room.state()).run.state, yammy.now(room.id), yammy.speaks(room.id, conversation)], [true, 'taken', null, false])
   const { mark, open, state } = await room.record(conversation)
   assert.deepEqual([mark, open, state, room.notices()], [null, true, 'idle', []])
 })
@@ -199,11 +200,11 @@ test('the owner who writes takes the run over: the planning agent is killed and 
 test('Stop kills the planning agent\'s session or the coordinator\'s turn, and the last message says what exists', async t => {
   // While the planning agent writes.
   const room = setup(t, [say('Plan it.')]), { yammy, rooms } = await room.start()
-  const { conversation: { id: conversation } } = await yammy.start(room.id, { hours: 1 })
+  const { conversation: { id: conversation } } = await yammy.start(room.id)
   await room.until(() => room.asked.length === 2)
   room.exhibits.showcase.waiting = [topic(conversation, 'login', ['one'], null)]
   await rooms.receive(room.id, { type: 'stopRun', conversation })
-  assert.deepEqual(yammy.now(room.id), [])
+  assert.notEqual(yammy.now(room.id)?.step, 'planning')
   await room.told()
   assert.equal(room.asked[1].signal.aborted, true)
   assert.equal(room.frames('notice').at(-1).text, `The owner stopped this Yammy run. It leaves: the showcase [login](/rooms/${room.id}?view=showcase&topic=login) (unfinished).`)
@@ -211,9 +212,9 @@ test('Stop kills the planning agent\'s session or the coordinator\'s turn, and t
   // While the coordinator works. The turn's end comes before the last message.
   room.exhibits.showcase.waiting = []
   room.steps.push(say('Please work on it.'))
-  const { conversation: { id: next } } = await yammy.start(room.id, { hours: 1 })
+  const { conversation: { id: next } } = await yammy.start(room.id)
   await room.until(() => room.prompts().length === 2)
-  assert.deepEqual(yammy.now(room.id).map(({ conversation, step }) => [conversation, step]), [[next, 'planning']])
+  assert.deepEqual([yammy.now(room.id)].map(({ conversation, step }) => [conversation, step]), [[next, 'planning']])
   assert.equal(await yammy.stop(room.id, conversation), false)
   await rooms.receive(room.id, { type: 'stopRun', conversation: next })
   await room.told()
@@ -251,10 +252,10 @@ test('Stop while the coordinator writes the request ends the run and its works, 
   const room = setup(t, [say('Make it faster.'), { action: 'complete', text: 'Faster lists, hold on' }]), { yammy, rooms } = await room.start()
   const { conversation: { id: conversation } } = await yammy.start(room.id)
   await room.until(() => room.prompts().length === 2)
-  assert.deepEqual([yammy.now(room.id)[0].step, (await room.state()).run.state], ['asking', 'complete'])
+  assert.deepEqual([yammy.now(room.id).step, (await room.state()).run.state], ['asking', 'complete'])
   const works = withWorks(t, room, conversation)
   await rooms.receive(room.id, { type: 'stopRun', conversation })
-  assert.deepEqual(yammy.now(room.id), [])
+  assert.notEqual(yammy.now(room.id)?.step, 'asking')
   await room.told()
   await room.until(() => works[0].process.signalCode && works[1].process.signalCode)
   const { run } = await room.state()
@@ -388,7 +389,7 @@ test('a restart goes on without a message twice, wherever it comes, and asks the
   await room.until(() => room.prompts().length === 1 && room.journal.since(0, [room.place]).some(({ kind, data }) => kind === 'session' && data.id))
   // In the turn of the coordinator, which goes on by itself.
   await room.start()
-  assert.deepEqual([room.services.yammy.now(room.id)[0]?.conversation, (await room.record(conversation)).mark], [conversation, 'yammy'])
+  assert.deepEqual([room.services.yammy.now(room.id)?.conversation, (await room.record(conversation)).mark], [conversation, 'yammy'])
   await room.until(() => room.asked.length === 2)
   assert.match((await room.state()).run.talk.at(-1).text, /^Done 2\.$/)
   // In a session of the planning agent, which is asked again.
@@ -438,16 +439,17 @@ test('a restart goes on with both runs of a file of the version before and sends
   const { conversation: { id: alpha } } = await room.services.yammy.start(room.id, { text: 'alpha' })
   await room.until(() => room.asked.length === 2)
   await room.stop()
-  const aside = read()
-  writeFileSync(file, JSON.stringify({ ...aside, run: null }))
+  const before = ({ series, number, ...run }) => run, aside = before(read().run)
+  writeFileSync(file, JSON.stringify({ ...read(), series: undefined, run: null }))
   await room.start()
   const { conversation: { id: beta } } = await room.services.yammy.start(room.id, { text: 'beta' })
   await room.until(() => room.asked.length === 4)
   await room.stop()
-  writeFileSync(file, JSON.stringify({ ...read(), earlier: [aside.run] }))
+  writeFileSync(file, JSON.stringify({ ...read(), series: undefined, run: before(read().run), earlier: [aside] }))
   for (const name of ['alpha', 'beta']) steps[name].push(on.step({ action: 'complete', text: name }))
   await room.start()
-  assert.deepEqual(room.services.yammy.now(room.id).map(({ conversation, focus }) => [conversation, focus]), [[alpha, 'alpha'], [beta, 'beta']])
+  assert.deepEqual((({ conversation, step, focus, proposals }) => [conversation, step, focus, proposals])(room.services.yammy.now(room.id)), [beta, 'planning', 'beta',
+    [{ conversation: alpha, number: 1, title: null, state: 'working' }, { conversation: beta, number: 2, title: null, state: 'working' }]])
   await room.until(() => room.asked.length === 6)
   on.open()
   await room.until(async () => runsOf(await room.state()).every(run => run.told))
@@ -457,6 +459,8 @@ test('a restart goes on with both runs of a file of the version before and sends
     'GUSTA server: the Yammy run ID is complete: beta. The planning agent has left.', 'Please plan alpha.', 'Please plan beta.'])
   assert.deepEqual(room.notices(), [['question', 'question', 'The branch has the measurement.'], ['question', 'question', 'The branch has the measurement.']])
   assert.deepEqual([(await room.record(alpha)).state, (await room.record(beta)).state], ['question', 'question'])
+  // Nothing is started after them.
+  assert.deepEqual([runsOf(await room.state()).length, room.services.yammy.now(room.id)], [2, null])
 })
 
 test('a held room starts no run, and one that is held between two turns waits', async t => {
@@ -473,7 +477,7 @@ test('a held room starts no run, and one that is held between two turns waits', 
   await delay(100)
   // It stays undelivered, and the update finds nothing that works. The clients offer it by the same state (WEB-46).
   assert.deepEqual([room.frames('start').length, (await room.state()).run.state, await rooms.working()], [1, 'working', []])
-  assert.deepEqual([await states(), yammy.now(room.id)[0].conversation], [['idle', 'idle', 'idle'], conversation])
+  assert.deepEqual([await states(), yammy.now(room.id).conversation], [['idle', 'idle', 'idle'], conversation])
   // The update ends just after the message was refused once more: the run goes on with it.
   const { send } = rooms
   let updated
@@ -529,11 +533,11 @@ test('/gusta-yammy in a room starts a run with the rest of the line, and a reque
   room.services.rights = { markExternal: (...all) => marked.push(all), isExternal: async () => false, commanded: () => [], endExternal: async () => {}, remark() {} }
   const { id: conversation } = await rooms.newConversation(room.id)
   const { yammy: { conversation: started } } = await rooms.receive(room.id, { type: 'send', text: '/gusta-yammy show errors better', conversation }, { external: true })
-  assert.deepEqual([started, marked], [yammy.now(room.id)[0].conversation, [[room.id, started]]])
+  assert.deepEqual([started, marked], [yammy.now(room.id).conversation, [[room.id, started]]])
   const { run } = await room.state()
   assert.deepEqual([run.focus, run.hours, run.level, room.frames('start'), (await room.record(conversation)).title], ['show errors better', 2, 'product', [], ''])
   await assert.rejects(rooms.receive(room.id, { type: 'send', text: '/gusta-yammy', conversation }), { statusCode: 409 })
-  await yammy.stop(room.id, started)
+  await yammy.stopAll(room.id)
   await room.told()
   // As the sheet of an earlier client sends it.
   await rooms.receive(room.id, { type: 'send', text: '/gusta-yammy 4h level:design\nthe start\nscreen', conversation })
@@ -543,6 +547,185 @@ test('/gusta-yammy in a room starts a run with the rest of the line, and a reque
   for (const text of ['/gusta-yammy show the candidates', '/gusta-yammy 후보 보기', '/gusta-yammy 선택한 후보 반영', '/gusta-yammy list', '/gusta-yammy apply 2', '/gusta-yammy Continue with yammy:tag', '/gusta-yammys', 'hello', undefined]) {
     assert.equal(yammy.starts(text), false, text)
   }
+})
+
+const LONG = { settings: '- yammy-hours: 2\n' }
+// The proposals the devices are shown, as [number, title, state] each, and their conversations.
+const shownIn = room => room.services.yammy.now(room.id)?.proposals.map(({ number, title, state }) => [number, title, state])
+const talksOf = room => room.services.yammy.now(room.id).proposals.map(({ conversation }) => conversation)
+const tabsOf = async room => (await room.services.conversations.list(room.place, { limit: Infinity })).conversations.length
+
+test('after a complete proposal the next one begins in a new conversation without an answer of the owner, one at a time', async t => {
+  const room = setup(t, [say('Plan a login page.'), { action: 'complete', text: 'A login page' }, say('Plan a list.'), { action: 'complete', text: 'A list' }], LONG), { yammy, rooms } = await room.start()
+  let most = 0
+  room.journal.subscribe(({ kind, data }) => { if (kind === 'rooms' && data.yammy) most = Math.max(most, data.yammy.proposals.filter(({ state }) => state === 'working').length) })
+  const { conversation: { id: first } } = await yammy.start(room.id, { text: 'the start' })
+  await room.until(() => room.asked.length === 5)
+  assert.deepEqual([shownIn(room), most], [[[1, 'A login page', 'waiting'], [2, 'A list', 'waiting'], [3, null, 'working']], 1])
+  const talks = talksOf(room), { conversation, step, focus, deadline } = yammy.now(room.id), { series, run } = await room.state()
+  assert.deepEqual([new Set(talks).size, talks[0], conversation, step, focus, deadline, run.deadline], [3, first, talks[2], 'looking', 'the start', series.deadline, deadline])
+  for (const talk of talks) assert.deepEqual((({ mark, open }) => [mark, open])(await room.record(talk)), ['yammy', true])
+  assert.deepEqual(await Promise.all(talks.map(async talk => (await room.record(talk)).state)), ['question', 'question', 'working'])
+  assert.deepEqual(room.notices().map(([kind]) => kind), ['question', 'question'])
+  assert.deepEqual((await rooms.list())[0].yammy, yammy.now(room.id))
+  // A start is refused with the newest conversation and opens none.
+  await assert.rejects(yammy.start(room.id, { text: 'other' }), ({ statusCode, data }) => statusCode === 409 && data.reason === 'working' && data.conversation === talks[2])
+  assert.equal(await tabsOf(room), 3)
+  // The owner's word in one that waits, and a closed tab, leave the run as it is.
+  await rooms.receive(room.id, { type: 'send', text: 'I take it.', conversation: first })
+  await room.services.conversations.setOpen(room.place, talks[1], false)
+  await room.until(() => JSON.stringify(shownIn(room)) === JSON.stringify([[1, 'A login page', 'taken'], [2, 'A list', 'stopped'], [3, null, 'working']]))
+  assert.match(room.frames('notice').at(-1).text, /^The owner took over this conversation\. The Yammy proposal .* ended here, and Yammy goes on in another conversation\./)
+  assert.equal(room.asked.length, 5)
+})
+
+test('Stop ends one proposal and the next begins, and the route ends the whole run', async t => {
+  const room = setup(t, [say('Plan it.')], LONG), { yammy, rooms } = await room.start(), { conversation: { id: first } } = await yammy.start(room.id)
+  const stopAll = () => routes(room.context, yammy)[1].handler({ params: { id: room.id } })
+  await room.until(() => room.asked.length === 2)
+  await rooms.receive(room.id, { type: 'stopRun', conversation: first })
+  await room.until(() => room.asked.length === 3)
+  assert.equal(room.asked[1].signal.aborted, true)
+  assert.deepEqual(shownIn(room), [[1, null, 'stopped'], [2, null, 'working']])
+  assert.equal(room.frames('notice').at(-1).text, 'The owner stopped this proposal. Nothing was made. Yammy goes on with its next proposal in another conversation.')
+  const { state, yammy: now } = await stopAll()
+  assert.deepEqual([state, now], ['idle', null])
+  await room.told()
+  await delay(100)
+  const { series } = await room.state()
+  assert.deepEqual([series.state, series.reason, room.asked.length, await tabsOf(room), room.notices(), (await rooms.list())[0].yammy], ['ended', 'owner', 3, 2, [], null])
+  assert.equal(room.frames('notice').at(-1).text, 'The owner stopped this Yammy run. Nothing was made.')
+  await assert.rejects(stopAll(), ({ statusCode, data }) => { assert.deepEqual([statusCode, data], [409, { state: 'idle', status: data.status, yammy: null, reason: 'no-run' }]); return true })
+  await assert.rejects(yammy.stopAll('elsewhere'), { statusCode: 404 })
+})
+
+test('between two proposals the run waits for a move and a held room, and the update does not wait for it', async t => {
+  const room = setup(t, [say('Plan it.'), { action: 'complete', text: 'One' }], LONG), { yammy, rooms } = await room.start()
+  let paused = false
+  room.services.owner = { paused: () => paused }
+  const { notices } = room.services, { yammy: post } = notices
+  // The room is held and a move is told of once the owner is asked.
+  notices.yammy = async (...all) => { lockKit(room.root, '0.0.1'); paused = true; return post(...all) }
+  await yammy.start(room.id)
+  await room.until(() => yammy.now(room.id)?.step === 'next')
+  await delay(100)
+  assert.deepEqual([shownIn(room), await tabsOf(room), await rooms.working()], [[[1, 'One', 'waiting']], 1, []])
+  paused = false
+  await delay(100)
+  assert.deepEqual([await tabsOf(room), yammy.now(room.id).step], [1, 'next'])
+  assert.equal(await rooms.changeKit(room.id, async () => { lockKit(room.root); return 'updated' }), 'updated')
+  await room.until(() => room.asked.length === 3)
+  assert.deepEqual(shownIn(room), [[1, 'One', 'waiting'], [2, null, 'working']])
+})
+
+test('the whole run is stopped between two proposals, and no further tab opens', async t => {
+  const room = setup(t, [say('Plan it.'), { action: 'complete', text: 'One' }], LONG), { yammy } = await room.start()
+  let paused = false
+  room.services.owner = { paused: () => paused }
+  const { notices } = room.services, { yammy: post } = notices
+  notices.yammy = async (...all) => { paused = true; return post(...all) }
+  await yammy.start(room.id)
+  await room.until(() => yammy.now(room.id)?.step === 'next')
+  await yammy.stopAll(room.id)
+  paused = false
+  await delay(100)
+  const { run, series } = await room.state()
+  assert.deepEqual([yammy.now(room.id), run.state, series.reason, await tabsOf(room), room.services.rooms.state(room.id)], [null, 'complete', 'owner', 1, 'question'])
+})
+
+test('the owner who takes a proposal over keeps the turn, and the next begins beside it', async t => {
+  const room = setup(t, [say('Plan it.')], LONG), { yammy, rooms } = await room.start(), { conversation: { id: first } } = await yammy.start(room.id)
+  await room.until(() => room.asked.length === 2)
+  await rooms.receive(room.id, { type: 'send', text: 'Please work on it.', conversation: first })
+  await room.until(() => room.asked.length === 3)
+  assert.deepEqual([shownIn(room), (await room.record(first)).state, (await room.record(first)).mark], [[[1, null, 'taken'], [2, null, 'working']], 'working', null])
+  assert.equal(room.frames('answer').length, 1)
+  assert.notEqual(yammy.now(room.id).conversation, first)
+})
+
+for (const [name, steps, reason] of [
+  ['an empty proposal', [say('What is there?'), { action: 'empty', text: 'Nothing.' }], null],
+  ['a usage limit', [say('Plan it.'), { action: 'stop', reason: 'usage-limit', text: 'No account.' }], 'usage-limit'],
+  ['an error', [say('Plan it.'), () => { throw new Error('no session') }], 'error'],
+]) {
+  test(`after ${name} no further conversation opens`, async t => {
+    const room = setup(t, steps, LONG), { yammy } = await room.start()
+    await yammy.start(room.id)
+    await room.told()
+    await delay(100)
+    const { series } = await room.state()
+    assert.deepEqual([series.state, series.reason, yammy.now(room.id), room.asked.length, runsOf(await room.state()).length], ['ended', reason, null, 2, 1])
+    // The place always has a tab: a closed last one leaves the empty conversation of the owner.
+    assert.deepEqual((await room.services.conversations.list(room.place, { limit: Infinity })).conversations.filter(({ mark }) => mark).length, 1)
+  })
+}
+
+test('with too little time or no account left the run ends between two proposals, and only the account is told', async t => {
+  const one = () => [say('Plan it.'), { action: 'complete', text: 'One' }]
+  const late = setup(t, one()), { yammy } = await late.start()
+  await yammy.start(late.id)
+  await late.told()
+  await late.until(async () => (await late.state()).series.state === 'ended')
+  assert.deepEqual([(await late.state()).series.reason, await tabsOf(late), late.notices().length, late.frames('notice')], ['late', 1, 1, []])
+
+  const spent = setup(t, one(), LONG), { yammy: other, rooms } = await spent.start(), { conversation: { id } } = await other.start(spent.id)
+  rooms.startable = async () => null
+  await spent.until(() => spent.notices().length === 2)
+  const text = 'This Yammy run stopped before its next proposal: no allowed account has quota left.'
+  assert.deepEqual([(await spent.state()).series.reason, await tabsOf(spent), other.now(spent.id), spent.notices()[1]], ['usage-limit', 1, null, ['done', 'ended', text]])
+  assert.deepEqual([spent.frames('notice').map(({ text }) => text), (await spent.record(id)).state], [[text], 'question'])
+})
+
+test('three proposals in a row that end by a question end the run', async t => {
+  const ask = { action: 'stop', reason: 'question', text: 'Which one?' }, room = setup(t, [ask, ask, ask], LONG), { yammy } = await room.start()
+  await yammy.start(room.id)
+  await room.until(async () => (await room.state()).series.state === 'ended' && !yammy.now(room.id))
+  assert.deepEqual([(await room.state()).series.reason, await tabsOf(room), room.notices().length], ['stuck', 3, 3])
+  assert.deepEqual(room.frames('notice').map(({ text }) => [text.startsWith('This proposal stopped at a question'), text.includes('Yammy goes on')]), [[true, true], [true, true], [false, false]])
+})
+
+test('a restart between two proposals begins the next once, and one within a proposal goes on', async t => {
+  const room = setup(t, [say('Plan it.'), { action: 'complete', text: 'One' }, say('Plan more.')], LONG)
+  await room.start()
+  let paused = false
+  room.services.owner = { paused: () => paused }
+  const { notices } = room.services, { yammy: post } = notices
+  notices.yammy = async (...all) => { paused = true; return post(...all) }
+  await room.services.yammy.start(room.id)
+  await room.until(() => room.services.yammy.now(room.id)?.step === 'next')
+  await room.start()
+  await room.until(() => room.asked.length === 4)
+  assert.deepEqual([shownIn(room), await tabsOf(room)], [[[1, 'One', 'waiting'], [2, null, 'working']], 2])
+  await room.start()
+  await room.until(() => room.asked.length === 5)
+  assert.deepEqual([shownIn(room), await tabsOf(room)], [[[1, 'One', 'waiting'], [2, null, 'working']], 2])
+  assert.deepEqual(room.frames('start').filter(({ author, again }) => author === PLANNER && !again).map(({ text }) => text), ['Plan it.', 'Plan more.'])
+  assert.equal(room.notices().length, 1)
+  // Also after the owner took the last one over: its conversation has no mark any more.
+  paused = true
+  room.services.owner = { paused: () => paused }
+  await room.services.rooms.receive(room.id, { type: 'send', text: 'Mine.', conversation: talksOf(room)[1] }).catch(() => {})
+  await room.until(() => shownIn(room)[1][2] === 'taken')
+  await room.start()
+  await room.until(() => room.asked.length === 6)
+  assert.deepEqual(shownIn(room), [[1, 'One', 'waiting'], [2, null, 'taken'], [3, null, 'working']])
+})
+
+test('the next proposal of a run that an external session started is marked as its first', async t => {
+  const room = setup(t, [say('Plan it.'), { action: 'complete', text: 'One' }], LONG), { yammy } = await room.start(), marked = []
+  room.services.rights = { markExternal: (_, conversation) => marked.push(conversation), isExternal: async () => false, commanded: () => marked, endExternal: async () => {}, remark() {} }
+  await yammy.start(room.id, {}, { external: true })
+  await room.until(() => room.asked.length === 3)
+  assert.deepEqual(marked, talksOf(room))
+})
+
+test('a removed project ends its run, also between two proposals', async t => {
+  const room = setup(t, [], LONG), { yammy } = await room.start()
+  await yammy.start(room.id)
+  await room.until(() => room.asked.length === 1)
+  await yammy.forget(room.id)
+  await delay(50)
+  assert.deepEqual([(await room.state()).series.state, yammy.now(room.id), room.asked.length], ['ended', null, 1])
 })
 
 test('the planning agent runs in a process of its own that is killed whole', async t => {
@@ -590,5 +773,7 @@ function execWait(t) {
 }
 
 test('the contract names what a run may be started with and the steps it shows', () => {
-  assert.deepEqual([CONTRACT.yammyHours, CONTRACT.yammySteps.length, CONTRACT.routes.startYammy.path], [[1, 2, 4, 8], 5, '/api/rooms/:id/yammy'])
+  assert.deepEqual([CONTRACT.yammyHours, CONTRACT.yammySteps.length, CONTRACT.routes.startYammy.path], [[1, 2, 4, 8], 6, '/api/rooms/:id/yammy'])
+  assert.deepEqual([CONTRACT.yammyProposalStates, CONTRACT.yammyRefusals, CONTRACT.routes.stopYammy], [['working', 'waiting', 'taken', 'stopped'],
+    ['value', 'held', 'working', 'quota', 'failed'], { method: 'POST', path: '/api/rooms/:id/yammy/stop' }])
 })

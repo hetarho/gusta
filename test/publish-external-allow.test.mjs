@@ -10,7 +10,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 
 // Every route of the contract is in one of the two lists, so a new one fails until it is decided here.
 const ALLOWED = {
-  events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES, startYammy: YES,
+  events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES, startYammy: YES, stopYammy: ACTS,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
   notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
@@ -76,15 +76,18 @@ test('progress answers expose named fields, those of lanes and their tasks, and 
 })
 
 test('a room, a started run and its refusal show the fields of the run alone', () => {
-  const yammy = { conversation: 'c', deadline: 'T', step: 'looking', focus: 'speed' }, other = { ...yammy, conversation: 'd', focus: null }, secret = { account: 'hidden' }
+  const yammy = { conversation: 'c', deadline: 'T', step: 'looking', focus: 'speed' }, secret = { account: 'hidden' }
+  const proposals = [{ conversation: 'd', number: 1, title: 'One', state: 'waiting' }, { conversation: 'c', number: 2, title: null, state: 'working' }]
   const base = { id: 'a', name: 'A', state: 'working', status: '' }
-  const runs = { yammy: { ...yammy, ...secret }, yammyRuns: [{ ...other, ...secret }, { ...yammy, ...secret }] }, shown = { yammy, yammyRuns: [other, yammy] }, none = { yammy: null, yammyRuns: [] }
+  const runs = { yammy: { ...yammy, proposals: proposals.map(proposal => ({ ...proposal, id: 'hidden', ...secret })), ...secret } }, shown = { yammy: { ...yammy, proposals } }, none = { yammy: null }
   assert.deepEqual(filterAnswer('rooms', [{ ...base, ...runs }, { ...base, ...none }, { ...base, id: 'b', ...shown }], GRANT), [{ ...base, ...shown }, { ...base, ...none }])
   assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', ...runs, ...secret }, GRANT), { state: 'idle', status: '', ...shown })
+  assert.deepEqual(filterAnswer('stopYammy', { state: 'idle', status: '', ...none, ...secret }, GRANT), { state: 'idle', status: '', ...none })
   assert.deepEqual(filterEvent({ id: 1, at: 'T', stream: 'lobby', kind: 'rooms', data: { ...base, ...runs, ...secret } }, GRANT).data, { ...base, ...shown })
-  // An older production server, asked by a development one, names the newest run alone.
+  // An older production server, asked by a development one, names no proposals.
   assert.deepEqual(filterAnswer('rooms', [{ ...base, yammy }], GRANT), [{ ...base, yammy }])
   assert.deepEqual(filterRefusal('startYammy', { reason: 'working', conversation: 'c', state: 's', ...secret }), { reason: 'working', conversation: 'c' })
+  assert.deepEqual(filterRefusal('stopYammy', { reason: 'no-run', state: 's', status: '', yammy: null, ...secret }), { state: 's', status: '', reason: 'no-run' })
   assert.deepEqual(filterRefusal('roomFrame', { reason: 'working', state: 's', status: '', ...secret }), { state: 's', status: '' })
 })
 
