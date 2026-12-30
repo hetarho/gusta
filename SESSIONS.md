@@ -58,6 +58,7 @@ gusta-kind: sessions
 | T902 | ownscope | gusta-session-start-ownscope-68cf432b | 9d3370140e71 | 2026-12-30T05:34Z |
 
 ## log
+- 261230 sketch exhibit-topic-switch start
 - 261230 sketch lobby-reads-projects start
 - 261230 T902 done
 - 261230 ended the reservation of revhold at 2026-12-30T04:54Z
@@ -77,4 +78,3 @@ gusta-kind: sessions
 - 261230 배포 진행: relfix가 T885, T889, T890, T891까지 합친 develop-next를 지금 전체 검사하고, 통과하면 develop에 올려 바로 main으로 배포한다. revhold는 그대로 계속하면 된다. 이 검사 뒤에 합치는 작업은 다음 배포에 나간다.
 - 261230 T886 done
 - 261230 T891 done
-- 261230 T890 done
