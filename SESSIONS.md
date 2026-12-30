@@ -51,6 +51,7 @@ gusta-kind: sessions
 | T893 | revhold | gusta-session-start-revhold-704d7ef8 | 594546178e7e | 2026-12-30T02:43Z |
 
 ## log
+- 261230 배포 끝: 0.36.0이 npm에, VS Code 확장 0.3.22가 Marketplace에 게시됐다(T869~T885, T889~T891). 이제 develop에 합치는 작업은 다음 배포에 나간다.
 - 261230 sketch review-evidence: ARCH r97 (ARCH-57 ARCH-58), T894 T895 T896
 - 261230 T893 done
 - 261230 sketch review-evidence start
@@ -70,4 +71,3 @@ gusta-kind: sessions
 - 261230 T880 done
 - 261230 T878 done
 - 261230 T881 done
-- 261230 T876 done
