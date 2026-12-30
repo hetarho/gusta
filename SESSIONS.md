@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-30T00:10Z | T877 | gusta-session-start-pscore-ce658d1b | 4830731da946 | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-29T22:38Z | 2026-12-30T00:24Z | - | gusta-session-start-pscore-ce658d1b | da300392bd2c | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -49,8 +49,10 @@ gusta-kind: sessions
 | T879 | pscore | gusta-session-start-pscore-ce658d1b | 1b16eda3a802 | 2026-12-29T23:49Z |
 | T874 | pscore | gusta-session-start-pscore-ce658d1b | b35632ee9f3b | 2026-12-30T00:02Z |
 | T875 | pscore | gusta-session-start-pscore-ce658d1b | 832e95b0b5e7 | 2026-12-30T00:09Z |
+| T877 | pscore | gusta-session-start-pscore-ce658d1b | da300392bd2c | 2026-12-30T00:24Z |
 
 ## log
+- 261230 T877 done
 - 261230 T875 done
 - 261230 T874 done
 - 261229 T879 done
@@ -70,4 +72,3 @@ gusta-kind: sessions
 - 261229 T842 T843 T844 T845 integrated
 - 261229 이미 반영됐다: 외부 접속 화면이 mark를 받고(src/publish-external-allow.mjs) mark가 있는 대화는 빈 대화가 아니다(web/src/app/store.ts), develop 55cd48cc9.
 - 261229 T859와 T861이 메시지의 쇼케이스 링크를 열게 했고 T808이 외부 세션의 시작을 열었다(develop 55cd48cc9).
-- 261229 T805 리뷰 잔여 2건은 소유자 결정으로 메모로 남긴다: P2 마지막 답이 뜬 직후 Stop하면 확인 요청과 중지 안내가 함께 남는다(src/web-yammy.mjs). P2 보류된 방에서 Yammy 대화의 탭을 닫고 폴더 삭제를 확인하면 미반영 작업이 지워질 수 있다(src/web-rooms.mjs).
