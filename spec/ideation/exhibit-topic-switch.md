@@ -14,7 +14,9 @@ Checked in the code on 261230: the claims hold. The answer of the server already
 - [o] One waiting topic looks exactly as today ← request
 - [o] No new server API, no stored state, no search and no sort setting ← request
 - [?] How the owner chooses a topic: a sheet from the title, a strip above the picture, or a list below it
-- [?] The shown option of each topic is remembered by its name while the room stays open, so a visit to Chat keeps it too
+- [?] The planning agent picked a-title-sheet provisionally on 261230. b-strip and c-list-below stay open for the owner
+- [?] The shown topic and the shown option of each topic are remembered by name while the room stays open, apart for Sketch and Showcase, so a visit to Chat keeps them. A newer topic changes the count and not the picture. An option that is gone gives way to the first one
+- [?] A link to a settled topic keeps its notice, and its button opens the sheet, or goes straight to the one topic that waits
 - [x] A page with the list of topics before the picture ← one more level before anything can be judged, which the owner turned down for Settings
 
 ## shape
@@ -32,5 +34,7 @@ Checked in the code on 261230: the claims hold. The answer of the server already
 
 ## open
 - Which of a-title-sheet (recommended), b-strip and c-list-below stays?
-- Is the shown option kept while the room stays open (recommended), or only until the owner leaves the view? Today the view forgets everything when the owner goes to Chat, which Choose this one does too.
+- A prototype of a-title-sheet alone, in the client's own code with sample data, waits for the owner on the branch gusta-chat-f844adcd. Its files under web/src/mock and the VITE_MOCK switch are samples and no part of the change.
+- A topic opened by a link counts as shown last, so the view keeps it after a visit to Chat. Until now the view went back to the newest one. Is that right?
+- WEB-53 says that one line names how many wait and switches between them, and that a view shows the newest topic. Both sentences change when the owner adopts this.
 - The day of a sketch is the day its planning document was opened, not the day its wireframes were hung, and a day has no hour. Recommended: show the day without the word hung.
