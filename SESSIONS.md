@@ -53,11 +53,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | noolder | 2026-12-30T08:08Z | - | T911 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T911 | noolder | gusta-session-start-noolder-560a0d92 | e7895a86f20b | 2026-12-30T08:17Z |
-
 ## log
 - 261230 T911 done
 - 261230 ended the reservation of yamtwo at 2026-12-30T08:01Z
