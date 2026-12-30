@@ -102,24 +102,28 @@ import { ENV } from './env-names.mjs'
  *
  * An external session does not reach the route and gets no event (WEB-32).
  *
- * @typedef {{conversation: string, deadline: string, step: string}} YammyNow the Yammy run that works in a room (WEB-64). `deadline`:
- *   ISO time of its time limit. `step`: one of CONTRACT.yammySteps. A client shows its band and its Stop by it, which is the
+ * @typedef {{conversation: string, deadline: string, step: string, focus: string | null}} YammyNow a Yammy run that works in a
+ *   room (WEB-64). At most two do. `deadline`: ISO time of its time limit. `step`: one of CONTRACT.yammySteps. `focus`: the
+ *   `text` it was started with, on one line and cut, null without one. A client shows its band and its Stop by it, which is the
  *   frame `stopRun` with that `conversation`. The conversation is `working` meanwhile, and `idle` while the run waits in a
  *   held room: the update of the project's GUSTA does not wait for it.
+ *   A room is told of them as `yammyRuns`, the oldest first and empty without one, and as `yammy`, the newest of them or
+ *   null, which stays for a client loaded before `yammyRuns` and for the answer to `/gusta-yammy`, whose run is the newest.
  *   `POST /api/rooms/:id/yammy` with `{ hours?, level?, text? }` starts one and answers the ConversationPage of its new
  *   conversation. `hours`: one of CONTRACT.yammyHours or the project's `yammy-hours`, which is also meant without it. `text`:
  *   as long as a message may be. A refusal carries `reason`, one of CONTRACT.yammyRefusals: `value` (400), `failed` (424, and
- *   409 in a project without Git), and with 409 `held`, `quota` (no allowed account can run now) and `working`, with the
- *   `conversation` of that run. The frame `send` with `/gusta-yammy <text>` does the same and answers the state of the room with
- *   its `yammy`.
+ *   409 in a project without Git), and with 409 `held`, `quota` (no allowed account can run now), `focus` (a run works and
+ *   `text` is empty), `same-focus` (`text` has the words of the working run's) and `working` (two runs work), with the
+ *   `conversation` of the newest run. The frame `send` with `/gusta-yammy <text>` does the same and answers the state of the
+ *   room with its `yammy` and `yammyRuns`.
  *   The coordinator's request links the Showcase view as `/rooms/<room id>?view=showcase&topic=<slug>`.
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
- * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, yammy: YammyNow | null, lastChat: string | null, result: number | null}[]>} list
+ * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, yammy: YammyNow | null, yammyRuns: YammyNow[], lastChat: string | null, result: number | null}[]>} list
  *   `lastChat`: ISO time of the newest message of the room (WEB-10), null without one or when its conversations cannot be
  *   read. `result`: event id of the newest ended turn or run of the room's conversations, null without one. The `rooms`
- *   event carries neither: a client reads the list again after one. It carries `yammy`, null without a run that works.
+ *   event carries neither: a client reads the list again after one. It carries `yammy` and `yammyRuns`.
  * @property {(id: string) => RoomState} state the most urgent one of its conversations, as in `list`
  * @property {(id: string) => Promise<KitState | null>} kit reads the project's GUSTA again
  * @property {<T>(id: string, change: (kit: KitState | null, tool?: string) => Promise<T>, tool?: string) => Promise<T>} changeKit

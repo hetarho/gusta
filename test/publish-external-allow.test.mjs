@@ -76,10 +76,14 @@ test('progress answers expose named fields, those of lanes and their tasks, and 
 })
 
 test('a room, a started run and its refusal show the fields of the run alone', () => {
-  const yammy = { conversation: 'c', deadline: 'T', step: 'looking' }, secret = { account: 'hidden' }
+  const yammy = { conversation: 'c', deadline: 'T', step: 'looking', focus: 'speed' }, other = { ...yammy, conversation: 'd', focus: null }, secret = { account: 'hidden' }
   const base = { id: 'a', name: 'A', state: 'working', status: '' }
-  assert.deepEqual(filterAnswer('rooms', [{ ...base, yammy: { ...yammy, ...secret } }, { ...base, yammy: null }, { ...base, id: 'b', yammy }], GRANT), [{ ...base, yammy }, { ...base, yammy: null }])
-  assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', yammy: { ...yammy, ...secret }, ...secret }, GRANT), { state: 'idle', status: '', yammy })
+  const runs = { yammy: { ...yammy, ...secret }, yammyRuns: [{ ...other, ...secret }, { ...yammy, ...secret }] }, shown = { yammy, yammyRuns: [other, yammy] }, none = { yammy: null, yammyRuns: [] }
+  assert.deepEqual(filterAnswer('rooms', [{ ...base, ...runs }, { ...base, ...none }, { ...base, id: 'b', ...shown }], GRANT), [{ ...base, ...shown }, { ...base, ...none }])
+  assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', ...runs, ...secret }, GRANT), { state: 'idle', status: '', ...shown })
+  assert.deepEqual(filterEvent({ id: 1, at: 'T', stream: 'lobby', kind: 'rooms', data: { ...base, ...runs, ...secret } }, GRANT).data, { ...base, ...shown })
+  // An older production server, asked by a development one, names the newest run alone.
+  assert.deepEqual(filterAnswer('rooms', [{ ...base, yammy }], GRANT), [{ ...base, yammy }])
   assert.deepEqual(filterRefusal('startYammy', { reason: 'working', conversation: 'c', state: 's', ...secret }), { reason: 'working', conversation: 'c' })
   assert.deepEqual(filterRefusal('roomFrame', { reason: 'working', state: 's', status: '', ...secret }), { state: 's', status: '' })
 })

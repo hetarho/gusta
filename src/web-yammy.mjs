@@ -21,7 +21,7 @@ import { runnerHealth, workRun } from './work-runner.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 import { startsRun, yammyCommand } from './yammy-command.mjs'
-import { changeYammyRun, readYammyRun, vibeYammyRun } from './yammy-run.mjs'
+import { changeYammyRun, readYammyRun, short, startRefusal, vibeYammyRun, workingRuns } from './yammy-run.mjs'
 
 // lookMs: how often a loop asks whether the conversation rests. readMs: how often it reads the run file meanwhile, which a
 // command can change. waitMs: before a restart or while a proposal is taken back. heldMs: while the room is held. halts: how
@@ -100,7 +100,7 @@ export function create(context) {
   const launcherOf = users => projectLauncher({ users, env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
   const planner = deps.askPlanner ?? askPlanner
   const words = async () => translator(await readUiLanguage())
-  // Run id → the run whose loop works: { project, id, conversation, deadline, step, ... }. `shown`: the devices see it as
+  // Run id → the run whose loop works: { project, id, conversation, startedAt, deadline, step, focus, ... }. `shown`: the devices see it as
   // working. `waits`: its room is held (WEB-46). `stopped`: the owner pressed Stop. `gone`: the loop has nothing to do there any more.
   const entries = new Map()
   // The projects where a start is under way.
@@ -442,7 +442,7 @@ export function create(context) {
 
   // Follows a run of the file. `tool`: one that can run it, for its first session.
   function follow(project, runtime, run, tool = null) {
-    const entry = { project, runtime, id: run.id, conversation: run.conversation, deadline: run.deadline ?? run.endedAt, step: run.talk?.length ? 'planning' : 'looking', shown: run.state === 'working', waits: false, tool }
+    const entry = { project, runtime, id: run.id, conversation: run.conversation, startedAt: run.startedAt, deadline: run.deadline ?? run.endedAt, focus: short(run.focus) || null, step: run.talk?.length ? 'planning' : 'looking', shown: run.state === 'working', waits: false, tool }
     entries.set(run.id, entry)
     const done = changed(entry).then(() => loop(entry)).finally(() => loops.delete(done))
     loops.add(done)
@@ -464,9 +464,18 @@ export function create(context) {
     if (text !== undefined && (typeof text !== 'string' || text.length > MESSAGE_LIMIT)) throw bad(t('The text can contain up to 24,000 characters.', '내용은 24,000자까지 쓸 수 있습니다.'))
     const runtime = await runtimeOf(project)
     if (!runtime) throw refuse(409, t('This project is no Git project, so no Yammy run can start.', 'Git 프로젝트가 아니어서 Yammy를 시작할 수 없습니다.'), { reason: 'failed' })
-    const works = conversation => refuse(409, t('A Yammy run already works in this project.', '이 프로젝트에서 이미 Yammy가 실행 중입니다.'), { reason: 'working', conversation })
-    const { run: last } = await read({ runtime })
-    if (last?.state === 'working') throw works(last.conversation)
+    // Only `working` names a run, the newest one.
+    const refused = ({ reason, run, message }) => refuse(reason === 'failed' ? 424 : 409, {
+      working: interval ? t('A Yammy run already works in this project.', '이 프로젝트에서 이미 Yammy가 실행 중입니다.')
+        : t('Two Yammy runs already work in this project. Another can start once one of them ends.', '이 프로젝트에서 이미 Yammy 두 개가 실행 중입니다. 하나가 끝나면 시작할 수 있습니다.'),
+      focus: t('A Yammy run works in this project, so a second one needs a focus.', '이 프로젝트에서 Yammy가 실행 중이라 두 번째 실행에는 초점이 필요합니다.'),
+      'same-focus': t('A Yammy run already works on this focus. Give another one.', '같은 초점의 Yammy가 이미 실행 중입니다. 다른 초점을 적으세요.'),
+    }[reason] ?? message, { reason, ...(reason === 'working' && { conversation: run.conversation }) })
+    // Asked before a conversation is opened, and run-start decides again. The interval starts no second run, and its timer
+    // logs the reason, so it is not asked for a focus.
+    const state = await read({ runtime }), working = workingRuns(state)
+    const early = interval && working.length ? { reason: 'working', run: working.at(-1) } : startRefusal(state, text?.trim())
+    if (early) throw refused(early)
     const tool = await rooms.startable(id)
     if (!tool) throw refuse(409, t('No allowed account can run now: each is at a usage limit or signed out.', '지금 실행할 수 있는 허용된 계정이 없습니다. 모두 사용량 한도에 있거나 로그인되지 않았습니다.'), { reason: 'quota' })
     const { id: conversation } = await conversations.startRun(place)
@@ -479,8 +488,7 @@ export function create(context) {
       // Nothing was written there: it is no past conversation either.
       conversations.unmark(place, conversation)
       await conversations.setOpen(place, conversation, false).catch(() => { /* It was no tab any more. */ })
-      if (begun.reason === 'working') throw works(begun.run.conversation)
-      throw refuse(begun.reason === 'failed' ? 424 : 409, begun.message, { reason: begun.reason })
+      throw refused(begun)
     }
     tabs.set(conversation, true)
     follow(project, runtime, begun.run, tool)
@@ -520,15 +528,14 @@ export function create(context) {
   }
 
   return {
-    // The working run of a room for every device (WEB-64): { conversation, deadline, step }, or null.
-    now(project) {
-      const entry = [...entries.values()].findLast(({ project: { id }, shown }) => id === project && shown)
-      return entry ? { conversation: entry.conversation, deadline: entry.deadline, step: entry.step } : null
-    },
-    // The conversation of the run in the project whose planning agent writes now, or null. A run that waits has none.
-    writes: project => [...entries.values()].find(entry => entry.project.id === project && entry.planner)?.conversation ?? null,
-    // Whether the working run of the room waits because the room is held: the update does not wait for it (WEB-64).
-    waits: project => Boolean([...entries.values()].findLast(entry => entry.project.id === project && entry.shown)?.waits),
+    // The working runs of a room for every device (WEB-64), the oldest first: { conversation, deadline, step, focus } each.
+    now: project => [...entries.values()].filter(entry => entry.project.id === project && entry.shown)
+      .sort((one, other) => one.startedAt.localeCompare(other.startedAt))
+      .map(({ conversation, deadline, step, focus }) => ({ conversation, deadline, step, focus })),
+    // The conversations of the runs in the project whose planning agent writes now. A run that waits has none.
+    writes: project => [...entries.values()].filter(entry => entry.project.id === project && entry.planner).map(({ conversation }) => conversation),
+    // Whether the run of the conversation waits because the room is held: the update does not wait for it (WEB-64).
+    waits: (project, conversation) => Boolean(find(project, conversation)?.waits),
     // Whether what happens in the conversation belongs to a run, whose end has a notice of its own.
     speaks: (project, conversation) => Boolean(conversation && find(project, conversation)),
     // Whether a message that is typed in a room starts a run (WEB-28).

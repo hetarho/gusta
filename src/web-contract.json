@@ -34,7 +34,7 @@
   "toolReasons": ["not-installed", "signed-out", "not-allowed", "signed-out-in-rooms"],
   "yammyHours": [1, 2, 4, 8],
   "yammySteps": ["looking", "planning", "sketching", "showcase", "asking"],
-  "yammyRefusals": ["value", "held", "working", "quota", "failed"],
+  "yammyRefusals": ["value", "held", "working", "focus", "same-focus", "quota", "failed"],
   "externalLengths": [30, 60, 240, 480, 1440],
   "externalCodeLength": 8,
   "themes": { "names": ["walnut", "midnight", "forest", "ebony"], "default": "walnut" },

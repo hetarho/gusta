@@ -300,15 +300,20 @@ export function create(context) {
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
-  // The Yammy run that works in the room (WEB-64) as { conversation, deadline, step }, or null.
-  const yammyOf = id => context.services.yammy?.now(id) ?? null
+  // The Yammy runs that work in the room (WEB-64), the oldest first: { conversation, deadline, step, focus } each.
+  const yammyRunsOf = id => context.services.yammy?.now(id) ?? []
+  // What a client is told of them. `yammy`: the newest one or null, for a client loaded before `yammyRuns`.
+  const yammyFields = id => {
+    const yammyRuns = yammyRunsOf(id)
+    return { yammy: yammyRuns.at(-1) ?? null, yammyRuns }
+  }
 
   // Between two messages of a Yammy run its conversation works too, whatever the last answer asked: the planning agent answers it.
   // One that waits in a held room is idle: a client offers the update by this state, as `changeKit` allows it (WEB-46).
   function stateOf(room, talk) {
     const state = ownState(room, talk), { id } = room.project
-    if (yammyOf(id)?.conversation !== talk.id || flaggedIn(room, talk)) return state
-    return context.services.yammy.waits(id) && !['working', 'locked'].includes(state) ? 'idle' : 'working'
+    if (!yammyRunsOf(id).some(run => run.conversation === talk.id) || flaggedIn(room, talk)) return state
+    return context.services.yammy.waits(id, talk.id) && !['working', 'locked'].includes(state) ? 'idle' : 'working'
   }
 
   // The owner's answer is needed even while a turn or a run works: its session waits for it (WEB-18).
@@ -340,7 +345,7 @@ export function create(context) {
     const { id, name } = room.project, { state, status } = roomView(id)
     if (state === room.state && !always) return
     room.state = state
-    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null, yammy: yammyOf(id) })
+    journal.append('lobby', 'rooms', { id, name, state, status, kit: kits.get(id) ?? null, ...yammyFields(id) })
   }
 
   // Reads the state of a project's GUSTA and tells every client when it changed. A read that fails leaves what was known:
@@ -361,7 +366,7 @@ export function create(context) {
       const changed = !isDeepStrictEqual(kits.get(id), kit)
       kitRead.set(id, read)
       kits.set(id, kit)
-      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit, yammy: yammyOf(id) })
+      if (changed) journal.append('lobby', 'rooms', { id, name, ...roomView(id), kit, ...yammyFields(id) })
       if (changed && delivering && !trying.has(id) && !isHeld(kit)) deliverKept(id)
     } catch { /* As above. */ }
     return kits.get(id) ?? null
@@ -1387,7 +1392,8 @@ export function create(context) {
       const answer = await inWriting(talk, async () => {
         const state = await (await yammyRun(room))?.read()
         const line = author === SERVER
-        const mine = state && heldByPlanner(state, talk.id) && [state.run, ...line ? state.earlier : []].find(run => run?.conversation === talk.id)
+        // The newest run of the conversation. The one that works can be the earlier of two.
+        const mine = state && heldByPlanner(state, talk.id) && [state.run, ...state.earlier].find(run => run?.conversation === talk.id)
         if (!mine || mine.state !== (line ? 'complete' : 'working')) return refused(talk, 'ended')
         if (holds()) return refused(talk, holds())
         // As in `send`: a turn can have begun and ended while it opened.
@@ -1438,7 +1444,7 @@ export function create(context) {
   // first update of the project does not count: each would wait for the other. The planning agent of a Yammy run counts while
   // it writes, and not while its run waits for that update.
   const worksIn = async room => [...room.talks.values()].some(talk => busy(talk) || talk.begins || talk.going) || (await runsOf(room.project)).length > 0
-    || Boolean(context.services.yammy?.writes(room.project.id))
+    || Boolean(context.services.yammy?.writes(room.project.id).length)
 
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
@@ -1450,7 +1456,7 @@ export function create(context) {
     const { conversations: tabs } = await conversations.list(room.place, { open: true })
     rights.endExternal(id, conversation => {
       const talk = room.talks.get(conversation)
-      if (tabs.some(tab => tab.id === conversation) || yammyOf(id)?.conversation === conversation || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
+      if (tabs.some(tab => tab.id === conversation) || yammyRunsOf(id).some(run => run.conversation === conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
       if (talk?.session && !talk.session.engine) return false
       // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
       return !stored.has(conversation) || talk?.session?.run === 'ended'
@@ -1466,7 +1472,7 @@ export function create(context) {
     // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
     if (frame.type === 'send' && yammy?.starts(frame.text)) {
       await yammy.typed(id, frame, { external })
-      return { ...roomView(id), yammy: yammyOf(id) }
+      return { ...roomView(id), ...yammyFields(id) }
     }
     // The Stop of a run's band ends the run, not only the turn that works in it (ARCH-13).
     if (frame.type === 'stopRun' && conversation && await yammy?.stop(id, conversation)) return roomView(id)
@@ -1584,7 +1590,7 @@ export function create(context) {
       const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, yammy: yammyOf(id), lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, ...yammyFields(id), lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.
@@ -1649,8 +1655,8 @@ export function create(context) {
     async working() {
       const turns = this.answering(false).map(turn => ({ kind: 'turn', ...turn }))
       const runs = await Promise.all((await projects()).map(async project => {
-        const found = await runsOf(project).catch(() => []), planned = context.services.yammy?.writes(project.id)
-        if (planned && !found.includes(planned)) found.push(planned)
+        const found = await runsOf(project).catch(() => [])
+        for (const planned of context.services.yammy?.writes(project.id) ?? []) if (!found.includes(planned)) found.push(planned)
         return found.map(conversation => ({ kind: 'run', project: { id: project.id, name: project.name }, conversation }))
       }))
       return [...turns, ...runs.flat()]

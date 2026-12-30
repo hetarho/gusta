@@ -24,8 +24,8 @@ const ROUTES = {
   events: quiet,
   theme: { ...quiet, answer: now => pick(now, ['theme']) },
   rooms: { ...quiet, answer: (rooms, grant) => rooms.filter(({ id }) => inScope(grant, id)).map(room) },
-  // `yammy` is there when the message started a run (WEB-28).
-  roomFrame: { ...quiet, frame: true, answer: now => ({ ...pick(now, ['state', 'status']), ...run(now) }) },
+  // `yammy` and `yammyRuns` are there when the message started a run (WEB-28).
+  roomFrame: { ...quiet, frame: true, answer: now => ({ ...pick(now, ['state', 'status']), ...runs(now) }) },
   startYammy: { ...commands, answer: page => conversationPage(page) },
   newRoomConversation: { ...commands, answer: record => conversation(record) },
   roomConversations: { ...quiet, answer: list => conversationList(list) },
@@ -97,14 +97,18 @@ const named = (table, name) => typeof name === 'string' && Object.hasOwn(table, 
 const inScope = (grant, id) => typeof id === 'string' && grant.projects.has(id)
 const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?.[field] !== undefined).map(field => [field, value[field]]))
 
-// The Yammy run that works in a room, null without one.
-const run = value => value?.yammy === undefined ? {} : { yammy: value.yammy && pick(value.yammy, ['conversation', 'deadline', 'step']) }
+// The Yammy runs that work in a room: `yammyRuns`, and `yammy`, the newest of them or null.
+const yammyRun = value => pick(value, ['conversation', 'deadline', 'step', 'focus'])
+const runs = value => ({
+  ...(value?.yammy !== undefined && { yammy: value.yammy && yammyRun(value.yammy) }),
+  ...(value?.yammyRuns !== undefined && { yammyRuns: value.yammyRuns.map(yammyRun) }),
+})
 const room = value => ({
   ...pick(value, ['id', 'name', 'state', 'status']),
   ...(value?.kit !== undefined && { kit: value.kit && pick(value.kit, ['state', 'installed', 'server']) }),
   // As `kit`: the list has them, the `rooms` event does not.
   ...pick(value, ['lastChat', 'result']),
-  ...run(value),
+  ...runs(value),
 })
 const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'openedAt', 'lastSeenAt'])
 // Without the owner's answer, their words and the administrator's result.

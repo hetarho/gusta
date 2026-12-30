@@ -24,7 +24,7 @@ export const YAMMY_RUN = { working: 2, refused: 200, text: 160, earlier: 20 }
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const iso = (ms) => new Date(ms).toISOString()
-const short = (text) => [...String(text ?? '').replace(/\s+/g, ' ').trim()].slice(0, YAMMY_RUN.text).join('')
+export const short = (text) => [...String(text ?? '').replace(/\s+/g, ' ').trim()].slice(0, YAMMY_RUN.text).join('')
 const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 
 // run: the run started last. earlier: those before it, the newest first: a working one whole, an ended one in short once a
