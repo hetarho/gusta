@@ -62,6 +62,7 @@ gusta-registered: true
 | T906 | The server starts a second Yammy run and names every working one | ARCH WEB | T905 | todo |
 | T907 | The web client knows every working Yammy run of a room | WEB | T906 | todo |
 | T908 | The Yammy sheet lists the working runs and starts a second one | WEB | T907 T904 | todo |
+| T909 | Repair a check that failed before T908 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
