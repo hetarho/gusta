@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sklink | srv2304254 | autopilot | 2026-12-30T15:53Z | 2026-12-30T15:59Z | T919 | gusta-session-start-sklink-8a6526ee | dc24eeabc09f | 5e66c2bc8f124e9b5fe4db82 |
+| sklink | srv2304254 | autopilot | 2026-12-30T15:53Z | 2026-12-30T15:59Z | - | gusta-session-start-sklink-8a6526ee | dc24eeabc09f | 5e66c2bc8f124e9b5fe4db82 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -52,7 +52,13 @@ gusta-kind: sessions
 |---|---|---|---|
 | sklink | 2026-12-30T15:53Z | - | T919 T920 T921 T922 |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T919 | sklink | gusta-session-start-sklink-8a6526ee | dc24eeabc09f | 2026-12-30T15:59Z |
+
 ## log
+- 261230 T919 done
 - 261230 gusta-update-ssot WEB r111, gusta-create-task T919 T920 T921 T922
 - 261230 ideation project-family converted
 - 261230 sketch project-family start
@@ -72,4 +78,3 @@ gusta-kind: sessions
 - 261230 inbox reject: suggest T902 src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청
 - 261230 T918 done
 - 261230 gusta-create-task secret guard read start
-- 261230 gusta-update-ssot ARCH WEB start
