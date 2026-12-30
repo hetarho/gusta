@@ -4,11 +4,6 @@ gusta-kind: sessions
 # SESSIONS
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
-## active
-| tag | host | mode | since | at | doing | branch | commit | session |
-|---|---|---|---|---|---|---|---|---|
-| ownscope | srv2304254 | autopilot | 2026-12-30T05:22Z | 2026-12-30T05:37Z | - | gusta-session-start-ownscope-68cf432b | c862d1db10e3 | c0ff66f0f3b49a7dcd115e05 |
-
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -47,12 +42,8 @@ gusta-kind: sessions
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 - 261230 suggest T902: L2 experience ¦ 요청으로 시작한 실행은 기획한 태스크의 열린 선행을 다른 대화가 기획했어도 함께 실행한다. ARCH-53은 다른 곳에서 기획한 태스크가 범위에 들어오지 않는다고 정했고, 요청 실행을 예외로 적지 않았다. ¦ 요청 실행도 --tasks 실행처럼 남이 기획한 선행을 시작하지 않고, 자기 일을 마친 뒤 그 선행을 이름으로 알리고 끝난다. 지금대로 두면 요청 하나가 다른 대화의 태스크까지 실행할 수 있다. ¦ src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청 실행은 예외라고 ARCH-53에 적는다.
 
-## reserved
-| tag | at | lanes | tasks |
-|---|---|---|---|
-| ownscope | 2026-12-30T05:23Z | - | T902 |
-
 ## log
+- 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
 - 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
 - 261230 sketch exhibit-topic-switch start
 - 261230 sketch lobby-reads-projects start
@@ -72,4 +63,3 @@ gusta-kind: sessions
 - 261230 sketch review-evidence start
 - 261230 T892 done
 - 261230 배포 진행: relfix가 T885, T889, T890, T891까지 합친 develop-next를 지금 전체 검사하고, 통과하면 develop에 올려 바로 main으로 배포한다. revhold는 그대로 계속하면 된다. 이 검사 뒤에 합치는 작업은 다음 배포에 나간다.
-- 261230 T886 done
