@@ -32,6 +32,7 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
+| project-family | open@261230 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
