@@ -59,6 +59,7 @@ gusta-registered: true
 | T886 | A loop review covers every commit of its task | ARCH | - | todo |
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
+| T901 | The record of a cut unit stays until it is settled | ARCH | - | todo |
 | T894 | The skills hold work for shown defects and show a bug before its repair | ARCH | - | todo |
 | T895 | A finding that holds work carries its evidence | ARCH | T894 T888 T693 | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T895 | todo |
