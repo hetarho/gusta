@@ -14,7 +14,7 @@ try {
   await cp(path.join(root, 'vscode/chat'), path.join(stage, 'chat'), { recursive: true })
   await cp(path.join(root, 'LICENSE'), path.join(stage, 'LICENSE'))
   const readers = ['agent-policy', 'chat-frames', 'document-headers', 'errors', 'install-lock', 'native', 'providers', 'read-in-order', 'settings',
-    'spec-format', 'task-board', 'task-graph', 'work-policy', 'workspace']
+    'spec-format', 'task-board', 'task-graph', 'work-policy', 'work-ranking', 'workspace']
   for (const name of readers) {
     await cp(path.join(root, 'src', name + '.mjs'), path.join(stage, 'cli/src', name + '.mjs'))
   }

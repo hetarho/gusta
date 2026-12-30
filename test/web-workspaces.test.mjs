@@ -227,7 +227,9 @@ test('with the two users the project user reads and moves the workspace, and not
   // The sweep a message causes runs beside it.
   assert.deepEqual(invoked.filter(([, name]) => name === 'sweepWorkspaces').map(([module, , { root: swept }]) => [module, swept]), [['./web-workspaces.mjs', root]])
   assert.deepEqual(invoked.filter(([, name]) => name !== 'sweepWorkspaces'), [
-    ['./web-kit.mjs', 'installedVersion', root], ['./provider-limits.mjs', 'projectLimits', root], ['./web-kit.mjs', 'installedVersion', place],
+    ['./web-kit.mjs', 'installedVersion', root], ['./provider-limits.mjs', 'projectLimits', root],
+    // The project has GUSTA for no tool, so each one drops out and the next is asked (ARCH-52).
+    ...['claude', 'codex', 'agy'].map(tool => ['./web-kit.mjs', 'toolKits', root, [tool]]), ['./web-kit.mjs', 'installedVersion', place],
     ['./web-workspaces.mjs', 'followLand', root, b], ['./web-workspaces.mjs', 'takeKit', root, b],
     ['./web-kit.mjs', 'installedVersion', place],
   ])

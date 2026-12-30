@@ -58,7 +58,7 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T878 | Repair a check that failed before T873 | ARCH | - | todo |
 | T880 | Repair a check that failed before T874 | ARCH | - | todo |
-| T881 | Fix final gate failure | ARCH | - | todo |
+| T881 | Fix final gate failure | ARCH | - | doing@261230.pscore |
 | T882 | The first ranking has the figures of every board | ARCH | - | todo |
 | T883 | The remaining guides say that the score chooses the tool | ARCH | - | todo |
 
