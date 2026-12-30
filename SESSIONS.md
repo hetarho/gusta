@@ -46,10 +46,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T885 | revhold | gusta-session-start-revhold-704d7ef8 | 97cef0ad70c8 | 2026-12-30T02:08Z |
-| T889 | relfix | gusta-session-start-relfix-1f1bc0ea | 4e129a98fdf9 | 2026-12-30T02:11Z |
-| T890 | revhold | gusta-session-start-revhold-704d7ef8 | bae6d487c73a | 2026-12-30T02:15Z |
-| T891 | relfix | gusta-session-start-relfix-1f1bc0ea | 73924c5b1633 | 2026-12-30T02:17Z |
 | T886 | revhold | gusta-session-start-revhold-704d7ef8 | 8cd9e5e6f287 | 2026-12-30T02:24Z |
 | T892 | revhold | gusta-session-start-revhold-704d7ef8 | 2bfb178206ca | 2026-12-30T02:36Z |
 
