@@ -7,11 +7,12 @@ import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { limitsFile } from '../src/provider-limits.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { YAMMY_RUN, changeYammyRun, readYammyRun, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
+import { YAMMY_RUN, changeYammyRun, proposalsOf, readYammyRun, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const HOUR = 3600000
 const ONE = '11111111-1111-4111-8111-111111111111', TWO = '22222222-2222-4222-8222-222222222222'
+const conversationOf = (number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 
 const CODEX = { installed: true, loggedIn: true, models: [{ model: 'gpt-sol', efforts: ['medium', 'high'] }, { model: 'gpt-terra', efforts: ['medium', 'high'] }] }
 const CLAUDE = { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['medium', 'high'] }] }
@@ -33,12 +34,21 @@ async function project(t, interval = '6h') {
 }
 const why = async (due) => (await due).reason
 
+// A file as the version before wrote it, with its runs the newest first: no series and no number.
+const oldRun = (clock, id, conversation, fields = {}) => ({ id, conversation, startedAt: new Date(clock.at).toISOString(), deadline: new Date(clock.at + 2 * HOUR).toISOString(), hours: 2, level: 'design', focus: null,
+  state: 'working', reason: null, detail: null, endedAt: null, title: null, closed: false, takenAt: null, refused: false, landTip: null, works: [], next: null, talk: [{ by: 'planner', text: `want of ${id}` }], ...fields })
+async function oldFile({ runtime, file }, [run, ...earlier]) {
+  await mkdir(runtime, { recursive: true })
+  const held = [run, ...earlier].filter((entry) => entry.state === 'working').map((entry) => entry.conversation)
+  await writeFile(file, JSON.stringify({ schemaVersion: 1, run, earlier, held, topics: [], picks: [], refused: [], emptyTip: null, interval: null }))
+}
+
 test('two starts at the same moment give one run, and the second is told of the first', async (t) => {
   const { run } = await project(t)
   const [a, b] = await Promise.all([run('start', { conversation: ONE }), run('start', { conversation: TWO })])
   const [won, lost] = a.ok ? [a, b] : [b, a]
   assert.equal(won.ok, true)
-  assert.deepEqual([lost.ok, lost.reason, lost.run.id, lost.run.state, lost.run.conversation], [false, 'focus', won.run.id, 'working', won.run.conversation])
+  assert.deepEqual([lost.ok, lost.reason, lost.run.id, lost.run.state, lost.run.conversation], [false, 'working', won.run.id, 'working', won.run.conversation])
   assert.deepEqual([won.run.hours, won.run.level, Date.parse(won.run.deadline) - Date.parse(won.run.startedAt)], [2, 'design', 2 * HOUR])
 })
 
@@ -141,7 +151,7 @@ test('the owner starts beside a waiting proposal, which goes on waiting', async 
   const { run, clock } = await project(t)
   await run('due')
   await run('start', { conversation: ONE })
-  assert.equal((await run('start', { conversation: TWO })).reason, 'focus')
+  assert.equal((await run('start', { conversation: TWO })).reason, 'working')
   await run('finish', { state: 'complete', title: 'A calmer list' })
   assert.equal((await run('start', { conversation: ONE })).reason, 'held')
   assert.equal((await run('start', { conversation: TWO })).ok, true)
@@ -304,56 +314,258 @@ test('refused proposals carry over in short, and the owner alone refuses', async
 test('a record that cannot be read refuses, and the command answers in JSON', async (t) => {
   const { root, file } = await project(t)
   const call = (...args) => execute(process.execPath, [cli, 'vibe', 'yammy', ...args, '--target', root], { encoding: 'utf8' }).then(({ stdout }) => [0, JSON.parse(stdout)], (error) => [error.code, JSON.parse(error.stdout)])
-  const [, started] = await call('run-start', '--focus', 'lists')
-  assert.equal(started.run.focus, 'lists')
-  const [code, second] = await call('run-start')
-  assert.deepEqual([code, second.reason, second.run.id], [1, 'focus', started.run.id])
-  assert.equal((await call('run-start', '--focus', 'Lists!'))[1].reason, 'same-focus')
-  const [, beside] = await call('run-start', '--focus', 'colors')
-  assert.equal(beside.ok, true)
-  const [full, third] = await call('run-start', '--focus', 'sizes')
-  assert.deepEqual([full, third.reason, third.run.id], [1, 'working', beside.run.id])
+  const [, started] = await call('run-start', '--series', '--focus', 'lists', '--conversation', ONE)
+  assert.deepEqual([started.run.focus, started.run.number, started.run.series, started.series.state], ['lists', 1, started.series.id, 'working'])
+  const [code, second] = await call('run-start', '--focus', 'colors')
+  assert.deepEqual([code, second.reason, second.run.id], [1, 'working', started.run.id])
+  assert.deepEqual((await call('run-continue', '--conversation', TWO))[1].reason, 'working')
+  await call('run-stop', '--reason', 'owner')
+  const [, next] = await call('run-continue', '--conversation', TWO)
+  assert.deepEqual([next.run.number, next.series.id], [2, started.series.id])
+  assert.match((await call('run-stop', '--reason', 'error', '--all'))[1].error, /--all/)
+  const [, all] = await call('run-stop', '--reason', 'owner', '--all')
+  assert.deepEqual([all.run.id, all.series.state, all.series.reason], [next.run.id, 'ended', 'owner'])
   const [, status] = await call('run-status')
-  assert.deepEqual(status.working.map(({ id }) => id), [started.run.id, beside.run.id])
-  assert.deepEqual([(await call('run-stop', '--reason', 'owner'))[1].reason, (await call('run-take'))[1].reason], ['no-id', 'no-id'])
+  assert.deepEqual([status.series.state, status.series.proposals.map(({ number, state, reason }) => [number, state, reason])], ['ended', [[1, 'stopped', 'owner'], [2, 'stopped', 'owner']]])
   assert.match((await call('list', '--focus', 'x'))[1].error, /--focus/)
+  assert.match((await call('list', '--series'))[1].error, /--series/)
   await writeFile(file, '{')
   assert.match((await call('run-status'))[1].error, /손상/)
 })
 
-const all = (state) => [state.run, ...state.earlier]
+test('a series makes one proposal after another under one deadline, scope and focus', async (t) => {
+  const { run, inner, clock, runtime, now } = await project(t)
+  const start = await run('start', { series: true, conversation: ONE, focus: 'lists', level: 'ux', hours: '3' })
+  const { series, run: first } = start
+  assert.deepEqual([first.series, first.number, series.state, series.deadline, series.startedAt, series.focus], [series.id, 1, 'working', first.deadline, first.startedAt, 'lists'])
+  await inner('next', { id: first.id, text: `  A  calmer list. ${'x'.repeat(200)}` })
+  // While a proposal works, also in the conversation it holds.
+  assert.deepEqual([await why(run('continue', { conversation: TWO })), await why(run('continue', { conversation: ONE }))], ['working', 'working'])
+  await run('finish', { state: 'complete', title: 'A calmer list' })
+  assert.equal(await why(run('continue', { conversation: ONE })), 'held')
+  clock.at += HOUR
+  // The conversation of the caller, as run-start takes it.
+  const next = await run('continue', {}, { GUSTA_CONVERSATION: TWO })
+  assert.deepEqual([next.ok, next.series, next.run.conversation, next.run.number, next.run.series, next.run.talk], [true, series, TWO, 2, series.id, []])
+  assert.deepEqual([next.run.deadline, next.run.hours, next.run.level, next.run.focus], [first.deadline, 3, 'ux', 'lists'])
+  assert.notEqual(next.run.id, first.id)
+  const status = await run('status')
+  assert.deepEqual(status.series, { ...series, proposals: proposalsOf(await readYammyRun(runtime, { now })) })
+  assert.deepEqual(status.series.proposals, [
+    { id: first.id, conversation: ONE, number: 1, title: 'A calmer list', want: `A calmer list. ${'x'.repeat(145)}`, state: 'complete', reason: null, takenAt: null, closed: false, refused: false },
+    { id: next.run.id, conversation: TWO, number: 2, title: null, want: null, state: 'working', reason: null, takenAt: null, closed: false, refused: false }])
+  // The waiting proposal goes on waiting, and its owner still takes it over.
+  assert.deepEqual([status.proposals.map(({ id }) => id), status.held], [[first.id], [ONE, TWO]])
+  assert.equal((await run('take', { conversation: ONE })).run.takenAt !== null, true)
+  assert.equal((await run('status')).run.state, 'working')
+})
 
-test('a second run needs a focus of its own, a third is refused and a refused start writes nothing', async (t) => {
-  const { run, file, runtime, now } = await project(t)
-  const { run: first } = await run('start', { conversation: ONE, focus: 'The start screen, 검색' })
-  const before = await readFile(file, 'utf8')
-  const refused = async (options) => {
-    const { ok, reason, run: told } = await run('start', { conversation: TWO, ...options })
-    assert.equal(await readFile(file, 'utf8'), before)
-    return [ok, reason, told.id]
+test('a run without --series ends with its first proposal', async (t) => {
+  const { run, runtime, now } = await project(t)
+  const { run: made, series } = await run('start', { conversation: ONE })
+  assert.deepEqual([series, made.series, made.number], [null, null, 1])
+  assert.equal(await why(run('continue', { conversation: TWO })), 'no-run')
+  await run('finish', { state: 'complete', title: 'Login' })
+  assert.equal(await why(run('continue', { conversation: TWO })), 'no-run')
+  assert.deepEqual([(await run('status')).series, proposalsOf(await readYammyRun(runtime, { now }))], [null, []])
+  // A run with a series before it is gone too.
+  await run('start', { series: true, conversation: TWO })
+  await run('stop', { reason: 'owner', all: true })
+  assert.equal((await run('start')).series, null)
+  assert.equal((await run('status')).series, null)
+})
+
+test('the run goes on or ends by the way its proposal ended', async (t) => {
+  const { run, clock, file, runtime, now } = await project(t)
+  const start = clock.at
+  const stop = (reason) => () => run('stop', { reason })
+  const ways = {
+    complete: [() => run('finish', { state: 'complete', title: 'Login' }), null],
+    owner: [stop('owner'), null],
+    taken: [() => run('take', { conversation: ONE }), null],
+    question: [stop('question'), null],
+    repeat: [stop('repeat'), null],
+    empty: [() => run('finish', { state: 'empty' }), { reason: null }],
+    'usage-limit': [stop('usage-limit'), { reason: 'usage-limit' }],
+    error: [stop('error'), { reason: 'error' }],
+    'time-limit': [stop('time-limit'), { reason: 'time-limit' }],
+    deadline: [async () => { clock.at = start + 2 * HOUR }, { reason: 'time-limit' }],
+    all: [() => run('stop', { reason: 'owner', all: true }), { reason: 'owner' }],
   }
-  for (const focus of [undefined, '   ', ' -!? ']) assert.deepEqual(await refused({ focus }), [false, 'focus', first.id])
-  // The same words, also in another case, spacing, punctuation or Unicode form.
-  for (const focus of ['The start screen, 검색', 'the START-screen 검색!', 'thestartscreen' + '검색'.normalize('NFD')]) assert.deepEqual(await refused({ focus }), [false, 'same-focus', first.id])
-  const second = await run('start', { conversation: TWO, focus: 'The start screen, 정렬' })
-  assert.equal(second.ok, true)
-  const two = await readFile(file, 'utf8')
-  const third = await run('start', { focus: 'colors' })
-  assert.deepEqual([third.ok, third.reason, third.run.id], [false, 'working', second.run.id])
-  assert.equal(await readFile(file, 'utf8'), two)
-  const state = await readYammyRun(runtime, { now })
-  assert.deepEqual(workingRuns(state).map(({ id }) => id), [first.id, second.run.id])
-  assert.equal(startRefusal(state, 'colors').reason, 'working')
+  for (const [name, [end, ended]] of Object.entries(ways)) {
+    await rm(file, { force: true })
+    clock.at = start
+    await run('start', { series: true, conversation: ONE })
+    await end()
+    const { series } = await readYammyRun(runtime, { now })
+    assert.deepEqual([series.state, series.reason], ended ? ['ended', ended.reason] : ['working', null], name)
+    const next = await run('continue', { conversation: TWO })
+    assert.deepEqual([next.ok, next.reason, next.series.id], ended ? [false, 'ended', series.id] : [true, undefined, series.id], name)
+  }
+  // A deadline that passes between two proposals ends the run too, in every reading.
+  await rm(file, { force: true })
+  clock.at = start
+  const { series } = await run('start', { series: true, conversation: ONE })
+  await run('stop', { reason: 'owner' })
+  clock.at = Date.parse(series.deadline)
+  const read = (await run('status')).series
+  assert.deepEqual([read.state, read.reason, read.endedAt], ['ended', 'time-limit', series.deadline])
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).series.state, 'working')
+  assert.equal(await why(run('continue', { conversation: TWO })), 'ended')
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).series.reason, 'time-limit')
 })
 
-test('a working run without a focus blocks no focus', async (t) => {
-  const { run } = await project(t)
-  await run('start', { conversation: ONE })
-  assert.equal((await run('start', { conversation: TWO, focus: 'lists' })).ok, true)
+test('a next proposal needs 20 minutes, and three in a row that ended by a question or repeated talk end the run', async (t) => {
+  const { run, clock, file } = await project(t)
+  const start = clock.at
+  const fresh = async () => {
+    await rm(file, { force: true })
+    clock.at = start
+    await run('start', { series: true, conversation: conversationOf(0) })
+  }
+  await fresh()
+  await run('stop', { reason: 'owner' })
+  clock.at = start + 2 * HOUR - YAMMY_RUN.nextMs
+  assert.equal((await run('continue', { conversation: TWO })).ok, true)
+  await fresh()
+  await run('stop', { reason: 'owner' })
+  clock.at = start + 2 * HOUR - YAMMY_RUN.nextMs + 1
+  const late = await run('continue', { conversation: TWO })
+  assert.deepEqual([late.ok, late.reason, late.series.state, late.series.reason, late.run.number], [false, 'late', 'ended', 'late', 1])
+  assert.deepEqual([await why(run('continue', { conversation: TWO })), (await run('status')).run.number], ['ended', 1])
+
+  // `reasons`: how each proposal ends, one after another. The last continue answers.
+  const row = async (...reasons) => {
+    await fresh()
+    let answer
+    for (const [index, reason] of reasons.entries()) {
+      if (reason === 'complete') await run('finish', { state: 'complete', title: `p${index}` })
+      else await run('stop', { reason })
+      answer = await run('continue', { conversation: conversationOf(index + 1) })
+    }
+    return [answer.ok, answer.reason, answer.series.reason]
+  }
+  assert.deepEqual(await row('question', 'repeat', 'question'), [false, 'stuck', 'stuck'])
+  for (const between of ['complete', 'owner']) assert.deepEqual(await row('question', between, 'repeat', 'question'), [true, undefined, null], between)
+  assert.deepEqual(await row('owner', 'repeat', 'repeat', 'repeat'), [false, 'stuck', 'stuck'])
+  // Too little time comes before the three in a row.
+  await fresh()
+  for (const index of [1, 2]) {
+    await run('stop', { reason: 'question' })
+    await run('continue', { conversation: conversationOf(index) })
+  }
+  await run('stop', { reason: 'question' })
+  clock.at = start + 2 * HOUR - 1
+  assert.equal(await why(run('continue', { conversation: TWO })), 'late')
 })
 
-test('what ends one of two runs leaves the other as it was, whichever started first', async (t) => {
-  const { run, call, runtime, clock, now, file } = await project(t)
+test('a start is refused while a run works, also between two proposals, whatever the focus, and writes nothing', async (t) => {
+  const { run, file, runtime, now } = await project(t)
+  const { run: first } = await run('start', { series: true, conversation: ONE, focus: 'lists' })
+  const refused = async (label, told) => {
+    const before = await readFile(file, 'utf8')
+    for (const options of [{}, { focus: 'lists' }, { focus: 'colors' }, { series: true }, { focus: 'colors', series: true }]) {
+      const { ok, reason, run: named } = await run('start', { conversation: TWO, ...options })
+      assert.deepEqual([ok, reason, named.id, named.conversation], [false, 'working', told.id, told.conversation], label)
+    }
+    assert.equal(await readFile(file, 'utf8'), before, label)
+    assert.equal(startRefusal(await readYammyRun(runtime, { now })).run.id, told.id, label)
+  }
+  await refused('a proposal works', first)
+  await run('finish', { state: 'complete', title: 'Login' })
+  await refused('between two proposals', first)
+  const { run: second } = await run('continue', { conversation: conversationOf(2) })
+  await refused('the second works', second)
+  await run('finish', { state: 'empty' })
+  assert.equal(startRefusal(await readYammyRun(runtime, { now })), null)
+  assert.equal((await run('start', { conversation: TWO })).ok, true)
+})
+
+test('--all stops the whole run, and waiting and taken proposals stay as they were', async (t) => {
+  const { run, inner, runtime, now, file } = await project(t)
+  const state = () => readYammyRun(runtime, { now })
+  const all = (options = {}) => run('stop', { reason: 'owner', all: true, ...options })
+  assert.equal(await why(all()), 'no-run')
+  await assert.rejects(run('stop', { reason: 'error', all: true }), /--all/)
+  // With a proposal that works: it is stopped and given back for its work runs.
+  await run('start', { series: true, conversation: ONE })
+  await run('finish', { state: 'complete', title: 'Login' })
+  await run('continue', { conversation: TWO })
+  await run('take', { conversation: TWO })
+  await run('continue', { conversation: conversationOf(3) })
+  await inner('work', { work: 'w1' })
+  const stopped = await all()
+  assert.deepEqual([stopped.ok, stopped.run.state, stopped.run.reason, stopped.run.works, stopped.series.state, stopped.series.reason], [true, 'stopped', 'owner', ['w1'], 'ended', 'owner'])
+  const ended = async () => proposalsOf(await state()).map((proposal) => [proposal.state, Boolean(proposal.takenAt)])
+  assert.deepEqual(await ended(), [['complete', false], ['taken', true], ['stopped', false]])
+  assert.deepEqual((await run('status')).proposals.map(({ title }) => title), ['Login'])
+  // Again, for a run that has ended.
+  const before = await readFile(file, 'utf8'), again = await all()
+  assert.deepEqual([again.ok, again.run, again.series.reason], [true, null, 'owner'])
+  assert.equal(await readFile(file, 'utf8'), before)
+  // Between two proposals.
+  await run('start', { series: true, conversation: conversationOf(4) })
+  await run('finish', { state: 'complete', title: 'Search' })
+  const between = await all()
+  assert.deepEqual([between.ok, between.run, between.series.state, between.series.reason], [true, null, 'ended', 'owner'])
+  assert.deepEqual(await ended(), [['complete', false]])
+  // The server says that a request to the owner is still written: it ends too, a settled one goes out.
+  for (const [settled, expected] of [[false, 'stopped'], [true, 'complete']]) {
+    await run('start', { series: true, conversation: conversationOf(settled ? 6 : 5) })
+    const { run: made } = await run('finish', { state: 'complete', title: 'Sort' })
+    if (settled) await inner('note', { id: made.id, settled: true, state: 'complete' })
+    const asked = await changeYammyRun(runtime, 'stop', { all: true, asking: true, reason: 'owner' }, { now })
+    assert.deepEqual([asked.run?.id ?? null, (await state()).run.state, asked.series.state], [settled ? null : made.id, expected, 'ended'])
+  }
+  // Without a series it stops the one working run.
+  await run('start', { conversation: conversationOf(7) })
+  const single = await all()
+  assert.deepEqual([single.run.state, single.run.reason, single.series], ['stopped', 'owner', null])
+  assert.equal(await why(all()), 'no-run')
+})
+
+test('the interval counts from the start of the run and is left out between two proposals', async (t) => {
+  const { run, clock } = await project(t)
+  await run('due')
+  const start = clock.at
+  const { series } = await run('start', { series: true, conversation: ONE, hours: '100' })
+  clock.at = start + 7 * HOUR
+  assert.equal(await why(run('due')), 'working')
+  await run('stop', { reason: 'owner' })
+  assert.deepEqual([(await run('due')).reason, (await run('due')).dueAt], ['working', new Date(start + 6 * HOUR).toISOString()])
+  const put = await run('start', { interval: true })
+  assert.deepEqual([put.ok, put.reason, put.run.conversation], [false, 'working', ONE])
+  await run('continue', { conversation: TWO })
+  assert.equal(await why(run('due')), 'working')
+  await run('stop', { reason: 'owner', all: true })
+  assert.equal(await why(run('due')), 'due')
+  assert.equal(series.startedAt, new Date(start).toISOString())
+  // The last proposal started later than the run did, and the interval counts from the run.
+  assert.equal((await run('due')).dueAt, new Date(start + 6 * HOUR).toISOString())
+})
+
+test('the limit on the earlier proposals never drops one of the working run', async (t) => {
+  const { run, inner, runtime, now } = await project(t)
+  await run('start', { series: true, conversation: conversationOf(0), hours: '100' })
+  await inner('next', { text: 'first want' })
+  const count = YAMMY_RUN.earlier + 3
+  for (let index = 1; index < count; index++) {
+    await run('stop', { reason: 'owner' })
+    assert.equal((await run('continue', { conversation: conversationOf(index) })).ok, true)
+  }
+  const state = await readYammyRun(runtime, { now }), proposals = proposalsOf(state)
+  assert.deepEqual([proposals.map(({ number }) => number), proposals[0].want], [Array.from({ length: count }, (_, index) => index + 1), 'first want'])
+  // The next run cuts them to the limit.
+  await run('stop', { reason: 'owner', all: true })
+  await run('start', { conversation: TWO })
+  assert.equal((await readYammyRun(runtime, { now })).earlier.length, YAMMY_RUN.earlier)
+})
+
+const everyRun = (state) => [state.run, ...state.earlier]
+
+test('two working runs of the version before are read, each ends alone and no start is accepted until both have ended', async (t) => {
+  const context = await project(t)
+  const { run, call, runtime, clock, now, file } = context
   const start = clock.at
   const ends = {
     finish: (id) => run('finish', { id, state: 'complete', title: 'Login' }),
@@ -363,89 +575,84 @@ test('what ends one of two runs leaves the other as it was, whichever started fi
     deadline: async () => { clock.at = start + HOUR },
   }
   for (const [name, end] of Object.entries(ends)) for (const target of [0, 1]) {
-    await rm(file, { force: true })
     clock.at = start
-    const runs = []
-    for (const [index, conversation] of [ONE, TWO].entries()) {
-      const { run: made } = await call('start', { conversation, focus: `focus ${index}`, hours: index === target ? '1' : '3' })
-      await changeYammyRun(runtime, 'next', { id: made.id, text: `want ${index}` }, { now })
-      runs.push(made)
-    }
+    const runs = ['old-0', 'old-1'].map((id, index) => oldRun(clock, id, [ONE, TWO][index], index === target ? { deadline: new Date(start + HOUR).toISOString() } : {}))
+    await oldFile(context, [runs[1], runs[0]])
     const other = runs[1 - target]
     const read = async () => {
       const state = await readYammyRun(runtime, { now })
-      const { state: st, deadline, talk, next, focus, landTip } = all(state).find(({ id }) => id === other.id)
+      const { state: st, deadline, talk, next, focus, landTip } = everyRun(state).find(({ id }) => id === other.id)
       return { st, deadline, talk, next, focus, landTip, held: state.held.includes(other.conversation) }
     }
     const before = await read(), label = `${name} of run ${target}`
-    assert.deepEqual([before.st, before.held, before.deadline], ['working', true, other.deadline], label)
+    assert.deepEqual([before.st, before.held, before.deadline, (await run('status')).series], ['working', true, other.deadline, null], label)
+    assert.equal(await why(call('start', { focus: 'colors' })), 'working', label)
     await end(runs[target].id)
     assert.deepEqual(await read(), before, label)
     assert.deepEqual(workingRuns(await readYammyRun(runtime, { now })).map(({ id }) => id), [other.id], label)
-    // A later start cuts the ended one to its short form, and the working one stays whole.
-    await call('start', { focus: 'a later one' })
-    assert.deepEqual(await read(), before, label)
-    assert.equal(all(await readYammyRun(runtime, { now })).find(({ id }) => id === runs[target].id).talk, undefined, label)
+    assert.equal(await why(call('start', { series: true })), 'working', label)
+    await call('stop', { id: other.id, reason: 'owner' })
+    assert.equal((await call('start', { conversation: conversationOf(1) })).ok, true, label)
+    // The ended ones are cut to their short form, which keeps what the planning agent wanted.
+    const ended = everyRun(await readYammyRun(runtime, { now })).filter(({ id }) => id.startsWith('old-'))
+    assert.deepEqual(ended.map(({ talk, want }) => [talk, want]).sort(), [[undefined, 'want of old-0'], [undefined, 'want of old-1']], label)
+    await rm(file, { force: true })
   }
 })
 
-test('the interval waits while any run works, also when the run that started last has ended', async (t) => {
-  const { run, clock } = await project(t)
+test('a run file of the version before with one working run goes on', async (t) => {
+  const context = await project(t)
+  const { run, runtime, clock, now } = context
+  const old = oldRun(clock, 'old', ONE)
+  await oldFile(context, [old, { id: 'past', conversation: null, state: 'empty' }])
+  assert.deepEqual((await run('status')).working, [old])
+  assert.equal(await why(run('start', { conversation: TWO, focus: 'lists' })), 'working')
+  const finished = await run('finish', { id: 'old', state: 'complete', title: 'Login' })
+  assert.deepEqual([finished.ok, finished.run.state, finished.run.talk], [true, 'complete', old.talk])
+  assert.equal((await run('start', { conversation: TWO })).ok, true)
+  assert.equal((await readYammyRun(runtime, { now })).run.state, 'working')
+})
+
+test('the interval waits while any run of the version before works, also when the one that started last has ended', async (t) => {
+  const context = await project(t)
+  const { run, clock } = context
+  await oldFile(context, [oldRun(clock, 'second', TWO, { state: 'complete', title: 'Colors' }), oldRun(clock, 'first', ONE, { deadline: new Date(clock.at + 100 * HOUR).toISOString() })])
   await run('due')
-  const { run: first } = await run('start', { conversation: ONE, hours: '100', focus: 'lists' })
-  const { run: second } = await run('start', { conversation: TWO, focus: 'colors' })
-  await run('finish', { id: second.id, state: 'complete', title: 'Colors' })
   clock.at += 7 * HOUR
   assert.equal(await why(run('due')), 'working')
   const put = await run('start', { interval: true })
-  assert.deepEqual([put.ok, put.reason, put.run.id], [false, 'working', first.id])
+  assert.deepEqual([put.ok, put.reason, put.run.id], [false, 'working', 'first'])
   const status = await run('status')
-  assert.deepEqual([status.run.id, status.interval.reason, status.working.map(({ id }) => id)], [second.id, 'working', [first.id]])
+  assert.deepEqual([status.run.id, status.interval.reason, status.working.map(({ id }) => id)], ['second', 'working', ['first']])
 })
 
-test('a stop or a take-over that names nothing is refused while two runs work, and takes the one that works', async (t) => {
-  const { call, run, runtime, now, file } = await project(t)
-  const { run: first } = await run('start', { conversation: ONE, focus: 'lists' })
-  const { run: second } = await run('start', { conversation: TWO, focus: 'colors' })
+test('a stop or a take-over that names nothing is refused while two runs of the version before work, and takes the one that works', async (t) => {
+  const context = await project(t)
+  const { call, run, runtime, clock, now, file } = context
+  await oldFile(context, [oldRun(clock, 'second', TWO), oldRun(clock, 'first', ONE)])
   const before = await readFile(file, 'utf8')
-  assert.deepEqual([await why(call('stop', { reason: 'owner' })), await why(call('take'))], ['no-id', 'no-id'])
+  assert.deepEqual([await why(call('stop', { reason: 'owner' })), await why(call('take')), await why(call('stop', { reason: 'owner', all: true }))], ['no-id', 'no-id', 'no-id'])
   assert.equal(await readFile(file, 'utf8'), before)
   // The conversation the command runs in names a run.
-  assert.equal((await call('stop', { reason: 'owner' }, { GUSTA_CONVERSATION: TWO })).run.id, second.id)
+  assert.equal((await call('stop', { reason: 'owner' }, { GUSTA_CONVERSATION: TWO })).run.id, 'second')
   // One works: it is the one, also beside the run that started after it.
   const taken = await call('take')
-  assert.deepEqual([taken.taken, taken.run.id], [true, first.id])
+  assert.deepEqual([taken.taken, taken.run.id], [true, 'first'])
   assert.deepEqual((await readYammyRun(runtime, { now })).held, [TWO])
-  const { run: third } = await run('start', { focus: 'lists' })
-  const { run: fourth } = await run('start', { focus: 'sizes' })
-  await call('stop', { id: fourth.id, reason: 'owner' })
-  assert.equal((await call('stop', { reason: 'owner' })).run.id, third.id)
   // None works: the last run, as before.
-  assert.equal((await call('stop', { reason: 'owner' })).run.id, fourth.id)
+  assert.equal((await call('stop', { reason: 'owner' })).run.id, 'second')
+  await run('start', { conversation: conversationOf(1) })
+  assert.equal((await call('stop', { reason: 'owner', all: true })).run.conversation, conversationOf(1))
 })
 
-test('a working run is never dropped by the limit on the earlier runs', async (t) => {
-  const { run, runtime, now, file } = await project(t)
-  const { run: first } = await run('start', { conversation: ONE, focus: 'lists' })
-  await run('start', { conversation: TWO, focus: 'colors' })
-  await run('stop', { reason: 'owner' })
-  const state = JSON.parse(await readFile(file, 'utf8'))
-  state.earlier = [...Array.from({ length: YAMMY_RUN.earlier }, (_, i) => ({ id: `r${i}`, conversation: null, state: 'empty' })), ...state.earlier]
-  await writeFile(file, JSON.stringify(state))
-  await run('start', { focus: 'sizes' })
+test('a working run of the version before is never dropped by the limit on the earlier runs', async (t) => {
+  const context = await project(t)
+  const { run, runtime, clock, now } = context
+  const fillers = Array.from({ length: YAMMY_RUN.earlier }, (_, i) => ({ id: `r${i}`, conversation: null, state: 'empty' }))
+  const first = oldRun(clock, 'first', ONE)
+  await oldFile(context, [oldRun(clock, 'second', TWO, { state: 'stopped', reason: 'owner' }), ...fillers, first])
+  await run('finish', { id: 'first', state: 'complete', title: 'Login' })
+  assert.equal((await run('start', { conversation: conversationOf(1) })).ok, true)
   const { earlier } = await readYammyRun(runtime, { now })
-  assert.deepEqual([earlier.length, earlier.at(-1).id, earlier.at(-1).deadline], [YAMMY_RUN.earlier + 1, first.id, first.deadline])
-})
-
-test('a run file written for one run is read and its working run goes on', async (t) => {
-  const { run, runtime, clock, now, file } = await project(t)
-  const old = { id: 'old', conversation: ONE, startedAt: new Date(clock.at).toISOString(), deadline: new Date(clock.at + 2 * HOUR).toISOString(), hours: 2, level: 'design', focus: null,
-    state: 'working', reason: null, detail: null, endedAt: null, title: null, closed: false, takenAt: null, refused: false, landTip: null, works: [], next: null, talk: [{ by: 'planner', text: 'want' }] }
-  await mkdir(runtime, { recursive: true })
-  await writeFile(file, JSON.stringify({ schemaVersion: 1, run: old, earlier: [{ id: 'past', conversation: null, state: 'empty' }], held: [ONE], topics: [], picks: [], refused: [], emptyTip: null, interval: null }))
-  assert.deepEqual((await run('status')).working, [old])
-  assert.equal((await run('start', { conversation: TWO, focus: 'lists' })).ok, true)
-  const finished = await run('finish', { id: 'old', state: 'complete', title: 'Login' })
-  assert.deepEqual([finished.ok, finished.run.state, finished.run.talk], [true, 'complete', old.talk])
-  assert.equal((await readYammyRun(runtime, { now })).run.state, 'working')
+  assert.deepEqual([earlier.length, earlier.at(-1).id, earlier.at(-1).state], [YAMMY_RUN.earlier + 1, 'first', 'complete'])
 })

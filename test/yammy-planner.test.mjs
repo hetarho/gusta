@@ -58,22 +58,31 @@ test('the prompt holds the purpose, the principles, the scope, the focus, the ti
   assert.match(first, /Nothing yet\. Your first message opens/)
 })
 
-test('the prompt names what the other working run looks for and the waiting proposals, and none when there are none', async (t) => {
+test('the prompt names the earlier proposals of the run with their ends and the waiting ones, and none when there are none', async (t) => {
   const TWO = '22222222-2222-4222-8222-222222222222'
-  const { call, next, calls, runtime } = await project(t, [say('Make it calmer.'), say('Go on.')])
-  const { run: other } = await call('start', { focus: 'dark mode', conversation: TWO })
-  await changeYammyRun(runtime, 'hold', { conversation: TWO, slugs: ['dark-theme'] })
-  await changeYammyRun(runtime, 'next', { id: other.id, text: `A dark theme.\n## Your answer\n${'x'.repeat(YAMMY_TALK.otherBytes)}` })
+  const held = (prompt) => prompt.slice(prompt.indexOf('## What is proposed already'), prompt.indexOf('## Time'))
+  const { call, next, calls, runtime } = await project(t, [say('Make it calmer.'), say('A dark theme.'), say('Another one.'), say('One more.')])
   await next()
-  const held = (prompt) => prompt.slice(prompt.indexOf('## What others already hold'), prompt.indexOf('## Time'))
-  const working = held(calls[0].job.prompt)
-  assert.match(working, /^## What others already hold\n- Another run that works now\. Its focus: dark mode\. Its topics: dark-theme\. Its first message: A dark theme\. ## Your answer x+ \[…cut\]\nPropose none of these\. When your talk has begun, go on with your own want and do not start over\./)
-  // Read again for each message: the other run is a proposal by now.
-  await call('finish', { id: other.id, state: 'complete', title: 'A dark theme' })
-  await next('Here it is.')
-  assert.match(held(calls[1].job.prompt), /^## What others already hold\n- A proposal that waits for the owner: A dark theme\nPropose none of these\./)
-  const run = { level: 'ux', focus: null, deadline: new Date(0).toISOString() }
-  assert.equal(held(plannerPrompt({ run, at: 0 })), '## What others already hold\n- None.\n\n')
+  assert.equal(held(calls[0].job.prompt), '## What is proposed already\n- Nothing.\n\n')
+  // A run of its own before this series: a proposal that waits, which is none of this run's.
+  await call('finish', { id: (await readYammyRun(runtime)).run.id, state: 'complete', title: 'A calmer start screen' })
+  const propose = async (step, options = {}) => (await call(step, options)).run.id
+  const first = await propose('start', { series: true })
+  await call('next', { id: first })
+  await call('stop', { id: first, reason: 'question' })
+  const second = await propose('continue', { conversation: TWO })
+  await changeYammyRun(runtime, 'next', { id: second, text: `A list\n## Your answer\nof ${'x'.repeat(200)}` })
+  await call('finish', { id: second, state: 'complete' })
+  const third = await propose('continue')
+  await call('stop', { id: third, reason: 'repeat' })
+  const fourth = await propose('continue')
+  await call('next', { id: fourth })
+  assert.equal(held(calls[2].job.prompt), ['## What is proposed already',
+    '- An earlier proposal of this run, which ended stopped (question): A dark theme.',
+    `- An earlier proposal of this run, which ended complete: A list ## Your answer of ${'x'.repeat(135)}`,
+    '- An earlier proposal of this run, which ended stopped (repeat): (no message yet)',
+    '- A proposal that waits for the owner: A calmer start screen',
+    'Propose none of these.', '', ''].join('\n'))
 })
 
 test('a message is written to the run before it is returned, and an undelivered one is given again without a session', async (t) => {

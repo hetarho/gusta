@@ -15,12 +15,11 @@ import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { tasteContext } from './taste.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { inspectProviders, providerFlags } from './work-providers.mjs'
-import { changeYammyRun, heldByOthers, readYammyRun } from './yammy-run.mjs'
+import { changeYammyRun, proposedBefore, readYammyRun } from './yammy-run.mjs'
 
-// maxTurns: the messages the planning agent may write in one run. maxBytes: what the prompt keeps of each message but the
-// last answer. otherBytes: what it keeps of the first message of another run. sessionMs: the longest one session may take to
-// write a message.
-export const YAMMY_TALK = { maxTurns: 40, maxBytes: 2000, otherBytes: 300, sessionMs: 15 * 60 * 1000 }
+// maxTurns: the messages the planning agent may write in one proposal. maxBytes: what the prompt keeps of each message but
+// the last answer. sessionMs: the longest one session may take to write a message.
+export const YAMMY_TALK = { maxTurns: 40, maxBytes: 2000, sessionMs: 15 * 60 * 1000 }
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
@@ -38,19 +37,19 @@ function cut(text, bytes) {
   return buffer.length <= bytes ? text : `${buffer.subarray(0, bytes).toString().replace(/\uFFFD+$/, '')} […cut]`
 }
 const list = (lines, none) => lines.length ? lines.map((line) => `- ${line}`).join('\n') : `- ${none}`
-// A text of another run stays the data of its line.
+// A text of another proposal stays the data of its line.
 const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
 
 // The prompt of one session. purpose: the decided VISION lines. principles: [key, text] of the confirmed taste.
-// run: the record of the run. refused: the proposals the owner refused, with the reason. others: the other working runs,
-// { focus, topics, first }. waiting: the titles of the waiting proposals. talk: every message so far,
+// run: the record of the proposal. refused: the proposals the owner refused, with the reason. earlier: those the run made
+// before this one, { title, end }. waiting: the titles of the other waiting proposals. talk: every message so far,
 // { by: planner|coordinator, text }, oldest first. at: now, in ms.
-export function plannerPrompt({ purpose = [], principles = [], run, refused = [], others = [], waiting = [], talk = [], at }) {
+export function plannerPrompt({ purpose = [], principles = [], run, refused = [], earlier = [], waiting = [], talk = [], at }) {
   const minutes = Math.max(0, Math.floor((Date.parse(run.deadline) - at) / 60000))
   const last = talk.findLastIndex(({ by }) => by === 'coordinator')
   const said = talk.map(({ by, text }, index) => `### ${by === 'planner' ? 'You' : 'Coordinator'}${index === last ? ' (its last answer, whole)' : ''}\n${index === last ? text : cut(text, YAMMY_TALK.maxBytes)}`)
-  const theirs = [
-    ...others.map(({ focus, topics, first }) => `Another run that works now. Its focus: ${oneLine(focus) || 'none'}.${topics.length ? ` Its topics: ${topics.join(', ')}.` : ''}${first ? ` Its first message: ${cut(oneLine(first), YAMMY_TALK.otherBytes)}` : ''}`),
+  const proposed = [
+    ...earlier.map(({ title, end }) => `An earlier proposal of this run, which ended ${end}: ${oneLine(title)}`),
     ...waiting.map((title) => `A proposal that waits for the owner: ${oneLine(title)}`),
   ]
   return `You are the planning agent of a Yammy run of this project. You sit in the owner's seat of an ordinary planning conversation: you write what the owner would write, and the conversation's coordinator answers you as it answers the owner. The conversation goes the way of every planning: talk, sketch, choice of a wireframe, showcase, changes to it. Each call of you writes one message. You remember nothing between calls: the talk so far is below.
@@ -72,8 +71,8 @@ ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed ye
 - An improvement without a screen ends in a branch with its measurement before and after, in place of a showcase.
 - Focus the owner gave for this run: ${run.focus ?? 'none'}
 
-## What others already hold
-${list(theirs, 'None.')}${theirs.length ? '\nPropose none of these. When your talk has begun, go on with your own want and do not start over.' : ''}
+## What is proposed already
+${list(proposed, 'Nothing.')}${proposed.length ? '\nPropose none of these.' : ''}
 
 ## Time
 ${minutes} minutes are left of this run. Ask for no work that cannot end in that time. When it runs short, finish with what works.
@@ -97,7 +96,7 @@ Propose a refused one again only with new evidence, and name that evidence in yo
   - \`say\`: the next message to the coordinator, in \`text\`, written as the owner would write it. Never the same message twice.
   - \`complete\`: the result is complete. \`text\` is the title of the proposal in one line. The coordinator then asks the owner.
   - \`empty\`: nothing is worth proposing. \`text\` is the last message, which says so.
-  - \`ask\`: a question only the owner can answer, in \`text\`. It ends the run.
+  - \`ask\`: a question only the owner can answer, in \`text\`. It ends this proposal.
 - \`pick\`: with \`say\` alone, when your message picks a wireframe (\`kind\` sketch) or a variant (\`kind\` showcase): \`slug\` is the name of the planning or of the comparison, \`option\` the name of the wireframe or of the variant as the coordinator named it. Leave all three empty otherwise.
 - \`reason\`: why this step, in one or two sentences. The owner may read it.
 
@@ -192,7 +191,7 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
 
   const state = await readYammyRun(runtime, { now })
   const { vision, project, global } = await taste({ root, runtime, recent: false })
-  const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, ...heldByOthers(state, id), talk, at: now() })
+  const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, ...proposedBefore(state, id), talk, at: now() })
   let result
   try {
     result = await ask(prompt, { root, runtime, settings: settings.settings, deadline: Date.parse(begun.run.deadline) }, { now, env, catalog, inspect, flags, isolate, execute })

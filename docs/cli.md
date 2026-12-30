@@ -628,7 +628,7 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-Yammy 실행 하나는 기획 에이전트가 제안 하나를 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.md#yammy로-제안-받기)
+Yammy에서는 기획 에이전트가 제안을 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.md#yammy로-제안-받기)
 
 터미널에서 `orchestrator`를 `claude` 또는 `codex`로 설정하고 프로젝트에 스킬을 설치했다면 다음처럼 요청할 수 있습니다. `gusta run`은 요청을 기본 진입 스킬에 전달하고, 이 스킬은 첫 단어 `yammy`를 보고 나머지 요청을 Yammy에 넘깁니다.
 
@@ -636,14 +636,16 @@ Yammy 실행 하나는 기획 에이전트가 제안 하나를 만든 뒤 봐 �
 gusta run -- "yammy 30분 동안 시작 속도를 개선해 줘"
 ```
 
-실행의 수명 주기 명령입니다. 보통은 스킬과 서버가 부릅니다. 한 프로젝트에서 실행은 둘까지 함께 돌고 서로 영향 없이 끝납니다. 두 번째 실행은 `--focus`가 필요하며, 비었거나 실행 중인 것과 같은 초점이면 거절됩니다. 간격으로는 실행 중인 것이 없을 때만 시작합니다. 둘이 실행 중일 때 `run-stop`과 `run-take`는 `--id`나 대화를 지정해야 합니다.
+실행의 수명 주기 명령입니다. 보통은 스킬과 서버가 부릅니다. 한 프로젝트에서 실행은 하나만 돕니다. `run-start --series`는 실행을 첫 제안과 함께 시작하고, 앞 제안이 끝나면 `run-continue`가 같은 마감·범위·초점으로 다음 제안을 새 대화에서 시작합니다. `--series` 없는 실행은 첫 제안으로 끝납니다. `run-stop`은 작업 중인 제안 하나를, `--all`을 붙이면 실행 전체를 멈춥니다. 제안할 것 없음·사용량 한도·오류·시간 제한은 실행을 끝내고, 남은 시간이 20분보다 적거나 질문·되풀이로 끝난 제안이 셋 이어지면 `run-continue`가 실행을 끝냅니다. 간격은 실행의 시작부터 셉니다.
 
 ```bash
-npx @haeram/gusta vibe yammy run-start --hours 1.5 --json   # 바로 시작
-npx @haeram/gusta vibe yammy run-start --focus "첫 화면" --json   # 실행 중일 때 두 번째 시작
-npx @haeram/gusta vibe yammy run-status --json              # 실행, 실행 중인 목록(working), 기다리는 제안, 간격
+npx @haeram/gusta vibe yammy run-start --hours 1.5 --json   # 제안 하나
+npx @haeram/gusta vibe yammy run-start --series --focus "첫 화면" --conversation <id> --json   # 이어지는 실행의 첫 제안
+npx @haeram/gusta vibe yammy run-continue --conversation <id> --json   # 다음 제안
+npx @haeram/gusta vibe yammy run-status --json              # 실행과 그 제안들(series), 기다리는 제안, 간격
 npx @haeram/gusta vibe yammy run-take --id <run> --json     # 소유자가 넘겨받음
-npx @haeram/gusta vibe yammy run-stop --id <run> --reason owner --json
+npx @haeram/gusta vibe yammy run-stop --id <run> --reason owner --json   # 이 제안만 멈춤
+npx @haeram/gusta vibe yammy run-stop --reason owner --all --json        # 실행 전체를 멈춤
 ```
 
 아래는 이전 실행이 저장한 후보를 이어서 처리하거나(다른 기기에서도) 고를 때 쓰는 명령입니다. 원래 checkout에서 실행하며 각 후보의 작업은 응답의 `targetRoot`에서 진행합니다.
