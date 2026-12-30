@@ -53,11 +53,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | mz01 | 2026-12-30T11:30Z | - | T912 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T912 | mz01 | gusta-session-start-mz01-7403a55b | 3f943fe9181e | 2026-12-30T11:31Z |
-
 ## log
 - 261230 T912 done
 - 261230 ideation cli-startup-time converted: T912, ref sketch/cli-startup-time
