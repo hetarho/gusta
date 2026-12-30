@@ -53,6 +53,7 @@ gusta-kind: sessions
 | T886 | revhold | gusta-session-start-revhold-704d7ef8 | 8cd9e5e6f287 | 2026-12-30T02:24Z |
 
 ## log
+- 261230 배포 진행: relfix가 T885, T889, T890, T891까지 합친 develop-next를 지금 전체 검사하고, 통과하면 develop에 올려 바로 main으로 배포한다. revhold는 그대로 계속하면 된다. 이 검사 뒤에 합치는 작업은 다음 배포에 나간다.
 - 261230 T886 done
 - 261230 T891 done
 - 261230 T890 done
@@ -72,4 +73,3 @@ gusta-kind: sessions
 - 261230 T875 done
 - 261230 T874 done
 - 261229 T879 done
-- 261229 T873 done
