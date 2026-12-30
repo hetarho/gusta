@@ -1,5 +1,5 @@
-// The one Yammy run of a project (ARCH-50, ARCH-51): its start, conversation, deadline, state and the planning agent's
-// next message, in one file of the clone. Saved candidates of earlier improvement runs are vibe-yammy.mjs's.
+// The Yammy runs of a project (ARCH-50, ARCH-51): the start, conversation, deadline, state and the planning agent's next
+// message of each, in one file of the clone. Saved candidates of earlier improvement runs are vibe-yammy.mjs's.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -18,16 +18,17 @@ import { git } from './workspace.mjs'
 
 export const STOP_REASONS = ['owner', 'time-limit', 'usage-limit', 'error', 'repeat', 'question']
 const PICK_KINDS = ['sketch', 'showcase']
-// refused: the newest refused proposals. text: characters of a title or a reason. earlier: ended runs kept beside the
-// waiting proposals, which all stay.
-export const YAMMY_RUN = { refused: 200, text: 160, earlier: 20 }
+// working: runs that work at the same time. refused: the newest refused proposals. text: characters of a title or a reason.
+// earlier: ended runs kept beside the working ones and the waiting proposals, which all stay.
+export const YAMMY_RUN = { working: 2, refused: 200, text: 160, earlier: 20 }
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const iso = (ms) => new Date(ms).toISOString()
 const short = (text) => [...String(text ?? '').replace(/\s+/g, ' ').trim()].slice(0, YAMMY_RUN.text).join('')
 const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 
-// run: the last run. earlier: those before it, in short. held: the conversations no owner has taken over since the
+// run: the run started last. earlier: those before it, the newest first: a working one whole, an ended one in short once a
+// later run has started. held: the conversations no owner has taken over since the
 // planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug }.
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
 // of the last run that found nothing. interval: the value last seen by run-due, and when it was first seen.
@@ -36,16 +37,37 @@ const empty = () => ({ schemaVersion: 1, run: null, earlier: [], held: [], topic
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
 const waits = (run) => run?.state === 'complete' && !run.closed && !run.takenAt && !run.refused
 const proposals = (state) => [state.run, ...state.earlier].filter(waits)
+// The runs that work, the oldest first.
+export const workingRuns = (state) => [state.run, ...state.earlier].filter((run) => run?.state === 'working').reverse()
+// The words of a focus, with letters and digits of any script and without case, spaces and punctuation.
+const words = (focus) => String(focus ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
+// The refusal of a start with this focus beside the runs that work, or null. The interval is asked before it.
+export function startRefusal(state, focus) {
+  const working = workingRuns(state), asked = words(focus)
+  if (!working.length) return null
+  const reason = working.length >= YAMMY_RUN.working ? 'working' : !asked ? 'focus' : working.some((run) => words(run.focus) === asked) ? 'same-focus' : null
+  return reason && refuse(reason, working.at(-1))
+}
+// What the planning agent of run `id` is told that others hold: the other working runs and the titles of the waiting
+// proposals.
+export const heldByOthers = (state, id) => ({
+  others: workingRuns(state).filter((run) => run.id !== id).map((run) => ({ focus: run.focus,
+    topics: state.topics.filter((topic) => topic.conversation === run.conversation).map(({ slug }) => slug),
+    first: run.talk?.find(({ by }) => by === 'planner')?.text })),
+  waiting: proposals(state).map(({ title }) => title).filter(Boolean),
+})
 
 function end(run, state, at, fields = {}) {
   Object.assign(run, { state, endedAt: iso(at), ...fields })
   if (!run.next?.delivered) run.next = null
 }
 
-// A deadline that passed ends the run in every reading. The next transaction writes it.
+// A deadline that passed ends its run in every reading. The next transaction writes it.
 function settle(state, at) {
-  const { run } = state
-  if (run?.state === 'working' && Date.parse(run.deadline) <= at) end(run, 'stopped', Date.parse(run.deadline), { reason: 'time-limit' })
+  for (const run of workingRuns(state)) {
+    const deadline = Date.parse(run.deadline)
+    if (deadline <= at) end(run, 'stopped', deadline, { reason: 'time-limit' })
+  }
   return state
 }
 
@@ -110,7 +132,9 @@ export async function refuseHeldRecord(runtime, text, env = process.env) {
 }
 
 const REFUSED = {
-  working: '이미 실행 중인 Yammy가 있습니다. 그 실행이 끝나거나 run-stop으로 멈춘 뒤 시작하세요.',
+  working: '이미 두 Yammy 실행이 진행 중입니다. 하나가 끝나거나 run-stop으로 멈춘 뒤 시작하세요.',
+  focus: '실행 중인 Yammy가 있어 두 번째 실행에는 초점이 필요합니다. --focus에 실행 중인 것과 다른 초점을 지정하세요.',
+  'same-focus': '실행 중인 Yammy와 같은 초점입니다. --focus에 다른 초점을 지정하세요.',
   proposal: '소유자의 확인을 기다리는 제안이 있습니다.',
   quota: '지금 실행할 수 있는 허용된 계정이 없습니다. 모두 사용량 한도에 있거나 로그인되지 않았습니다.',
   unchanged: '아무것도 찾지 못한 지난 실행 뒤로 land 브랜치가 바뀌지 않았습니다.',
@@ -118,7 +142,7 @@ const REFUSED = {
   off: 'yammy-interval이 off입니다.',
   held: '기획 에이전트의 대화입니다. 소유자가 이 대화에 글을 쓴 뒤 run-take를 먼저 실행하세요.',
   ended: '이 실행은 끝났습니다. 다시 이어지지 않습니다.',
-  'no-id': 'run-start가 돌려준 실행 id를 --id로 지정하세요. 같은 대화에서 다음 실행이 이미 시작됐을 수 있습니다.',
+  'no-id': 'run-start가 돌려준 실행 id를 --id로 지정하세요. 같은 대화에서 다음 실행이 이미 시작됐거나 두 실행이 함께 진행 중일 수 있습니다.',
   'no-run': '해당하는 Yammy 실행이 없습니다. run-status로 확인하세요.',
   'no-proposal': '완성된 제안이 아닙니다.',
   'not-held': '기획 에이전트의 대화가 아닙니다. 소유자가 넘겨받았으면 소유자의 선택으로 다시 실행하세요.',
@@ -131,6 +155,11 @@ function find(state, { id, conversation }) {
   const runs = [state.run, ...state.earlier].filter(Boolean)
   return (id ? runs.find((run) => run.id === id) : conversation ? runs.find((run) => run.conversation === conversation) : runs[0]) ?? null
 }
+// A stop or a take-over that names neither a run nor a conversation means the run that works, else the last one. While two
+// work it means none of them, and the caller refuses it.
+const unnamed = (input) => !input.id && !input.conversation
+const ambiguous = (state, input) => unnamed(input) && workingRuns(state).length > 1
+const toEnd = (state, input) => (unnamed(input) && workingRuns(state)[0]) || find(state, input)
 // `act` on the run while it works. A run that ended in any way takes nothing more.
 const whileWorking = (run, act) => !run ? refuse('no-run') : run.state !== 'working' ? refuse('ended', run) : act(run)
 // The same for what the planning agent and the code around it do. They name their run by the id of its start: a late call
@@ -151,6 +180,10 @@ function onProposal(state, input, act) {
   return !run ? refuse('no-run') : run.state !== 'complete' ? refuse('no-proposal', run) : act(run)
 }
 
+// What stays of an ended run beside the last one. With its works: the caller may stop them only after the next run started.
+const inShort = ({ id, conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told }) =>
+  ({ id, conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told })
+
 // Whether a run at the interval is due: { due, reason, dueAt }. The blockers come before the time, so that `dueAt` in the
 // past beside another reason than `due` says that a run is put off. facts: quota(), routable() and landTip(). routable() asks
 // the tools without a limit on record too, so it comes last: only a run that would start now waits for them.
@@ -160,7 +193,7 @@ async function dueness(state, value, at, facts) {
   const seenAt = state.interval?.value === value ? Date.parse(state.interval.seenAt) : at
   const dueAt = Math.max(seenAt, state.run ? Date.parse(state.run.startedAt) : 0) + every
   const unchanged = async () => state.emptyTip !== null && await facts.landTip() === state.emptyTip
-  const reason = state.run?.state === 'working' ? 'working' : proposals(state).length ? 'proposal' : !await facts.quota() ? 'quota'
+  const reason = workingRuns(state).length ? 'working' : proposals(state).length ? 'proposal' : !await facts.quota() ? 'quota'
     : await unchanged() ? 'unchanged' : dueAt > at ? 'early' : await facts.routable() ? 'due' : 'quota'
   return { due: reason === 'due', reason, dueAt: iso(dueAt) }
 }
@@ -176,16 +209,15 @@ const CHANGES = {
     if (interval !== undefined) {
       seeInterval(state, interval, at)
       const { due, reason, dueAt } = await dueness(state, interval, at, facts)
-      if (!due) return { ...refuse(reason, reason === 'working' ? state.run : reason === 'proposal' ? proposals(state)[0] : null), dueAt }
+      if (!due) return { ...refuse(reason, reason === 'working' ? workingRuns(state).at(-1) : reason === 'proposal' ? proposals(state)[0] : null), dueAt }
     }
-    if (state.run?.state === 'working') return refuse('working', state.run)
+    const refused = startRefusal(state, focus)
+    if (refused) return refused
     // A run never starts a second one: only the owner's word opens its conversation again.
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     if (state.run) {
-      // With its works: the caller may stop them only after the next run started.
-      const { id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told } = state.run
-      const runs = [{ id, conversation, startedAt, endedAt, state: ended, reason, title, closed, takenAt, refused, works, asked, settled, told }, ...state.earlier]
-      state.earlier = runs.filter((run, index) => waits(run) || index < YAMMY_RUN.earlier)
+      const runs = [state.run, ...state.earlier].map((run) => run.state === 'working' ? run : inShort(run))
+      state.earlier = runs.filter((run, index) => run.state === 'working' || waits(run) || index < YAMMY_RUN.earlier)
     }
     state.run = { id: randomUUID(), conversation, startedAt: iso(at), deadline: iso(at + hours * 3600000), hours, level, focus,
       state: 'working', reason: null, detail: null, endedAt: null, title: null, closed: false, takenAt: null, refused: false,
@@ -202,8 +234,8 @@ const CHANGES = {
   // The owner alone stops the run of a conversation without its id. `asking`: the coordinator of a complete run still writes
   // the request to the owner, as the server alone knows. A run whose request is settled is over.
   stop(state, input, at) {
-    if (!input.id && input.reason !== 'owner') return refuse('no-id')
-    const run = find(state, input)
+    if (!input.id && input.reason !== 'owner' || ambiguous(state, input)) return refuse('no-id')
+    const run = toEnd(state, input)
     if (run?.state === 'stopped') return { ok: true, run }
     const stop = () => {
       end(run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
@@ -214,7 +246,8 @@ const CHANGES = {
   // The owner wrote in the conversation. It is theirs from here on, also when its run ended before or is not on record.
   // A take-over that names an earlier run leaves the conversation to the run that started there after it.
   take(state, input, at) {
-    const run = find(state, input), conversation = run?.conversation ?? input.conversation
+    if (ambiguous(state, input)) return refuse('no-id')
+    const run = toEnd(state, input), conversation = run?.conversation ?? input.conversation
     if (input.id && !run) return refuse('no-run')
     if (!run || run === find(state, { conversation })) {
       state.held = state.held.filter((id) => id !== conversation)
@@ -371,7 +404,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   if (step === 'run-status') {
     const read = await readYammyRun(context.runtime, { now })
-    return receipt({ ok: true, run: read.run, proposals: proposals(read), picks: read.picks, held: read.held, refused: read.refused.length,
+    return receipt({ ok: true, run: read.run, working: workingRuns(read), proposals: proposals(read), picks: read.picks, held: read.held, refused: read.refused.length,
       interval: { value: values['yammy-interval'], ...await dueness(read, values['yammy-interval'], now(), facts) } })
   }
   const caller = conversationIn(env)

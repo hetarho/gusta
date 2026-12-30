@@ -636,11 +636,12 @@ Yammy 실행 하나는 기획 에이전트가 제안 하나를 만든 뒤 봐 �
 gusta run -- "yammy 30분 동안 시작 속도를 개선해 줘"
 ```
 
-실행의 수명 주기 명령입니다. 보통은 스킬과 서버가 부릅니다.
+실행의 수명 주기 명령입니다. 보통은 스킬과 서버가 부릅니다. 한 프로젝트에서 실행은 둘까지 함께 돌고 서로 영향 없이 끝납니다. 두 번째 실행은 `--focus`가 필요하며, 비었거나 실행 중인 것과 같은 초점이면 거절됩니다. 간격으로는 실행 중인 것이 없을 때만 시작합니다. 둘이 실행 중일 때 `run-stop`과 `run-take`는 `--id`나 대화를 지정해야 합니다.
 
 ```bash
 npx @haeram/gusta vibe yammy run-start --hours 1.5 --json   # 바로 시작
-npx @haeram/gusta vibe yammy run-status --json              # 실행, 기다리는 제안, 간격
+npx @haeram/gusta vibe yammy run-start --focus "첫 화면" --json   # 실행 중일 때 두 번째 시작
+npx @haeram/gusta vibe yammy run-status --json              # 실행, 실행 중인 목록(working), 기다리는 제안, 간격
 npx @haeram/gusta vibe yammy run-take --id <run> --json     # 소유자가 넘겨받음
 npx @haeram/gusta vibe yammy run-stop --id <run> --reason owner --json
 ```

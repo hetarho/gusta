@@ -58,6 +58,24 @@ test('the prompt holds the purpose, the principles, the scope, the focus, the ti
   assert.match(first, /Nothing yet\. Your first message opens/)
 })
 
+test('the prompt names what the other working run looks for and the waiting proposals, and none when there are none', async (t) => {
+  const TWO = '22222222-2222-4222-8222-222222222222'
+  const { call, next, calls, runtime } = await project(t, [say('Make it calmer.'), say('Go on.')])
+  const { run: other } = await call('start', { focus: 'dark mode', conversation: TWO })
+  await changeYammyRun(runtime, 'hold', { conversation: TWO, slugs: ['dark-theme'] })
+  await changeYammyRun(runtime, 'next', { id: other.id, text: `A dark theme.\n## Your answer\n${'x'.repeat(YAMMY_TALK.otherBytes)}` })
+  await next()
+  const held = (prompt) => prompt.slice(prompt.indexOf('## What others already hold'), prompt.indexOf('## Time'))
+  const working = held(calls[0].job.prompt)
+  assert.match(working, /^## What others already hold\n- Another run that works now\. Its focus: dark mode\. Its topics: dark-theme\. Its first message: A dark theme\. ## Your answer x+ \[…cut\]\nPropose none of these\. When your talk has begun, go on with your own want and do not start over\./)
+  // Read again for each message: the other run is a proposal by now.
+  await call('finish', { id: other.id, state: 'complete', title: 'A dark theme' })
+  await next('Here it is.')
+  assert.match(held(calls[1].job.prompt), /^## What others already hold\n- A proposal that waits for the owner: A dark theme\nPropose none of these\./)
+  const run = { level: 'ux', focus: null, deadline: new Date(0).toISOString() }
+  assert.equal(held(plannerPrompt({ run, at: 0 })), '## What others already hold\n- None.\n\n')
+})
+
 test('a message is written to the run before it is returned, and an undelivered one is given again without a session', async (t) => {
   const { next, calls, read, id, runtime, root } = await project(t, [say('Make the start screen calmer.'), say('Take the second one.', { kind: 'sketch', slug: 'start', option: 'b' })], { efforts: 'coordinator:medium' })
   const first = await next()
