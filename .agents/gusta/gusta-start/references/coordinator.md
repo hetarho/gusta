@@ -12,10 +12,13 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
 - preflight에서 `vibe preflight --probe '<태스크 단계 명령>' --allow-tool '<규칙>'`으로 실제 헤드리스 워커가 그 명령을 권한 확인 없이 실행하는지 실측한다. 거부되면 사용자가 떠나기 전 그 규칙을 허용할지 묻는다.
 
 ## 2. 실행
+- 탐색·비교·요청을 맡기기 전에 일의 종류를 판단해 `--kind`로 넘긴다.
+- 종류: `plan` 결정·태스크 문서 · `write` 안내·글·번역 · `code` 로직·테스트·도구 · `screen` 사용자가 보는 것 · `review` 결과 읽기 · `search` 코드·자료의 사실 찾기.
 - 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
-- `--prefer`는 실행 전체에서 태스크 `run:`보다 앞선다. `run:`대로 맡길 때는 붙이지 않는다.
+- `--prefer`는 점수를 올릴 뿐이라 다른 도구가 돌 수 있다.
+- 선호의 모델·에포트는 태스크 `run:`보다 앞선다. `run:`대로 맡길 때는 `--prefer`를 붙이지 않는다.
 - `--provider`·`--providers`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
-- `work run --work <slug> --autopilot --json`을 셸 도구의 백그라운드 실행으로 띄운다. 실행기가 배정·resume·통합·검증을 모델 턴 없이 맡는다 — 실행기가 실패하거나 예상과 다르게 동작할 때만 [runner.md](../../gusta-manage-work/references/runner.md)를 읽는다.
+- `work run --work <slug> --autopilot --json`을 셸 도구의 백그라운드 실행으로 띄운다. 실행기가 실패하거나 예상과 다르게 동작할 때만 [runner.md](../../gusta-manage-work/references/runner.md)를 읽는다.
   - 확인은 `work run --work <slug> --status`, 멈춤은 `kill` 대신 `work run --work <slug> --stop`.
   - 결정 요청만 남으면 실행기는 모델 호출 없이 기다린다(`--decision-wait-ms`, 기본 15분). 답은 아래 조정자 루프가 한다.
 
@@ -29,7 +32,7 @@ SKILL.md 2절의 조건일 때만 쓴다. 조정자(시작 대화)는 구현 단
   - 같은 도메인을 참조하는 다른 진행 중 단위는 다음 제출에서 SSOT가 달라졌다며 blocked로 돌아온다. 그 태스크도 base를 올리고 `work update --status doing --note '<rev> 동기화'`로 재개하면 실행기가 같은 방식으로 합쳐 이어 간다.
 - `wait`: 그대로 다시 호출한다.
 - 공동 통합이 대기면 응답의 `attention`·`nextAction`을 보고하고 [공유 검증 절차](verification.md)로 잇는다.
-- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. `ready.unmerged`가 있으면 `integration.nextAction`대로 고쳐 커밋한 뒤 다시 `work finish`한다. 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋의 자리는 실행 기록이다. 끝 요약에 알리고 마감한다. 다른 세션의 반영은 기다리지 않는다. 끝난 단위의 worktree·브랜치는 실행기가 이미 정리했다. 묶음 브랜치는 land에 들어간 뒤 `vibe prune`이 지운다.
+- `complete`: `ready`·`verified`가 모두 없으면 `work finish --work <slug>`로 묶음을 합친다. `ready.unmerged`가 있으면 `integration.nextAction`대로 고쳐 커밋한 뒤 다시 `work finish`한다. 묶음 브랜치와 합친 커밋(`ready.merged`) 또는 검증 커밋의 자리는 실행 기록이다. 끝 요약에 알리고 마감한다. 다른 세션의 반영은 기다리지 않는다.
 - `main-session`: 묶음에서 할 일은 끝났다. `vibe sync` 뒤 남은 explore 태스크와 그 후속을 `vibe loop --tasks`에 맡긴다.
 - `stalled`: 원인을 inbox `parked`에 남기고 묶음 밖의 다른 일로 간다 — 기다리지 않는다.
 - 실행기가 끝났는데 남은 일이 있으면 결과의 `outcome`·`failures`를 끝 요약에 알린다(자리는 실행 기록). 검증 명령 같은 묶음 설정이 원인이면 `work configure`로 고쳐 다시 실행하고, 코드는 고치지 않는다. 권한·설정 파일·디스크처럼 권한 창이 뜰 일은 parked로 남긴다(SKILL.md 3절).

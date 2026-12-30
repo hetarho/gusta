@@ -32,10 +32,10 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 모든 종료는 다음 행동 하나를 준다: `continuation.kind`가 `done`(보고)·`run`(`command` 한 줄을 실행하고 기다림)·`user`(사람이 할 일을 보고) 중 하나이고, "이 세션에서 이어가라"는 `next`·hint는 없다. 회복할 수 있는 일은 새 단위 세션의 일이라 `run`은 호스트를 다시 시작하는 명령이고, 나머지는 사람의 일이라 `user`다. 셋 중 어느 것도 시작 대화에게 코드를 열 이유를 주지 않는다.
   - 회복의 빈 곳은 호스트가 메운다: 마감의 전체 검사가 실패하면 수리 태스크 하나(`fix-gate`)를 대기열에 넣어 다음 단위가 고치고, `land-conflict`는 호스트가 병합 단위를 한 번 띄운다(merge, rebase 없음). 수리는 실패 수가 줄면 계속하고, 두 번 이어 줄지 않으면 마감을 끝낸다(`STALLED_REPAIRS`) — 고정 횟수로 끊으면 고쳐지고 있는 마감이 버려지고, 끝이 없으면 같은 실패에 단위를 계속 쓴다. 병합 단위가 못 풀면 `user`다.
   - `--dry-run`의 `launch`(`command`·`wait`)는 시작·대기 방법을 스킬 문장이 아니라 CLI 출력으로 준다(원칙 14). `vibe task start`가 시작 대화의 호출을 거절하는 것도 같다: 스킬 문장만으로는 시작 대화가 직접 구현하는 일이 반복됐고, 거절 메시지는 그 순간에 읽힌다.
-- `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents` 정책의 해석(`src/agent-policy.mjs`)이 허용 도구와 순서를 정하고, gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·`integration finish`, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
+- `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents` 정책의 해석(`src/agent-policy.mjs`)이 허용 도구와 동점 순서를 정하고(도구는 [점수](#일의-종류별-점수)가 고른다), gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·`integration finish`, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
   - `agents`는 자연어 정책이고, 해석(도구·전환 비율)은 정책을 저장하는 세션이 함께 쓴다(`gusta agents policy --set`). 배정 중에 CLI가 모델을 부르지 않으면서 문장의 제약을 지키려는 것이다 — 대기와 배정에 사용량을 쓰지 않는다. 해석에는 문장의 digest를 붙여, 문장만 바뀌면 낡은 해석을 쓰지 않고 기본 정책과 경고로 간다.
   - 사용량 전환은 도구가 알려 준 사용률만 쓴다(261222 실측): Claude Code 2.1.355는 `rate_limit_event.rate_limit_info.unifiedWindows.<window>.utilization`(0~1, `resetsAt` 포함)을 낸다. Codex는 `codex app-server`의 `account/rateLimits/read`가 창별 `usedPercent`와 `resetsAt`(초)을 낸다(codex-cli 0.180.0 스키마, 261227 측정, 계정은 읽지 않음). 세션 이벤트에는 수치가 없어 계정 화면이 물을 때만 읽고, 모델별 창인 `rateLimitsByLimitId`는 읽지 않는다. agy는 세션 결과에 토큰 수만 내고, `agy usage --output-format json`은 모델 그룹별 창을 낸다(agy 1.6.4, 261227 측정, [Antigravity: `usage` command](#antigravity-usage-command)). 도구 자체 모델 그룹의 창이 계정의 수치이고, 다른 회사 모델 그룹의 창은 `groups`로 따로 기록한다.
-  - 리뷰어는 워커의 능력 점수 이상인 가장 가까운 조합을 다른 도구에서 먼저 고르고 동점이면 싼 쪽을 고른다. 그래서 한 계열 아래 모델이 에포트를 올려 배정된다. [리뷰 계열 실측](history/review-tiers/README.md)(261226, 합성 과제 리뷰 616세션·코딩 210세션, medium·high): 300줄 이하 독립 모듈에서는 가장 작은 Codex 계열을 뺀 모든 조합이 심은 결함을 다 찾아 차이를 가리지 못했다. 저장소 맥락이 필요한 리뷰와 xhigh 이상은 재지 않았으므로 규칙은 그대로 둔다.
+  - 리뷰어는 워커의 모델 계열 이상에서 high 에포트로 돌고, 도구는 점수가 고른다. [리뷰 계열 실측](history/review-tiers/README.md)(261226, 합성 과제 리뷰 616세션·코딩 210세션, medium·high): 300줄 이하 독립 모듈에서는 가장 작은 Codex 계열을 뺀 모든 조합이 심은 결함을 다 찾아 차이를 가리지 못했다. 저장소 맥락이 필요한 리뷰와 xhigh 이상은 재지 않았으므로 규칙은 그대로 둔다.
 
   | 계열 순위 | 실행 | 계약대로 | 소요(중앙값) | 비용(평균) |
   |---|---|---|---|---|
@@ -377,11 +377,21 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - 대화가 시작한 Yammy 실행이 도는 동안 대화를 잠근다. 그 사이 보낸 메시지는 실행 결과 없이 행동하게 되기 때문이다. 상태와 요약은 프로젝트 기기의 파일에서 모델 호출 없이 읽는다 — 대기에 사용량을 쓰지 않는다. 실행 중 정책이 바뀌면 시작할 때의 stamp와 달라 `work scout`·`work run`을 거절한다.
 - VS Code의 Yammy는 선택한 조정자와 모델을 쓴다. Claude·Codex·agy는 대화에서 정한 편집·바이패스 권한을 쓴다. 탐색·구현·독립 검토는 번들 CLI의 프로젝트 agents와 태스크 run:에 맡긴다.
 
+## 일의 종류별 점수
+
+`src/agent-score.mjs`·`src/work-ranking.mjs`·`src/route-score.mjs`(ARCH-52, ARCH-45).
+
+- 정책의 순서로 고르면 리셋 때 남는 사용량이 버려진다. 261229에 agy는 리셋 3일 전에 12%, codex는 6일 전에 66%를 썼는데 리뷰는 계속 codex로 갔다. 그래서 모든 역할이 저장된 수치만 읽는 순수 함수 하나를 쓴다.
+- 순위의 가중치는 그 종류의 일에 가장 가까운 공개 순위를 고른 것이다. code·review는 터미널 작업 실측(Terminal-Bench), screen은 webdev, write는 글·문서, orchestrate는 지시를 따르는 정도가 가장 무겁다. 가중치의 절반 이상이 없는 모델은 그 종류의 점수를 주지 않는다. 정본은 `KIND_WEIGHTS`다.
+- 남은 사용량의 계수는 0.85~1.15다. 성능이 다른 모델 사이에서는 성능이, 비슷한 모델 사이에서는 사용량이 가른다. 0.6~1.2는 사용량이 성능을 이겨서 버렸다.
+- 261229의 예: 하루 여유가 claude 12.8%, agy 28.2%, codex 5.4%일 때 codex는 최소 7% 아래라 빠진다. code는 성능이 claude 95.8, agy 78.3이라 claude에 남고, claude가 만든 것의 리뷰는 95.6과 88.5에 독립 계수가 붙어 agy로 간다.
+- 직접 재는 벤치마크 세션은 두지 않는다. 사용량이 들고, 모은 수치가 모든 종류를 덮는다.
+
 ## 선호·브리핑·강점 표
 
 `src/agent-route.mjs`(선호)·`src/agent-briefing.mjs`·`src/agent-strengths*.mjs`·`src/strengths-*.mjs`(ARCH-15, ARCH-45).
 
-- 조정자는 일을 알고 CLI는 지금 돌 수 있는 것을 안다. 그래서 조정자의 선택은 핀이 아니라 넘어갈 수 있는 선호이고, 작업 종류를 도구나 모델에 묶는 설정은 두지 않는다.
+- 조정자는 일을 알고 CLI는 지금 돌 수 있는 것을 안다. 그래서 조정자의 선택은 핀이 아니라 점수를 올릴 뿐인 선호이고, 작업 종류를 도구나 모델에 묶는 설정은 두지 않는다.
 - 항목의 키는 계열과 버전이다. 도구마다 모델 ID의 표기가 다르고 새 버전은 강점이 다를 수 있다. ID에 버전이 있는데 그 버전의 항목이 없으면 다른 버전의 글을 빌려 주지 않고, 버전 없는 별칭만 그 계열의 가장 높은 버전을 쓴다.
 - 강점 글에는 숫자가 없다. 수치는 근거(`figures`)에 출처·날짜와 함께만 둔다. 글 속의 숫자는 어느 날짜의 어느 순위인지 확인할 수 없고, 수집 자료에 없는 값을 지어낼 수 있다.
 - 갱신 세션은 수치가 아니라 근거의 ID를 답한다. 순위·날짜는 CLI가 수집한 행에서 옮기므로 바깥에서 온 글이나 모델의 답이 수치를 바꾸거나 지시가 되지 못한다.
