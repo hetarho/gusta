@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r98 | Development and verification rules for the GUSTA kit.
+> r99 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -881,6 +881,8 @@ gusta-first: [1, 3, 5]
     - Of two devices that reserve the same task, the one that reached the remote first keeps it. The other loses that task alone and is told.
   - Who reserves:
     - A run with a scope reserves the scope at its start. A lane whose open tasks are all in the scope is reserved as a lane.
+    - The scope of a run grows only by tasks that the run itself made: a split, a prerequisite, a repair or a fix of a review. A task that was planned elsewhere never joins, also when it depends on the scope or the scope on it. ← measured 261230: a run started a task that another conversation had planned, since a task beside it depended on the scope
+      - When a task of the scope waits for such a prerequisite, the run does its other tasks, then ends and names the prerequisite.
     - A run without a scope reserves only the unit it takes next: a lane, or one task without a lane. ← it would hold every open task and leave nothing to another session
     - A work group reserves all its tasks as one session.
     - A session that a person drives reserves by `vibe claim`.
@@ -931,6 +933,7 @@ gusta-first: [1, 3, 5]
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r99 261230 ARCH-53✎ A new task joined the scope of a run by its dependencies alone → only a task the run made joins.
 - r98 261230 ARCH-57- A review held a task only for a likely and serious defect with its evidence, and a review of a correction looked at the correction → removed: the reviewer rule stays as it was before r97.
 - r97 261230 ARCH-57+ ARCH-58+ The reviewer's instructions held work for any contract breach or gap in the checks → only for a likely and serious defect with its evidence, and a review of a correction looks at the correction. A repair had no order of steps → the bug is shown first where that is cheap, and a second repair tests the assumption of the first.
 - r96 261230 ARCH-52✎ ARCH-55+ ARCH-56+ The class was never raised → plan and write also score the models one class above. A review without a result let the task merge and a later unit was reviewed alone → the merge waits for a verdict on all commits of the task. A reboot counted as a failed attempt and waited for the owner → no attempt, and the result names the command that goes on.

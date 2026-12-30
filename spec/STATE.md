@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 98 | 98 | - | 0 |
+| ARCH | 99 | 99 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -58,6 +58,7 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
+| T902 | A run starts no task that was planned elsewhere | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
