@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| sklink | srv2304254 | autopilot | 2026-12-30T15:53Z | 2026-12-30T16:08Z | T921 | gusta-session-start-sklink-8a6526ee | a9a75e46c629 | 5e66c2bc8f124e9b5fe4db82 |
+| sklink | srv2304254 | autopilot | 2026-12-30T15:53Z | 2026-12-30T16:11Z | - | gusta-session-start-sklink-8a6526ee | 8543b5e42dd5 | 5e66c2bc8f124e9b5fe4db82 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -57,8 +57,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T919 | sklink | gusta-session-start-sklink-8a6526ee | dc24eeabc09f | 2026-12-30T15:59Z |
 | T920 | sklink | gusta-session-start-sklink-8a6526ee | 5ebf5e82b374 | 2026-12-30T16:06Z |
+| T921 | sklink | gusta-session-start-sklink-8a6526ee | 8543b5e42dd5 | 2026-12-30T16:11Z |
 
 ## log
+- 261230 T921 done
 - 261230 T920 done
 - 261230 T919 done
 - 261230 gusta-update-ssot WEB r111, gusta-create-task T919 T920 T921 T922
@@ -78,4 +80,3 @@ gusta-kind: sessions
 - 261230 inbox approve: decided ARCH-52 질문: 쓰던 도구를 어디에 기억하고 언제 지울까. 선택: (1) 대화별 도구를 서버의 conversation-tools.json에 저장한다. (2) 도구나 자동을 새로 고르면 지운다. (3) 점수가 같으면 쓰던 도구를 유지한다. (4) 방은 새 메시지마다 쓰던 도구의 로그인을 확인한다. (5) 모델을
 - 261230 sketch yammy-one-after-another converted: ARCH@103 WEB@110, T913 to T917
 - 261230 inbox reject: suggest T902 src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청
-- 261230 T918 done
