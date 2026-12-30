@@ -47,6 +47,11 @@ gusta-kind: sessions
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 - 261230 suggest T902: L2 experience ¦ 요청으로 시작한 실행은 기획한 태스크의 열린 선행을 다른 대화가 기획했어도 함께 실행한다. ARCH-53은 다른 곳에서 기획한 태스크가 범위에 들어오지 않는다고 정했고, 요청 실행을 예외로 적지 않았다. ¦ 요청 실행도 --tasks 실행처럼 남이 기획한 선행을 시작하지 않고, 자기 일을 마친 뒤 그 선행을 이름으로 알리고 끝난다. 지금대로 두면 요청 하나가 다른 대화의 태스크까지 실행할 수 있다. ¦ src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청 실행은 예외라고 ARCH-53에 적는다.
 
+## reserved
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| lobread | 2026-12-30T05:58Z | - | T903 |
+
 ## log
 - 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
 - 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
