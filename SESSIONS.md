@@ -53,6 +53,7 @@ gusta-kind: sessions
 | T918 | c79387f2 | gusta-chat-79387f2e | 955ea9c846a0 | 2026-12-30T13:41Z |
 
 ## log
+- 261230 sketch yammy-one-after-another converted: ARCH@103 WEB@110, T913 to T917
 - 261230 inbox reject: suggest T902 src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청
 - 261230 T918 done
 - 261230 gusta-create-task secret guard read start
@@ -72,4 +73,3 @@ gusta-kind: sessions
 - 261230 T908 done
 - 261230 T907 done
 - 261230 T906 done
-- 261230 T905 done
