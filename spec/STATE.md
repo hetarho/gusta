@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T882 | The first ranking has the figures of every board | ARCH | - | todo |
+| T882 | The first ranking has the figures of every board | ARCH | - | doing@261230.pscore |
 | T883 | The remaining guides say that the score chooses the tool | ARCH | - | todo |
 
 ## work

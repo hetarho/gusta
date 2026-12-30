@@ -96,7 +96,7 @@ test('a due renewal starts at the start of the server or with a later check, onc
   // It ended without a result: the next one starts a day later. After one that ended well it is a week.
   world.now = DUE + RETRY_AFTER_MS
   assert.equal((await world.ticks[0]())[0], true)
-  await savePrivate(strengthsFile(), { ...renewed, triedAt: iso(world.now), checkedAt: iso(world.now) })
+  await savePrivate(strengthsFile(), { ...renewed, ranking: shipped.ranking, triedAt: iso(world.now), checkedAt: iso(world.now) })
   world.now += RENEW_EVERY_MS - 1
   assert.equal((await world.ticks[0]())[0], false)
   world.now += 1

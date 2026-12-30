@@ -9,7 +9,7 @@ import { executeAgentAdapter, strengthsFlags, validateAgentResult } from './agen
 import { agentCatalog } from './agent-catalog.mjs'
 import { policyFromSettings } from './agent-policy.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
-import { modelKey, readStrengths, strengthErrors, strengthsFile, TEXT_LIMIT } from './agent-strengths.mjs'
+import { modelKey, readStrengths, strengthErrors, strengthsFile, TEXT_LIMIT, validRanking } from './agent-strengths.mjs'
 import { SHIPPED_STRENGTHS } from './agent-strengths-table.mjs'
 import { LOCK_FILE } from './constants.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -50,9 +50,11 @@ export async function readRenewal() {
 }
 
 // A try that failed, broke off or still runs has started after the last check. No try runs for a day, so the day
-// after its start also keeps a second one away from a running one.
+// after its start also keeps a second one away from a running one. A record without a valid ranking does not wait for
+// the week: it is due a day after its last try or check, at once when that is longer ago.
 export function renewalDue(record, now) {
   const tried = Date.parse(record?.triedAt), checked = Date.parse(record?.checkedAt)
+  if (record && !validRanking(record.ranking)) return now - Math.max(tried || 0, checked || 0) >= RETRY_AFTER_MS
   if (tried > checked || (tried && !checked)) return now - tried >= RETRY_AFTER_MS
   return now - (checked || Date.parse(SHIPPED_STRENGTHS.date)) >= RENEW_EVERY_MS
 }

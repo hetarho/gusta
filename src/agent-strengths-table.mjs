@@ -1,5 +1,3 @@
-import { workRanking } from './work-ranking.mjs'
-
 // The entry date is when the advice was written. Each figure keeps its board's own date.
 const date = '2026-12-28'
 const arena = { source: 'arena', date: '2026-12-23' }
@@ -184,8 +182,42 @@ const entries = [
     },
 ]
 
-const shippedRows = entries.flatMap(({ family, version, figures }) =>
-  figures.filter(({ rank }) => rank !== undefined).map(figure => ({ ...figure, family, version })))
+// The first ranking: `workRanking` over every Arena board, collected on this date (figures of 2026-12-28, search of
+// 2026-11-19), and the Terminal-Bench figures above. The entries cite only some of these boards, so it cannot be
+// computed from them. A model with too few boards for a kind has no score there.
+const ranking = {
+  date: '2026-12-30',
+  scores: {
+    orchestrate: {
+      'fable@5.2': 98, 'sonnet@5.6': 95, 'opus@5.6': 93, 'astra@6.3': 91, 'neon@4': 78, 'terra@6.1': 74,
+      'carbon@4': 73, 'helium@null': 68, 'hydrogen@4': 62, 'sol@6.2': 58, 'haiku@5.5': 35, 'luna@6': 19,
+    },
+    plan: {
+      'astra@6.3': 98, 'carbon@4': 93, 'neon@4': 92, 'hydrogen@4': 82, 'helium@null': 80, 'fable@5.2': 72,
+      'opus@5.6': 59, 'sonnet@5.6': 49,
+    },
+    write: {
+      'astra@6.3': 100, 'carbon@4': 98, 'neon@4': 94, 'hydrogen@4': 88, 'helium@null': 82, 'fable@5.2': 50,
+      'opus@5.6': 22, 'sonnet@5.6': 6,
+    },
+    code: {
+      'fable@5.2': 97, 'opus@5.6': 96, 'sonnet@5.6': 95, 'astra@6.3': 94, 'helium@null': 78, 'neon@4': 78,
+      'carbon@4': 77, 'sol@6.2': 75, 'terra@6.1': 73, 'hydrogen@4': 68, 'haiku@5.5': 43, 'luna@6': 14,
+    },
+    screen: {
+      'astra@6.3': 99, 'opus@5.6': 98, 'fable@5.2': 95, 'carbon@4': 87, 'neon@4': 87, 'helium@null': 82,
+      'sol@6.2': 78, 'hydrogen@4': 71, 'terra@6.1': 63, 'haiku@5.5': 17, 'luna@6': 6,
+    },
+    review: {
+      'fable@5.2': 97, 'astra@6.3': 96, 'opus@5.6': 96, 'sonnet@5.6': 96, 'carbon@4': 89, 'neon@4': 88,
+      'helium@null': 81, 'hydrogen@4': 77, 'terra@6.1': 72, 'sol@6.2': 70, 'haiku@5.5': 39, 'luna@6': 17,
+    },
+    search: {
+      'fable@5.2': 100, 'sonnet@5.6': 93, 'opus@5.6': 91, 'astra@6.3': 88, 'terra@6.1': 76, 'helium@null': 64,
+      'neon@4': 63, 'sol@6.2': 60, 'carbon@4': 53, 'haiku@5.5': 52, 'hydrogen@4': 49, 'luna@6': 15,
+    },
+  },
+}
 
 export const SHIPPED_STRENGTHS = {
   schemaVersion: 1,
@@ -206,5 +238,5 @@ export const SHIPPED_STRENGTHS = {
     },
   ],
   entries,
-  ranking: { date, scores: workRanking(shippedRows, entries) },
+  ranking,
 }

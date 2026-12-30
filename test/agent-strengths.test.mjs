@@ -3,10 +3,10 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
-import { buildCatalog } from '../src/agent-catalog.mjs'
+import { buildCatalog, TIERS } from '../src/agent-catalog.mjs'
 import { strengthsCLI } from '../src/agent-strengths-cli.mjs'
 import { SHIPPED_STRENGTHS as shipped } from '../src/agent-strengths-table.mjs'
-import { readStrengths, strengthErrors, strengthOf, strengthsFile, validRanking } from '../src/agent-strengths.mjs'
+import { modelKey, readStrengths, strengthErrors, strengthOf, strengthsFile, validRanking } from '../src/agent-strengths.mjs'
 import { machineFile, savePrivate } from '../src/project-registry.mjs'
 import { applySettings } from '../src/settings.mjs'
 import { renewStrengths, restoreStrengths } from '../src/strengths-renew.mjs'
@@ -122,12 +122,30 @@ test('agents strengths prints the table, source credits and dates in text and JS
     for (let i = 1; i < scores.length; i++) assert.ok(scores[i - 1] >= scores[i], `${kind}: ${line}`)
   }
   const writeLine = text.split('\n').find(row => row.startsWith('  write '))
-  assert.match(writeLine, /no score: .*fable 5\.2/)
+  assert.match(writeLine, /no score: .*haiku 5\.5/)
+})
+
+test('the shipped ranking scores every model from the balanced class up in the kinds of delegated work', () => {
+  const { scores } = shipped.ranking
+  const models = shipped.entries.map(({ family, version }) => {
+    const tool = ['claude', 'codex', 'agy'].find(name => Object.hasOwn(TIERS[name], family))
+    return { key: modelKey({ family, version }), tier: TIERS[tool][family] }
+  })
+  const larger = models.filter(({ tier }) => tier >= 2).map(({ key }) => key)
+  assert.deepEqual(larger, ['fable@5.2', 'opus@5.6', 'sonnet@5.6', 'astra@6.3', 'sol@6.2', 'terra@6.1', 'neon@4', 'carbon@4'])
+  const missing = ['orchestrate', 'plan', 'code', 'review'].flatMap(kind =>
+    larger.filter(key => !Object.hasOwn(scores[kind], key)).map(key => `${kind} ${key}`))
+  // The text board has neither of the two among the ranks that are collected, which leaves only half of the weight.
+  assert.deepEqual(missing, ['plan sol@6.2', 'plan terra@6.1'])
+  assert.ok(scores.orchestrate['carbon@4'] < scores.orchestrate['fable@5.2'])
+  // Only models with a shipped entry stand in it.
+  const known = models.map(({ key }) => key)
+  for (const kind of WORK_KINDS) assert.deepEqual(Object.keys(scores[kind]).filter(key => !known.includes(key)), [], kind)
 })
 
 test('local file without a ranking or with an invalid or older one falls back to the shipped ranking while keeping valid entries', async () => {
   assert.ok(validRanking(shipped.ranking))
-  assert.equal(shipped.ranking.date, shipped.date)
+  assert.equal(shipped.ranking.date, '2026-12-30')
   const updated = { ...opus, good: 'revised advice', date: '2026-12-29' }
 
   // Older version file without a ranking key: reads shipped ranking beside the local entry.
@@ -154,12 +172,12 @@ test('local file without a ranking or with an invalid or older one falls back to
 
   // Date comparison: later wins, saved wins a tie, older falls back to shipped.
   const savedScores = { ...emptyScores, code: { 'opus@5.6': 77 } }
-  const older = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-27', scores: savedScores } }) })
+  const older = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-29', scores: savedScores } }) })
   assert.deepEqual(older.ranking, shipped.ranking)
-  const tie = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: shipped.date, entries: [updated], ranking: { date: shipped.date, scores: savedScores } }) })
-  assert.deepEqual(tie.ranking, { date: shipped.date, scores: savedScores })
-  const newer = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-29', scores: savedScores } }) })
-  assert.deepEqual(newer.ranking, { date: '2026-12-29', scores: savedScores })
+  const tie = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: shipped.date, entries: [updated], ranking: { date: shipped.ranking.date, scores: savedScores } }) })
+  assert.deepEqual(tie.ranking, { date: shipped.ranking.date, scores: savedScores })
+  const newer = await readStrengths({ read: () => JSON.stringify({ schemaVersion: 1, date: '2026-12-29', entries: [updated], ranking: { date: '2026-12-31', scores: savedScores } }) })
+  assert.deepEqual(newer.ranking, { date: '2026-12-31', scores: savedScores })
 })
 
 test('restore brings back the ranking together with its table, and null for a file without a ranking', async t => {

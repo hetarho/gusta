@@ -212,7 +212,7 @@ async function renewalFixture(t) {
     return rm(cwd, { recursive: true, force: true })
   })
   const env = { XDG_CONFIG_HOME: cwd, XDG_STATE_HOME: cwd }
-  await savePrivate(strengthsFile(), { schemaVersion: shipped.schemaVersion, checkedAt: iso(-RENEW_EVERY_MS - 1), digest: 'same' })
+  await savePrivate(strengthsFile(), { schemaVersion: shipped.schemaVersion, checkedAt: iso(-RENEW_EVERY_MS - 1), digest: 'same', ranking: shipped.ranking })
   return { cwd, env, run: (start, after = 0) => brief({ cwd, env }, { start, now: () => NOW + after }) }
 }
 

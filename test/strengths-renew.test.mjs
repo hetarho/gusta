@@ -336,11 +336,25 @@ test('a renewal is due after a week, a day after a failed try and never while on
   assert.deepEqual([RENEW_EVERY_MS, RETRY_AFTER_MS], [week, DAY])
   const from = Date.parse(shipped.date)
   assert.deepEqual([renewalDue(null, from + week - 1), renewalDue(null, from + week)], [false, true])
-  const renewed = { triedAt: at(0), checkedAt: at(1000) }
+  const renewed = { triedAt: at(0), checkedAt: at(1000), ranking: shipped.ranking }
   assert.deepEqual([due(renewed, week), due(renewed, week + 1000)], [false, true])
   const failed = { ...renewed, triedAt: at(week), failure: { reason: 'why' } }
   assert.deepEqual([due(failed, week + DAY - 1), due(failed, week + DAY)], [false, true])
   assert.equal(due({ triedAt: at(0), checkedAt: null }, 3_600_000), false)
+})
+
+test('a record without a ranking is due at once, and a day after a failed try', () => {
+  const at = ms => new Date(NOW + ms).toISOString()
+  const due = (record, ms) => renewalDue(record, NOW + ms)
+  // Renewed two days ago by a version that saved no ranking.
+  const old = { triedAt: at(-2 * DAY), checkedAt: at(1000 - 2 * DAY) }
+  for (const ranking of [undefined, null, { date: '2027-01-08', scores: {} }]) assert.equal(due({ ...old, ranking }, 0), true)
+  assert.equal(due({ ...old, ranking: shipped.ranking }, 0), false)
+  const failed = { ...old, ranking: null, triedAt: at(0), failure: { reason: 'why' } }
+  assert.deepEqual([due(failed, RETRY_AFTER_MS - 1), due(failed, RETRY_AFTER_MS)], [false, true])
+  // A check that ended within the day counts as a try too.
+  const checked = { triedAt: null, checkedAt: at(0), ranking: null }
+  assert.deepEqual([due(checked, RETRY_AFTER_MS - 1), due(checked, RETRY_AFTER_MS)], [false, true])
 })
 
 test('a due renewal starts once in a process of its own, and nothing reaches the caller', async t => {
