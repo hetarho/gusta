@@ -4,11 +4,6 @@ gusta-kind: sessions
 # SESSIONS
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
-## active
-| tag | host | mode | since | at | doing | branch | commit | session |
-|---|---|---|---|---|---|---|---|---|
-| sklink | srv2304254 | autopilot | 2026-12-30T15:53Z | 2026-12-30T16:16Z | - | gusta-session-start-sklink-8a6526ee | 50526e9e9a16 | 5e66c2bc8f124e9b5fe4db82 |
-
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -47,11 +42,6 @@ gusta-kind: sessions
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
-## reserved
-| tag | at | lanes | tasks |
-|---|---|---|---|
-| sklink | 2026-12-30T15:53Z | - | T919 T920 T921 T922 |
-
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
@@ -61,6 +51,7 @@ gusta-kind: sessions
 | T922 | sklink | gusta-session-start-sklink-8a6526ee | 863672afccbe | 2026-12-30T16:15Z |
 
 ## log
+- 261230 ended the reservation of sklink at 2026-12-30T16:17Z
 - 261230 T922 done
 - 261230 T921 done
 - 261230 T920 done
@@ -80,4 +71,3 @@ gusta-kind: sessions
 - 261230 inbox approve: decided ARCH-11 T862 질문은 버튼이 코드를 가리지 않게 하는 방법과 성공·실패 표시다. 고른 안은 오른쪽에 버튼 폭만큼 자리를 비우고, "복사됨"만 잠깐 코드 위에 겹치게 한 것이다. 실패하면 버튼은 그대로이고 따로 알리지 않는다. 다른 안은 코드 위에 버튼 줄을 따로 두기(블록마다 높아진다), 버튼을 코드 위에
 - 261230 inbox reject: suggest ARCH-51 T814에서 코드로 확인: Yammy 턴은 도중 입력을 받지 않고(src/tui-coordinator.mjs), 스킬이 정한 GUSTA_CONVERSATION이 채팅의 대화 id와 달라 메시지 도착만으로는 실행을 넘겨받지 못합니다. 실제 실행으로 재현하지는 않았습니다. 안내에는 응답을 먼저 중단하고 쓰라
 - 261230 inbox approve: decided ARCH-52 질문: 쓰던 도구를 어디에 기억하고 언제 지울까. 선택: (1) 대화별 도구를 서버의 conversation-tools.json에 저장한다. (2) 도구나 자동을 새로 고르면 지운다. (3) 점수가 같으면 쓰던 도구를 유지한다. (4) 방은 새 메시지마다 쓰던 도구의 로그인을 확인한다. (5) 모델을
-- 261230 sketch yammy-one-after-another converted: ARCH@103 WEB@110, T913 to T917
