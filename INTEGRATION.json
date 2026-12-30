@@ -2420,11 +2420,11 @@
       "branch": "gusta-session-start-revhold-704d7ef8",
       "head": "d2cab32de09cf7d70f88bd76ca3fec1c12eb651f",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T04:39:50.197Z",
+      "status": "paused",
+      "at": "2026-12-30T04:39:52.087Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     },
     "4a23b0d298197658cfcd4eb8": {
       "id": "4a23b0d298197658cfcd4eb8",
@@ -2445,7 +2445,43 @@
       "landed": "dab9f848dc2ba9eb5dbe2d3b7f08ef7f16bc13c5"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "0c5fa583-d9b9-4529-8c32-4f3ab42cbb31",
+    "owner": "revhold",
+    "ownerId": "eaf53e7727c2d48334b9db2b",
+    "via": "merge",
+    "land": "develop",
+    "base": "1a4449398798c4a2a8a1cd91e8a94d0bc604ac21",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "d2cab32de09cf7d70f88bd76ca3fec1c12eb651f"
+    },
+    "at": "2026-12-30T04:39:52.087Z",
+    "deadline": "2026-12-30T12:15:11.872Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3971483
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T04:39:52.087Z",
+    "cohort": [
+      {
+        "id": "eaf53e7727c2d48334b9db2b",
+        "tag": "revhold",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-revhold-704d7ef8",
+        "head": "d2cab32de09cf7d70f88bd76ca3fec1c12eb651f",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "ec1bb4ff-2c0b-4b17-9a52-d842baf476f9",
