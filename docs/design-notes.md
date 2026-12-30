@@ -154,6 +154,10 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
   - 다시 쓴 브랜치에서 사라진 부분만 빼고 `lost`로 적는다. 앞쪽이 남은 구간은 남은 커밋까지 리뷰한다. 원격 기록은 올릴 때 이미 그렇게 자른다(`settledParts`) — 다른 기기에는 사라진 커밋이 없어 어디까지 남았는지 알 수 없다. 기록이 없는 태스크의 수리 단위만 `checkGates`의 시작 커밋을 쓴다.
 - 읽는 역할의 Codex 세션은 `-a never --sandbox danger-full-access`로 뜬다(`providerArguments`, `WRITES`에 없는 모든 역할). 비특권 user namespace를 막은 Linux 서버 한 대에서 `read-only` 샌드박스가 시작하지 못해(`bwrap: Failed RTM_NEWADDR`) Codex 리뷰 47건 중 47건이 증거를 읽을 수 없다는 finding 하나로 `changes_requested`였다(measured 261224). 호스트·`permission-mode`와 상관없이 같다. 호스트는 checkout만 볼 수 있어 네트워크·push·다른 곳의 쓰기를 막는 것은 프롬프트뿐이다.
 - loop가 만드는 태스크(리뷰 수정·마감 수리)의 번호는 `reserveTaskIds`로 예약한다. checkout의 최댓값+1은 동시에 도는 세션끼리 같은 번호를 만들고, 그 번호는 다른 세션의 unlanded 행에 막혀 실행되지도 않는다. 원격이 답하지 않으면 이 clone 안에서만 유일한 번호(`offline`)로 계속한다. 병합이 번호를 바꾸면 loop는 번호가 아니라 `## goal`이 같은 파일을 따라간다(`tasks-renumbered` 사건).
+- 범위가 있는 loop는 자기가 만든 태스크만 범위에 더한다(`growScope`, ARCH-53). `dep`로 이어졌는지만 보면 다른 대화가 기획한 태스크도 병합으로 들어와 실행된다.
+  - 만든 것은 호스트가 예약한 수리·리뷰 수정과, 단위 자신의 커밋이 파일을 더한 태스크다(`madeTasks`). 단위 직후에 보고 바로 범위에 더한다 — 다음 경계까지 미루면 마지막 단위가 만든 것이 저장된 범위와 재실행 명령에서 빠진다.
+  - 자신의 커밋은 `unitParts`에 이 checkout의 reflog를 더해 가린다. `plan-push`한 기획 커밋은 기획 브랜치에도 있어 `unitParts`만으로는 남의 것으로 보인다. 기획 브랜치가 앞서 있었으면 사본이 병합으로 돌아오므로 이력을 줄이지 않고(`--full-history`) 읽는다.
+  - 재시작이 끊은 단위의 것은 다음 실행이 `openUnit`에서 다시 읽는다. 그러지 않으면 끊긴 단위가 만든 선행 때문에 `--tasks` 검사가 이어 하기를 거절한다.
 - loop의 마감 창(시간 한도의 끝)은 새 구현 단위를 띄우지 않는다: 대기 중인 수정 태스크만 돌고 `final-window`로 빠져 끝에서 병합·마감을 한 번 한다(창에서 반복하면 마감 시각까지 공회전하고 검사를 건너뛴다). 예약은 전체 검사 2회(첫 검사와 재검사)+수리 단위+CI다.
 - 마감의 열린 agent 검사(`src/integration-gate.mjs`·`src/integration-run.mjs`)는 실행자와 소유자 경로를 갖는다 — 없으면 풀 사람 없이 land를 막는다.
   - 실행자: 검사의 `owner`는 unit·runner·host·human 중 하나로 쓸 때 정한다(`ownerKind`). ARCH 검증 결정의 `agent-runner:` 명령은 batch가 통과한 후보에서 마감 소유자가 한 번 실행하고(`runAgentRunner`), human 검사는 넘기지 않는다. 결과는 후보 트리가 그대로일 때만 받는다 — 실행기가 고친 후보의 관찰은 그 SHA의 증거가 아니다.

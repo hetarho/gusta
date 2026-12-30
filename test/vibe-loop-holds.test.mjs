@@ -8,6 +8,9 @@ import { vibeBeat, vibeClaim } from '../src/vibe.mjs'
 import { readSessions, ClaimError } from '../src/coord-doc.mjs'
 import { HOLD_WAIT } from '../src/task-holds.mjs'
 import { sessionHolds } from '../src/loop-control.mjs'
+import { vibePlanSync, vibePlanPush } from '../src/vibe-plan.mjs'
+import { vanish, resume } from './helpers/restart-loop.mjs'
+import { review } from './helpers/review-loop.mjs'
 
 // What a run reserves (ARCH-53), and how it waits for what another session holds. No test sleeps: `sleep` moves the clock.
 const MINUTE = 60000
@@ -232,4 +235,105 @@ test('only what waits for a session alone counts, and a run without a scope leav
   assert.deepEqual(sessionHolds(status, { scoped: true }), [{ task: 'T001', owner: 'aaaa', reason: 'claimed' }, needs])
   assert.deepEqual(sessionHolds(status), [needs])
   assert.deepEqual(sessionHolds(status, { parked: new Set(['T002']) }), [])
+})
+
+// A task written in `dir` and committed there. needs: tasks of `dir` that come to depend on it.
+async function plan(dir, id, { dep = '-', needs = [] } = {}) {
+  const state = path.join(dir, 'spec/STATE.md'), tasks = path.join(dir, 'spec/tasks'), sample = await readFile(path.join(tasks, 'T002.example.md'), 'utf8')
+  await writeFile(path.join(tasks, `${id}.example.md`), sample.replace('T002', id).replace(/dep:\S+/, `dep:${dep}`).replace('T002.js', `${id}.js`))
+  let text = (await readFile(state, 'utf8')).replace('\n\n## next', `\n| ${id} | example | ARCH | ${dep} | todo |\n\n## next`)
+  for (const other of needs) {
+    const file = path.join(tasks, `${other}.example.md`)
+    await writeFile(file, (await readFile(file, 'utf8')).replace('dep:-', `dep:${id}`))
+    text = text.replace(`| ${other} | example | ARCH | - |`, `| ${other} | example | ARCH | ${id} |`)
+  }
+  await writeFile(state, text)
+  await git(dir, 'add', '-A'); await git(dir, 'commit', '-qm', `plan ${id}`)
+}
+// A run on a branch of its own beside land, `main`, where another conversation plans in the checkout `away`.
+async function besideLand(t, count) {
+  const root = await project(t, count), away = path.join(path.dirname(root), 'away')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: main\n- push: false\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'land'); await git(root, 'checkout', '-qb', 'work')
+  await git(root, 'worktree', 'add', '-q', away, 'main')
+  return { root, away }
+}
+const saved = async (result) => JSON.parse(await readFile(result.manifest, 'utf8')).scope
+const sync = (root) => vibePlanSync({ targetRoot: root })
+const open = async (root) => (await readFile(path.join(root, 'spec/STATE.md'), 'utf8')).match(/^\| T\d+(?= )/gm)?.map((row) => row.slice(2)) ?? []
+
+for (const [how, arrive] of [
+  ['the host merges land', async () => {}],
+  ['a unit syncs the plan by fast-forward', async (root) => { assert.equal((await sync(root)).action, 'ff') }],
+  ['a unit syncs the plan by a merge', async (root) => { await git(root, 'commit', '-qm', 'own work', '--allow-empty'); assert.equal((await sync(root)).action, 'merge') }],
+]) {
+  test(`a task planned elsewhere that depends on the scope is not started, nor one that it waits for: ${how}`, async (t) => {
+    const { root, away } = await besideLand(t, 2)
+    const { result, units } = await run(root, { tasks: 'T001,T002' }, { unit: async (id) => {
+      if (id !== 'T001') return
+      await plan(away, 'T005'); await plan(away, 'T004', { dep: 'T001 T005' })
+      await arrive(root)
+    } })
+    assert.deepEqual(units, [['T001', '', 'T001 T002'], ['T002', '', 'T001 T002']], result.error)
+    assert.deepEqual([result.reason, result.objectiveComplete, await saved(result)], ['scope-done', true, ['T001', 'T002']])
+    assert.deepEqual((await open(root)).sort(), ['T004', 'T005'])
+  })
+
+  test(`a prerequisite planned elsewhere is named at the end, and the run does its other tasks: ${how}`, async (t) => {
+    const { root, away } = await besideLand(t, 3)
+    const { result, units } = await run(root, { tasks: 'T001,T002,T003' }, { unit: async (id) => {
+      if (id !== 'T001') return
+      await plan(away, 'T004', { needs: ['T002'] })
+      await arrive(root)
+    } })
+    assert.deepEqual(units.map(([id, , tasks]) => [id, tasks]), [['T001', 'T001 T002 T003'], ['T003', 'T001 T002 T003']], result.error)
+    assert.deepEqual([result.reason, result.objectiveComplete, result.continuation.kind], ['scope-blocked', false, 'user'])
+    assert.match(result.continuation.next, /cannot start \(T002 \(needs T004\)\)/)
+    assert.deepEqual([await saved(result), (await open(root)).sort()], [['T001', 'T002', 'T003'], ['T002', 'T004']])
+  })
+}
+
+// ahead: the plan branch moved on meanwhile, so it gets copies of the commits, and a merge brings them back.
+for (const publish of [null, 'as they are', 'ahead']) test(`a split and a prerequisite that a unit made join the scope (on the plan branch: ${publish ?? 'no'})`, async (t) => {
+  const { root, away } = await besideLand(t, 2)
+  const { result, units } = await run(root, { tasks: 'T001,T002' }, { unit: async (id) => {
+    if (id !== 'T001') return
+    await plan(root, 'T003', { dep: 'T001' }); await plan(root, 'T004', { needs: ['T002'] })
+    if (!publish) return
+    const commit = await Promise.all(['HEAD~1', 'HEAD'].map((name) => git(root, 'rev-parse', name)))
+    if (publish === 'ahead') await plan(away, 'T005')
+    assert.equal((await vibePlanPush({ targetRoot: root, tag: 't060', commit })).merge, publish === 'ahead' ? 'merge' : 'none')
+    assert.equal(await git(root, 'rev-parse', 'main:spec/tasks'), await git(root, 'rev-parse', 'HEAD:spec/tasks'))
+  } })
+  assert.deepEqual([units.map(([id]) => id).sort(), result.reason, result.objectiveComplete], [['T001', 'T002', 'T003', 'T004'], 'scope-done', true], result.error)
+})
+
+test('what the last unit of a run made is in its saved scope, and the next run of the tag goes on with it', async (t) => {
+  const { root } = await besideLand(t, 2)
+  const first = await run(root, { tasks: 'T001,T002', maxUnits: 1 }, { unit: async () => { await plan(root, 'T003', { dep: 'T001' }); await plan(root, 'T004', { needs: ['T002'] }) } })
+  const scope = await saved(first.result)
+  assert.deepEqual([first.result.reason, scope], ['max-units', ['T001', 'T002', 'T003', 'T004']], first.result.error)
+  const next = await run(root, { tasks: scope.filter((id) => id !== 'T001').join() })
+  assert.deepEqual([next.units.map(([id]) => id).sort(), next.result.reason], [['T002', 'T003', 'T004'], 'scope-done'], next.result.error)
+})
+
+test('a prerequisite that a unit made before a restart cut it joins the run that goes on', async (t) => {
+  const { root } = await besideLand(t, 2), units = []
+  await vanish(root, { tasks: 'T001' }, () => plan(root, 'T003', { needs: ['T001'] }))
+  const result = await resume(root, { tasks: 'T001' }, (job) => { units.push(job.brief.taskId); return completed(root, job.brief.taskId) })
+  assert.deepEqual([units.sort(), result.reason], [['T001', 'T003'], 'scope-done'], result.error)
+})
+
+test('a fix of a review joins the scope, also in the next run of the tag', async (t) => {
+  const { root } = await besideLand(t, 2)
+  const work = (verdict, units = []) => ({ units, execute: async (_, job) => {
+    if (job.role === 'reviewer') return review(verdict, verdict === 'approved' ? [] : [{ priority: 'P1', where: 'T001.js:1', message: 'wrong' }])
+    units.push(job.brief.taskId)
+    return completed(root, job.brief.taskId)
+  } })
+  const { result } = await run(root, { tasks: 'T001', review: 'all', maxUnits: 1 }, work('changes_requested'))
+  const fix = (await saved(result)).find((id) => id !== 'T001')
+  assert.match(fix ?? '', /^T\d+$/, result.error)
+  const again = work('approved'), next = await run(root, { tasks: fix, review: 'all' }, again)
+  assert.deepEqual([again.units, next.result.reason], [[fix], 'scope-done'], next.result.error)
 })

@@ -58,7 +58,6 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
-| T902 | A run starts no task that was planned elsewhere | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -243,6 +243,26 @@ async function requestTasks(root, before, after, assignment) {
   }
 }
 
+// The tasks that a unit working from `from` up to `to` made (ARCH-53): a commit of its own added the file. Its own are
+// those of unitParts and those the reflog says were committed in this checkout: a planning commit that the unit published
+// is on the plan branch too. What a merge or a plan-sync brought is neither.
+async function madeTasks(context, from, to) {
+  const { root } = context
+  const list = async (args) => (await git(root, args, [128]) ?? '').split('\n').filter(Boolean)
+  const files = async (commit) => (await list(['ls-tree', '-r', '--name-only', commit, '--', 'spec/tasks'])).map((file) => path.posix.basename(file)).filter((name) => TASK_ID.test(name.split('.')[0]))
+  const adding = await list(['rev-list', '--full-history', '--no-merges', `${from}..${to}`, '--', 'spec/tasks'])
+  if (!adding.length) return []
+  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter((line) => /^\S+ commit\b/.test(line)).map((line) => line.split(' ')[0]))
+  for (const { base, head } of await unitParts(context, from, to)) for (const commit of await list(['rev-list', `${base}..${head}`])) own.add(commit)
+  // A number the unit gave up again can be a task of others by now: the file it wrote is still there.
+  const left = new Set(await files(to)), made = new Set()
+  for (const commit of adding.filter((each) => own.has(each))) {
+    const before = new Set((await files(`${commit}^`)).map((name) => name.split('.')[0]))
+    for (const name of await files(commit)) if (left.has(name) && !before.has(name.split('.')[0])) made.add(name.split('.')[0])
+  }
+  return [...made]
+}
+
 const positive = (value, fallback, label, integer = false) => {
   const n = Number(value ?? fallback)
   if (!Number.isFinite(n) || n <= 0 || (integer && !Number.isSafeInteger(n))) throw new SkillPackageError(`${label}: 양수가 필요합니다.`)
@@ -544,13 +564,16 @@ export async function vibeLoop(options = {}, injected = {}) {
   // unattended night never waits on a prerequisite nobody is going to finish. One that another session holds is
   // being finished: the run waits for it (sessionHolds).
   const initialIds = new Set((state.remaining ?? []).map((task) => task.id))
+  // The tasks this run made: its units (madeTasks) and this host. A unit that a restart cut had no host left to note them.
+  const madeByCut = async ({ openUnit } = {}) => openUnit?.head ? madeTasks(context, openUnit.start ?? openUnit.head, 'HEAD') : []
+  const made = new Set(await madeByCut(previous ?? {}))
   if (scopeIds) {
     const done = new Set((await readdir(path.join(root, 'spec/tasks/done')).catch(() => [])).map((name) => name.split('.')[0]))
     const rows = new Map((state.remaining ?? []).map((task) => [task.id, task]))
     const missing = scopeIds.filter((id) => !rows.has(id) && !done.has(id))
     if (missing.length) throw new SkillPackageError('--tasks: STATE tasks와 tasks/done에 없는 태스크입니다.', missing)
     const elsewhere = new Set((state.held ?? []).filter(({ reason }) => HELD_BY_SESSION.includes(reason)).map(({ id }) => id))
-    const outside = scopeIds.flatMap((id) => depIds(rows.get(id)?.dep).filter((dep) => !scopeIds.includes(dep) && !done.has(dep) && !elsewhere.has(dep)).map((dep) => `${id} → ${dep}`))
+    const outside = scopeIds.flatMap((id) => depIds(rows.get(id)?.dep).filter((dep) => !scopeIds.includes(dep) && !done.has(dep) && !elsewhere.has(dep) && !made.has(dep)).map((dep) => `${id} → ${dep}`))
     if (outside.length) throw new SkillPackageError('--tasks: 범위 밖 선행 태스크가 끝나지 않았습니다. 범위에 넣거나 먼저 끝내세요.', outside)
   }
   const inboxNow = async () => inboxEntries((await coordNow()).doc.inbox)
@@ -735,6 +758,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const record = withSnapshots(found.record, ({ commit }) => arrived.has(commit))
         previous = { ...previous, cwd: root, priorityTask: record.priorityTask, recovery: record.recovery, openUnit: record.openUnit, cutClose: record.cutClose, stalled: record.stalled, specRepairs: record.specRepairs, specRejected: record.specRejected, checkGates: record.checkGates ?? previous?.checkGates, taskParts: record.taskParts ?? previous?.taskParts, openReviews: undefined,
           gate: { ...previous?.gate, repair: record.gateRepair ?? undefined }, scope: record.scope, request: record.request, prefer: record.prefer, kind: record.kind, openTasks: record.openTasks }
+        for (const id of await madeByCut(previous)) made.add(id)
         stalled.clear()
         for (const [id, routes] of stalledOf(previous)) stalled.set(id, routes)
         requiredVerificationTiers ||= Boolean(record.requiredVerificationTiers)
@@ -790,17 +814,18 @@ export async function vibeLoop(options = {}, injected = {}) {
   // later run over the remaining work, unless a task still open here comes to depend on one.
   const deferred = new Set()
   const inScope = (id) => !deferred.has(id) && (!scope || scope.has(id))
-  // A task that did not exist when the run started joins the scope when it depends on a scoped task
-  // or a scoped task depends on it. Tasks other sessions planned meanwhile stay out.
+  // A task that this run made joins the scope when it depends on a scoped task or a scoped task depends on it. One
+  // planned elsewhere stays out, whatever it depends on or holds up (ARCH-53).
   const growScope = (tasks) => {
     for (let grew = true; grew;) {
       grew = false
       for (const task of tasks) {
-        if (scope.has(task.id) || initialIds.has(task.id)) continue
+        if (scope.has(task.id) || !made.has(task.id)) continue
         if (depIds(task.dep).some((id) => scope.has(id)) || tasks.some((other) => scope.has(other.id) && depIds(other.dep).includes(task.id))) { scope.add(task.id); grew = true }
       }
     }
   }
+  const noteMade = async (from) => { if (scope) for (const id of await madeTasks(context, from, 'HEAD')) made.add(id) }
   let priorityTask = /^T\d+$/.test(previous?.priorityTask ?? '') && inScope(previous.priorityTask) ? previous.priorityTask : null
   // repairTask: the gate/CI repair this run queued. failedGate: the code a gate last failed on.
   // A closing that ended (again) is over: a new run closes afresh.
@@ -976,7 +1001,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       rerunTasks: [...new Set([repairTask, recovery?.reason === 'spec-gate' ? recovery.taskId : null].filter((id) => id && !held.has(id) && !refused.has(id)))],
       command: rerunLine(), waitCommand: `${loopCommand({ tag: options.tag, targetRoot: asked.targetRoot })} --wait-event finished --run ${runId}`,
       limit: reason === 'usage-limit' && limitStop?.length ? { resetAt: new Date(earliestReset(limitStop)).toISOString(), now, latestStart: new Date(deadline - reserve.ms - MIN_UNIT_MS).toISOString() } : null,
-      integration: integrationState, gateRepair, landConflict, heldByOthers, unpublished, unreleased, tasksLeft: objective?.tasksLeft ?? null, secretLeak: Boolean(secretLeak) || secretLeaks.length > 0, openReviews: [...openReviews.keys()], reviewAgain })
+      integration: integrationState, gateRepair, landConflict, heldByOthers, unpublished, unreleased, tasksLeft: objective?.tasksLeft?.map((id) => objective.needs[id] ? `${id} (needs ${objective.needs[id].join(' ')})` : id) ?? null, secretLeak: Boolean(secretLeak) || secretLeaks.length > 0, openReviews: [...openReviews.keys()], reviewAgain })
   }
   const receipt = () => {
     const result = continuation()
@@ -1128,6 +1153,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     })).ids
     await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next, run, kind: work })
     goals.set(id, goal.trim())
+    made.add(id)
     if (!next) { deferred.add(id); return id }
     priorityTask = id
     if (gate) repairTask = id
@@ -1181,7 +1207,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const open = await read('spec/tasks')
     let archived = null
     const moves = new Map()
-    for (const id of new Set([...(scope ?? []), ...deferred, ...finishedTasks, ...openReviews.keys(), priorityTask, repairTask].filter(Boolean))) {
+    for (const id of new Set([...(scope ?? []), ...made, ...deferred, ...finishedTasks, ...openReviews.keys(), priorityTask, repairTask].filter(Boolean))) {
       const here = open.filter((task) => task.id === id), goal = goals.get(id)
       if (!goal) { if (here[0]?.goal) goals.set(id, here[0].goal); continue }
       if (here.some((task) => task.goal === goal)) continue
@@ -1194,7 +1220,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!moves.size) return
     const to = (id) => moves.get(id) ?? id
     const rekey = (map) => { const entries = [...map].map(([id, value]) => [to(id), value]); map.clear(); for (const [id, value] of entries) map.set(id, value) }
-    for (const set of [scope, deferred, finishedTasks]) if (set) { const ids = [...set].map(to); set.clear(); for (const id of ids) set.add(id) }
+    for (const set of [scope, made, deferred, finishedTasks]) if (set) { const ids = [...set].map(to); set.clear(); for (const id of ids) set.add(id) }
     // The line of an open review names the old number: it goes, and syncReviews writes the new one.
     for (const [id, open] of openReviews) if (moves.has(id) || moves.has(open.origin)) {
       await missing.settle(open.origin, `${open.origin} is ${to(open.origin)} now`).catch((caught) => event('inbox-error', { error: caught.message }))
@@ -1707,7 +1733,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // inbox, and — only when everything else ended cleanly — the spec errors left. An unreadable fact stays null.
   const objectiveFacts = async () => {
     const text = await readFile(stateFile, 'utf8').catch(() => null)
-    let tasksLeft = null, waits = [], held = [], parked = [], untasked = null, agentChecks = null
+    let tasksLeft = null, needs = {}, waits = [], held = [], parked = [], untasked = null, agentChecks = null
     try {
       const seen = await coordNow(), foreign = foreignTasks(text ?? '', seen.doc, options.tag), inbox = inboxEntries(seen.doc.inbox)
       if (text !== null && !seen.error) {
@@ -1720,6 +1746,9 @@ export async function vibeLoop(options = {}, injected = {}) {
           throw error
         })).filter((name) => name.endsWith('.md')).map((name) => name.split('.')[0]))
         tasksLeft = [...expected].filter((id) => (scope || !foreign.has(id)) && (active.has(id) || !done.has(id)))
+        // The open prerequisites outside this run, for the owner to see what a task left waits for.
+        const open = new Set(local.tasks.map(({ id }) => id))
+        needs = Object.fromEntries(local.tasks.filter(({ id }) => scope && tasksLeft.includes(id)).map(({ id, dep }) => [id, depIds(dep).filter((other) => open.has(other) && !inScope(other))]).filter(([, ids]) => ids.length))
         untasked = scope ? Boolean(requestText && !requestPlanned) : Boolean(local.pending.length || local.reviews.length || local.ideation.length)
       }
       const owned = new Set([...initialIds, ...dispatches.map(({ task }) => task)])
@@ -1733,7 +1762,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     try {
       agentChecks = integrationState && !integrationState.unfinished ? (integrationState.postLand ?? []).map((entry) => entry.id) : unitChecks(dispatches).filter((entry) => entry.required && entry.status !== 'pass').map((entry) => entry.id)
     } catch { /* an invalid set of checks cannot prove completion */ }
-    return { tasksLeft, waits, held, parked, untasked, agentChecks, specErrors }
+    return { tasksLeft, needs, waits, held, parked, untasked, agentChecks, specErrors }
   }
   // A kit that has spent a secret's cap starts no more of its tasks: they are parked once, with the
   // numbers, for the owner to raise the cap or reset the meter.
@@ -2703,6 +2732,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       if (firstUnit && (requeue || receipt.inputTooLarge)) checkGates.delete(selected)
       // An attempt that a limit ended can have committed, and the next unit starts after it.
+      if (requeue || receipt.inputTooLarge) await noteMade(before.head)
       if ((requeue || receipt.inputTooLarge) && TASK_ID.test(selected ?? '')) await recordParts(selected, before, { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), inbox: await inboxNow() })
       if (requeue || receipt.inputTooLarge || receipt.wrapped) openUnit = null
       if (requeue) { await save(); continue }
@@ -2743,6 +2773,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       const coordinated = await coordNow()
       const after = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(coordinated.doc.inbox).map((entry) => entry.line), coordination: coordinated.doc, accepted: await acceptedOf(selected) }
+      await noteMade(before.head)
       const checked = checkGates.get(selected)
       if (checked) await noteChecks(checked, before.head, after.head, receipt.checks?.last ?? [])
       // A unit without an assigned task still names the one it finished.
@@ -2873,6 +2904,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       openUnit = null
       // The record of a run that ends here names the tasks this unit planned, too.
       const left = await readFile(stateFile, 'utf8').catch(() => null)
+      if (left !== null && scope) growScope(summarizeState(left).tasks)
       if (left !== null) openTasks = summarizeState(left).tasks.map(({ id }) => id).filter((id) => TASK_ID.test(id ?? '') && inScope(id))
       await save()
       // At most one notice per unit, only when it left the owner something to judge (after any park).
