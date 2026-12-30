@@ -348,10 +348,11 @@ export function loopContinuation(facts = {}) {
 }
 // A receipt written before a condition it names had passed, read later (--status): a usage limit
 // whose reset has passed, with room left before the run's deadline, becomes its rerun. The rerun of a run that was cut
-// goes back to the owner once no unit fits any more: the machine can have stayed off that long.
+// goes back to the owner once no unit fits any more: the machine can have stayed off that long. A receipt without that
+// time (an earlier version wrote none) goes back at its deadline, which its command names.
 export function dueContinuation(continuation, now = Date.now()) {
-  if (continuation?.kind === 'run' && continuation.until) {
-    if (Date.parse(continuation.until) > now) return continuation
+  if (continuation?.kind === 'run') {
+    if (!(Date.parse(continuation.until ?? continuation.deadline) <= now)) return continuation
     const { until, command, ...rest } = continuation, remainingMs = Math.max(0, Date.parse(rest.deadline) - now) || 0
     return { ...rest, kind: 'user', remainingMs, hardStop: remainingMs === 0, recoverable: remainingMs > 0, next: `report to the user: ${STOPPED[rest.reason in STOPPED ? rest.reason : 'signal']()}` }
   }

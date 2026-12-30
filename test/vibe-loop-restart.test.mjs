@@ -5,33 +5,13 @@ import { readFile, writeFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { completeTask, review, quiet } from './helpers/review-loop.mjs'
+import { TAG, loopFile, record, vanish, resume } from './helpers/restart-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitStore } from '../src/provider-limits.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 import { dueContinuation } from '../src/loop-control.mjs'
 
 // What the next run of a tag takes over from a host that vanished in a restart of the machine (ARCH-56).
-const TAG = 'cut01'
-const loopFile = (root) => path.join(root, `.git/gusta/v1/loops/${TAG}/loop.json`)
-const record = async (root) => JSON.parse(await readFile(loopFile(root), 'utf8'))
-// Runs until its first unit has done `work`, then puts back the record and the lock of that moment.
-async function vanish(root, options, work, deps = {}) {
-  const lock = path.join(root, '.git/gusta-vibe-loop.lock'), jobs = []
-  let left, held
-  await vibeLoop({ targetRoot: root, tag: TAG, maxUnits: 6, ...options }, { ...quiet, ...deps, execute: async (_options, job, directory) => {
-    jobs.push(job)
-    left = await record(root); held = await readFile(lock, 'utf8')
-    await work(job, directory, left)
-    await writeFile(path.join(directory, 'STOP'), 'stop\n')
-    return { exitCode: 1, stopped: 'stop-file', result: null }
-  } })
-  await rm(path.join(path.dirname(loopFile(root)), 'STOP'))
-  await writeFile(lock, held)
-  await writeFile(loopFile(root), JSON.stringify({ ...left, supervisor: null }))
-  return { left, job: jobs[0] }
-}
-const resume = (root, options, execute, deps = {}) => vibeLoop({ targetRoot: root, tag: TAG, maxUnits: 6, ...options }, { ...quiet, bootedAt: () => Date.now() + 60000, ...deps, execute: async (_options, job, directory) => execute(job, directory) })
-
 for (const told of [false, true]) test(`a request whose planning unit the restart cut goes on with its files and its commits; host signalled: ${told}`, async (t) => {
   const { root, temporary, initial } = await fixture(t), requestFile = path.join(temporary, 'request.md')
   await writeFile(requestFile, 'Show the export button.\n')
@@ -172,5 +152,9 @@ test('--status gives a run that a signal ended back to the owner once no unit fi
   // Before the deadline, inside the closing window: no unit fits either.
   await save({ until: past })
   assert.deepEqual([(await status()).continuation.kind, (await status()).continuation.hardStop], ['user', false])
+  // The receipt of an earlier version has no such time: the deadline ends it.
   assert.equal(dueContinuation({ ...run.continuation, until: undefined }).kind, 'run')
+  await save({ until: undefined, deadline: past })
+  const { continuation: old } = await status()
+  assert.deepEqual([old.kind, old.command, old.hardStop, old.remainingMs], ['user', undefined, true, 0])
 })

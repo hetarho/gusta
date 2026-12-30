@@ -743,6 +743,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   let mergeDue = null, mergeRejected = null
   const lostSeen = new Set()
   let startReviewed = false, initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null, secretLeak = null, secretGuard = null, secretLeaks = []
+  // The unit that a restart of the machine cut. What it left is checked for secret values before anything reads it. The
+  // guard is loaded while the record still names the unit: a start that cannot load it leaves the unit to the next one.
+  const cutUnit = !continued && (cutRun || previous?.restarted) ? previous.openUnit ?? null : null
+  if (cutUnit) try { secretGuard = await deps.secrets(root, { env: { ...process.env, ...options.env } }) } catch (caught) { await releaseLoop(lock, runId); throw caught }
   // The receipt's evidence: ended is the reason the unit loop stopped on (the close may change reason),
   // closedOk that the close ran to its end, objective what the host read after it (objectiveFacts).
   // Use one closing timestamp for the manifest, terminal notice and CLI result.
@@ -931,7 +935,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const unsettledUnits = () => {
     const last = new Map()
     for (const entry of dispatches) if (!entry.limit) last.set(entry.subject ?? (TASK_ID.test(entry.task ?? '') ? entry.task : `unit ${entry.unit}`), entry)
-    return [...last].filter(([, entry]) => !(entry.exitCode === 0 && !entry.stopped && ['completed', 'no_work'].includes(entry.result?.outcome) && entry.specGate?.ok !== false && !entry.checkGate?.held && !entry.parked && !entry.waiting && !entry.secretLeak)).map(([subject]) => subject)
+    // A signal can end a unit after it closed its task: the host judged that close.
+    return [...last].filter(([subject, entry]) => !(entry.signal && finishedTasks.has(subject)) && !(entry.exitCode === 0 && !entry.stopped && ['completed', 'no_work'].includes(entry.result?.outcome) && entry.specGate?.ok !== false && !entry.checkGate?.held && !entry.parked && !entry.waiting && !entry.secretLeak)).map(([subject]) => subject)
   }
   // The line that runs this run again inside its own budget: the same deadline and the units left.
   // A request that is planned is not planned twice — its tasks are the scope.
@@ -1503,13 +1508,37 @@ export async function vibeLoop(options = {}, injected = {}) {
     await event('leftover-adopted', { task: last.task, ref: leftover.ref, files: leftover.fileCount, from: previous.runId ?? null })
     return leftover
   }
+  const archived = async (task) => (await git(root, ['ls-tree', '--name-only', 'HEAD', 'spec/tasks/done/'])).split('\n').some((file) => path.posix.basename(file).startsWith(`${task}.`))
+  // A cut unit had closed its task: settleCut looks at the close. left: the recovery that unit worked on. The repair of a
+  // rejected close goes on when the close is still not in order.
+  const leaveClose = (cut, { review = null, left, leftover }) => {
+    cutClose = { ...cut, review, ...(leftover ? { snapshot: kept(leftover) } : {}) }
+    if (left) recovery = left.reason === 'spec-gate' ? resumed(left, cut.task, leftover, cut.route) : null
+  }
   // The unit that a restart of the machine cut with its host: no process of it is left, so what it committed and what
   // lies in the tree since its start are its own. Its task or its request goes first, on the rung and the route it had. A
   // task that it closed is not done again: settleCut looks at the close. A land conflict is met anew at the next boundary.
   const adoptCut = async (cut) => {
-    const { task, head, route, subject } = cut, own = TASK_ID.test(task ?? '')
+    const { task, head, start = head, dispatch, route, subject } = cut, own = TASK_ID.test(task ?? '')
     if (await git(root, ['merge-base', '--is-ancestor', head, 'HEAD'], [1, 128]) === null) return
-    const closed = own && (await git(root, ['ls-tree', '--name-only', 'HEAD', 'spec/tasks/done/'])).split('\n').some((file) => path.posix.basename(file).startsWith(`${task}.`))
+    if (secretGuard.names.length) {
+      await secretGuard.redactFile(path.join(directory, `${dispatch}.log`)).catch(() => {})
+      let leaked
+      try { leaked = await setAsideLeak(start, own ? task : null) } catch (caught) {
+        secretLeak = { unit: count, task: task ?? null, branch: context.workspace.git.branch ?? null, error: caught.message }
+        await event('secret-leak', secretLeak)
+        throw caught
+      }
+      if (leaked) {
+        // As after any unit: its task waits for the owner, and without a task the run ends.
+        if (own && recovery?.taskId === task) recovery = null
+        if (own && priorityTask === task) priorityTask = null
+        if (!leaked.parked) reason = 'secret-leak'
+        since = (await git(root, ['rev-parse', 'HEAD'])).trim()
+        return
+      }
+    }
+    const closed = own && await archived(task)
     const planning = subject === 'request' && requestText && !requestPlanned && cut.digest === requestDigest
     if (own ? !closed && !inScope(task) : !planning && subject !== 'land-conflict') return
     const now = (await git(root, ['rev-parse', 'HEAD'])).trim(), checked = checkGates.get(task)
@@ -1519,10 +1548,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (planning) recovery = resumedRequest(recovery?.reason === 'request' ? recovery : null, { from: head, to: now, leftover, route })
     else if (own) {
       const left = recovery?.taskId === task ? recovery : null
-      if (closed) {
-        cutClose = { ...cut, review: previous.review ?? null, ...(leftover ? { snapshot: kept(leftover) } : {}) }
-        if (left) recovery = left.reason === 'spec-gate' ? resumed(left, task, leftover, route) : null
-      } else { recovery = resumed(left, task, leftover, route); priorityTask = task }
+      if (closed) leaveClose(cut, { review: previous.review, left, leftover })
+      else { recovery = resumed(left, task, leftover, route); priorityTask = task }
     }
     if (leftover) await event('leftover-adopted', { task: task ?? null, ref: leftover.ref, files: leftover.fileCount, from: previous.runId })
   }
@@ -1571,18 +1598,24 @@ export async function vibeLoop(options = {}, injected = {}) {
     unmerged.set(id, head)
     if (!deps.integration || !context.branches.integration) await tellIntegrated()
   }
-  // The close that a cut unit committed and no host looked at. Nothing merges before this.
-  const settleCut = async () => {
+  // A closed task that nobody can review now: its review is open, so its line holds the merge (ARCH-55).
+  const holdReview = async (id, review, worker) => {
+    const { parts, decided } = taskParts.get(id) ?? { parts: [] }
+    if (!review || !parts.length || openReviews.has(id) || (review === 'risky' && !(await riskOf(id, parts, decided)).length)) return
+    openReviews.set(id, { origin: await originOf(id), rounds: null, worker: worker ?? null, tries: [], lined: false })
+  }
+  // The close that a cut unit committed and no host looked at. Nothing merges before this. entry: the record of that unit,
+  // when this run started it.
+  const settleCut = async (entry = {}) => {
     const { task: id, head, start = head, lint = [], route, review, snapshot } = cutClose, repair = recovery?.reason === 'spec-gate' && recovery.taskId === id ? recovery : null
     // A repair of the close that was cut goes on, and is no second failure.
     if (!repair || (await specGate(root, id, { lint: deps.lint, baseline: lint })).ok) {
       recovery = repair ? null : recovery
-      await settleClose(id, { entry: {}, lint, state: await git(root, ['show', `${start}:spec/STATE.md`]), snapshot, worker: route })
+      await settleClose(id, { entry, lint, state: await git(root, ['show', `${start}:spec/STATE.md`]), snapshot, worker: route })
       if (options.review) reviewTries.start.add(id)
-      else if (review && mergeDue === id && !openReviews.has(id)) {
-        // This run reviews nothing, and the hold of the run that did stands (ARCH-55).
-        const { parts, decided } = taskParts.get(id) ?? { parts: [] }
-        if (parts.length && (review !== 'risky' || (await riskOf(id, parts, decided)).length)) openReviews.set(id, { origin: await originOf(id), rounds: null, worker: route ?? null, tries: [], lined: false })
+      else if (mergeDue === id) {
+        // This run reviews nothing, and the hold of the run that did stands.
+        await holdReview(id, review, route)
         await syncReviews()
       }
     }
@@ -2269,7 +2302,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     otherReports = await readReports()
     // restarted: the record was closed since, by a start that failed or a metadata recovery.
     if (continued) cutClose = null
-    else if ((cutRun || previous?.restarted) && previous.openUnit) await adoptCut(previous.openUnit)
+    else if (cutUnit) await adoptCut(cutUnit)
     if (await dirty() && !await adoptLeftover()) throw new SkillPackageError('loop 시작 전 미커밋 변경을 보존합니다. 먼저 정리하세요.')
     const allowTool = [...new Set(['Bash(git *)', `Bash(${process.execPath} ${cli} *)`, ...(options.allowTool ?? [])])]
     const probe = options.probe ?? `git status --porcelain${context.target ? ` && git push --dry-run ${quote(context.remote)} ${quote(`HEAD:refs/heads/${context.target}`)}` : ''}`
@@ -2302,6 +2335,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (process.platform === 'darwin') { const receipt = await vibeAwake({ targetRoot: root, hours: Math.min(hours, 72) }); awake = receipt.ok && !receipt.reused }
     for (;;) {
       if (stopped) { reason = stopReason; break }
+      // What the cut unit left ends the run before its first unit.
+      if (reason) break
       if (await present(stopFile)) { reason = 'stop-file'; break }
       if (deps.now() >= deadline) { reason = 'max-hours'; break }
       if (count >= maxUnits) { reason = 'max-units'; break }
@@ -2739,7 +2774,12 @@ export async function vibeLoop(options = {}, injected = {}) {
         // The next boundary looks at land again and finds the conflict anew.
         if (merging) { entry.subject = 'land-conflict'; landConflict = null }
         else if (dispatched?.reason === 'request') recovery = resumedRequest(dispatched, { from: dispatched.from ?? before.head, to: after.head, leftover, route: heldRoute(route, prefer) })
-        else if (TASK_ID.test(taskId ?? '')) { recovery = resumed(dispatched, taskId, leftover, heldRoute(route, prefer)); priorityTask = taskId }
+        else if (TASK_ID.test(taskId ?? '') && await archived(taskId)) {
+          leaveClose({ ...openUnit, task: taskId }, { review: options.review, left: dispatched, leftover })
+          // The host was told to end too: the next run judges the close, and until then its review holds the merge.
+          if (stopped || receipt.stopped) await holdReview(taskId, options.review, route)
+          else await settleCut(entry)
+        } else if (TASK_ID.test(taskId ?? '')) { recovery = resumed(dispatched, taskId, leftover, heldRoute(route, prefer)); priorityTask = taskId }
       } else if (merging) {
         // A completion claim alone cannot establish a merge. Both tips must be in the commit.
         const contains = async (tip) => await git(root, ['merge-base', '--is-ancestor', tip, after.head], [1, 128]) !== null
