@@ -2384,10 +2384,11 @@
       "branch": "gusta-session-start-pscore-ce658d1b",
       "head": "0a9dff15eb788198ed673e4f8c26b18c0c2bb22f",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T00:32:10.303Z",
+      "status": "paused",
+      "at": "2026-12-30T00:32:12.081Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "e454f1ed8acd1f41baa4a88a": {
       "id": "e454f1ed8acd1f41baa4a88a",
@@ -2407,7 +2408,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "fd54ad00-613e-456c-888e-f9f6db4923f0",
+    "owner": "pscore",
+    "ownerId": "3c0ae813611059cfa4c16383",
+    "via": "merge",
+    "land": "develop",
+    "base": "a94ad3ecf33409e14fbf958721c0ed15ce5d8465",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "0a9dff15eb788198ed673e4f8c26b18c0c2bb22f"
+    },
+    "at": "2026-12-30T00:32:12.081Z",
+    "deadline": "2026-12-30T06:37:55.638Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 10159
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T00:32:12.081Z",
+    "cohort": [
+      {
+        "id": "3c0ae813611059cfa4c16383",
+        "tag": "pscore",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-pscore-ce658d1b",
+        "head": "0a9dff15eb788198ed673e4f8c26b18c0c2bb22f",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "e454f1ed8acd1f41baa4a88a",
+        "tag": "7350f6a4",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-a1f6d7f3-6",
+        "head": "f530b059f79a3262cd97a29fbd235c1162777748",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "0b4a18e2-0810-4b3a-9dd8-cc1a084bc6e1",
