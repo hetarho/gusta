@@ -2690,8 +2690,8 @@
       "host": "srv2304254",
       "pid": 2065417
     },
-    "phase": "checking",
-    "signal": "2026-12-30T13:41:46.285Z",
+    "phase": "verified",
+    "signal": "2026-12-30T13:57:15.346Z",
     "cohort": [
       {
         "id": "2bf3002039d13f489a2caf76",
@@ -2706,14 +2706,97 @@
       }
     ],
     "candidate": "e10ef8ea88b17bfedcdb78bb44c65cdae9c17c1c",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": true,
+        "exitCode": 0,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 924767,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "5f28a8edd4699e5f26d6a58e3518405ede6adf96",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "e10ef8ea88b17bfedcdb78bb44c65cdae9c17c1c",
+        "tree": "66702e57652b15a3e51e28a81dfcf173bd35a2b9",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-fa21a7d4-d0d0-4b98-b4a6-59f22b596ec0.log",
+        "tail": [
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.37.5 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 452개 파일, 10,328,660 bytes"
+        ],
+        "failedTests": [],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "e10ef8ea88b17bfedcdb78bb44c65cdae9c17c1c",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 924767,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "5f28a8edd4699e5f26d6a58e3518405ede6adf96",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "e10ef8ea88b17bfedcdb78bb44c65cdae9c17c1c",
+            "tree": "66702e57652b15a3e51e28a81dfcf173bd35a2b9",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-fa21a7d4-d0d0-4b98-b4a6-59f22b596ec0.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.37.5 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 452개 파일, 10,328,660 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-30T13:57:15.346Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-4d17da9f-49a3-4da1-b5d6-56ddd37f92db",
     "branch": "integration/4d17da9f-49a3-4da1-b5d6-56ddd37f92db",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
