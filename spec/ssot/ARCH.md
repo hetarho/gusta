@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r101 | Development and verification rules for the GUSTA kit.
+> r102 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -594,9 +594,7 @@ gusta-first: [1, 3, 5]
   - The two runs are compared by the tests that failed. A test that fails after the task and not before it is a failure the task added. So is one in a test file the earlier commit does not hold. Where neither output names a test, a command that failed before the task too counts as the same failure. Where only the earlier output names tests, the later failure is one the task added. ← a run that breaks before its tests start fails in another way
   - A failure the task added keeps the task open and out of the integration branch, and nothing of the session is merged until it is repaired. The unit gets one turn to repair it, with the failed tests named. When the failure remains, the task is parked with them and the loop goes on with tasks that do not need it. ← the session that knows the change repairs it cheapest, and a wrong judgement otherwise shows only at the closing →~ARCH-30
   - A failed last run that could not be compared, because the workspace could not be made or prepared or the run did not end, holds the task like a failure it added. No repair turn is used: the task is parked, or the attempt of a worker blocked, with the command and the cause. ← a failure nobody compared may be one the task added, and a session cannot repair the workspace of the host
-  - A failure that the commit before the task shows too does not hold the task. The host creates one repair task for it, with the command, the failed tests and the commit, and the summary of the run →=ARCH-47 names it. ← a failing test is repaired, by the code or by the test, but not inside a task that did not cause it
-  - While an open repair task names a failed test, no second task is made for that test. For a later task the summary of the run names the open one.
-  - Such a repair task is an open task like any other: it holds no merge and no closing, and it runs when the owner asks for the remaining work.
+  - A failure that the commit before the task shows too does not hold the task, and no task is made for it. The summary of the run →=ARCH-47 names it with its command and its failed tests. ← the full check of the closing judges the whole product, and what fails there gets a repair task; a failure seen only by a command that one session chose is nearly always the command's own or is repaired by a later commit
   - A task that changes files outside `spec/` and has recorded no task check besides the declared command is merged, and the summary of the run says so. ← which files need a test differs by project
   - It covers the units of `vibe loop` and the workers of a work group. The full check of the closing, the reviewer and CI are not changed.
 - ARCH-42 [o] GUSTA is one brand, and a name says the place or the responsibility of what it names. ← a name that says neither tells a user and a contributor nothing true
@@ -939,6 +937,7 @@ gusta-first: [1, 3, 5]
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r102 261230 ARCH-41✎ An older failure that a task met became a repair task → it is named in the summary of the run alone.
 - r101 261230 ARCH-50✎ One working run in a project → two, the second only by the owner and with a focus of its own.
 - r100 261230 ARCH-18✎ The lobby session read no project file → it reads them as the second user.
 - r99 261230 ARCH-53✎ A new task joined the scope of a run by its dependencies alone → only a task the run made joins.
