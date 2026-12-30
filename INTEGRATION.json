@@ -2420,10 +2420,11 @@
       "branch": "gusta-session-start-revhold-704d7ef8",
       "head": "735e840c4cdaec89fec91bb587791dc4a618884a",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T04:13:51.073Z",
+      "status": "paused",
+      "at": "2026-12-30T04:13:52.984Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "4a23b0d298197658cfcd4eb8": {
       "id": "4a23b0d298197658cfcd4eb8",
