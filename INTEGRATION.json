@@ -2507,8 +2507,8 @@
       "branch": "gusta-session-start-exswtwo-cc2d2cc4",
       "head": "4701cee0801790c8138b261c4224f475c3ce6654",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T06:05:48.100Z",
+      "status": "paused",
+      "at": "2026-12-30T06:05:49.981Z",
       "agentChecks": [
         {
           "id": "T904-agent",
@@ -2561,7 +2561,8 @@
           }
         ],
         "verificationCommands": []
-      }
+      },
+      "reason": "merged"
     }
   },
   "gate": null,
