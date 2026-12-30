@@ -2444,6 +2444,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "dab9f848dc2ba9eb5dbe2d3b7f08ef7f16bc13c5"
+    },
+    "c0ff66f0f3b49a7dcd115e05": {
+      "id": "c0ff66f0f3b49a7dcd115e05",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "ownscope",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-ownscope-68cf432b",
+      "head": "9d3370140e712c9d6ecfd007af602e10a7f6a6b7",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T05:22:41.625Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
