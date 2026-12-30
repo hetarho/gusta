@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION yammy-one-after-another
-> st:open@261230 | stage:3 | A Yammy run uses its whole time: one proposal after another, each in a tab of its own
+> st:converted@261230 | stage:3 | A Yammy run uses its whole time: one proposal after another, each in a tab of its own
 
 ## vision
 Request of the owner (261230): a run of two hours works for two hours and opens several tabs with several proposals, one after another and not in parallel, as long as it is within the time. The owner can stop a conversation that still works. The two runs at a time made before are dropped. Today a run ends after one proposal, whatever time is left.
@@ -27,8 +27,8 @@ Request of the owner (261230): a run of two hours works for two hours and opens 
 - -
 
 ## domains
-- [o] ARCH: the proposals of a run in order, what ends a proposal and what ends the run, one working run
-- [o] WEB: the button, the sheet and the band of a run, and a conversation for each proposal
+- [o] ARCH: the proposals of a run in order, what ends a proposal and what ends the run, one working run →ARCH
+- [o] WEB: the button, the sheet and the band of a run, and a conversation for each proposal →WEB
 
 ## open
 - -

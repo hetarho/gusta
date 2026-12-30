@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r102 | Development and verification rules for the GUSTA kit.
+> r103 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -116,7 +116,7 @@ gusta-first: [1, 3, 5]
   - A message sent while a run works after the turn starts a turn at once. It carries the run's current status, read from files on the project machine, and says that the run still works. The coordinator starts no second run and does not act on the run's unfinished result. It stops the run when the owner asks. ← the owner steers without ending the run, and the coordinator knows that the result is not there yet
   - While a run works, a band above the composer shows the run's status and a Stop control. The status shows the deadline, saved and held candidates and the current step, read from files on the project machine. Reopening Chat shows the same band while the run works.
   - The band never exposes raw logs, command arguments or private reasoning.
-  - Stop ends the planning agent, closes the Yammy run and stops the work runs it started. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
+  - Stop ends the planning agent and the proposal of that conversation, and stops the work runs it started. Whether the Yammy run goes on is in →=ARCH-50. Saved candidates stay. The same Stop applies during the coordinator's Yammy turn.
   - A run whose state cannot be read is shown as that: the band gives the reason in place of the status and keeps reading. A Stop that fails gives its reason. The owner can close the band of such a run. Closing it stops nothing and drops the run from the conversation. ← a run that cannot be read must not hold the room
   - When the run ends, Chat shows a summary card built without a model call: saved candidates, held items and the Choices link. The next message carries that result to the coordinator. ← no quota is spent while waiting
 - ARCH-14 [o] The Chat coordinator changes settings only when the user asks for it in the conversation.
@@ -803,32 +803,42 @@ gusta-first: [1, 3, 5]
     - Before it acts the CLI tells how many entries stay as they are and how many become requests.
   - An answer can be taken back, for one entry or for a level: its lines return to the inbox as they were and its requests go. Not once a planning has taken one of its requests.
   - One answer is one coordination event. A line that changed or was settled since it was read is skipped and reported, and the other lines are still answered.
-- ARCH-50 [o] Yammy is a planning agent that takes the owner's seat in an ordinary conversation, up to a working result, and then asks the owner to look.
+- ARCH-50 [o] Yammy is a planning agent that takes the owner's seat in an ordinary conversation, up to a working result, and then asks the owner to look. Under the always-on host a run makes one proposal after another until its time is over.
   - Two sessions talk: the planning agent writes what the owner would write, and the conversation's coordinator →=ARCH-12 answers it as it answers the owner. ← the owner reads one kind of conversation, and one process is maintained
   - The conversation goes the way of every planning: talk, sketch, choice of a wireframe, showcase, changes to it →~ARCH-36.
-  - The planning agent looks for one want worth proposing. It reads the product purpose, the confirmed principles, the product's present state and the proposals refused earlier. It proposes a refused one again only with new evidence.
+  - For each proposal the planning agent looks for one want worth proposing. It reads the product purpose, the confirmed principles, the product's present state, the earlier proposals of the run, the proposals that wait and those refused earlier. It proposes none that the run made or left, and none that waits. It proposes a refused one again only with new evidence.
   - `yammy-level` limits what it may look for. Its default is `product`. An improvement without a screen ends in a branch with its measurement before and after in place of a showcase.
   - The planning agent alone judges when the result is complete. The coordinator then asks the owner in the same conversation: what was made, why, where it is seen, and what does not work yet.
-  - A run ends in one of these ways:
-    - complete: the owner is asked, and the proposal waits
-    - nothing worth proposing: the last message says so, and no result is made up
-    - stopped: by the owner, by the time limit, by a usage limit, by an error, by talk that repeats itself or grows too long, or by a question that only the owner can answer. The last message gives the reason and what exists so far.
-  - The time limit is `yammy-hours` from the start. A run never starts a second one.
+  - Each proposal has a conversation of its own. The next one starts when the one before has ended and, where it is complete, the owner was asked. ← the owner uses the whole time given, and one proposal at a time keeps the use of quota even
+    - It does not wait for the owner's answer.
+    - No two proposals of a project are worked on at the same time.
+  - A proposal ends in one of these ways, and its last message says which, with the reason and what exists so far:
+
+    | end | the run |
+    |---|---|
+    | complete: the owner is asked, and the proposal waits | goes on |
+    | stopped by the owner, this proposal alone | goes on |
+    | taken over: the owner wrote in its conversation →=ARCH-51 | goes on |
+    | a question that only the owner can answer | goes on |
+    | talk that repeats itself or grows too long | goes on |
+    | nothing worth proposing: no result is made up | ends |
+    | a usage limit on every allowed account, or an error | ends |
+    | the time limit | ends |
+    | the whole run stopped by the owner | ends |
+  - A run ends too when less than 20 minutes are left for a next proposal, or when three proposals in a row ended by a question or by repeated talk. ← a proposal that cannot be finished uses quota for nothing
+  - The time limit is `yammy-hours` from the start of the run, for all its proposals together. A run never starts another run.
+  - The end of a run changes nothing in the proposals that wait or that the owner took over.
   - A run starts in one of two ways, and both are the same run:
     - at once, by the owner: Yammy now
     - at the interval of `yammy-interval`: `off`, or a whole number of hours or days such as `6h` or `3d`. The default is `off`.
-  - Setting an interval is the owner's go-ahead for the provider quota of every run it starts, each within the time limit. Yammy now is the go-ahead for one run.
+  - Setting an interval is the owner's go-ahead for the provider quota of every run it starts, each for up to its whole time limit. Yammy now is the go-ahead for one run.
   - The interval counts from the start of the last run, or from the moment it was set. Runs missed while the server was off become one run, never several.
   - A run at the interval is left out while a run works, while a proposal waits, while the land branch stands where the last run that found nothing left it, or while no allowed account has quota. ← proposals that pile up are no longer read
   - Yammy now starts also while a proposal waits.
-  - A project has at most two working runs at a time. The second one starts only as Yammy now, and no setting changes the number. ← every run uses provider quota, and the owner has to judge each result
-    - It needs a focus. One that is empty, or the same words as the focus of the working run, is refused. ← two runs that read the same product pick the same want
-    - Each run has its own conversation, deadline, state and Stop. The end of one changes nothing in the other.
-    - The planning agent of a run is told what the other working run looks for and which proposals wait, and proposes none of them.
-    - A command that names neither a run nor a conversation is refused while two runs work, where it would end or take over one.
+  - A project has one working run at a time. A second start is refused, and no setting changes this. ← every run uses provider quota, and the owner has to judge each result
   - A proposal waits until the owner writes in its conversation or closes its tab.
-  - The core CLI keeps the run: its start, conversation, deadline, state and the planning agent's next message. The interval as a timer is the always-on host's →=ARCH-43.
-  - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
+  - The core CLI keeps the run: its start, deadline and state, its proposals with their conversations and ends, the start of the next one and the planning agent's next message. The interval as a timer is the always-on host's →=ARCH-43.
+  - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI. Such a run ends with its first proposal, whatever time is left. ← it has one conversation, and each proposal needs its own
   - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
 - ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
   - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
@@ -844,7 +854,7 @@ gusta-first: [1, 3, 5]
   - The owner takes over by writing a message in the conversation, at any time.
     - The planning agent leaves at once and does not return. A message it has not sent yet is dropped.
     - A coordinator's turn that works goes on and takes the owner's message as in any conversation →=ARCH-13.
-    - The time limit of the run ends with it, and the conversation is the owner's from then on.
+    - The time limit of the run no longer holds there, and the conversation is the owner's from then on. The run goes on with its next proposal in another conversation →~ARCH-50.
   - Reading the conversation, its sketch or its showcase takes nothing over.
 - ARCH-52 [o] One pure function chooses the tool and the account of every session GUSTA starts: the ranking for the kind of work, weighted by the usage left.
   - It holds for the orchestrator of an automatic conversation of the lobby and of a room →~WEB-38, loop units, work workers, reviewers, scouts, gap readings and comparisons. ← one rule for all agents, so quota left on one tool is used wherever it fits
@@ -937,6 +947,7 @@ gusta-first: [1, 3, 5]
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r103 261230 ARCH-13✎ ARCH-50✎ ARCH-51✎ A run ended with one proposal, and a project had up to two working runs → a run makes proposals one after another until its time is over, and a project has one.
 - r102 261230 ARCH-41✎ An older failure that a task met became a repair task → it is named in the summary of the run alone.
 - r101 261230 ARCH-50✎ One working run in a project → two, the second only by the owner and with a focus of its own.
 - r100 261230 ARCH-18✎ The lobby session read no project file → it reads them as the second user.
