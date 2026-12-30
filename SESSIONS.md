@@ -59,6 +59,7 @@ gusta-kind: sessions
 | T904 | exswtwo | gusta-session-start-exswtwo-cc2d2cc4 | 987e4e4f0961 | 2026-12-30T06:03Z |
 
 ## log
+- 261230 ideation two-yammy-runs converted: ARCH r101 WEB r107, T905 T906 T907 T908
 - 261230 ended the reservation of exswtwo at 2026-12-30T06:05Z
 - 261230 T904 done
 - 261230 ideation exhibit-topic-switch converted
@@ -78,4 +79,3 @@ gusta-kind: sessions
 - 261230 T888 done
 - 261230 T898 done
 - 261230 T897 done
-- 261230 T887 done
