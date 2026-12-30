@@ -8,6 +8,7 @@ import { conversationOfEnv } from './env-names.mjs'
 import { SkillPackageError, permitted } from './errors.mjs'
 import { oneLine, takeFiles } from './kit-files.mjs'
 import { processAlive, readJSON } from './loop-control.mjs'
+import { BRANCH } from './push-record.mjs'
 import { branchPlan, carrySettings, defaultBranch, readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { canonicalDestination, inspectRuntime, worktreeHome } from './work-runtime.mjs'
@@ -21,7 +22,7 @@ const LOOK_AGAIN_MS = 2000
 
 export const commitOf = async (root, ref) => (await git(root, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`], [1, 128]))?.trim() || null
 
-export const PLACE = 'chat-', BRANCH = 'gusta-chat-'
+export const PLACE = 'chat-'
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 // What the folder and the branch carry of a name: the start of a conversation's id, and any other name whole.

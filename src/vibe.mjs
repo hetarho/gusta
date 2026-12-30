@@ -40,7 +40,7 @@ import { liveFiles, declaredTouches, usualOrder } from './task-choice.mjs'
 import { OBSERVE_HINT } from './observe.mjs'
 import { heldSecrets, leakedFiles } from './secret-guard.mjs'
 import { publishSessionBranch } from './session-publish.mjs'
-import { PUSH_REPORT, recordPush } from './web-workspaces.mjs'
+import { PUSH_REPORT, recordPush } from './push-record.mjs'
 
 export { vibeSession }
 const execute = promisify(execFile)

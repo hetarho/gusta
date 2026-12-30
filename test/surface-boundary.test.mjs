@@ -18,9 +18,7 @@ const ofSurface = file => /^(?:web|host|publish)-/.test(file) || KEPT.includes(p
 const LISTED = {
   'accounts-cli.mjs': 'the launcher that asks a tool for its sign-in as the project user',
   'accounts.mjs': 'the sharing of a new sign-in with the project user',
-  'integration-run.mjs': 'the record of a push to the branch of a conversation',
   'loop-control.mjs': "the routes that tell the server what became of a session's account and how a run ended",
-  'session-publish.mjs': 'the record of a push to the branch of a conversation',
   'strengths-renew.mjs': "the lobby's folder, which holds the server's limits record",
   'taste-cli.mjs': "the variables that name a session's project and conversation",
   'tui-coordinator.mjs': 'the variables of a project session and the name of the service user',
@@ -28,7 +26,6 @@ const LISTED = {
   'usage-read.mjs': 'the file that shows whether a server does the daily read here',
   'vibe-ab.mjs': 'the preview of a variant at the server',
   'vibe-sketch.mjs': 'the preview of a sketch at the server',
-  'vibe.mjs': 'the record of a push to the branch of a conversation',
   'work-groups.mjs': "the variable that names a session's conversation",
 }
 
