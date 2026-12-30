@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r108 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r109 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1057,7 +1057,7 @@ gusta-first: [1, 2, 5]
 - An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
 - An external code, an external session and a device's right to reconnect exist in the server's memory only.
 - No external session starts without the owner's approval on a trusted device.
-- The hyper orchestrator never edits a project and never reads a project's files.
+- The hyper orchestrator never edits a project. It reads a project's files only as the project user →=WEB-17.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
 - A project session names environment values and never enters, reads or removes one.
@@ -1071,6 +1071,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r109 261230 constraints: the line that still forbade reading a project's files → the rule of WEB-17.
 - r108 261230 WEB-28✎ The button led to the one working run → it opens the sheet, which lists the working runs and starts a second one.
 - r107 261230 WEB-53✎ One line named how many topics wait and led to the next one, and the view began at the newest topic and the first option each time → the title opens a sheet of all waiting topics, and each view keeps what it showed while the room is open.
 - r106 261230 WEB-2✎ WEB-17✎ The lobby never read a project's files → it reads them as the project user to answer the owner, and still changes nothing there.

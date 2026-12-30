@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 101 | 101 | - | 0 |
-| WEB | 108 | 108 | - | 0 |
+| WEB | 109 | 109 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
