@@ -2620,6 +2620,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "5f73c966174957513bf229d04e4bf2658ddba71b"
+    },
+    "bb36a6e1ddeaae5245f75905": {
+      "id": "bb36a6e1ddeaae5245f75905",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "mz01",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-mz01-7403a55b",
+      "head": "616b117dec211c6149c8944f612efb840fd5b041",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T11:30:37.162Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
