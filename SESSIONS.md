@@ -52,6 +52,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | lobread | 2026-12-30T05:58Z | - | T903 |
+| exswtwo | 2026-12-30T06:01Z | - | T904 |
 
 ## log
 - 261230 ideation exhibit-topic-switch converted
