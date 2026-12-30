@@ -215,6 +215,15 @@ function mergeReserved(base, ours, theirs) {
   })
 }
 
+// The lines of reviews without a verdict that a side holds, in the inbox or as a request.
+const reviewHolds = (doc) => [...inboxEntries(doc.inbox), ...requestEntries(doc.requests).map(({ entry }) => entry)].filter(missingReview).map(({ line }) => line)
+// Those that the merge base held and one side holds nowhere any more: a verdict or the owner ended them there. An answer,
+// a taken request and an undo only move such a line, so the side that moved it does not bring it back (ARCH-55).
+function endedHolds(base, ours, theirs) {
+  const sides = [ours, theirs].map(reviewHolds)
+  return [...new Set(reviewHolds(base))].filter((line) => sides.some((held) => !held.includes(line)))
+}
+
 // Three-way merge of SESSIONS.md by the STATE section rules (log and inbox lines unioned, rows by
 // ID, the later `at` wins a row both sides moved), with nothing left for a person to resolve:
 // what no rule settles goes to theirs. One task held on both sides is theirs too — the remote is
@@ -223,7 +232,12 @@ function mergeReserved(base, ours, theirs) {
 // A reservation of ours loses such a task alone and keeps the rest.
 export function mergeSessions(base, ours, theirs) {
   let { text } = mergeState(base ?? '', ours || EMPTY_SESSIONS, theirs || EMPTY_SESSIONS, { prefer: 'theirs' })
-  const remote = readSessions(theirs), merged = readSessions(text)
+  const remote = readSessions(theirs)
+  for (const line of endedHolds(readSessions(base), readSessions(ours), remote)) {
+    text = applyEvent(text, { type: 'requests-settle', lines: requestEntries(readSessions(text).requests).filter(({ entry }) => entry.line === line).map((request) => request.line) }).text
+    text = applyEvent(text, { type: 'inbox-resolve', line }).text
+  }
+  const merged = readSessions(text)
   const backed = (row) => remote.active.some((other) => other.tag === row.tag && other.doing === row.doing)
   const reservedThere = (tag, task) => Boolean(rowOf(remote.reserved, tag)?.tasks.includes(task))
   const holders = merged.active.filter((row) => row.doing !== '-')

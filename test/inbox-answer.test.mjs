@@ -114,6 +114,27 @@ test('approve and reject by id are one event each; undo puts the lines back wher
 
 const unread = (task) => `- 261012 parked ${task}: ${saidText(`no verdict [${reviewMissing(task)}]`, 'quality')}`
 
+test('a verdict on one device ends the hold of its review, whatever another device did with the answer meanwhile', () => {
+  const now = '2026-10-13T07:44Z', [held, other] = [unread('T001'), line('parked', 'T002', 'b')]
+  const event = (text, type, own = {}) => applyEvent(text, { type, now, ...own }).text
+  const open = [held, other].reduce((text, entry) => event(text, 'inbox-add', { line: entry }), EMPTY_SESSIONS)
+  const answered = event(open, 'inbox-answer', { id: 'aaaaaaaa', answer: 'approve', lines: [held, other], requests: [{ line: held }, { line: other }] })
+  const request = (entry) => `- 261013 approve aaaaaaaa: ${entry}`
+  const undo = { id: 'aaaaaaaa', before: [held, other].map((entry, index) => ({ index, line: entry })) }
+  const settled = event(answered, 'requests-settle', { lines: [request(held)] })
+  const both = (base, ours, theirs) => [[ours, theirs], [theirs, ours]].map((sides) => { const { inbox, requests } = readSessions(mergeSessions(base, ...sides).text); return { inbox, requests } })
+  const twice = (inbox, requests) => [{ inbox, requests }, { inbox, requests }]
+  // Taken, taken back or left alone there: the other line of the answer stands as that device left it.
+  assert.deepEqual(both(answered, event(answered, 'requests-take'), settled), twice([], []))
+  assert.deepEqual(both(answered, event(answered, 'inbox-undo', undo), settled), twice([other], []))
+  assert.deepEqual(both(answered, event(answered, 'log', { text: 'x' }), settled), twice([], [request(other)]))
+  // The answer came after the last sync.
+  assert.deepEqual(both(open, answered, event(open, 'inbox-resolve', { line: held })), twice([], [request(other)]))
+  // Without a verdict the taken line holds on, and so does one the other device has not seen.
+  assert.deepEqual(both(answered, event(answered, 'requests-take'), event(answered, 'log', { text: 'x' })), twice([held], []))
+  assert.deepEqual(both(EMPTY_SESSIONS, event(EMPTY_SESSIONS, 'inbox-add', { line: held }), event(EMPTY_SESSIONS, 'log', { text: 'x' })), twice([held], []))
+})
+
 test('a planning that takes the request of a review without a verdict leaves its line in the inbox', async (t) => {
   const { root } = await fixture(t), run = cli(root), lines = [unread('T001'), line('parked', 'T002', 'b')]
   const ids = await seed(run, lines)
