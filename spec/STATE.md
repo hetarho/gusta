@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 101 | 101 | - | 0 |
-| WEB | 108 | 108 | - | 0 |
+| WEB | 109 | 109 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -58,7 +58,6 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
-| T909 | Repair a check that failed before T904 | ARCH | - | todo |
 | T905 | The run file holds two working Yammy runs | ARCH | - | todo |
 | T906 | The server starts a second Yammy run and names every working one | ARCH WEB | T905 | todo |
 | T907 | The web client knows every working Yammy run of a room | WEB | T906 | todo |
