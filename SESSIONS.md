@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| mz01 | srv2304254 | autopilot | 2026-12-30T11:30Z | 2026-12-30T11:31Z | T912 | gusta-session-start-mz01-7403a55b | 3f943fe9181e | bb36a6e1ddeaae5245f75905 |
+| mz01 | srv2304254 | autopilot | 2026-12-30T11:30Z | 2026-12-30T11:31Z | - | gusta-session-start-mz01-7403a55b | 3f943fe9181e | bb36a6e1ddeaae5245f75905 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -53,7 +53,13 @@ gusta-kind: sessions
 |---|---|---|---|
 | mz01 | 2026-12-30T11:30Z | - | T912 |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T912 | mz01 | gusta-session-start-mz01-7403a55b | 3f943fe9181e | 2026-12-30T11:31Z |
+
 ## log
+- 261230 T912 done
 - 261230 ideation cli-startup-time converted: T912, ref sketch/cli-startup-time
 - 261230 sketch cli-startup-time: import split built on its branch, compile cache dropped by measurement, not landed
 - 261230 sketch cli-startup-time start
@@ -73,4 +79,3 @@ gusta-kind: sessions
 - 261230 ideation two-yammy-runs converted: ARCH r101 WEB r107, T905 T906 T907 T908
 - 261230 ended the reservation of exswtwo at 2026-12-30T06:05Z
 - 261230 T904 done
-- 261230 ideation exhibit-topic-switch converted
