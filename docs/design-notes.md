@@ -35,7 +35,7 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - `src/agent-catalog.mjs` — `gusta agents`: 설치된 도구(claude·codex)별 로그인·모델·에포트를 모델 호출 없이 모아 조합마다 능력 점수·비용 순서를 매긴다(계열 순위 표 × 에포트, 버전 ID 없음, 못 읽으면 unknown). SETTINGS `agents` 정책의 해석(`src/agent-policy.mjs`)이 허용 도구와 동점 순서를 정하고(도구는 [점수](#일의-종류별-점수)가 고른다), gusta-create-task가 그중 충분한 가장 싼 조합을 태스크 `run:`에 쓴다(lint는 형식만). 태스크 크기 예산은 `src/work-policy.mjs`의 `taskBudget`(`vibe brief --json`의 `size.budget`). `conversation`은 gusta를 여는 대화(사람이 모델을 고르는 유일한 세션)에 맞는 모델을 이름이 아니라 특성으로 추천한다(`CONVERSATION` — speed·balance·capability, 모델 이름을 적지 않는다는 것을 테스트가 강제한다). 이름은 실행 때 읽어 낸 도구의 계열 순위에서만 나온다(balance=순위 2, speed·capability=그 도구의 가장 작은·큰 순위). 맡김 대화(`/gusta start`)는 **balance**다. 근거는 실측이다: 태스크 2개짜리 임시 프로젝트에서 헤드리스로 띄운 시작 대화에 요청 셋(인자 없이 실행, 한 줄 문구 수정, 규칙 변경)을 계열마다 맡기고 gusta-start 계약(세션 열기 → dry-run → 맡기기, 경량 경로의 `vibe log`·`integration finish`, 규칙 변경은 `--request-file`로 넘기기)을 지켰는지 단계 기록과 Git 상태로 봤다. 단위 세션은 뜨지 않게 막았으므로 영수증은 모두 preflight 실패였다.
   - `agents`는 자연어 정책이고, 해석(도구·전환 비율)은 정책을 저장하는 세션이 함께 쓴다(`gusta agents policy --set`). 배정 중에 CLI가 모델을 부르지 않으면서 문장의 제약을 지키려는 것이다 — 대기와 배정에 사용량을 쓰지 않는다. 해석에는 문장의 digest를 붙여, 문장만 바뀌면 낡은 해석을 쓰지 않고 기본 정책과 경고로 간다.
   - 사용량 전환은 도구가 알려 준 사용률만 쓴다(261222 실측): Claude Code 2.1.355는 `rate_limit_event.rate_limit_info.unifiedWindows.<window>.utilization`(0~1, `resetsAt` 포함)을 낸다. Codex는 `codex app-server`의 `account/rateLimits/read`가 창별 `usedPercent`와 `resetsAt`(초)을 낸다(codex-cli 0.180.0 스키마, 261227 측정, 계정은 읽지 않음). 세션 이벤트에는 수치가 없어 계정 화면이 물을 때만 읽고, 모델별 창인 `rateLimitsByLimitId`는 읽지 않는다. agy는 세션 결과에 토큰 수만 내고, `agy usage --output-format json`은 모델 그룹별 창을 낸다(agy 1.6.4, 261227 측정, [Antigravity: `usage` command](#antigravity-usage-command)). 도구 자체 모델 그룹의 창이 계정의 수치이고, 다른 회사 모델 그룹의 창은 `groups`로 따로 기록한다.
-  - 리뷰어는 워커의 모델 계열 이상에서 high 에포트로 돌고, 도구는 점수가 고른다. [리뷰 계열 실측](history/review-tiers/README.md)(261226, 합성 과제 리뷰 616세션·코딩 210세션, medium·high): 300줄 이하 독립 모듈에서는 가장 작은 Codex 계열을 뺀 모든 조합이 심은 결함을 다 찾아 차이를 가리지 못했다. 저장소 맥락이 필요한 리뷰와 xhigh 이상은 재지 않았으므로 규칙은 그대로 둔다.
+  - 리뷰어는 워커의 모델 계열(점수가 한 계열 위를 골랐으면 일에 필요한 계열) 이상에서 high 에포트로 돌고, 도구는 점수가 고른다. [리뷰 계열 실측](history/review-tiers/README.md)(261226, 합성 과제 리뷰 616세션·코딩 210세션, medium·high): 300줄 이하 독립 모듈에서는 가장 작은 Codex 계열을 뺀 모든 조합이 심은 결함을 다 찾아 차이를 가리지 못했다. 저장소 맥락이 필요한 리뷰와 xhigh 이상은 재지 않았으므로 규칙은 그대로 둔다.
 
   | 계열 순위 | 실행 | 계약대로 | 소요(중앙값) | 비용(평균) |
   |---|---|---|---|---|
@@ -385,6 +385,9 @@ CLAUDE.md에서 옮긴 모듈별 설계 결정과 그 이유다. 세션마다 �
 - 순위의 가중치는 그 종류의 일에 가장 가까운 공개 순위를 고른 것이다. code·review는 터미널 작업 실측(Terminal-Bench), screen은 webdev, write는 글·문서, orchestrate는 지시를 따르는 정도가 가장 무겁다. 가중치의 절반 이상이 없는 모델은 그 종류의 점수를 주지 않는다. 정본은 `KIND_WEIGHTS`다.
 - 남은 사용량의 계수는 0.85~1.15다. 성능이 다른 모델 사이에서는 성능이, 비슷한 모델 사이에서는 사용량이 가른다. 0.6~1.2는 사용량이 성능을 이겨서 버렸다.
 - 261229의 예: 하루 여유가 claude 12.8%, agy 28.2%, codex 5.4%일 때 codex는 최소 7% 아래라 빠진다. code는 성능이 claude 95.8, agy 78.3이라 claude에 남고, claude가 만든 것의 리뷰는 95.6과 88.5에 독립 계수가 붙어 agy로 간다.
+- plan과 write만 한 계열 위의 모델도 견준다. 기획과 글은 코드보다 토큰이 적게 들고 계열 사이의 품질 차이가 가장 크다. 나머지 종류는 계열을 올리지 않는다. 가장 비싼 모델은 가장 어려운 일에 쓴다.
+  - 위 계열의 경로는 일에 필요한 계열(`neededTier`)을 함께 기록한다. 리뷰어가 돌았던 모델의 계열을 따르면 리뷰까지 비싸진다.
+  - 위 계열의 후보는 카탈로그의 조합 목록이 아니라 도구의 모델 목록에서 고른다. 조합 목록에서 고르면 에포트가 가까운 다른 조합이 일의 에포트를 대신할 수 있다.
 - 직접 재는 벤치마크 세션은 두지 않는다. 사용량이 들고, 모은 수치가 모든 종류를 덮는다.
 
 ## 선호·브리핑·강점 표

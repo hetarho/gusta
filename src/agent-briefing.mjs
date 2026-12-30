@@ -4,7 +4,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { agentCatalog, familyTier, projectSignInLine, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { minPaceFromSettings } from './agent-policy.mjs'
 import { MIN_PACE } from './agent-route.mjs'
-import { SCORE_RULE, scoreRoutes } from './agent-score.mjs'
+import { SCORE_RULE, scoreRoutes, TWO_CLASS_KINDS } from './agent-score.mjs'
 import { modelKey, readStrengths, strengthOf } from './agent-strengths.mjs'
 import { printJSON } from './cli-json.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -82,18 +82,20 @@ function paced(store, state, at, minPace) {
   }) }
 }
 
-// The listed model of a tool that is of the balanced class, else the nearest one.
-function balancedOf(tool, models) {
+const BALANCED = 2
+// The listed model of a tool that is of a class, else the nearest one.
+function modelOf(tool, models, wanted) {
   const place = ({ model, priority }) => {
     const { tier, known } = familyTier(tool, model)
-    return [Number(!known), Math.abs(tier - 2), tier, priority ?? Number.MAX_SAFE_INTEGER]
+    return [Number(!known), Math.abs(tier - wanted), tier, priority ?? Number.MAX_SAFE_INTEGER]
   }
   const before = (a, b) => place(a).map((value, index) => value - place(b)[index]).find(Boolean) ?? 0
   return models.filter(({ superseded }) => !superseded).sort(before)[0]?.model
 }
 
 // { <kind>: [{ tool, account, model, figure, total, parts, lastResort? }] }: the model of each tool that the score
-// would choose among, the best first and those without a ranking figure last. No author, no tool of a conversation and
+// would choose among, in the kinds of two classes also its model one class above, the best first and those without a
+// ranking figure last. No author, no tool of a conversation and
 // no preference counts. null without a ranking.
 function rankingsOf({ ranking, tools, states, store, switchAt, minPace, at }) {
   if (!ranking) return null
@@ -102,20 +104,23 @@ function rankingsOf({ ranking, tools, states, store, switchAt, minPace, at }) {
     const [family, version] = key.split('@')
     return { family, version: version === 'null' ? null : version }
   })
+  // The models of a tool in a kind. An orchestrator runs at its own setting, so its account is held and paced without one.
+  const offered = (kind, { tool, models }) => {
+    if (kind === 'orchestrate') return [{ model: largestOf(tool), runs: null }]
+    const above = TWO_CLASS_KINDS.includes(kind) ? modelOf(tool, models, BALANCED + 1) : null
+    const both = [modelOf(tool, models, BALANCED), above && familyTier(tool, above).tier === BALANCED + 1 ? above : null]
+    return [...new Set(both)].map((model) => ({ model, runs: model }))
+  }
   return Object.fromEntries(WORK_KINDS.map((kind) => {
-    const seats = tools.flatMap(({ tool, models }, order) => {
-      // An orchestrator runs at its own setting, so its account is held and paced without a model.
-      const orchestrates = kind === 'orchestrate', model = orchestrates ? largestOf(tool) : balancedOf(tool, models), runs = orchestrates ? null : model
-      if (!model) return []
-      return states.filter((state) => state.tool === tool && !closed(state)).map(({ account }) => ({ tool, account, model, tier: familyTier(tool, model).tier, order,
+    const seats = tools.flatMap(({ tool, models }, order) => offered(kind, { tool, models }).filter(({ model }) => model).flatMap(({ model, runs }) =>
+      states.filter((state) => state.tool === tool && !closed(state)).map(({ account }) => ({ tool, account, model, tier: familyTier(tool, model).tier, order,
         ...figuresOf(store, tool, account, at, runs),
         limited: active.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === account && limitHolds(limit, { tool, model: runs })),
-        past: switchAt !== null && modelShare(store, tool, runs, at, account) >= switchAt }))
-    })
+        past: switchAt !== null && modelShare(store, tool, runs, at, account) >= switchAt }))))
     const open = seats.filter(({ limited }) => !limited), under = open.filter(({ past }) => !past)
     const { ordered } = scoreRoutes(under.length ? under : open, { kind, ranking, minPace })
     const left = ordered[0]?.lastResort ? ordered.slice(0, 1) : ordered
-    const rows = left.filter((seat, index) => left.findIndex(({ tool }) => tool === seat.tool) === index).map(({ tool, account, model, score, parts, lastResort }) => {
+    const rows = left.filter((seat, index) => left.findIndex(({ tool, model }) => tool === seat.tool && model === seat.model) === index).map(({ tool, account, model, score, parts, lastResort }) => {
       const known = strengthOf({ entries }, tool, model)
       return { tool, account, model, figure: (known && ranking[kind]?.[modelKey(known)]) ?? null, total: score, parts, ...(lastResort ? { lastResort } : {}) }
     })
@@ -192,12 +197,12 @@ function modelLines({ models, unread, strengths }, length) {
 
 const oneDecimal = (value) => value.toFixed(1)
 
-// The tool the score would choose for each kind, one line per kind. No text limit cuts them.
+// The tool the score would choose for each kind, one line per kind, and one entry per tool and class. No text limit cuts them.
 function rankingLines(rankings) {
   if (!rankings) return ['', 'The ranking of the models cannot be read, so every model counts the same in the score.']
   const entry = ({ tool, model, figure, total, lastResort }) =>
     `${tool}/${model} ${oneDecimal(total)}${figure === null ? ' (no figure)' : ''}${lastResort ? ' (every account dropped out, so this one runs)' : ''}`
-  return ['', '## Score per kind (balanced class; orchestrate: largest)',
+  return ['', '## Score per kind (balanced class; plan and write: also one class above; orchestrate: largest)',
     'The highest runs. Left out: author, conversation tool, preferences. A task can ask for another class.',
     ...Object.entries(rankings).map(([kind, rows]) => `- ${kind}: ${rows.length ? rows.map(entry).join(', ') : 'none can run now'}`)]
 }

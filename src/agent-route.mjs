@@ -4,7 +4,7 @@ import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN, modelChoice } from './agent-policy.mjs'
 import { AGENT_TOOLS, SETTINGS } from './settings.mjs'
-import { SCORE_RULE, scoreRoutes } from './agent-score.mjs'
+import { SCORE_RULE, scoreRoutes, TWO_CLASS_KINDS } from './agent-score.mjs'
 import { WORK_KINDS } from './work-ranking.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -42,8 +42,8 @@ export function startOf(role, difficulty = null) {
   return own && (STARTS.difficulty[difficulty] ?? own)
 }
 // Where a reviewer starts: the tier of the route it reviews (its worker's, else its task's run:), with the reviewer's
-// own effort whatever theirs is.
-const reviewStart = ({ tool, model }) => ({ tier: Math.max(STARTS.leastReviewTier, familyTier(tool, model).tier), effort: STARTS.role.reviewer.effort })
+// own effort whatever theirs is. neededTier: the tier the work needs, on a route that ran one above it.
+const reviewStart = ({ tool, model, neededTier }) => ({ tier: Math.max(STARTS.leastReviewTier, neededTier ?? familyTier(tool, model).tier), effort: STARTS.role.reviewer.effort })
 // A coordinator runs the first allowed tool at its own setting. Its fallbacks after the other tools' own
 // settings sit nearest this score, the middle of both scales. It is also the level a tool without one is raised from.
 export const DEFAULT_SCORE = capability(2, 'high')
@@ -140,8 +140,9 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // preference when one of them won).
 // preference, in the answer when there was one: { asked, passed: [{ option, reason }] }, passed being each one up to the
 // chosen that does not run as named. The chosen one is there too when the owner's settings or its model change it.
-// source: score = the score chose another tool than that of the run:, or than the first one without a run:.
-// candidates: every usable option (chosen first), the fallback order: one per account by the score, with `total` and
+// source: score = the score chose another tool than that of the run:, or than the first one without a run:, or a model one
+// class above (the kinds of TWO_CLASS_KINDS). Such a route carries neededTier, the class that the work needs.
+// candidates: every usable option (chosen first), the fallback order: one per account (and class) by the score, with `total` and
 // `parts` beside its capability `score`, then the other options nearest first. `lastResort` = every account dropped out.
 // skipped: also the accounts that dropped out, with low-pace, five-hour-full, nearly-empty or over-switch.
 export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, unused = {}, fiveHour = null, kind = null, ranking = null, minPace = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
@@ -276,11 +277,18 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     ? { ...option, account } : option
   // A preference has its account already.
   const withAccount = option => option.account ? option : onAccount(option, pick(option)?.label)
+  // The models of a tool one class above the one the work needs, at the effort of the work and at no other. None where the
+  // model is fixed: pinned, the owner's one for the tool, or the tool's own setting.
+  const twoClasses = TWO_CLASS_KINDS.includes(work) && !pin.model
+  const oneAbove = (tool, effort) => twoClasses && !stateOf(tool) && !own(tool) && !chosenModels.has(tool)
+    ? offered(tool).filter((entry) => familyTier(tool, entry.model).tier === askedTier + 1 && entry.efforts.includes(effort)).map(({ model }) => ({ tool, model, effort })) : []
   // One entry for each account that can run a tool: the first of the tool's options in `chain` that it takes, by `rank`:
   // those that follow the avoided routes (and beside a preference take the difficulty), those that reach the class of a
   // reviewer or the recovery floor, those under the switch. What stands behind by one of these is not scored against the
   // rest. `soft` puts behind, once accounts dropped out: a tool whose models are unread, a class away from the asked one
   // or a stand-in for a blocked combination, a tool that ended with nothing.
+  // In the kinds of two classes an account has a second entry one class above, which is neither away nor a stand-in. A tool
+  // that a preference names with a model has none, and one named without a model has the preference on both.
   const seatsOf = (chain, wishes, raised) => {
     const lead = Math.min(...chain.map((option) => lacks.get(option)))
     const seat = (route, account, more) => ({ tool: route.tool, model: route.model ?? null, account: account.label, route, order: order(route.tool),
@@ -288,6 +296,15 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const past = (route, account) => Number(atSwitch(route, account))
     const liked = wishes.flatMap(({ route, blocks, index }) => choices(route.tool).filter((account) => !blockOn(route, account, blocks))
       .map((account) => seat(route, account, { wish: index, order: index - preferred.length, rank: [0, chain.length ? lead : 0, past(route, account)], soft: [0, 0, 0] })))
+    const workEffort = pin.effort ?? roleEffort ?? wanted?.effort ?? rec?.effort
+    const single = new Set(wishes.filter(({ option }) => option.model).map(({ option }) => option.tool))
+    // The first model of the class above that each account of a tool takes.
+    const higherSeats = (tool, effort, blocks, more) => single.has(tool) ? [] : choices(tool).flatMap((account) => oneAbove(tool, effort)
+      .filter((route) => !blockOn(route, account, blocks))
+      .map((route) => seat(route, account, { ...more(route, account), neededTier: askedTier }))
+      .sort((x, y) => byKeys(x.rank, y.rank)).slice(0, 1))
+    const likedAbove = wishes.flatMap(({ option, blocks, index }) => higherSeats(option.tool, pin.effort ?? roleEffort ?? option.effort ?? workEffort, blocks,
+      (route, account) => ({ wish: index, order: index - preferred.length, rank: [0, chain.length ? lead : 0, past(route, account)], soft: [0, 0, 0] })))
     // The class of a pinned model or of the owner's one is not asked for, and that of a reviewer is in `rank`. While an
     // account takes the model of the run:, another one of that tool stands behind it.
     const own = available && !over(available) ? settle(available) : null
@@ -298,12 +315,15 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const away = (route) => Math.abs(scoreOf(route) - target)
     const standsIn = (option, account) => !pin.effort && !roleEffort && scoreOf(option) !== null && blocked.some((block) => block.tool === option.tool && scoreOf(block) !== null &&
       (!block.account || block.account === account.label) && away(block) < away(option))
-    const plain = [...new Set(chain.map(({ tool }) => tool))].flatMap((tool) => choices(tool).flatMap((account) => chain
+    const inChain = [...new Set(chain.map(({ tool }) => tool))]
+    const plainAbove = inChain.flatMap((tool) => higherSeats(tool, workEffort, blocked, (route, account) => (
+      { rank: [raised && !up(route) ? 1 : 0, 0, past(route, account)], soft: [0, 0, raised && avoid.some((tried) => tried.tool === tool) ? 1 : 0] })))
+    const plain = inChain.flatMap((tool) => choices(tool).flatMap((account) => chain
       .filter((option) => option.tool === tool && !blockOn(option, account))
       .map((option) => seat(option, account, { rank: [(raised && !up(option)) || (wishes.length && unapplied(option)) ? 1 : 0, lacks.get(option), past(option, account)],
         soft: [stateOf(tool) === 'unknown' ? 1 : 0, astray(option) || Number(standsIn(option, account)), raised && avoid.some((route) => route.tool === tool) ? 1 : 0] }))
       .sort((x, y) => byKeys(x.rank, y.rank)).slice(0, 1)))
-    const seats = [...liked, ...plain]
+    const seats = [...likedAbove, ...liked, ...plainAbove, ...plain]
     return seats.filter((entry, index) => seats.findIndex((other) => other.account === entry.account && same(other.route, entry.route)) === index)
   }
   // The seats of the first rank in the order they run, best first, those of the ranks behind it, and which of the first
@@ -316,8 +336,8 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     })
     return { first: rated[0].order, later: rated.slice(1).flatMap((entry) => entry.order), dropped: rated[0].dropped }
   }
-  const scoredOption = ({ route, account, score: total, parts, lastResort }) => ({ ...onAccount({ tool: route.tool, model: route.model ?? null, effort: route.effort ?? null }, account),
-    score: scoreOf(route), total, parts, ...(lastResort ? { lastResort } : {}) })
+  const scoredOption = ({ route, account, score: total, parts, lastResort, neededTier }) => ({ ...onAccount({ tool: route.tool, model: route.model ?? null, effort: route.effort ?? null }, account),
+    score: scoreOf(route), total, parts, ...(lastResort ? { lastResort } : {}), ...(neededTier ? { neededTier } : {}) })
   // base: the order that holds without the score and without a preference. why: its source.
   const result = (base, why, skipped) => {
     const { judged, chain, source, raised } = prefer(base, why), wishes = judged.filter(({ reason }) => !reason)
@@ -336,7 +356,9 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     const { score, total, parts, lastResort, ...chosen } = candidates[0]
     // Why a preference that could run did not: it dropped out, or another one scored higher.
     const lost = (index) => dropped.find(({ wish }) => wish === index)?.reasons[0] ?? 'lower-score'
-    const out = [...dropped.filter((entry) => entry.tool !== best.tool || entry.account !== best.account).flatMap(({ tool, account, reasons }) => reasons.map((reason) => ({ option: onAccount({ tool }, account), reason }))),
+    // An account that dropped out in one class only still stands with the other.
+    const stands = ({ tool, account }) => twoClasses && !best.lastResort && first.some((entry) => entry.tool === tool && entry.account === account && !dropped.includes(entry))
+    const out = [...dropped.filter((entry) => (entry.tool !== best.tool || entry.account !== best.account) && !stands(entry)).flatMap(({ tool, account, reasons }) => reasons.map((reason) => ({ option: onAccount({ tool }, account), reason }))),
       ...later.filter((entry) => entry.rank[2] > best.rank[2] && !first.some(({ tool, account }) => tool === entry.tool && account === entry.account) && !skipped.some(({ option, reason }) => option.tool === entry.tool && reason === 'over-switch'))
         .map(({ tool, account }) => ({ option: onAccount({ tool }, account), reason: 'over-switch' }))]
     const once = out.filter((entry, index) => out.findIndex(({ option, reason }) => reason === entry.reason && option.tool === entry.option.tool && option.account === entry.option.account) === index)
@@ -348,6 +370,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const scoredSource = (chosen, base, source) => {
     if (!['task', 'default', 'nearest'].includes(source)) return source
     if (available && same(chosen, settle(available))) return 'task'
+    if (chosen.neededTier) return 'score'
     if (chosen.tool === base.tool) return source === 'task' ? 'nearest' : source
     return source === 'nearest' && !reviewing ? source : 'score'
   }
@@ -602,12 +625,13 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 // effort. A list whose every model that could run is at a limit holds the tool too. read() is called when the tool
 // is not at its own setting, there is no run: to take as written (a reviewer takes none) and the pin leaves one of the
 // two open, when the owner's effort for the role (agents-efforts) applies, and when the pin takes the model of a run: on
-// the tool without its effort or its effort without its model. The effort is checked against the tool's list and never
+// the tool without its effort or its effort without its model. A run: of a kind of two classes is read too: the model one
+// class above runs when its score is higher. The effort is checked against the tool's list and never
 // changes the tool or the model of the route as written, but for the model of a run:, which nobody pinned: the tool goes on
 // without one that does not take the pinned effort, and at its own setting without one that the list lacks. A reviewer's
 // named model that the tool's list lacks gets no route.
 export async function routeNamed(options, read) {
-  const { role = 'worker', recommended = null, explicit = {}, models = {}, efforts = {}, blocked = [] } = options
+  const { role = 'worker', kind = null, recommended = null, explicit = {}, models = {}, efforts = {}, blocked = [] } = options
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
   const roleEffort = role !== 'probe' && !explicit.effort && Boolean(efforts[role])
   const atOwn = atOwnSetting(models, explicit.tool)
@@ -615,7 +639,8 @@ export async function routeNamed(options, read) {
   // The pin leaves the run: on this tool its model at another effort, or hands its effort to another model.
   const onRun = role !== 'reviewer' && planned?.tool === explicit.tool
   const refitted = onRun && (explicit.model ? !atOwn && !explicit.effort && explicit.model !== planned.model : explicit.effort && explicit.effort !== planned.effort)
-  const catalog = written && !roleEffort && !refitted ? null : await read()
+  const twoClasses = onRun && !explicit.model && modelChoice(models, explicit.tool) === BY_DIFFICULTY && TWO_CLASS_KINDS.includes(kindOf(role, kind))
+  const catalog = written && !roleEffort && !refitted && !twoClasses ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null, listed = catalog?.tools.find((entry) => entry.tool === explicit.tool)
   const refused = role === 'reviewer' && explicit.model && catalog && !mayTake(listed, explicit.model)
   if (!written) {
@@ -626,6 +651,7 @@ export async function routeNamed(options, read) {
     const entry = listed.models.find(({ model, superseded }) => model === planned.model && !superseded)
     if (entry ? explicit.effort && !entry.efforts.includes(explicit.effort) : atOwn) return filled
   }
+  if (filled?.chosen?.neededTier) return filled
   const asWritten = routeAgent({ ...options, catalog: null })
   const kept = filled?.chosen && asWritten.chosen && filled.chosen.tool === asWritten.chosen.tool && (filled.chosen.model ?? null) === (asWritten.chosen.model ?? null)
   return kept ? filled : asWritten
