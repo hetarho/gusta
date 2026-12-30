@@ -370,6 +370,8 @@ import { ENV } from './env-names.mjs'
  * @property {ExhibitOption[]} options
  * @property {string} [pick] the `name` of the option that the planning agent of a Yammy run picked. It is provisional: the
  *   topic still waits (ARCH-51). Absent without one.
+ * @property {string} [unserved] of a sketch whose saved wireframes the server could not open a preview for: why, on one
+ *   line (WEB-6). A later read tries again. A sketch without it and without an address on any option is still opening.
  * @property {true} [single] a showcase of one option, a branch's working screen (WEB-53): `title` is the branch, and it
  *   leaves `waiting` when its preview closes without standing in `past`
  * @typedef {object} UnsavedSketch an open sketch preview without a saved record. It is no topic and is not counted. Newest first.

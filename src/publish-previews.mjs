@@ -9,6 +9,7 @@
 // {closed: {id, project, kind, name, reason}} with reason `closed`, `gone` or `chosen`. A branch preview whose
 // branch is gone or landed, or that nobody opened for PREVIEW_IDLE_MS, is `closed`. One whose server no longer
 // runs is `gone`. A variant or sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
+// `openSaved` is the one preview nobody asks for: the exhibits have a saved sketch opened that nothing serves (WEB-6).
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
@@ -17,7 +18,7 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { isMarked, running } from './branch-serve.mjs'
-import { envNames } from './env-names.mjs'
+import { ENV, envNames, underBothNames } from './env-names.mjs'
 import { CONTRACT, PROJECT_ENV, webStateDir } from './web-contract.mjs'
 import { landedState, worktreeClean } from './landed.mjs'
 import { createPreviewServer, previewAddress, productAddress, PRODUCT_LABEL } from './publish-preview-server.mjs'
@@ -27,7 +28,7 @@ import { branchPlan, readSetting, readSettings } from './settings.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
-export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, maxLabel: 63 }
+export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, retryMs: 60_000, maxLabel: 63 }
 // How long a preview of a branch that never lands stays open after its address was last opened.
 export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
 // Why a preview closed by itself, as the room reads it.
@@ -182,8 +183,30 @@ export async function removeUnchosen(root, { kind, slug, chosen, keepBranches = 
   return (await import('./vibe-ab.mjs')).abClose({ targetRoot: root, slug, chosen, keepBranches })
 }
 
+// The sketch command announces what it serves, and here the server registers it itself: to the announcement, the
+// environment of another project's session makes it send nothing (`send` in src/publish-preview-sources.mjs).
+const UNANNOUNCED = underBothNames({ [ENV.token]: '-', [ENV.project]: '-' })
+
+// Whether `folder` holds a wireframe, at any depth.
+const holdsPage = folder => readdir(folder, { recursive: true })
+  .then(names => names.some(name => name.endsWith('.html')), error => { if (error.code === 'ENOENT') return false; throw error })
+
+// Serves a saved sketch from the checkout `root` as `gusta vibe sketch serve` does: { port, pid }. `mark`: the project's
+// id, given only where this runs in a process of its own as the project user. The sketch server inherits it, and by
+// it the registry knows that it may stop that process.
+export async function serveSketch(root, name, { mark } = {}) {
+  const { sketchDir, sketchServe } = await import('./vibe-sketch.mjs')
+  // Asked before serving: an empty folder would answer every wireframe with 404.
+  if (!(await holdsPage(path.join(root, 'spec', 'ideation', name))) && !(await holdsPage(sketchDir(root, name)))) {
+    throw new Error('Its saved wireframes are not in the project folder yet. The folder has to get the planning branch.')
+  }
+  if (mark) Object.assign(process.env, underBothNames({ [ENV.project]: mark }))
+  const { port, pid } = await sketchServe({ targetRoot: root, slug: name, env: UNANNOUNCED })
+  return { port, pid }
+}
+
 const DEFAULTS = {
-  branchState, removeTree, removeOrphans, connects, choiceStates, removeUnchosen,
+  branchState, removeTree, removeOrphans, connects, choiceStates, removeUnchosen, serveSketch,
   environ: pid => readFile(`/proc/${pid}/environ`, 'utf8'),
   kill: (pid, signal) => process.kill(pid, signal),
   run: promisify(exec),
@@ -439,15 +462,60 @@ export async function create({ env, root, settings: initial, journal, services, 
     await Promise.all([save(), ...stopping])
   }
 
+  const noHost = 'A sketch or a showcase needs a host name. Set publish-preview-base or web-hostnames: gusta config --global'
+  // By project and sketch: the open that is going on, and the last one that failed.
+  const opening = new Map()
+  const failed = new Map()
+
+  async function serveAndOpen(project, name) {
+    const root = (await services.projects?.find(project))?.root
+    if (!root) throw refusal(404, `This server has no project ${project}.`)
+    // Not `access`, which goes on as the server's user when it fails: nothing is served with the server's rights.
+    const other = await (injected?.projectAccess ?? projectAccess)({ env })
+    const { port, pid } = other ? await other.invoke('./publish-previews.mjs', 'serveSketch', root, name, { mark: project }) : await deps.serveSketch(root, name)
+    // A process of the second user is known and stopped as one that a project session announced.
+    await service.open({ project, kind: 'sketch', name, port, stop: { pid } }, { channel: Boolean(other) })
+  }
+
+  async function openSketch(project, name, key) {
+    // An entry whose server ended stays until the next check, so its port is asked. One that answers, also one that a
+    // session opened since a failure, is all that is wanted.
+    const known = [...entries.values()].find(entry => entry.project === project && entry.kind === 'sketch' && entry.name === name)
+    if (known && usable(known) && await deps.connects(known.port)) return void failed.delete(key)
+    const last = failed.get(key)
+    if (last && clock() - last.at < PREVIEW.retryMs) throw last.error
+    try { await serveAndOpen(project, name) } catch (error) {
+      failed.set(key, { at: clock(), error })
+      throw error
+    }
+    failed.delete(key)
+  }
+
   const service = {
     get port() { return listenPort },
+
+    // Sees to it that a preview answers for a saved sketch: an open one stays, else the saved wireframes are served and
+    // registered without a conversation (WEB-6). Calls at the same time share one open. Rejects with why none could
+    // be opened, and answers a failure again for PREVIEW.retryMs without another try.
+    openSaved(project, name) {
+      // Nothing would be started, so nothing is remembered: a domain that gets connected counts at once.
+      if (!previewAddress(settings, 'preview', listenPort)) return Promise.reject(refusal(409, noHost))
+      const key = `${project} ${name}`
+      if (opening.has(key)) return opening.get(key)
+      const work = openSketch(project, name, key).finally(() => opening.delete(key))
+      opening.set(key, work)
+      // A read may stop waiting for it: `dispose` waits, and the failure is kept above.
+      const done = work.catch(() => {}).finally(() => ending.delete(done))
+      ending.add(done)
+      return work
+    },
 
     // `channel`: the project's own session asks, over the project route.
     async open(input, { channel = false } = {}) {
       const preview = checkInput(input ?? undefined)
       if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the server.`)
       if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
-      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, 'A sketch or a showcase needs a host name. Set publish-preview-base or web-hostnames: gusta config --global')
+      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, noHost)
       const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
       if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
       if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)

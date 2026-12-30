@@ -15,7 +15,7 @@ const pastTopic = (kind, slug, day, chosen, dropped = false) => ({ kind, slug, t
 const preview = (kind, name, more) => ({ id: `${kind}-${name}`, project: 'a', kind, name, url: `https://${name}.example`, port: 1, openedAt: '2026-01-05T10:00:00.000Z', lastSeenAt: null, ...more })
 
 // Every reader is injected. Anything else that is called on a service, and any write to the journal, fails the test.
-function setup({ topics = [], previews = [], readExhibits: reader, projectAccess = async () => null, readMs } = {}) {
+function setup({ topics = [], previews = [], readExhibits: reader, projectAccess = async () => null, readMs, openSaved } = {}) {
   const calls = []
   const closed = (name, own) => new Proxy(own, { get: (target, key) => target[key] ?? (() => { throw new Error(`${name}.${String(key)} was called`) }) })
   const context = {
@@ -23,7 +23,8 @@ function setup({ topics = [], previews = [], readExhibits: reader, projectAccess
     journal: closed('journal', {}),
     services: closed('services', {
       projects: closed('projects', { find: async id => id === 'a' ? { id, name: 'app', root: '/srv/a' } : undefined }),
-      previews: closed('previews', { standing: async project => { calls.push(['previews', project]); return previews } }),
+      previews: closed('previews', { standing: async project => { calls.push(['previews', project]); return previews },
+        openSaved: openSaved ?? (async (project, slug) => { calls.push(['openSaved', project, slug]) }) }),
     }),
     deps: { projectAccess, readExhibits: reader ?? (async root => { calls.push(['readExhibits', root]); return topics }), previewNames: { previewName }, readMs },
   }
@@ -53,7 +54,7 @@ test('the route answers the waiting and the past topics of both views, each opti
       past: [],
     },
   })
-  assert.deepEqual(calls.sort(), [['previews', 'a'], ['readExhibits', '/srv/a']])
+  assert.deepEqual(calls.sort(), [['openSaved', 'a', 'home'], ['previews', 'a'], ['readExhibits', '/srv/a']])
 })
 
 test('a waiting topic keeps its provisional pick, and not one whose option the view does not show', () => {
@@ -162,7 +163,7 @@ test('a project is read through the core module, with the same answer for the ca
 
   const invoked = [], projectUser = { invoke: (...args) => { invoked.push(args); return invoke(...args) } }
   for (const users of [null, projectUser]) {
-    const service = create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) }, previews: { standing: async () => [preview('sketch', 'home')] } },
+    const service = create({ env: {}, services: { projects: { find: async () => ({ id: 'a', root }) }, previews: { standing: async () => [preview('sketch', 'home')], openSaved: async () => {} } },
       deps: { projectAccess: async () => users } })
     assert.deepEqual(await service.exhibits('a'), {
       sketch: {
@@ -178,7 +179,7 @@ test('a project is read through the core module, with the same answer for the ca
 })
 
 // The real registry of previews over an injected machine. Each project has the conversation c1.
-async function registry(t) {
+async function registry(t, more = {}) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-exhibits-previews-'))
   const world = { ports: new Set([5001, 5002, 5003]), pids: new Set([71, 72]), choices: new Map(), signals: [], events: [], told: [], removals: [] }
   const projects = { find: async id => [{ id: 'aaa', name: 'Shop', root: '/srv/shop' }, { id: 'bbb', name: 'notes', root: '/srv/notes' }].find(project => project.id === id) }
@@ -201,6 +202,7 @@ async function registry(t) {
       run: async () => {}, removeTree: async () => {},
       choiceStates: async (root, asked) => asked.map(({ kind, name }) => world.choices.get(`${kind}:${name}`) ?? null),
       removeUnchosen: async (...asked) => { world.removals.push(asked) },
+      ...more,
     } },
   })
   t.after(async () => { await previews.dispose(); await rm(dir, { recursive: true, force: true }) })
@@ -247,4 +249,39 @@ test('a read leaves the previews as they are, also one that the next check close
   // The same registry under the check that the list of previews runs.
   assert.deepEqual(await previews.list(), [])
   assert.deepEqual(world.signals, [[-71, 'SIGTERM']])
+})
+
+test('only a waiting sketch with a saved wireframe is opened, and each says why it could not be', async () => {
+  const topics = [waitingTopic('sketch', 'home', '2026-01-02', [{ id: 'cards.html', name: 'cards' }]),
+    waitingTopic('sketch', 'menu', '2026-01-01', [{ id: 'list.html', name: 'list' }]),
+    waitingTopic('sketch', 'ideas', null, [{ id: 'idea-1', name: 'idea-1' }]), pastTopic('sketch', 'settled', '2026-01-01', 'cards'),
+    waitingTopic('showcase', 'cart', '2026-01-03', [{ id: 'a.html', name: 'a' }])]
+  const asked = []
+  const { get } = setup({ topics, previews: [preview('sketch', 'home'), preview('sketch', 'menu')], openSaved: async (project, slug) => {
+    asked.push(slug)
+    if (slug === 'home') throw new Error(`The sketch server did not start.\n${'log tail'}`)
+  } })
+  const { sketch } = await get('a')
+  assert.deepEqual(asked, ['home', 'menu'])
+  // The preview that was listed for the failed one has no server: it gives no address. The other topic is as it was.
+  assert.deepEqual(sketch.waiting.map(({ slug, unserved, options }) => [slug, unserved, options[0].address]), [
+    ['home', 'The sketch server did not start.', undefined], ['menu', undefined, 'https://menu.example/list.html']])
+})
+
+test('an open that takes longer than the read goes on, and the topic has neither address nor reason', async () => {
+  const topics = [waitingTopic('sketch', 'home', null, [{ id: 'cards.html', name: 'cards' }])]
+  const { get } = setup({ topics, previews: [preview('sketch', 'home')], readMs: 20, openSaved: () => new Promise(() => {}) })
+  const [topic] = (await get('a')).sketch.waiting
+  assert.deepEqual(['unserved' in topic, topic.options], [false, [{ name: 'cards' }]])
+})
+
+test('reading a room opens the preview of a saved sketch that has none, and answers its options with addresses', async t => {
+  const { projects, previews, world } = await registry(t, { serveSketch: async (root, name) => ({ port: 5001, pid: 71 }) })
+  const service = create({ env: {}, services: { projects, previews }, deps: {
+    projectAccess: async () => null, previewNames: { previewName },
+    readExhibits: async () => [waitingTopic('sketch', 'home', '2026-01-02', [{ id: 'cards.html', name: 'cards' }])],
+  } })
+  const { sketch } = await service.exhibits('aaa')
+  assert.equal(sketch.waiting[0].options[0].address, 'https://home--shop.preview.example.com/cards.html')
+  assert.deepEqual([sketch.waiting[0].conversation, sketch.unsaved, world.told], [undefined, [], []])
 })

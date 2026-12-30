@@ -11,7 +11,7 @@ import { choices } from '../src/choices.mjs'
 import { ENV, envNames } from '../src/env-names.mjs'
 import { PROJECT_ENV } from '../src/web-contract.mjs'
 import { previewCLI } from '../src/publish-preview-cli.mjs'
-import { choiceStates, create, dropTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes } from '../src/publish-previews.mjs'
+import { choiceStates, create, dropTree, PREVIEW, PREVIEW_IDLE_MS, removeOrphans, removeTree, removeUnchosen, routes, serveSketch } from '../src/publish-previews.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { runtimeRoot, worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
@@ -1107,4 +1107,109 @@ test('a preview kept across a restart is told in its conversation, a reopened on
   await settled(() => world.told.length === 2)
   assert.deepEqual(lines(world), [['c1', 'Closed: showcase again — closed on request.'], ['c2', 'Closed: showcase kept — closed on request.']])
   assert.equal(closed(world).length, 3)
+})
+
+// openSaved over the registry: each serve is a server of its own, on the next free port of the machine.
+function serving(t, settings) {
+  const made = machine(t, settings), { world, context } = made
+  Object.assign(world, { served: [], next: 5001 })
+  context.deps.previews.serveSketch = async (root, name, options) => {
+    world.served.push([root, name, options])
+    if (world.fails) throw new Error(world.fails)
+    const port = world.next++, pid = 70 + world.served.length
+    world.ports.add(port)
+    world.pids.add(pid)
+    return { port, pid }
+  }
+  return made
+}
+
+test('a saved sketch is served once for calls at the same time, stays while it answers and opens again at its address after it ended', async t => {
+  const { world, start } = serving(t)
+  const { service } = await start()
+  await Promise.all([service.openSaved('aaa', 'home'), service.openSaved('aaa', 'home')])
+  assert.deepEqual(world.served, [['/srv/shop', 'home', undefined]])
+  const [opened] = service.standing('aaa')
+  assert.deepEqual([opened.kind, opened.name, opened.url, 'conversation' in opened], ['sketch', 'home', 'https://home--shop.preview.example.com', false])
+  await service.openSaved('aaa', 'home')
+  assert.equal(world.served.length, 1)
+
+  // Its time limit ended it: the registry still lists it, and no port answers.
+  world.ports.delete(opened.port)
+  world.pids.delete(71)
+  await service.openSaved('aaa', 'home')
+  assert.equal(world.served.length, 2)
+  assert.deepEqual(service.standing('aaa').map(({ id, url }) => [id, url]), [[opened.id, opened.url]])
+  // Closing it stops the server by its pid.
+  await service.closeMatching({ project: 'aaa' })
+  assert.deepEqual(world.signals, [[-72, 'SIGTERM']])
+})
+
+test('a sketch that could not be opened answers why for a while without another try, and then tries again', async t => {
+  const { world, start } = serving(t)
+  const { service } = await start()
+  world.fails = 'another checkout serves it'
+  await assert.rejects(service.openSaved('aaa', 'home'), /another checkout/)
+  world.time += PREVIEW.retryMs - 1
+  await assert.rejects(service.openSaved('aaa', 'home'), /another checkout/)
+  assert.equal(world.served.length, 1)
+  world.fails = undefined
+  world.time += 1
+  await service.openSaved('aaa', 'home')
+  assert.deepEqual([world.served.length, service.standing('aaa').length], [2, 1])
+
+  // A session that opens it within that time ends the failure.
+  world.fails = 'another checkout serves it'
+  await assert.rejects(service.openSaved('aaa', 'menu'), /another checkout/)
+  world.pids.add(90)
+  await service.open({ project: 'aaa', kind: 'sketch', name: 'menu', port: 5004, stop: { pid: 90 } })
+  await service.openSaved('aaa', 'menu')
+  assert.equal(world.served.length, 3)
+})
+
+test('a server without a preview address opens no sketch and says that a host name is missing', async t => {
+  // An address that is no loopback carries no name. The listener is bound on loopback for the test.
+  const { world, context, start } = serving(t, { 'publish-preview-base': '-', 'web-bind': '10.0.0.5' })
+  context.deps.previews.lookup = async () => ({ address: '127.0.0.1' })
+  const { service } = await start()
+  await assert.rejects(service.openSaved('aaa', 'home'), /needs a host name/)
+  assert.deepEqual([world.served, service.standing()], [[], []])
+})
+
+test('on a server with the two users the project user serves it, and its server is known and stopped as that user', async t => {
+  const { world, context, start } = serving(t)
+  const calls = []
+  context.deps.projectAccess = async () => ({
+    invoke: async (module, name, ...args) => {
+      calls.push([module, name, ...args])
+      if (name !== 'serveSketch') return context.deps.previews[name]?.(...args)
+      world.ports.add(5001)
+      world.theirs.add(71)
+      return { port: 5001, pid: 71 }
+    },
+    as: async argv => { calls.push(argv); return { stdout: environ('aaa') } },
+  })
+  const { service } = await start()
+  await service.openSaved('aaa', 'home')
+  assert.deepEqual(calls.filter(([, name]) => name === 'serveSketch'), [['./publish-previews.mjs', 'serveSketch', '/srv/shop', 'home', { mark: 'aaa' }]])
+  // Its process refuses this user's signal, which still means that it runs.
+  assert.equal((await service.list('aaa')).length, 1)
+  await service.closeMatching({ project: 'aaa' })
+  assert.ok(calls.some(argv => argv[0] === 'kill' && argv.at(-1) === '-71'))
+})
+
+test('serveSketch serves the saved wireframes from the project folder, and nothing when it holds none', async t => {
+  const { root } = await repository(t)
+  await assert.rejects(serveSketch(root, 'home'), /not in the project folder/)
+  mkdirSync(path.join(root, 'spec', 'ideation', 'home'), { recursive: true })
+  writeFileSync(path.join(root, 'spec', 'ideation', 'home', 'cards.html'), '<p>cards</p>')
+  const before = { ...process.env }
+  const { port, pid } = await serveSketch(root, 'home', { mark: 'aaa' })
+  t.after(() => {
+    try { process.kill(pid, 'SIGKILL') } catch { /* It ended. */ }
+    for (const name of envNames(ENV.project)) if (before[name] === undefined) delete process.env[name]; else process.env[name] = before[name]
+  })
+  assert.equal(await (await fetch(`http://127.0.0.1:${port}/cards.html`)).text(), '<p>cards</p>')
+  // The mark by which the registry knows that it may stop the process.
+  if (process.platform === 'linux') assert.ok(readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`${envNames(ENV.project)[0]}=aaa`))
 })
