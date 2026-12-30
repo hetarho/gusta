@@ -2583,8 +2583,8 @@
       "host": "srv2304254",
       "pid": 2582160
     },
-    "phase": "checking",
-    "signal": "2026-12-30T06:07:56.795Z",
+    "phase": "waiting-agent",
+    "signal": "2026-12-30T06:19:51.706Z",
     "cohort": [
       {
         "id": "cb4ed8ea2c103a57da9095bb",
@@ -2633,14 +2633,120 @@
       }
     ],
     "candidate": "dcfa926f28a559cd32ee71a63444535ae7c0655f",
-    "checks": [],
-    "agentChecks": [],
-    "rounds": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": true,
+        "exitCode": 0,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 710717,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "488addd7cc3ca09ae62928d448b7c1629e22b833",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "dcfa926f28a559cd32ee71a63444535ae7c0655f",
+        "tree": "29d0464e115dee08340017d245cfe03ddf13524b",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-04f7f167-d124-47d8-887d-1689d1982bcc.log",
+        "tail": [
+          "> node ./bin/gusta.mjs validate --allow-empty",
+          "",
+          "Validated 24 skills",
+          "",
+          "> @haeram/gusta@0.37.0 pack:check",
+          "> node ./scripts/assert-pack.mjs",
+          "",
+          "npm 패키지 검증 완료: 450개 파일, 10,319,376 bytes"
+        ],
+        "failedTests": [],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
+    "agentChecks": [
+      {
+        "id": "T904-agent",
+        "scenario": "대기 주제 선택, 키보드 포커스, 날짜 표시, 보기 위치 보존과 변경, 만료된 링크 및 단일 주제",
+        "steps": [
+          "스케치와 쇼케이스에서 여러 주제와 안을 선택하고 키보드로 시트를 열고 닫습니다.",
+          "채팅과 다른 주제를 오가고 방을 나간 뒤 돌아옵니다.",
+          "주제와 안의 추가·제거, 만료된 링크와 단일 대기 주제를 확인합니다."
+        ],
+        "expected": "각 완료 기준대로 제목과 시트가 표시되고 포커스와 보기 위치가 유지되며, 변경과 만료된 링크가 올바르게 처리됩니다.",
+        "observed": "화면 관찰은 수행하지 않았습니다. 관련 결정론적 테스트 30개는 통과했습니다.",
+        "evidence": [],
+        "status": "not-run",
+        "reason": "이 단위에는 computer-use 도구가 없으며 브라우저 실행이 금지되어 있습니다.",
+        "replaces": [
+          "완료 기준의 화면 관찰 범위"
+        ],
+        "stage": "integration",
+        "required": true,
+        "owner": "host",
+        "candidate": null,
+        "duplicationReason": ""
+      }
+    ],
+    "rounds": [
+      {
+        "candidate": "dcfa926f28a559cd32ee71a63444535ae7c0655f",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": true,
+            "exitCode": 0,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 710717,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "488addd7cc3ca09ae62928d448b7c1629e22b833",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "dcfa926f28a559cd32ee71a63444535ae7c0655f",
+            "tree": "29d0464e115dee08340017d245cfe03ddf13524b",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-04f7f167-d124-47d8-887d-1689d1982bcc.log",
+            "tail": [
+              "> node ./bin/gusta.mjs validate --allow-empty",
+              "",
+              "Validated 24 skills",
+              "",
+              "> @haeram/gusta@0.37.0 pack:check",
+              "> node ./scripts/assert-pack.mjs",
+              "",
+              "npm 패키지 검증 완료: 450개 파일, 10,319,376 bytes"
+            ],
+            "failedTests": [],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-30T06:19:51.706Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-bf08ed01-6b96-4937-aa05-f86938290194",
     "branch": "integration/bf08ed01-6b96-4937-aa05-f86938290194",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
