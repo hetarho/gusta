@@ -4,11 +4,6 @@ gusta-kind: sessions
 # SESSIONS
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
-## active
-| tag | host | mode | since | at | doing | branch | commit | session |
-|---|---|---|---|---|---|---|---|---|
-| noolder | srv2304254 | autopilot | 2026-12-30T08:08Z | 2026-12-30T08:19Z | - | gusta-session-start-noolder-560a0d92 | 1c30bb7fa9b5 | 1d9edc7eba648114867681e3 |
-
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -48,12 +43,8 @@ gusta-kind: sessions
 - 261230 suggest T902: L2 experience ¦ 요청으로 시작한 실행은 기획한 태스크의 열린 선행을 다른 대화가 기획했어도 함께 실행한다. ARCH-53은 다른 곳에서 기획한 태스크가 범위에 들어오지 않는다고 정했고, 요청 실행을 예외로 적지 않았다. ¦ 요청 실행도 --tasks 실행처럼 남이 기획한 선행을 시작하지 않고, 자기 일을 마친 뒤 그 선행을 이름으로 알리고 끝난다. 지금대로 두면 요청 하나가 다른 대화의 태스크까지 실행할 수 있다. ¦ src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청 실행은 예외라고 ARCH-53에 적는다.
 - 261230 suggest T903 WEB-2 WEB-17: L4 record ¦ spec/ssot/WEB.md의 WEB constraints와 CLAUDE.md:42에 로비가 프로젝트 파일을 읽지 않고 넘기기만 한다는 이전 문구가 남아 있으나 T903 touches 밖입니다. ¦ WEB constraints와 CLAUDE.md의 gusta-lobby 역할 설명도 로비가 프로젝트 사용자로 파일을 읽어 질문에 답하고 변경만 방에 넘긴다는 WEB-2·WEB-17과 일치합니다. ¦ spec/ssot/WEB.md WEB constraints의 never reads 문구와 CLAUDE.md:42의 역할 한 줄을 WEB-2·WEB-17(r106)에 맞게 갱신합니다.
 
-## reserved
-| tag | at | lanes | tasks |
-|---|---|---|---|
-| noolder | 2026-12-30T08:08Z | - | T911 |
-
 ## log
+- 261230 ended the reservation of noolder at 2026-12-30T08:33Z
 - 261230 T911 done
 - 261230 ended the reservation of yamtwo at 2026-12-30T08:01Z
 - 261230 T910 done
@@ -73,4 +64,3 @@ gusta-kind: sessions
 - 261230 gusta-update-ssot WEB start
 - 261230 sketch two-yammy-runs start
 - 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
-- 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
