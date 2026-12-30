@@ -15,10 +15,13 @@ export type Room = {
   lastChat?: string | null;
   /** Event id of the newest ended turn or run, null without one. Absent from a server that does not tell it. */
   result?: number | null;
-  /** The Yammy run that works in the room (WEB-64). `step`: one of the contract's `yammySteps`. */
+  /** The newest Yammy run that works in the room, null without one. */
   yammy?: YammyNow | null;
+  /** The Yammy runs that work in the room (WEB-64), the oldest first. Absent from a server that names only `yammy`. */
+  yammyRuns?: YammyNow[];
 };
-export type YammyNow = { conversation: string; deadline: string; step: string };
+/** `step`: one of the contract's `yammySteps`. `focus`: the text the run was started with, null without one. */
+export type YammyNow = { conversation: string; deadline: string; step: string; focus?: string | null };
 export type Notice = {
   project: { id: string; name: string } | null;
   summary: string;

@@ -51,7 +51,7 @@ import { createModelChoices, type ModelChoice } from '../features/model/choice';
 import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
-  EXTERNAL_YAMMY, readYammySetup, runIn, SETUP_WAIT_MS, startBody, startRefusal, startsRun, type YammyChoices, type YammySetup,
+  EXTERNAL_YAMMY, readYammySetup, runIn, runsOf, SETUP_WAIT_MS, startBody, startRefusal, startsRun, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
@@ -917,7 +917,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         const response = await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path);
         if (refresh.generation !== generation) return;
         if (!refresh.pending) {
-          const ran = state.rooms.flatMap(({ id, yammy }) => yammy ? conversationKey(roomStream(id), yammy.conversation) : []);
+          const ran = state.rooms.flatMap((room) => runsOf(room).map(({ conversation }) => conversationKey(roomStream(room.id), conversation)));
           set({ rooms: roomList(response) });
           // No frame tells the end of a Yammy run, so the room's state answers its Stop.
           for (const key of ran) if (!yammyRunOf(key)) forgetPresses(key, (press) => press === 'stopRun');
@@ -2828,7 +2828,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function openYammy({ stream, id }: View) {
     const open = state.yammy[stream];
     if (open?.hidden) return setYammy(stream, { ...open, hidden: false });
-    if (open || state.dev || !id) return;
+    if (open || !id) return;
+    // The development server starts no run. While one works, the empty sheet holds the way to it.
+    if (state.dev) {
+      if (runsOf(state.rooms.find((room) => room.id === id)).length) setYammy(stream, {});
+      return;
+    }
     // The server shows an external session no setting, so its sheet asks for none.
     if (state.external) return setYammy(stream, { info: EXTERNAL_YAMMY });
     const request = nextRequest();

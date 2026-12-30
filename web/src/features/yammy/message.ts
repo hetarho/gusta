@@ -1,7 +1,7 @@
 // The choices of the Yammy sheet and what the start route takes and answers (WEB-28). No I/O here.
 // @ts-expect-error The server's plain module, which imports nothing.
 import { startsRun as startsTypedRun } from '../../../../src/yammy-command.mjs';
-import type { Room } from '../../api/transport';
+import type { Room, YammyNow } from '../../api/transport';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];
 /** How long the sheet waits for the room's `setup` reply before it says that none came. */
@@ -44,9 +44,12 @@ export function startRefusal(data: unknown) {
   return typeof reason === 'string' && Object.hasOwn(REFUSALS, reason) ? REFUSALS[reason as keyof typeof REFUSALS] : undefined;
 }
 
-/** The run that works in the room, when it works in this conversation. */
+/** The runs that work in the room. A server without `yammyRuns` names one at most, in `yammy`. */
+export const runsOf = (room: Room | undefined): YammyNow[] => room?.yammyRuns ?? (room?.yammy ? [room.yammy] : []);
+
+/** The run of the room that works in this conversation. */
 export const runIn = (room: Room | undefined, conversation: string | undefined) =>
-  room?.yammy && room.yammy.conversation === conversation ? room.yammy : undefined;
+  runsOf(room).find((run) => run.conversation === conversation);
 
 /** Whether the server starts a run for this message, in a conversation of its own: the turn of this one does not matter (WEB-28). */
 export const startsRun = (text: string): boolean => startsTypedRun(text.trim());

@@ -7,6 +7,7 @@ import { App } from '../../App';
 import { conversationServer } from '../../api/conversations.fake';
 import { HttpError, lobbyStream, type Transport, type YammyNow } from '../../api/transport';
 import { createStore } from '../../app/store';
+import { clockLabel } from '../../i18n/strings';
 
 const ROOM = { stream: 'room:sample', id: 'sample' };
 let close: (() => Promise<void>) | undefined;
@@ -21,15 +22,26 @@ async function mount() {
   MotionGlobalConfig.skipAnimations = true;
   const server = conversationServer([lobbyStream, ROOM.stream]);
   const talk = server.add(ROOM.stream, [['First', 'Done']]);
-  const room = { id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: null as YammyNow | null };
+  const room = {
+    id: 'sample', name: 'Sample project', state: 'idle', status: '',
+    yammy: null as YammyNow | null, yammyRuns: undefined as YammyNow[] | undefined,
+  };
   const tellRoom = (yammy: YammyNow | null) => {
     room.yammy = yammy;
     server.tell('lobby', 'rooms', { id: 'sample' });
   };
+  const tellRuns = (runs: YammyNow[]) => {
+    room.yammyRuns = runs;
+    tellRoom(runs.at(-1) ?? null);
+  };
+  const add = () => {
+    const id = server.add(ROOM.stream);
+    server.change(ROOM.stream, id, { mark: 'yammy' });
+    return id;
+  };
   let run = '';
   const start = () => {
-    run = server.add(ROOM.stream);
-    server.change(ROOM.stream, run, { mark: 'yammy' });
+    run = add();
     tellRoom({ conversation: run, deadline: '2030-01-01T00:00:00.000Z', step: 'sketching' });
     return run;
   };
@@ -78,7 +90,11 @@ async function mount() {
   const press = (name: string) => act(async () => [...document.querySelectorAll('button')]
     .find((element) => element.textContent === name)!.click());
   return {
-    host, store, posts, say: (data: Parameters<typeof server.say>[2]) => act(async () => server.say(ROOM.stream, talk, data)), hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
+    host, store, posts, add: () => act(async () => {
+      run = add();
+      // Adding and marking tell nothing by themselves.
+      server.tell(ROOM.stream, 'conversations', server.record(ROOM.stream, run));
+    }), tellRuns: (runs: YammyNow[]) => act(async () => tellRuns(runs)), say: (data: Parameters<typeof server.say>[2]) => act(async () => server.say(ROOM.stream, talk, data)), hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
     run: () => run,
     shown: () => store.getState().places[ROOM.stream]!.shown,
     show: (id: string) => act(async () => store.showConversation(ROOM.stream, id)),
@@ -113,6 +129,39 @@ it('shows the conversation of the run with its band, and leads to it from every 
   expect(app.band()).toBeNull();
   expect(app.button()!.textContent).toBe('Yammy now');
   expect(app.store.getState().pressed[`${ROOM.stream}/${app.run()}`] ?? []).toEqual([]);
+});
+
+it('gives each of two working runs its own band and Stop, and the end of one answers its Stop alone', async () => {
+  const app = await mount();
+  await app.add();
+  const first = app.run();
+  await app.add();
+  const second = app.run();
+  const runs = [
+    { conversation: first, deadline: '2030-01-01T10:00:00.000Z', step: 'looking', focus: 'speed' },
+    { conversation: second, deadline: '2030-01-01T12:00:00.000Z', step: 'sketching', focus: null },
+  ];
+  const until = ({ deadline }: YammyNow) => `Until ${clockLabel('en', new Date(deadline))}`;
+  const stop = (conversation: string) => ['/api/rooms/sample/frame', { type: 'stopRun', conversation }];
+  const pressed = (conversation: string) => app.store.getState().pressed[`${ROOM.stream}/${conversation}`] ?? [];
+  await app.tellRuns(runs);
+
+  await app.show(first);
+  expect(app.band()!.textContent).toContain(`${until(runs[0]!)} · Looking for a proposal`);
+  await app.press('Stop');
+  expect(app.posts.at(-1)).toEqual(stop(first));
+  await app.show(second);
+  expect(app.band()!.textContent).toContain(`${until(runs[1]!)} · Sketching`);
+  expect(app.band()!.textContent).not.toContain('Stopping');
+  await app.press('Stop');
+  expect(app.posts.at(-1)).toEqual(stop(second));
+
+  await app.tellRuns([runs[1]!]);
+  expect(pressed(first)).toEqual([]);
+  expect(pressed(second)).toEqual(['stopRun']);
+  expect(app.band()!.textContent).toContain('Stopping');
+  await app.show(first);
+  expect(app.band()).toBeNull();
 });
 
 it.each([

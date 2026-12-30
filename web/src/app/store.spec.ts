@@ -2106,6 +2106,26 @@ it('opens the Yammy sheet before the tabs are known in the open conversation, an
   ]);
 });
 
+it('opens the Yammy sheet on the development server as an empty entry with no setup, and only while a run works (WEB-28)', async () => {
+  const run = { conversation: 'other', deadline: '2030-01-01T00:00:00.000Z', step: 'looking' };
+  const runs = [run];
+  const page = await conversing({ answers: {
+    '/api/session': () => ({ paired: true, instance: 'dev' }),
+    '/api/rooms': () => [{ id: 'one', name: 'One', state: 'working', status: '', yammy: runs.at(-1) ?? null, yammyRuns: runs }],
+  } });
+  await page.open('room:one');
+  await settled();
+  const posted = page.posts.length;
+  await page.store.openYammy({ stream: 'room:one', id: 'one' });
+  expect(Object.values(page.state().yammy)).toEqual([{}]);
+  expect(page.posts).toHaveLength(posted);
+
+  const quiet = await conversing({ answers: { '/api/session': () => ({ paired: true, instance: 'dev' }) } });
+  await quiet.open('room:one');
+  await quiet.store.openYammy({ stream: 'room:one', id: 'one' });
+  expect(quiet.state().yammy).toEqual({});
+});
+
 it('closes and opens a tab at once, stops nothing, and takes both back with the reason when refused', async () => {
   let a = '', b = '', past = '';
   const page = await conversing({}, (server) => {
