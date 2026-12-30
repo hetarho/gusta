@@ -166,7 +166,7 @@ gusta-first: [1, 3, 5]
     - The result names the preference, what ran and the reason when they differ. The coordinator tells the owner so in its answer.
   - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is by difficulty, the tool's own setting, or one model that the tool lists. It is the `agents-models` setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
-    - By difficulty is the default for every tool. The largest models are for the hardest work, named by a task `run:` or an option of the command. ← a model picked once in a tool becomes its own setting: the most expensive model ran all 186 loop units of one account, and the largest all 218 reviews of another tool (measured 261229)
+    - By difficulty is the default for every tool. The largest models are for the hardest work, named by a task `run:` or an option of the command. The kinds plan and write can reach them by the score →=ARCH-52. ← a model picked once in a tool becomes its own setting: the most expensive model ran all 186 loop units of one account, and the largest all 218 reviews of another tool (measured 261229)
     - The setting names a tool with `<tool>:own` for its own setting, `<tool>:difficulty` or `<tool>:<model>`. A tool that it does not name runs by difficulty, and `-` names none.
     - A project or a machine without a saved choice follows the default of the installed version. No update writes a choice for it.
     - At the tool's own setting, a session takes the model and the effort of a preference or of its task `run:` when it runs on the tool that these name. Every other session is given no model and no effort there, also none from its difficulty. An explicit pin on the command still wins. ← without the model the strengths of single models would not be used
@@ -864,8 +864,9 @@ gusta-first: [1, 3, 5]
     - Preference is 1.1 for a combination the coordinator prefers and for the tool of the `orchestrator` setting, else 1.
     - A tie follows the order of the policy, then the order of registration.
   - For the kinds plan and write, an account also offers the models of its tool one class above the one the work needs. ← planning and text use few tokens beside code, and their quality differs most between classes
-    - The score decides between the classes, and the effort stays that of the work. A tie goes to the smaller class.
-    - A model that the owner set for the tool →!ARCH-15 or that a command names stays alone.
+    - The score decides between the classes, and the effort stays that of the work. A tie goes to the smaller class. A model of the class above that does not take that effort is not offered.
+    - The reviewer of such work keeps the class that the work needs, not the one that ran.
+    - A model that the owner set for the tool →!ARCH-15 or that a command or a preference names stays alone, and so does a tool at its own setting.
   - For every other kind the class is never raised for a better score. ← the most expensive models are for the hardest work
   - An orchestrator is scored by the model chosen for its conversation, else by the largest class of its tool. It still runs at its own setting →!ARCH-15.
   - A model of a group with its own window →=ARCH-16 takes the pace of that window.
@@ -909,16 +910,17 @@ gusta-first: [1, 3, 5]
 - ARCH-55 [o] In a `vibe loop` with reviews, a task that is to be reviewed is merged only after a review of all its commits gave a verdict. ← measured 261229: a review that ended without a result let its task merge unread
   - The review covers what every unit of the task changed, also when several units or several runs of the same tag worked on it. Commits of other tasks and merged work of other sessions between them are not part of it. ← a review of the last unit alone reported finished work as missing (measured 261230)
   - A review without a verdict is one that failed, that was stopped, that changed the commit or the branch, or that had no reviewer or no time left to start.
-  - A review that ran and gave no verdict is repeated once at once, on another route when one can run →=ARCH-15.
+  - A review that failed, or that changed the commit or the branch, is repeated once at once, on another route when one can run →=ARCH-15. One that a stop, the deadline or a termination signal ended is not: it stays open.
   - When no verdict comes, the task stays done and nothing of the session is merged. One parked inbox line names the task and the reason. The loop goes on with the other tasks.
-  - The loop tries an open review again before its closing, and the next run of the tag before its first unit. A verdict removes the line. ← a limit or a short time passes by itself
-  - The owner can release the merge without a review by settling that line. No session does it for the owner.
+  - The loop tries an open review once more before its closing, and so does the next run of the tag with reviews before its first unit. A verdict removes the line. A run without reviews leaves the line and the hold. ← a limit or a short time passes by itself
+  - The owner can release the merge without a review: the line is resolved, which takes it out of the inbox. An approve →=ARCH-49 asks for the review again and releases nothing. No session resolves the line for the owner.
   - A task that `--review risky` finds without a risk needs no review and holds nothing.
 - ARCH-56 [o] A `vibe loop` that a restart of the machine cut is no failure of its work, and it can go on without a decision of the owner. ← measured 261229: after a reboot the cut unit counted as an attempt without a result, and its task moved to another tool
   - A restart of the server alone cuts no run →=WEB-9. A restart of the machine ends every process.
-  - A unit or a review that ended because its process or its host got a termination signal counts as no attempt: not for the next route →!ARCH-15, not toward a split or a parking, and not as a failure in a row.
+  - A unit or a review that ended because its process or its host got a termination signal counts as no attempt: not for the next route →!ARCH-15, not toward a split or a parking, and not as a failure in a row. While the run itself lives on, a second such end of the same task in a row is a failure. ← something other than a restart ends it then
   - What the unit left uncommitted is kept, and the next unit of the task starts from it.
-  - The run counts as cut by the machine when it was told to terminate, or when its host vanished and the machine started after the last sign of life of the run. Its result then names the command that goes on with the same tag, scope, choices and deadline.
+  - The run counts as cut by the machine when it was told to terminate, or when its host vanished and the machine started after the last sign of life of the run. While time and units are left, its result names the command that goes on with the same tag, choices and deadline, and with what is left of its scope and its units. Without them it stays with the owner.
+  - That command needs no repair of the records first: the start of the run closes what the vanished host left.
   - An interrupt from the keyboard, a requested stop and a host that vanished without a restart of the machine stay with the owner.
   - The run does not start itself again. The conversation that started it goes on after the restart →=WEB-9 and runs the command.
 
