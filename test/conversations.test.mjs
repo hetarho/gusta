@@ -330,7 +330,9 @@ test('an ended turn keeps the text written until then, which reaches no provider
   await say(conversation, 'first')
   const before = [await conversation.context(root), await conversation.snapshot()]
   await conversation.appendEnded({ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans\n' })
-  for (const none of ['', ' \n', undefined, 7]) await conversation.appendEnded({ request: 'none', ended: 'cut', [WRITTEN]: none })
+  // Times of their own: two equal turns of one millisecond are saved once.
+  const now = Date.now()
+  for (const [index, none] of ['', ' \n', undefined, 7].entries()) await conversation.appendEnded({ request: 'none', at: new Date(now + index + 1).toISOString(), ended: 'cut', [WRITTEN]: none })
   const read = async chat => (await chat.read(conversation.id)).turns.slice(1).map(({ id, at, ...turn }) => turn)
   const kept = [{ request: 'one', ended: 'stopped', [WRITTEN]: '\tif (x)\nHalf an ans' }, ...Array(4).fill({ request: 'none', ended: 'cut' })]
   assert.deepEqual(await read(conversation), kept)
