@@ -75,7 +75,6 @@ gusta-registered: true
 
 ## next
 - gusta-implement-task T896
-- gusta-implement-task T911 (independent; T896 after it, which changes the same files)
 - gusta-implement-task T894
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
@@ -130,4 +129,3 @@ gusta-registered: true
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
 - gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
-- gusta-implement-task T905 (two Yammy runs in a project: T905, T906, T907, T908 in this order; T908 also after T904, which changes the same client files)
