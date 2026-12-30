@@ -2462,6 +2462,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "51d13ffd79eebeadaf7825aac3b5fb46063b44c7"
+    },
+    "cb4ed8ea2c103a57da9095bb": {
+      "id": "cb4ed8ea2c103a57da9095bb",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "lobread",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-lobread-6ea11aa8",
+      "head": "c673d9c203c5fa98c65b7d05ca0c2b7b134ece7b",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T05:58:22.076Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
