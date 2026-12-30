@@ -2490,10 +2490,11 @@
       "branch": "gusta-session-start-exswitch-6d4d683b",
       "head": "1b25a26837b3e2020b7d1210a3eb00ccab7b5d9b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T06:01:29.345Z",
+      "status": "withdrawn",
+      "at": "2026-12-30T06:01:31.313Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-closed"
     }
   },
   "gate": null,
