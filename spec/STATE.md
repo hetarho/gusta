@@ -59,7 +59,7 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
-| T903 | The lobby reads project files to answer the owner | WEB ARCH | - | todo |
+| T903 | The lobby reads project files to answer the owner | WEB ARCH | - | doing@261230.lobread |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

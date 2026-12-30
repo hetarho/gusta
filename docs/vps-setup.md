@@ -83,7 +83,7 @@ The server has two planes. The control plane accepts only paired devices and rea
 
 ## Add projects and use them
 
-The lobby hands each request to the right project. It assigns work and never edits a project itself. Every project has a room where you answer, approve and stop.
+The lobby hands work to the right project and reads a project's files to answer your questions. It changes nothing in a project itself. Every project has a room where you answer, approve and stop.
 
 Ask in the lobby, or run:
 
@@ -396,7 +396,7 @@ gusta vps
 
 ### 프로젝트 추가하고 쓰기
 
-로비는 요청을 알맞은 프로젝트에 넘깁니다. 일을 나눠 줄 뿐 프로젝트를 직접 고치지는 않습니다. 프로젝트마다 있는 방에서 답하고, 승인하고, 멈춥니다.
+로비는 작업을 알맞은 프로젝트에 넘기고, 질문에는 프로젝트의 파일을 읽어 답합니다. 프로젝트 안에서는 아무것도 바꾸지 않습니다. 프로젝트마다 있는 방에서 답하고, 승인하고, 멈춥니다.
 
 로비에 요청하거나 다음을 실행합니다.
 

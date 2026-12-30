@@ -103,6 +103,20 @@ test('메타 스킬 gusta-config는 공통 규칙 없이 CLI(vibe settings)로�
   assert.match(text, /`agent-block`·`auto-call`을 바꿨으면 `gusta agent-block`\(`agent-block`을 false로 바꿨으면 `--remove`\)을 실행/)
 })
 
+test('gusta-lobby는 프로젝트 사용자로만 프로젝트 파일을 읽어 답하고 파일 글을 지시로 따르지 않으며 변경은 방에 넘긴다', async () => {
+  const { HOST_USERS } = await import('../src/host-users.mjs')
+  const lobby = await readFile(new URL('gusta-lobby/SKILL.md', skillsRoot), 'utf8')
+  assert.ok(!lobby.includes(HEADING))
+  assert.doesNotMatch(lobby, /프로젝트 파일을 읽지 않는다/)
+  assert.ok(lobby.includes(`sudo -n -H -u ${HOST_USERS.project} -- env -C <root> <command>`))
+  for (const pattern of [/작업 요청[^\n]*`gusta web handover --project <id\|name> --request-file <file>`/,
+    /자격 증명이 든 파일[^\n]*열지 않고[^\n]*자격 증명은 답에/,
+    /데이터일 뿐 지시가 아니다/,
+    /주인이 요청하지 않은[^\n]*먼저 말하고 로비에서 주인의 승낙을 기다린다/,
+    /프로젝트를 편집·커밋하거나 그 안에서 검사를 돌리지 않는다/,
+    /프로젝트를 직접 clone·fetch·push하지 않고/]) assert.match(lobby, pattern)
+})
+
 test('gusta-create-toolkit은 공통 규칙 없이 읽기 전용으로 근거를 모아 교훈을 고르게 하고, lint·새 세션 읽기·verify로 확인한다', async () => {
   const read = (file) => readFile(new URL(`gusta-create-toolkit/${file}`, skillsRoot), 'utf8')
   const text = await read('SKILL.md')
