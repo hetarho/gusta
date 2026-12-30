@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T03:28Z | T888 | gusta-session-start-revhold-704d7ef8 | cddf5a65a24c | eaf53e7727c2d48334b9db2b |
+| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T03:41Z | - | gusta-session-start-revhold-704d7ef8 | 3822b47f8fb5 | eaf53e7727c2d48334b9db2b |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -53,8 +53,10 @@ gusta-kind: sessions
 | T887 | revhold | gusta-session-start-revhold-704d7ef8 | 740b328018b1 | 2026-12-30T03:05Z |
 | T897 | revhold | gusta-session-start-revhold-704d7ef8 | d7a66910f7c6 | 2026-12-30T03:20Z |
 | T898 | revhold | gusta-session-start-revhold-704d7ef8 | 457522160bd0 | 2026-12-30T03:25Z |
+| T888 | revhold | gusta-session-start-revhold-704d7ef8 | 3822b47f8fb5 | 2026-12-30T03:41Z |
 
 ## log
+- 261230 T888 done
 - 261230 T898 done
 - 261230 T897 done
 - 261230 T887 done
@@ -74,4 +76,3 @@ gusta-kind: sessions
 - 261230 배포 예정: develop 42932a9ea(T869~T884, VS Code 확장 0.3.22)를 T874 리뷰가 통과하면 main으로 배포한다. 그때까지 develop에 새 코드를 올리면 이번 배포에 섞이니, 올렸다면 여기에 한 줄 남겨 주세요. 배포가 끝나면 다시 적는다.
 - 261230 T884 done
 - 261230 T883 done
-- 261230 T882 done
