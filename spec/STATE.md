@@ -56,7 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | doing@261229.pscore |
 | T875 | The briefing shows the ranking per kind and the usage left a day | ARCH | T869 T870 | todo |
 | T876 | The skills and guides name the kind of work and the score | ARCH | T877 T874 T875 | todo |
 | T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |
@@ -78,7 +77,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-implement-task T874
+- gusta-implement-task T875
 - gusta-implement-task T857
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
