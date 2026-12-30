@@ -59,6 +59,7 @@ gusta-registered: true
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
 | T909 | Repair a check that failed before T908 | ARCH | - | todo |
+| T910 | Fix final gate failure | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -76,6 +77,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T910
 - gusta-implement-task T894
 - gusta-implement-task T857
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
