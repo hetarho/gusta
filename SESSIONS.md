@@ -47,6 +47,11 @@ gusta-kind: sessions
 - 261230 parked T888: L3 quality ¦ 마지막 자동 수리 뒤에도 리뷰가 이 작업을 막고 있습니다. ¦ 정한 대로 작업을 이어 가고 세션이 합쳐질 수 있습니다. ¦ T888: 리뷰 수리를 2번 한 뒤에도 지적이 남았다(P1 src/vibe-loop.mjs:2295, P2 src/loop-remote.mjs:30). 어떻게 이어 갈지 정해야 한다 [review-findings@T888]
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 
+## reserved
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| revhold | 2026-12-30T04:15Z | - | T901 |
+
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
