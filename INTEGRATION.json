@@ -2495,6 +2495,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-closed"
+    },
+    "dea4bc71fdd32cdefdabb4df": {
+      "id": "dea4bc71fdd32cdefdabb4df",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "exswtwo",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-exswtwo-cc2d2cc4",
+      "head": "987e4e4f096177e54588c8f9768eb564d75eba39",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T06:01:34.216Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
