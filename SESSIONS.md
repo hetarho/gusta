@@ -53,6 +53,7 @@ gusta-kind: sessions
 | lobread | 2026-12-30T05:58Z | - | T903 |
 
 ## log
+- 261230 gusta-update-ssot WEB start
 - 261230 sketch two-yammy-runs start
 - 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
 - 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
@@ -72,4 +73,3 @@ gusta-kind: sessions
 - 261230 sketch review-evidence: ARCH r97 (ARCH-57 ARCH-58), T894 T895 T896
 - 261230 T893 done
 - 261230 sketch review-evidence start
-- 261230 T892 done
