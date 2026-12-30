@@ -62,6 +62,7 @@ gusta-registered: true
 | T915 | The web client knows the proposals of a run and stops one or all | WEB | T914 | todo |
 | T916 | The band stops one proposal or the whole run, and the sheet lists the proposals | WEB | T915 | todo |
 | T917 | The guides and the site say that a run makes several proposals | ARCH WEB SITE | T914 T693 | todo |
+| T918 | An unreadable blob ends the secret check | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -135,3 +136,4 @@ gusta-registered: true
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
 - gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
+- gusta-implement-task T918
