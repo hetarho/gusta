@@ -2382,10 +2382,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-pscore-ce658d1b",
-      "head": "4830731da946cae0b5489316cde3a672f7a47f67",
+      "head": "987f4d3925a7fcde6d827265a4102814f287d72f",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-30T00:10:44.548Z",
+      "at": "2026-12-30T00:27:57.242Z",
       "agentChecks": [],
       "verificationCommands": []
     },
