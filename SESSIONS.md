@@ -53,6 +53,7 @@ gusta-kind: sessions
 | lobread | 2026-12-30T05:58Z | - | T903 |
 
 ## log
+- 261230 gusta-update-ssot ARCH WEB start (two-yammy-runs)
 - 261230 gusta-update-ssot WEB start
 - 261230 sketch two-yammy-runs start
 - 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
@@ -72,4 +73,3 @@ gusta-kind: sessions
 - 261230 배포 끝: 0.36.0이 npm에, VS Code 확장 0.3.22가 Marketplace에 게시됐다(T869~T885, T889~T891). 이제 develop에 합치는 작업은 다음 배포에 나간다.
 - 261230 sketch review-evidence: ARCH r97 (ARCH-57 ARCH-58), T894 T895 T896
 - 261230 T893 done
-- 261230 sketch review-evidence start
