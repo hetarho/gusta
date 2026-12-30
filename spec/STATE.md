@@ -60,6 +60,7 @@ gusta-registered: true
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
 | T890 | Fix review findings of T885 | ARCH | - | todo |
+| T889 | An automatic conversation never moves to a tool that is not installed | ARCH WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -130,3 +131,4 @@ gusta-registered: true
 - gusta-implement-task T842 (reservations: T842 to T845 in order, T850 beside them; T846 and T847 after T844; the web tasks T848 T849 and the guides T851 after the Yammy tasks)
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T869 (one score chooses the tool of every session: T869 first, then T870, then T871 and T872, then T873 and T874, T877 after T873, T875 after T870, T876 last)
+- gusta-implement-task T889 (before the release that the owner asked for; independent)
