@@ -46,6 +46,7 @@ gusta-kind: sessions
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
 ## log
+- 261230 sketch project-family start
 - 261230 ended the reservation of yamseq at 2026-12-30T14:55Z
 - 261230 T917 done
 - 261230 T916 done
@@ -65,4 +66,3 @@ gusta-kind: sessions
 - 261230 gusta-update-ssot ARCH WEB start
 - 261230 sketch yammy-one-after-another start
 - 261230 ended the reservation of mz01 at 2026-12-30T11:47Z
-- 261230 T912 done
