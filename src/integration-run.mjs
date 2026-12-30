@@ -782,13 +782,14 @@ export async function mergeIntegration(options = {}, injected = {}) {
     // The work is merged, its checks are not on record: merging again writes them.
     if (!recorded.ok) return { schemaVersion: 1, ...result, ok: false, waiting: true, reason: recorded.reason, ...(recorded.error ? { error: recorded.error } : {}) }
   }
-  return { schemaVersion: 1, ...result, ...(MERGE_NEXT[result.reason] ? { nextAction: MERGE_NEXT[result.reason](result) } : {}) }
+  return { schemaVersion: 1, ...result, ...(MERGE_NEXT[result.reason] ? { nextAction: MERGE_NEXT[result.reason]({ ...result, tag: options.tag }) } : {}) }
 }
 // What the session does about a merge that waits.
 const MERGE_NEXT = {
   conflict: ({ from, behind }) => `Nothing was merged. Merge ${from} (${behind}) into this session's branch, resolve the listed conflicts keeping both sides' intent, run only the tests of the conflicting files' area, commit, then merge again.`,
   dirty: ({ from }) => `Commit this checkout's changes, then merge again: ${from} has work this branch lacks.`,
-  held: ({ held }) => ({ 'task-open': `Finish or release ${held.task} first.`, 'review-repair': `Finish ${held.task} first: it repairs what a review asked for.`, 'review-findings': `The owner decides on the review findings of ${held.task} (the parked inbox line) first.`,
+  held: ({ held, tag }) => ({ 'task-open': `Finish or release ${held.task} first.`, 'review-repair': `Finish ${held.task} first: it repairs what a review asked for.`, 'review-findings': `The owner decides on the review findings of ${held.task} (the parked inbox line) first.`,
+    'review-missing': `No review of ${held.task} gave a verdict yet. Run vibe loop --tag ${tag} --review all: it reviews the task before its first unit. The owner can release the merge without a review: resolve the parked line that vibe inbox list --ref ${held.task} shows, with vibe inbox resolve --id <id>.`,
     'unit-observation': `Observe ${held.checks?.join(', ')} in this worktree and submit vibe integration ready --file <checks JSON> first.` })[held.reason],
   spec: () => 'Repair the listed spec errors on this branch, commit, then merge again.',
   'secret-leak': () => 'A commit of this branch holds a secret value. Nothing was pushed: take the value out of the history of this branch first.',

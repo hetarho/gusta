@@ -5,7 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { machines, git, execute, archiveTask } from './helpers/vibe-fixture.mjs'
 import { prepareSessionWorkspace } from '../src/session-workspace.mjs'
-import { openIntegrationBranch, mergeSession, reviewRepair, reviewRemains, checkRemains, mergeHold, heldCommit, MERGE_ATTEMPTS } from '../src/integration-branch.mjs'
+import { openIntegrationBranch, mergeSession, reviewRepair, reviewRemains, reviewMissing, checkRemains, mergeHold, heldCommit, MERGE_ATTEMPTS } from '../src/integration-branch.mjs'
 import { mergeIntegration } from '../src/integration-run.mjs'
 import { runRemote } from '../src/session-publish.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
@@ -262,6 +262,31 @@ test('what another session landed with an open review repair or open findings ho
   await commit(session.root, 'own.txt', 'own\n')
   const merged = await merge(session, 'bb')
   assert.deepEqual([merged.ok, merged.held, await holds(remote, `refs/heads/${NAME}`, landed)], [true, undefined, true], JSON.stringify(merged))
+})
+
+test('a review without a verdict holds the branch that has the task done until its line is settled, and never what is shared already', async (t) => {
+  const { a, b, remote } = await project(t)
+  const [first, second] = [await open(a, 'aa'), await open(b, 'bb')]
+  const add = (root, refs, origin) => vibeInbox({ targetRoot: root, step: 'add', tag: 'aa', kind: 'parked', ref: refs, ...said(`리뷰가 판정을 내지 못했다 [${reviewMissing(origin)}]`) })
+  const settle = async (root) => { for (const { id } of (await vibeInbox({ targetRoot: root, step: 'list' })).inbox) await vibeInbox({ targetRoot: root, step: 'resolve', tag: 'aa', id: [id] }) }
+  await archiveTask(first.root, 'T001'); await commit(first.root, 'one.txt', 'one\n')
+  await add(first.root, ['T001'], 'T001')
+  const held = await merge(first, 'aa')
+  assert.deepEqual([held.ok, held.held], [false, { reason: 'review-missing', task: 'T001' }], JSON.stringify(held))
+  assert.match(held.nextAction, /vibe loop --tag aa --review all.*vibe inbox resolve/)
+  // Another session, whose branch lacks the task, merges.
+  await commit(second.root, 'two.txt', 'two\n')
+  assert.equal((await merge(second, 'bb')).ok, true)
+  await settle(first.root)
+  assert.equal((await merge(first, 'aa')).ok, true)
+  // The tip holds the task now: the same line holds nobody. A fix task that only this branch has is held.
+  await add(first.root, ['T001'], 'T001')
+  await commit(first.root, 'more.txt', 'more\n')
+  assert.equal((await merge(first, 'aa')).ok, true)
+  await settle(first.root); await archiveTask(first.root, 'T002'); await commit(first.root, 'fix.txt', 'fix\n')
+  await add(first.root, ['T001', 'T002'], 'T001')
+  const before = await tipOf(remote)
+  assert.deepEqual([(await merge(first, 'aa')).held, await tipOf(remote)], [{ reason: 'review-missing', task: 'T002' }, before])
 })
 
 test('a spec error of the session stops the merge, one the branch already has does not', async (t) => {

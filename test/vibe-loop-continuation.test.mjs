@@ -108,6 +108,20 @@ test('a usage-limit receipt becomes its rerun once the reset has passed, while a
   assert.equal(stopped('usage-limit', { limit: { ...limit, resetAt: '2026-01-01T07:30:00.000Z' } }).after, undefined)
 })
 
+test('a review without a verdict names the run command while another run can review, else the owner', () => {
+  const facts = { openReviews: ['T001'], reviewAgain: true, blocking: ['reviews: T001 not-run'] }
+  for (const reason of ['scope-done', 'parked-only']) {
+    const next = stopped(reason, facts)
+    assert.deepEqual([next.kind, next.command, next.blocking], ['run', COMMAND, facts.blocking]); assert.match(next.next, /T001/)
+  }
+  for (const [reason, more] of [['scope-done', { reviewAgain: false }], ['final-window', { roomMs: 0 }], ['max-units', { remainingUnits: 0 }]]) {
+    const next = stopped(reason, { ...facts, ...more })
+    assert.deepEqual([next.kind, next.command], ['user', undefined], reason); assert.match(next.next, /T001.*--review.*vibe inbox/)
+  }
+  // A stop for another reason keeps its own words.
+  assert.doesNotMatch(stopped('needs-login', facts).next, /T001/)
+})
+
 test('the objective is complete only with evidence for every term; an unreadable fact counts against it', () => {
   const clean = { running: false, ended: 'no-work', closed: true, error: null, operationalErrors: 0, tasksLeft: [], untasked: false, unsettled: [], gate: { failedCommit: null, pendingRepairTasks: [] },
     integration: { ok: true, landed: 'abc' }, specErrors: 0, ci: { ok: true, outcome: 'success' }, externalWaits: [], secretLeak: false, agentChecks: [], reviews: [] }

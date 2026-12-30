@@ -1,26 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, readdir, writeFile, mkdir, rename } from 'node:fs/promises'
+import { readFile, readdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { vibeLoop } from './helpers/unit-policy.mjs'
-import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
+import { fixture, git, runEnd } from './helpers/vibe-fixture.mjs'
+import { passed, opts, completeTask, review } from './helpers/review-loop.mjs'
 import { loopReviewRisk } from '../src/vibe-loop.mjs'
-import { reserveTaskIds } from '../src/vibe-plan.mjs'
+import { project } from './helpers/task-check-loop.mjs'
 import { vibeInbox } from '../src/vibe-inbox.mjs'
+import { coordView } from '../src/vibe-coord.mjs'
+import { vibeSession } from '../src/vibe.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { lintSpec } from '../src/spec-lint.mjs'
-
-const passed = async () => ({ ok: true, checks: [] })
-const opts = (root, extra = {}) => ({ targetRoot: root, tag: 'rev01', provider: 'claude', maxUnits: 6, ...extra })
-async function completeTask(root, id, file = 'app.js') {
-  await archiveTask(root, id)
-  await mkdir(path.dirname(path.join(root, file)), { recursive: true })
-  await writeFile(path.join(root, file), `// ${id}\n`)
-  await git(root, 'add', 'spec', file)
-  await git(root, 'commit', '-q', '-m', `${id} done`)
-  return { exitCode: 0, result: { kind: 'task', id, outcome: 'completed', pushed: false, next: 'implementation' } }
-}
-const review = (verdict, findings = []) => ({ exitCode: 0, result: { verdict, summary: `${verdict} by the test reviewer`, findings } })
 
 test('--review all: each completed task goes to a read-only reviewer before the next unit; P1/P2 findings become the next task', async (t) => {
   const { root } = await fixture(t, 2)
@@ -60,11 +50,12 @@ test('--review risky: only a unit with a reason is reviewed; a review that canno
       return job.brief.taskId === 'T001' ? completeTask(root, 'T001', 'src/app.test.js') : completeTask(root, 'T002', 'app.js')
     } })
   assert.equal(result.ok, true, result.error)
-  assert.deepEqual(reviewed.map(([task]) => task), ['T002'], JSON.stringify(reviewed))
+  // The review, its second try and the one before the closing.
+  assert.deepEqual(reviewed.map(([task]) => task), ['T002', 'T002', 'T002'], JSON.stringify(reviewed))
   assert.ok(reviewed[0][1].includes('no test file changed'), JSON.stringify(reviewed))
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
-  assert.deepEqual(manifest.reviews.map(({ task, verdict }) => [task, verdict]), [['T001', 'skipped'], ['T002', 'not-run']])
-  assert.ok((await runEnd(result)).checks.includes('review T002: not-run (reviewer crashed)'))
+  assert.deepEqual(manifest.reviews.map(({ task, verdict }) => [task, verdict]), [['T001', 'skipped'], ['T002', 'not-run'], ['T002', 'not-run'], ['T002', 'not-run']])
+  assert.deepEqual((await runEnd(result)).checks.filter((line) => line.startsWith('review ')), ['review T002: not-run (reviewer crashed)'])
 })
 
 test('loop review risk names each reason a reviewer should look first', () => {
@@ -85,276 +76,180 @@ test('--review: findings that survive two fix rounds are parked for the owner in
   assert.ok(inbox.some((line) => / parked T001: L3 quality ¦ .* ¦ T001: .*\[review-findings@T001\]/.test(line)), JSON.stringify(inbox))
 })
 
-const once = (seen) => async (options, job) => {
-  if (job.role === 'reviewer') return job.taskId === 'T001' ? review('changes_requested', [{ priority: 'P2', where: 'app.js:1', message: 'Drops the key.' }]) : review('approved')
-  seen.push(job.brief.taskId)
-  return completeTask(options.targetRoot, job.brief.taskId)
-}
-
-test('a fix task takes a reserved number: one another session holds is never reused, and an unreachable remote does not stop the run', async (t) => {
-  const { root } = await fixture(t, 1)
-  assert.deepEqual((await reserveTaskIds({ targetRoot: root, tag: 'other', count: 2 })).ids, ['T002', 'T003'])
-  const seen = [], asked = []
-  const result = await vibeLoop(opts(root, { review: 'all' }), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }), execute: once(seen),
-    reserve: async (options) => { asked.push(Boolean(options.offline)); if (!options.offline) throw new Error('remote unreachable'); return reserveTaskIds(options) } })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen, ['T001', 'T004'])
-  assert.deepEqual(asked, [false, true])
-  // The offline number is unique in this clone although the remote cannot answer.
-  await git(root, 'remote', 'add', 'origin', path.join(root, 'missing.git'))
-  await assert.rejects(reserveTaskIds({ targetRoot: root, tag: 'rev01' }))
-  assert.deepEqual((await reserveTaskIds({ targetRoot: root, tag: 'rev01', offline: true })).ids, ['T005'])
-})
-
-test('a merge that renumbers a fix task: the run follows the task, not the number another session now uses', async (t) => {
-  const { root } = await fixture(t, 2)
-  const tasks = path.join(root, 'spec/tasks'), state = path.join(root, 'spec/STATE.md'), seen = []
-  let merged = false
-  const result = await vibeLoop(opts(root, { review: 'all', tasks: 'T001 T002' }), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }), execute: once(seen),
-    syncLand: async () => {
-      if (merged || !(await readdir(tasks)).includes('T003.review-t001.md')) return { ok: true, action: 'none' }
-      merged = true
-      // Land brings another session's T003 and a T004 that waits for it; ours becomes T010.
-      const fix = await readFile(path.join(tasks, 'T003.review-t001.md'), 'utf8')
-      await rename(path.join(tasks, 'T003.review-t001.md'), path.join(tasks, 'T010.review-t001.md'))
-      await writeFile(path.join(tasks, 'T010.review-t001.md'), fix.replace('# T003', '# T010'))
-      const foreign = (id, dep) => fix.replace(/# T003.*/, `# ${id} Planned elsewhere`).replace('dep:-', `dep:${dep}`).replace(/## goal\n.*/, `## goal\nAnother goal ${id}.`)
-      await writeFile(path.join(tasks, 'T003.elsewhere.md'), foreign('T003', '-'))
-      await writeFile(path.join(tasks, 'T004.elsewhere.md'), foreign('T004', 'T003'))
-      await writeFile(state, (await readFile(state, 'utf8')).replace(/^\| T003 \|.*$/m, (row) => [row.replace('T003', 'T010'), '| T003 | Planned elsewhere | ARCH | - | todo |', '| T004 | Planned elsewhere | ARCH | T003 | todo |'].join('\n')))
-      await git(root, 'add', '-A', 'spec'); await git(root, 'commit', '-qm', 'merge land')
-      return { ok: true, action: 'merge', land: 'main', merged: await git(root, 'rev-parse', 'HEAD') }
-    } })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen, ['T001', 'T010', 'T002'])
-  const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
-  assert.deepEqual([...manifest.scope].sort(), ['T001', 'T002', 'T010'])
-  assert.ok((await readdir(tasks)).includes('T003.elsewhere.md'))
-})
-
-// Runs one reviewed task, then a second unit. The first review does `meddle` and answers `receipt`.
-async function meddled(t, meddle, receipt = review('changes_requested', [{ priority: 'P1', where: 'app.js:1', message: 'Wrong.' }])) {
-  const { root } = await fixture(t, 2)
-  const starts = []
-  let reviewed
-  const result = await vibeLoop(opts(root, { review: 'all' }), { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
-    execute: async (options, job) => {
-      if (job.role !== 'reviewer') {
-        starts.push([job.brief.taskId, await git(root, 'symbolic-ref', 'HEAD'), await git(root, 'rev-parse', 'HEAD'), await git(root, 'status', '--porcelain', '--', 'app.js', 'review.txt', 'notes.txt')])
-        return completeTask(root, job.brief.taskId)
-      }
-      if (job.taskId !== 'T001') return review('approved')
-      reviewed = { commit: job.commit, branch: await git(root, 'symbolic-ref', 'HEAD') }
-      await meddle(root)
-      return receipt
-    } })
-  assert.equal(result.ok, true, result.error)
-  const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
-  return { root, result, manifest, starts, reviewed, first: manifest.reviews[0] }
-}
-async function commitAs(root, name) {
-  await writeFile(path.join(root, name), `${name}\n`)
-  await git(root, 'add', name)
-  await git(root, 'commit', '-q', '-m', `reviewer ${name}`)
-  return git(root, 'rev-parse', 'HEAD')
-}
-// The review did not count, its work is on the ref, and the next unit started from the reviewed commit.
-async function assertSetBack({ root, manifest, starts, reviewed, first, result }, commits, files = []) {
-  assert.equal(first.verdict, 'not-run', JSON.stringify(first))
-  assert.match(first.ref, /^refs\/gusta\/units\/rev01\/.+-review$/)
-  assert.ok(first.reason.includes(first.ref), first.reason)
-  assert.equal(first.fix, undefined)
-  assert.deepEqual(starts.map(([task]) => task), ['T001', 'T002'])
-  // Nothing but a spec commit may sit between the reviewed commit and the next unit.
-  const [, branch, head, left] = starts[1]
-  assert.deepEqual([branch, left], [reviewed.branch, ''])
-  await git(root, 'merge-base', '--is-ancestor', reviewed.commit, head)
-  assert.equal(await git(root, 'diff', '--name-only', reviewed.commit, head, '--', '.', ':(exclude)spec/'), '')
-  for (const commit of commits) await assert.rejects(git(root, 'merge-base', '--is-ancestor', commit, head))
-  for (const commit of commits) await git(root, 'merge-base', '--is-ancestor', commit, first.ref)
-  for (const file of files) assert.equal(await git(root, 'show', `${first.ref}:${file}`), file)
-  assert.equal(manifest.reviews.length, 2)
-  assert.ok((await runEnd(result)).checks.some((line) => line.startsWith('review T001: not-run') && line.includes(first.ref)))
-}
-
-test('a commit of a reviewer goes to a local ref with its uncommitted files; the review is not run', async (t) => {
-  let commit
-  const run = await meddled(t, async (root) => { commit = await commitAs(root, 'review.txt'); await writeFile(path.join(root, 'notes.txt'), 'notes.txt\n') })
-  await assertSetBack(run, [commit], ['review.txt', 'notes.txt'])
-})
-
-test('a reviewer that switches the branch or detaches HEAD is put back, its commits kept', async (t) => {
-  for (const meddle of [
-    async (root, made) => { await git(root, 'checkout', '-q', '-b', 'elsewhere'); made.push(await commitAs(root, 'review.txt')) },
-    async (root, made) => { await git(root, 'checkout', '-q', '--detach'); made.push(await commitAs(root, 'review.txt')) },
-    // Only a switch: nothing of the reviewer's own to keep.
-    async (root) => { await git(root, 'checkout', '-q', '-b', 'older', 'HEAD~1') },
-    // A commit on the loop's branch, then away from it.
-    async (root, made) => { made.push(await commitAs(root, 'review.txt')); await git(root, 'checkout', '-q', '-b', 'away', 'HEAD~1'); await writeFile(path.join(root, 'notes.txt'), 'notes.txt\n') },
-  ]) {
-    const made = []
-    const run = await meddled(t, (root) => meddle(root, made))
-    await assertSetBack(run, made)
+const crashed = () => ({ exitCode: 1, result: null, error: 'reviewer crashed' })
+const FINDING = [{ priority: 'P1', where: 'T001.txt:1', message: 'Wrong.' }]
+// A project that merges into delivery-next. answers: what each review does in turn, crashed once they are used up.
+// log: the units and the reviews in the order they ran.
+async function holding(t, count, answers = [], { injected = {}, unit = async () => {} } = {}) {
+  const log = [], jobs = []
+  const made = await project(t, count, {}, undefined, { injected: { execute: async (_options, job) => {
+    if (job.role === 'reviewer') { log.push(`review ${job.taskId}`); jobs.push(job); return (answers.shift() ?? crashed)(job) }
+    log.push(`unit ${job.brief.taskId}`)
+    await unit(job)
+    return completeTask(job.workspace, job.brief.taskId, `${job.brief.taskId}.txt`)
+  }, ...injected } })
+  const loop = async (options = {}) => {
+    const result = await made.loop({ review: 'all', ...options })
+    return { result, manifest: JSON.parse(await readFile(result.manifest, 'utf8')) }
   }
+  const lines = async (cwd) => (await vibeInbox({ targetRoot: cwd, step: 'list' })).inbox.filter(({ kind }) => kind === 'parked')
+  const merged = async (id) => await made.shows('delivery-next', `${id}.txt`) !== null
+  return { ...made, loop, log, jobs, lines, merged, answers }
+}
+const control = (root, asked) => vibeLoop({ targetRoot: root, tag: 'gate0001', ...asked })
+const tries = (manifest) => manifest.reviews.map(({ task, verdict }) => `${task} ${verdict}`)
+
+test('a review that failed runs once more on another tool, and that verdict alone counts', async (t) => {
+  const tool = (...models) => ({ installed: true, loggedIn: true, models: models.map((model, priority) => ({ model, efforts: ['low', 'medium', 'high'], context: 272000, priority })) })
+  const catalog = () => buildCatalog({ claude: tool('haiku', 'sonnet', 'opus'), codex: tool('luna-mini', 'terra', 'sol') }, ['claude', 'codex'])
+  const { loop, log, jobs, lines, merged } = await holding(t, 1, [crashed, () => review('approved')], { injected: { catalog } })
+  const { result, manifest } = await loop({ provider: undefined })
+  assert.deepEqual([result.error, log], [null, ['unit T001', 'review T001', 'review T001']])
+  assert.notEqual(jobs[0].route.tool, jobs[1].route.tool)
+  assert.deepEqual([tries(manifest), await merged('T001'), await lines(result.cwd), manifest.openReviews], [['T001 not-run', 'T001 approved'], true, [], undefined])
+  assert.equal(result.objectiveComplete, true, JSON.stringify(result.continuation))
 })
 
-test('a failed or stopped reviewer that committed is set back the same way', async (t) => {
-  for (const receipt of [{ exitCode: 1, result: null, error: 'reviewer crashed' }, { exitCode: 1, result: null, stopped: 'timeout' }]) {
-    let commit
-    const run = await meddled(t, async (root) => { commit = await commitAs(root, 'review.txt') }, receipt)
-    await assertSetBack(run, [commit])
-  }
+test('a review that changed the commit runs once more on the pinned tool', async (t) => {
+  const { loop, jobs, merged } = await holding(t, 1, [async (job) => { await writeFile(path.join(job.workspace, 'own.txt'), 'x'); await git(job.workspace, 'add', 'own.txt'); await git(job.workspace, 'commit', '-qm', 'own'); return review('approved') }, () => review('approved')])
+  const { manifest } = await loop()
+  assert.deepEqual([tries(manifest), jobs.map(({ route }) => route.tool), await merged('T001')], [['T001 not-run', 'T001 approved'], ['codex', 'codex'], true])
 })
 
-test('files a reviewer only changed are set aside and its verdict counts', async (t) => {
-  const { root, first, starts, reviewed } = await meddled(t, async (root) => { await writeFile(path.join(root, 'app.js'), 'changed\n') })
-  assert.equal(first.verdict, 'changes_requested')
-  assert.equal(first.fix, 'T003')
-  assert.equal(first.ref, undefined)
-  assert.deepEqual([starts[1][1], starts[1][3]], [reviewed.branch, ''])
-  const [ref] = (await git(root, 'for-each-ref', '--format=%(refname)', 'refs/gusta/units/rev01')).split('\n')
-  assert.match(ref, /-review$/)
-  assert.equal(await git(root, 'show', `${ref}:app.js`), 'changed')
+for (const [name, reason, setup] of [
+  ['two reviews without a verdict', /codex.*: reviewer crashed; codex.*: reviewer crashed/, () => ({ reviews: 2 })],
+  ['no reviewer route', /no reviewer route/, () => ({ reviews: 0, options: { provider: undefined, reviewerProvider: 'claude' },
+    injected: { catalog: () => buildCatalog({ codex: { installed: true, loggedIn: true, models: [] }, claude: { installed: true, loggedIn: false, models: [] } }, ['claude', 'codex']) } })],
+  // The owner gives the run more time while T001 runs: the next boundary has room for T002 again.
+  ['the closing window', /closing window/, () => {
+    let skew = 0
+    const now = () => Date.now() + skew
+    return { reviews: 0, injected: { now }, unit: async (job, loop) => {
+      if (job.brief.taskId !== 'T001') return
+      skew = 6.4 * 3600000
+      await loop({ configure: true, deadline: new Date(now() + 8 * 3600000).toISOString() })
+    } }
+  }],
+]) test(`${name}: the task stays done, one parked line names it, nothing merges and the next task runs`, async (t) => {
+  const { reviews, options = {}, injected, unit } = setup()
+  let made
+  made = await holding(t, 2, Array(reviews).fill(crashed), { injected, unit: (job) => unit?.(job, (asked) => control(made.root, asked)) })
+  // T002 has its verdict, so what holds the merge is T001 alone.
+  if (reviews) made.answers.push(() => review('approved'))
+  const { result, manifest } = await made.loop(options)
+  assert.equal(result.error, null)
+  assert.deepEqual(made.log.filter((line) => line.startsWith('unit')), ['unit T001', 'unit T002'])
+  assert.deepEqual([manifest.finished, result.integration?.held, await made.merged('T001'), await made.merged('T002')], [['T001', 'T002'], { reason: 'review-missing', task: 'T001' }, false, false])
+  const line = (await made.lines(result.cwd)).filter(({ refs }) => refs.includes('T001'))
+  assert.equal(line.length, 1, JSON.stringify(line))
+  assert.match(line[0].text, reason); assert.match(line[0].text, /\[review-missing@T001\]/)
+  assert.ok(result.continuation.blocking.some((entry) => entry.startsWith('reviews: ') && entry.includes('T001 not-run')), JSON.stringify(result.continuation))
+  assert.match((await runEnd(result)).checks.join('\n'), /review T001: not-run/)
 })
 
-// Runs T001, planned with `run`, through two rounds of requested changes, on a tool routed by difficulty.
-// Answers the route of each unit, and the quote-line run: and lint errors of each fix task as its unit starts.
-async function fixRounds(t, run, options = {}) {
-  const { root } = await fixture(t, 1), folder = path.join(root, 'spec/tasks'), units = []
-  const file = path.join(folder, 'T001.example.md')
-  if (run) await writeFile(file, (await readFile(file, 'utf8')).replace('touches:src/', `touches:src/ | run:${run}`))
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude\n- agents-models: claude:difficulty\n')
-  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'plan')
-  const claude = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus'].map((model) => ({ model, efforts: ['low', 'medium', 'high'], context: null })) }
-  const result = await vibeLoop({ targetRoot: root, tag: 'rev01', maxUnits: 6, review: 'all', ...options }, { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
-    catalog: () => buildCatalog({ claude }, ['claude']),
-    execute: async (_options, job) => {
-      if (job.role === 'reviewer') return review('changes_requested', [{ priority: 'P2', where: 'app.js:1', message: 'Still wrong.' }])
-      const id = job.brief.taskId, { tool, model, effort, source } = job.route
-      const text = await readFile(path.join(folder, (await readdir(folder)).find((name) => name.startsWith(`${id}.`))), 'utf8')
-      units.push({ id, planned: text.match(/^> st:.*\brun:(\S+)$/m)?.[1] ?? null, route: [tool, model, effort, source], errors: id === 'T001' ? [] : (await lintSpec({ targetRoot: root })).errors.filter((error) => error.includes(id)) })
-      return completeTask(root, id)
-    } })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(units.map(({ id }) => id), ['T001', 'T002', 'T003'])
-  assert.deepEqual(units.flatMap(({ errors }) => errors), [])
-  return units
+test('an open review is tried again before the closing, and its verdict removes the line and lets the merge go on', async (t) => {
+  const { loop, log, lines, merged } = await holding(t, 1, [crashed, crashed, () => review('approved')])
+  const { result, manifest } = await loop()
+  assert.deepEqual([result.error, log.length, tries(manifest).at(-1), await lines(result.cwd), await merged('T001')], [null, 4, 'T001 approved', [], true])
+})
+
+test('findings of the try before the closing make a fix task that this run still does', async (t) => {
+  const { loop, log, lines, merged } = await holding(t, 1, [crashed, crashed, () => review('changes_requested', FINDING), () => review('approved')])
+  const { result } = await loop()
+  assert.deepEqual([result.error, log], [null, ['unit T001', 'review T001', 'review T001', 'review T001', 'unit T002', 'review T002']])
+  assert.deepEqual([await lines(result.cwd), await merged('T001'), await merged('T002')], [[], true, true])
+})
+
+test('the next run of the tag reviews before its first unit; a run without reviews leaves the line and the hold', async (t) => {
+  const { loop, log, lines, merged, answers } = await holding(t, 3)
+  const first = await loop({ maxUnits: 1 })
+  assert.deepEqual([first.result.error, log.splice(0), first.result.continuation.kind], [null, ['unit T001', 'review T001', 'review T001', 'review T001'], 'user'])
+  const without = await loop({ maxUnits: 1, review: undefined })
+  assert.deepEqual([log.splice(0), (await lines(without.result.cwd)).length, without.result.integration.held], [['unit T002'], 1, { reason: 'review-missing', task: 'T001' }])
+  answers.push(() => review('changes_requested', FINDING), () => review('approved'), () => review('approved'))
+  const last = await loop()
+  // The fix task of the findings goes before the next task.
+  assert.deepEqual([last.result.error, log], [null, ['review T001', 'unit T004', 'review T004', 'unit T003', 'review T003']])
+  assert.deepEqual([await lines(last.result.cwd), await merged('T001'), await merged('T003')], [[], true, true])
+})
+
+test('the review of a fix task names the original task, and a later run goes on with its fix rounds', async (t) => {
+  const { loop, lines, answers, log } = await holding(t, 1, [() => review('changes_requested', FINDING)])
+  const { result } = await loop()
+  const [line, ...more] = await lines(result.cwd)
+  assert.deepEqual([more, line.refs], [[], ['T001', 'T002']]); assert.match(line.text, /\[review-missing@T001\]/)
+  // Reviewed first by the later run: round 2, then the third is the owner's.
+  answers.push(() => review('changes_requested', FINDING), () => review('changes_requested', FINDING))
+  log.length = 0
+  const second = await loop()
+  assert.deepEqual([second.result.error, log], [null, ['review T002', 'unit T003', 'review T003']])
+  assert.deepEqual((await lines(second.result.cwd)).map(({ text }) => text.match(/\[(review-[a-z]+@T\d+)\]/)[1]), ['review-findings@T001'])
+})
+
+test('a stop leaves the review open without a second try, and the closing writes the line', async (t) => {
+  const { loop, log, lines } = await holding(t, 2, [() => ({ exitCode: 1, result: null, stopped: 'stop-file' })])
+  const { result, manifest } = await loop({ maxUnits: 1 })
+  assert.deepEqual([log.slice(0, 2), manifest.reviews[0].reason], [['unit T001', 'review T001'], 'stop-file'])
+  assert.equal((await lines(result.cwd)).length, 1)
+})
+
+// What a host that vanished in the review leaves: the record names the review, and no line was written.
+async function vanished(made) {
+  const { result, manifest } = await made.loop({ maxUnits: 1 })
+  const line = (await made.lines(result.cwd)).find(({ refs }) => refs.includes('T001'))
+  await vibeInbox({ targetRoot: result.cwd, step: 'resolve', tag: 'gate0001', id: [line.id] })
+  manifest.openReviews.T001 = { ...manifest.openReviews.T001, tries: [], lined: false }
+  await writeFile(result.manifest, JSON.stringify(manifest))
+  return result.cwd
 }
 
-test('each fix task of a review carries the run: of the task it fixes, and its unit takes that route', async (t) => {
-  const planned = 'claude/sonnet@medium'
-  for (const { planned: run, route } of await fixRounds(t, planned)) assert.deepEqual([run, route], [planned, ['claude', 'sonnet', 'medium', 'task']])
+test('the record names an open review before it starts, and the next start and --recover-metadata write its line', async (t) => {
+  let recorded
+  const made = await holding(t, 2, [async (job) => { recorded = JSON.parse(await readFile(path.join(made.root, '.git/gusta/v1/loops/gate0001/loop.json'), 'utf8')).openReviews; return crashed(job) }])
+  const cwd = await vanished(made)
+  assert.deepEqual(Object.entries(recorded).map(([id, { origin, lined }]) => [id, origin, lined]), [['T001', 'T001', false]])
+  assert.equal((await control(made.root, { recoverMetadata: true })).recovered, true)
+  const [line, ...more] = await made.lines(cwd)
+  assert.deepEqual(more, []); assert.match(line.text, /review-missing@T001/)
+  // The same from the next start, in a run that has no reviews.
+  await vanished(made)
+  const next = await made.loop({ maxUnits: 1, review: undefined })
+  assert.deepEqual([(await made.lines(cwd)).filter(({ refs }) => refs.includes('T001')).length, await made.merged('T001'), next.result.error], [1, false, null])
 })
 
-test('a fix task has no run: when the reviewed task has none', async (t) => {
-  const [, ...fixes] = await fixRounds(t, null)
-  assert.deepEqual(fixes.map(({ planned, route }) => [planned, route.at(-1)]), [['-', 'default'], ['-', 'default']])
+test('a line the owner resolved releases the merge without a review, and an approve keeps the hold until a verdict', async (t) => {
+  const { loop, log, lines, merged, answers } = await holding(t, 2)
+  const { result: { cwd } } = await loop({ maxUnits: 1 })
+  const [line] = await lines(cwd)
+  await vibeInbox({ targetRoot: cwd, step: 'approve', tag: 'gate0001', id: [line.id] })
+  const requests = async () => (await coordView(await vibeSession({ targetRoot: cwd }), { fetch: false })).doc.requests
+  assert.deepEqual([(await requests()).length, await lines(cwd)], [1, []])
+  const second = await loop({ maxUnits: 1 })
+  assert.deepEqual([second.result.integration.held?.reason, (await requests()).length], ['review-missing', 1])
+  answers.push(() => review('approved'))
+  log.length = 0
+  await loop()
+  assert.deepEqual([log[0], await requests()], ['review T001', []])
+  // T002 is what still holds: the owner releases it.
+  const [open] = await lines(cwd)
+  assert.ok(open.refs.includes('T002'), JSON.stringify(open))
+  await vibeInbox({ targetRoot: cwd, step: 'resolve', tag: 'gate0001', id: [open.id] })
+  log.length = 0
+  const last = await loop()
+  assert.deepEqual([log, await lines(cwd), await merged('T001'), await merged('T002'), last.result.error], [[], [], true, true, null])
 })
 
-test('a pinned run writes the planned run: into the fix task, not the pin, and its unit runs on the pin', async (t) => {
-  const planned = 'claude/sonnet@medium'
-  for (const { planned: run, route } of await fixRounds(t, planned, { provider: 'claude', model: 'haiku', effort: 'low' })) assert.deepEqual([run, route], [planned, ['claude', 'haiku', 'low', 'explicit']])
-})
-
-const quiet = { preflight: passed, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }) }
-const handOn = (id, outcome = 'continue') => ({ exitCode: 0, result: { kind: 'task', id, outcome, pushed: false, next: 'the rest' } })
-async function put(root, file, text, message = file) {
-  await mkdir(path.dirname(path.join(root, file)), { recursive: true })
-  await writeFile(path.join(root, file), text)
-  await git(root, 'add', file); await git(root, 'commit', '-q', '-m', message)
-  return git(root, 'rev-parse', 'HEAD')
-}
-// Runs the units of T001 in order, one entry of `steps` each, and gathers what the reviewer was given.
-const stepped = (root, steps, seen, verdict = review('approved')) => async (options, job) => {
-  if (job.role === 'reviewer') { seen.jobs.push(job); return job.taskId === 'T001' ? verdict : review('approved') }
-  if (job.brief.taskId !== 'T001') return completeTask(root, job.brief.taskId, 'src/other.test.js')
-  seen.starts.push(await git(root, 'rev-parse', 'HEAD'))
-  return steps.shift()(job)
-}
-const manifestOf = async (result) => JSON.parse(await readFile(result.manifest, 'utf8'))
-
-test('a task that one unit continues and the next completes is reviewed from the commit before its first unit', async (t) => {
-  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
-  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: stepped(root, [
-    async () => { await put(root, 'src/first.js', '1\n'); return handOn('T001') },
-    async () => completeTask(root, 'T001', 'src/second.js'),
-  ], seen) })
-  assert.equal(result.ok, true, result.error)
-  assert.equal(seen.jobs.length, 1)
-  const [job] = seen.jobs
-  assert.deepEqual([job.baseCommit, job.commit, job.ranges], [seen.starts[0], await git(root, 'rev-parse', 'HEAD'), undefined])
-  const manifest = await manifestOf(result)
-  assert.deepEqual([manifest.reviews[0].base, manifest.reviews[0].commit], [job.baseCommit, job.commit])
-  // The verdict settles the parts.
-  assert.deepEqual(manifest.taskParts, {})
-})
-
-test('a later run reviews every part of the task, without the commits of others and the merges between and inside its units', async (t) => {
-  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
-  await git(root, 'branch', 'elsewhere')
-  const mergeOther = async (file) => {
-    const branch = await git(root, 'symbolic-ref', '--short', 'HEAD')
-    await git(root, 'checkout', '-q', 'elsewhere'); await put(root, file, 'other\n')
-    await git(root, 'checkout', '-q', branch); await git(root, 'merge', '-q', '--no-ff', '--no-edit', 'elsewhere')
-  }
-  // The first run has no reviews, and its unit ends with a failure after a commit.
-  const first = await vibeLoop(opts(root, { maxUnits: 1 }), { ...quiet, execute: stepped(root, [
-    async () => { await put(root, 'src/first.js', '1\n'); return { exitCode: 1, result: null, error: 'crashed' } },
-  ], seen) })
-  assert.equal((await manifestOf(first)).taskParts.T001.parts.length, 1)
-  await put(root, 'src/foreign-task.js', 'T900\n', 'T900 done')
-  await mergeOther('src/merged-between.js')
-  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: stepped(root, [
-    async () => { await put(root, 'src/second.js', '2\n'); await mergeOther('src/merged-inside.js'); return completeTask(root, 'T001', 'src/third.js') },
-  ], seen, review('changes_requested', [{ priority: 'P1', where: 'src/first.js:1', message: 'Wrong.' }])) })
-  assert.equal(result.ok, true, result.error)
-  const job = seen.jobs.find(({ taskId }) => taskId === 'T001')
-  assert.equal(job.ranges.length, 3)
-  assert.deepEqual([job.baseCommit, job.commit], [seen.starts[0], job.ranges.at(-1).head])
-  const files = await Promise.all(job.ranges.map(({ base, head }) => git(root, 'diff', '--name-only', base, head, '--', 'src')))
-  assert.deepEqual(files, ['src/first.js', 'src/second.js', 'src/third.js'])
-  const [entry] = (await manifestOf(result)).reviews
-  assert.deepEqual(entry.ranges, job.ranges)
-  const fix = await readFile(path.join(root, 'spec/tasks/done', (await readdir(path.join(root, 'spec/tasks/done'))).find((name) => name.startsWith(`${entry.fix}.`))), 'utf8')
-  for (const { base, head } of job.ranges) assert.ok(fix.includes(`${base.slice(0, 12)}..${head.slice(0, 12)}`), fix)
-})
-
-test('--review risky counts the risk over all parts of the task and the decisions of all its units', async (t) => {
-  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
-  const result = await vibeLoop(opts(root, { review: 'risky' }), { ...quiet, execute: stepped(root, [
-    async () => {
-      await put(root, 'src/a.test.js', 'x\n'.repeat(200))
-      await vibeInbox({ targetRoot: root, step: 'add', kind: 'decided', ref: ['T001'], about: 'upkeep', why: 'why', result: 'result', detail: 'detail' })
-      return handOn('T001')
-    },
-    async () => { await put(root, 'src/b.js', 'x\n'.repeat(150)); return completeTask(root, 'T001', 'src/c.js') },
-  ], seen) })
-  assert.equal(result.ok, true, result.error)
-  assert.deepEqual(seen.jobs.map(({ risk }) => risk.reasons), [['351 changed lines (limit 300)', 'autopilot decisions awaiting the owner']])
-})
-
-test('a part that a rewritten branch no longer holds is left out and named', async (t) => {
-  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
-  let dropped
-  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: stepped(root, [
-    async () => { dropped = await put(root, 'src/first.js', '1\n'); return handOn('T001') },
-    async () => { await git(root, 'commit', '-q', '--amend', '-m', 'rewritten'); return completeTask(root, 'T001', 'src/second.js') },
-  ], seen) })
-  assert.equal(result.ok, true, result.error)
-  const [entry] = (await manifestOf(result)).reviews
-  assert.deepEqual([entry.base, entry.verdict, entry.lost], [seen.starts[0], 'approved', [{ base: seen.starts[0], head: dropped }]])
-  assert.ok((await runEnd(result)).checks.includes(`review T001: commits left out, no longer on the branch: ${seen.starts[0].slice(0, 12)}..${dropped.slice(0, 12)}`))
-})
-
-test('a unit that amends only the last commit of an earlier unit leaves the commits before it in the review', async (t) => {
-  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
-  let kept, dropped
-  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: stepped(root, [
-    async () => { kept = await put(root, 'src/first.js', '1\n'); dropped = await put(root, 'src/second.js', '2\n'); return handOn('T001') },
-    async () => { await git(root, 'commit', '-q', '--amend', '-m', 'rewritten'); return completeTask(root, 'T001', 'src/third.js') },
-  ], seen) })
-  assert.equal(result.ok, true, result.error)
-  const [job] = seen.jobs, [entry] = (await manifestOf(result)).reviews
-  assert.deepEqual([job.baseCommit, job.ranges, entry.lost], [seen.starts[0], undefined, [{ base: kept, head: dropped }]])
-  assert.deepEqual((await git(root, 'diff', '--name-only', job.baseCommit, job.commit, '--', 'src')).split('\n'), ['src/first.js', 'src/second.js', 'src/third.js'])
+test('without the record of the open review the line names it, and without the commits of the task the line stays', async (t) => {
+  const { loop, log, lines, merged, answers } = await holding(t, 1)
+  const { result, manifest } = await loop()
+  const { openReviews, taskParts, ...bare } = manifest
+  assert.deepEqual([Object.keys(openReviews), taskParts.T001.parts.length], [['T001'], 1])
+  // Neither is there: no range is guessed, and no reviewer starts.
+  await writeFile(result.manifest, JSON.stringify(bare)); log.length = 0
+  const blind = await loop()
+  assert.deepEqual([blind.result.error, log, (await lines(result.cwd)).length, await merged('T001')], [null, [], 1, false])
+  // What another device gets: the commits, not the open review.
+  await writeFile(result.manifest, JSON.stringify({ ...bare, taskParts })); answers.push(() => review('approved'))
+  await loop()
+  assert.deepEqual([log, await lines(result.cwd), await merged('T001')], [['review T001'], [], true])
 })

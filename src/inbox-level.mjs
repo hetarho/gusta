@@ -58,6 +58,8 @@ const CLI_LINES = {
     result: ['Tasks finish sooner, and the check still runs once at the final gate.', '태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다.'] },
   reviewRemains: { about: 'quality', why: ['The review still blocks this work after the last automatic repair.', '마지막 자동 수리 뒤에도 리뷰가 이 작업을 막고 있습니다.'],
     result: ['The work goes on the way you decide, and the session can merge.', '정한 대로 작업을 이어 가고 세션이 합쳐질 수 있습니다.'] },
+  reviewMissing: { about: 'quality', why: ['No review of this finished task gave a verdict, and that holds the merge of its session.', '끝난 이 태스크의 리뷰가 판정을 내지 못했고, 그래서 세션의 병합이 멈춰 있습니다.'],
+    result: ['The task is reviewed again, and the session merges once a review gives a verdict.', '태스크를 다시 리뷰하고, 리뷰가 판정을 내면 세션이 합쳐집니다.'] },
   brokenCheck: { about: 'quality', why: ['A failed check of this task holds the merge of its session.', '이 태스크의 실패한 검사가 세션의 병합을 막고 있습니다.'],
     result: ['The session merges once the failure is repaired or you accept it.', '실패를 고치거나 받아들이면 세션이 합쳐집니다.'] },
   unitsEnded: { about: 'upkeep', why: ['Automatic retries did not finish this task, so it waits for you.', '자동 재시도로 이 태스크를 끝내지 못해 결정을 기다립니다.'],

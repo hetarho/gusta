@@ -193,7 +193,7 @@ const listed = (items = []) => `${items.slice(0, 8).join(' ')}${items.length > 8
 // their task is not a clean completion) · gate ({ failedCommit, pendingRepairTasks }) · integration
 // (the shared gate's result, null when nothing was submitted) · specErrors (count) · ci (last CI
 // result) · externalWaits · secretLeak · agentChecks (required acceptance not passed) · reviews
-// (asked for and parked or not run).
+// (parked findings, and those without a verdict).
 const mergedOnly = (landing) => Boolean(landing?.ok && landing.merged && !landing.landed && !landing.waiting && !landing.pending)
 export function objectiveBlockers(facts = {}) {
   const blockers = [], add = (term, detail) => blockers.push(detail ? `${term}: ${detail}` : term)
@@ -234,7 +234,8 @@ export function objectiveBlockers(facts = {}) {
 // (reported) · rerunTasks (queued work a fresh unit can take now) · command (the rerun line) ·
 // waitCommand (a running host's wait line) · limit ({ resetAt, now, latestStart }) · integration · gateRepair
 // ({ again }) · landConflict · heldByOthers (sessionHolds) ·
-// unpublished · unreleased (what the remote lacks or still has of the session) · tasksLeft.
+// unpublished · unreleased (what the remote lacks or still has of the session) · tasksLeft · openReviews
+// (tasks whose review gave no verdict) · reviewAgain (another run can review them now).
 const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after-unit', 'cancelled']
 const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
 // What other sessions keep from this run, from the `held` and `remaining` of a status: { task, owner, reason, lane?, file? },
@@ -300,10 +301,16 @@ export function loopContinuation(facts = {}) {
   const run = (text, command = facts.command) => command ? answer('run', text, command) : user(`${text} — no command could be built, so the owner starts the run again`)
   if (running) return run(LAUNCH_WAIT, facts.waitCommand ?? null)
 
+  const room = !hardStop && remainingUnits > 0 && roomMs > 0
+  // A finished task without a verdict leaves a parked line, so a run with nothing else to do can end on parked-only.
+  if (facts.openReviews?.length && !facts.secretLeak && !rerunTasks.length && [...CLEAN_ENDS, 'parked-only'].includes(reason) && (stop === reason || CLEAN_ENDS.includes(stop))) {
+    const unread = `no review of ${listed(facts.openReviews)} gave a verdict, so nothing of the session merges`
+    if (room && facts.reviewAgain) return run(`run the command and wait: ${unread}, and the next run reviews first`)
+    return user(`${unread}: the owner starts another run with --review, which reviews first, or resolves the parked inbox line (vibe inbox) to merge without a review`)
+  }
   // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
   for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
   if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', `none: the requested scope is complete — report the result to the user${mergedOnly(facts.integration) ? `. Not on land yet: ${said(facts.integration.nextAction)}` : ''}`)
-  const room = !hardStop && remainingUnits > 0 && roomMs > 0
   if (reason === 'usage-limit') {
     const reset = facts.limit?.resetAt ? Date.parse(facts.limit.resetAt) : NaN
     if (Number.isFinite(reset) && reset <= (facts.limit.now ?? Date.now()) && room) return run('run the command and wait: the usage limits have reset, so the host can start units again')
@@ -470,7 +477,9 @@ function openChecks(state, missingBatch = []) {
   const acceptance = new Map([...(state.dispatches ?? []).flatMap((entry) => entry.result?.agentChecks ?? []), ...(gate?.agentChecks ?? [])].map((check) => [check.id, check]))
   for (const check of acceptance.values()) if (check.status !== 'pass') lines.push(check.stage === 'post-land'
     ? `post-land check ${check.id}: ${oneLine(check.scenario)} — ${ci.length ? ciLine(ci.at(-1)) : 'after the next land push'}` : `agent check ${check.id}: ${check.status} — ${oneLine(check.scenario)}${check.reason ? ` (${oneLine(check.reason)})` : ''}`)
-  for (const entry of state.reviews ?? []) if (entry.parked || entry.verdict === 'not-run') lines.push(`review ${entry.task}: ${entry.verdict}${entry.parked ? ', parked' : ''}${entry.reason ? ` (${oneLine(entry.reason)})` : ''}`)
+  // Only the last try of a review counts.
+  const reviewed = new Map((state.reviews ?? []).map((entry) => [entry.task, entry]))
+  for (const entry of reviewed.values()) if (entry.parked || entry.verdict === 'not-run') lines.push(`review ${entry.task}: ${entry.verdict}${entry.parked ? ', parked' : ''}${entry.reason ? ` (${oneLine(entry.reason)})` : ''}`)
   for (const entry of state.reviews ?? []) if (entry.lost?.length) lines.push(`review ${entry.task}: commits left out, no longer on the branch: ${partsText(entry.lost)}`)
   // The notes of a task's last checked close: an earlier one may tell of a failure that was repaired since.
   const noted = new Map((state.dispatches ?? []).filter((entry) => entry.checkGate).map((entry) => [entry.task, entry.checkGate.notes ?? []]))
