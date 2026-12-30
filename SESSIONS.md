@@ -4,11 +4,6 @@ gusta-kind: sessions
 # SESSIONS
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
-## active
-| tag | host | mode | since | at | doing | branch | commit | session |
-|---|---|---|---|---|---|---|---|---|
-| revhold | srv2304254 | autopilot | 2026-12-30T04:15Z | 2026-12-30T04:39Z | - | gusta-session-start-revhold-704d7ef8 | d2cab32de09c | eaf53e7727c2d48334b9db2b |
-
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -46,12 +41,8 @@ gusta-kind: sessions
 - 261230 suggest ARCH-55: L3 quality ¦ 리뷰를 켠 실행에서 리뷰를 건너뛴 태스크가 합쳐질 수 있어, 고칠지 정해야 한다. ¦ 승인하면 태스크를 닫은 직후 시간 상한으로 끊긴 단위의 작업도 다음 태스크보다 먼저 마감 판정과 리뷰를 받는다. ¦ 단위가 태스크를 닫고 커밋한 뒤 결과를 돌려주기 전에 시간 상한에 걸리면, 호스트가 그 마감을 판정하지 않고 다음 태스크로 넘어간다. 가짜 단위로 재현했다. 추천: 종료 신호로 끊긴 단위에 쓰는 settleCut을 결과 없이 끝난 단위에도 적용한다. 대안: 드문 경우로 보고 그대로 둔다.
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 
-## reserved
-| tag | at | lanes | tasks |
-|---|---|---|---|
-| revhold | 2026-12-30T04:15Z | - | T901 |
-
 ## log
+- 261230 ended the reservation of revhold at 2026-12-30T04:54Z
 - 261230 T888: T901이 남은 지적 P1·P2를 고쳤고 agy/gemini-4-neon 리뷰가 c0cda959c를 승인해 보류를 정리
 - 261230 T901 done
 - 261230 T900 done
@@ -71,4 +62,3 @@ gusta-kind: sessions
 - 261230 T890 done
 - 261230 T889 done
 - 261230 T885 done
-- 261230 수리 중: relfix 세션이 T889(설치되지 않은 도구로 옮겨 가지 않게)를 고친다. src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs를 고치는 중이다. 통과하면 develop에 올리고 바로 main으로 배포한다. T885~T888의 코드는 그 배포 뒤에 합쳐 주세요.
