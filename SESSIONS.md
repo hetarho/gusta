@@ -51,16 +51,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | yamseq | 2026-12-30T13:47Z | - | T693 T913 T914 T915 T916 T917 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T693 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 4a36e229363d | 2026-12-30T13:53Z |
-| T913 | yamseq | gusta-session-start-yamseq-5ac59fb0 | bd13104ce298 | 2026-12-30T14:05Z |
-| T914 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 4e2ddaaa4249 | 2026-12-30T14:15Z |
-| T915 | yamseq | gusta-session-start-yamseq-5ac59fb0 | ee107040706e | 2026-12-30T14:25Z |
-| T916 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 51707bad6a89 | 2026-12-30T14:34Z |
-| T917 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 8fb7320692e3 | 2026-12-30T14:38Z |
-
 ## log
 - 261230 T917 done
 - 261230 T916 done
