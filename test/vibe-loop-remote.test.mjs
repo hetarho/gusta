@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, writeFile, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fixture, configure, git, execute, runEnd } from './helpers/vibe-fixture.mjs'
@@ -10,7 +10,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { loopCommand } from '../src/loop-control.mjs'
 import { vibeSession } from '../src/vibe.mjs'
-import { retrySessionPush } from '../src/session-publish.mjs'
+import { publishSessionBranch, retrySessionPush } from '../src/session-publish.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, dropLoopCopy } from '../src/loop-remote.mjs'
 import { said } from './helpers/inbox.mjs'
 
@@ -337,6 +337,91 @@ for (const [way, send] of [['the closing', null], ...resend]) test(`a copy sent 
   await assert.rejects(git(clone, 'cat-file', '-e', `${dropped}^{commit}`))
   assert.deepEqual(jobs, [{ first: start, files: ['T001.txt', 'first.txt', 'second.txt'] }])
   assert.deepEqual(reviews.map(({ lost }) => lost), [[{ base: kept, head: dropped }]])
+})
+
+// A unit closed T001 with a failed task check, and the host was cut before it looked at that close. The restart either
+// signalled the host, or took it away: then a metadata recovery sends the copy.
+const failedRun = { tier: 'task', command: 'npm test', ok: false, exitCode: 1, failedNames: ['adds'], ms: 1 }
+const back = { bootedAt: () => Date.now() + 60000 }
+for (const way of ['signal', 'recover-metadata']) test(`another device settles a close that a restart cut, with its failed check, before the open review; sent by ${way}`, async (t) => {
+  const { root, remote, temporary } = await project(t, 2), tag = 'close001', land = await remoteHead(remote, 'delivery')
+  let left
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', review: 'all' }, { ...base, ...(way === 'signal' ? {} : { publishSession: async () => ({ pushed: false, reason: 'push-failed' }) }), execute: async (options, job, directory, { dispatch }) => {
+    left = await readFile(path.join(directory, 'loop.json'), 'utf8')
+    await complete(options, job)
+    const run = { ...failedRun, commit: await git(options.targetRoot, 'rev-parse', 'HEAD') }
+    await writeFile(path.join(directory, `${dispatch}.checks.jsonl`), `${JSON.stringify(run)}\n`)
+    process.listeners('SIGTERM').at(-1)('SIGTERM')
+    return { exitCode: 1, stopped: 'signal', signal: 'SIGTERM', result: null, checks: { last: [run] } }
+  } })
+  if (way !== 'signal') {
+    await writeFile(first.manifest, JSON.stringify({ ...JSON.parse(left), supervisor: null }))
+    const sent = await vibeLoop({ targetRoot: first.sessionWorkspace.root, tag, recoverMetadata: true }, back)
+    assert.equal(sent.sessionBranch.record.pushed, true, JSON.stringify(sent))
+  }
+  const b = path.join(temporary, 'device-b'), seen = []
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1, review: 'all' }, { ...base,
+    compare: async ({ runs }) => { seen.push(['compare', ...runs.map(({ command }) => command)]); return { added: [{ command: 'npm test', test: 'adds' }], older: [], notCompared: [] } },
+    execute: async (options, job) => { seen.push([job.role, job.taskId ?? job.brief.taskId, job.recovery?.reason])
+      return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'read', findings: [] } } : { exitCode: 1, stopped: null, result: null }
+    } })
+  // The closing tries the open review after the settlement. Its approval does not free the merge.
+  assert.deepEqual(seen.slice(0, 2), [['compare', 'npm test'], ['unit', 'T001', 'interrupted']], JSON.stringify([second.reason, second.error]))
+  assert.equal(await remoteHead(remote, 'delivery'), land, 'nothing merged')
+  const after = await record(remote, tag)
+  assert.deepEqual([after.cutClose, after.openUnit, after.checkGates.T001.broken.failures.includes('adds')], [undefined, undefined, true])
+})
+
+test('a start that failed after it took a copy over finds the cut close again', async (t) => {
+  const { root, remote, temporary } = await project(t, 2), tag = 'again001'
+  await vibeLoop({ targetRoot: root, tag, provider: 'codex', review: 'all' }, { ...base, execute: async (options, job) => {
+    await complete(options, job)
+    process.listeners('SIGTERM').at(-1)('SIGTERM')
+    return { exitCode: 1, stopped: 'signal', signal: 'SIGTERM', result: null }
+  } })
+  const b = path.join(temporary, 'device-b'), jobs = []
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const run = (deps) => vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1, review: 'all' }, { ...base, execute: async (options, job) => {
+    jobs.push([job.role, job.taskId ?? job.brief.taskId])
+    return job.role === 'reviewer' ? { exitCode: 0, result: { verdict: 'approved', summary: 'read', findings: [] } } : complete(options, job)
+  }, ...deps })
+  // The record of this device cannot be written, so the copy must still count as not seen.
+  await run({ fault: async (step) => { if (step === 'manifest-write') throw new Error('disk full') } }).catch(() => {})
+  assert.deepEqual(jobs, [])
+  await run({ monitor: async () => { throw new Error('no supervisor') } })
+  assert.deepEqual(jobs, [])
+  await run({})
+  assert.deepEqual(jobs, [['reviewer', 'T001'], ['unit', 'T002'], ['reviewer', 'T002']])
+})
+
+test('a unit that a restart cut here is settled before the work of another device comes in', async (t) => {
+  const { root, remote, temporary } = await project(t, 1), tag = 'both0001', lock = (cwd) => git(cwd, 'rev-parse', '--absolute-git-dir').then((dir) => path.join(dir, 'gusta-vibe-loop.lock'))
+  let units = 0, left, held, checked = []
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 2 }, { ...base, publishSession: async (context) => units > 1 ? { pushed: false, reason: 'push-failed' } : publishSessionBranch(context), execute: async (options, job, directory) => {
+    if (++units === 1) return cut(options)
+    left = await readFile(path.join(directory, 'loop.json'), 'utf8'); held = await readFile(await lock(options.targetRoot), 'utf8')
+    await writeFile(path.join(options.targetRoot, 'more.txt'), 'more\n'); await git(options.targetRoot, 'add', '.'); await git(options.targetRoot, 'commit', '-qm', 'more work')
+    await writeFile(path.join(options.targetRoot, 'late.txt'), 'not committed\n')
+    await writeFile(path.join(directory, 'STOP'), 'stop\n')
+    return { exitCode: 1, stopped: 'stop-file', result: null }
+  } })
+  const here = first.sessionWorkspace.root
+  await rm(path.join(path.dirname(first.manifest), 'STOP'))
+  await writeFile(await lock(here), held); await writeFile(first.manifest, JSON.stringify({ ...JSON.parse(left), supervisor: null }))
+  const b = path.join(temporary, 'device-b')
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1 }, { ...base, execute: complete })
+  assert.equal(second.ok, true, JSON.stringify([second.reason, second.error]))
+
+  const start = JSON.parse(left).openUnit.start, run = (deps = {}) => vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, ...back, ...deps, execute: () => assert.fail('no unit') })
+  const secrets = async () => ({ names: ['API_KEY'], env: {}, redact: (text) => text, scrub: (value) => value, redactFile: async () => {}, exceeded: async () => [], files: async () => [], commits: async (from, to) => { checked.push([from, await git(here, 'log', '-1', '--format=%s', to)]); return [] } })
+  const settled = await run({ secrets })
+  assert.deepEqual([settled.reason, settled.continued, checked[0]], ['session-moved', undefined, [start, 'more work']], settled.error)
+  assert.deepEqual([settled.recovery.snapshot.files, await git(here, 'status', '--porcelain')], [['late.txt'], ''])
+  const joined = await run()
+  assert.equal(joined.continued.branch, second.sessionWorkspace.branch, joined.error)
+  assert.equal(await git(here, 'show', 'HEAD:T001.txt'), 'done')
 })
 
 test('prune removes a landed session\'s snapshots and record here and on the remote, never a -leak ref or one the inbox still names', async (t) => {

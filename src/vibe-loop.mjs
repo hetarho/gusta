@@ -42,7 +42,7 @@ import { agentCatalog } from './agent-catalog.mjs'
 import { heldRoute, keepRoute, routeAgent, routeNamed, routeRecord, runLabel } from './agent-route.mjs'
 import { readRanking, scoreLines, scoreRows } from './route-score.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
-import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, closeCutRun, machineStart, restartedSince, loopEvent, finishedEvent, finishedSummary, runWaiting, sessionHolds, HELD_BY_SESSION, codeChanged, unitOutcome, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
+import { announceAccountSwitch, announceSignIn, announceSignedIn, acquireLoop, releaseLoop, bindLoopDirectory, atomicJSON, readJSON, readRequests, requestPath, requestControl, waitLoopEvent, inspectLoop, closeCutRun, machineStart, restartedSince, cutUnitOf, loopEvent, finishedEvent, finishedSummary, runWaiting, sessionHolds, HELD_BY_SESSION, codeChanged, unitOutcome, judgmentItems, judgmentNotice, foreignTasks, startLoopMonitor, controlTransaction, processAlive, notificationCapability, loopDeadline, requestedLoopConfig, loopHint, loopCommand, loopContinuation, lostContinuation, objectiveBlockers, CLEAN_ENDS, LAUNCH_WAIT } from './loop-control.mjs'
 import { timeBreakdown } from './loop-time.mjs'
 import { parseFailure, LIMIT_KINDS, BLOCKING, OVERLOAD_RETRY_MS, LIMIT_POLL_MS, readLimits, recordLimit, limitBlocks, earliestReset, limitHint, limitTarget, routingLimits } from './provider-limits.mjs'
 import { prepareSessionWorkspace } from './session-workspace.mjs'
@@ -54,7 +54,7 @@ import { failedGateChecks, holdIntegration, releaseTaskFiles, unreachable } from
 import { publishSessionBranch } from './session-publish.mjs'
 import { savedParts, joinParts, unitParts, heldParts, partFiles, partsText } from './task-parts.mjs'
 import { openIntegrationBranch, reviewRepair, reviewRemains, checkRemains, mergeHold, heldCommit, reviewLines, REPAIR_FILE } from './integration-branch.mjs'
-import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord } from './loop-remote.mjs'
+import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord, withSnapshots } from './loop-remote.mjs'
 import { hostWaits, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
 import { delegatedReporter, reportIntegrated } from './chat-progress.mjs'
@@ -503,6 +503,9 @@ export async function vibeLoop(options = {}, injected = {}) {
       try {
         // A review the host left open holds the merge from here on, also for a session that merges without a loop.
         for (const [id, open] of Object.entries(state.openReviews ?? {})) if (!open.lined) { await missing.add(id, open); open.lined = true }
+        // A cut unit goes along with the checks it ran, whose log stays on this device.
+        const cut = cutUnitOf(state)
+        if (cut) state.openUnit = { runs: lastTaskRuns(await checkRuns(directory, cut.dispatch)), ...cut }
         // Only the session's row is released: no unit starts, nothing lands, no task row or STOP changes.
         await deps.beat({ targetRoot: root, tag: options.tag, end: true })
         const result = { ok: true, recovered: true, runId: state.runId, implementationRestarted: false }
@@ -697,7 +700,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   // Another device went on with this session (the same tag) and left its copy on the remote: its work
   // branch is merged in, its kept snapshots come along and its ladder replaces this device's. A session
   // that still shows life on another host is not taken over.
-  let continued = null, copyError = null
+  let continued = null, copyError = null, copyState = null, settleFirst = false
+  // What a restart cut on this device, until this run has settled it (openUnit).
+  const cutHere = cutUnitOf(cutRun ? { ...cutRun, restarted: true } : previous)
   if (deps.integration) try {
     const found = await Promise.resolve(deps.fetchCopy(context, options.tag)).catch((caught) => { copyError = caught.message; return null })
     // A record whose work branch is gone from the remote has nothing to go on from, and one that names this
@@ -706,35 +711,43 @@ export async function vibeLoop(options = {}, injected = {}) {
     const behind = found?.tip ? await git(root, ['merge-base', '--is-ancestor', found.tip, 'HEAD'], [1, 128]) === null : false
     if (found && (!found.tip || (!behind && previous && found.record.branch === context.branch))) await sawCopy(context, options.tag, found.state)
     else if (found) {
+      // Work that a restart cut here and the other device never got is settled on this branch first. The copy stays
+      // unseen, and the next start takes it.
+      const lacksOurs = async () => await git(root, ['merge-base', '--is-ancestor', 'HEAD', found.tip], [1, 128]) === null || Boolean((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim())
       const row = (await deps.view(context)).doc.active.find((entry) => entry.tag === options.tag && entry.host !== hostName() && !isStale(entry, new Date(deps.now()).toISOString()))
       if (row) throw new SkillPackageError(`이 세션(${options.tag})은 ${row.host}에서 실행 중입니다(마지막 신호 ${row.at}). 그 기기에서 멈추거나 신호가 ${STALE_MINUTES}분 끊긴 뒤 다시 실행하세요.`)
       const from = `${found.remote}/${found.record.branch}`
-      if (behind) {
-        if ((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치기 전에 미커밋 변경을 정리하세요 — vibe checkpoint --tag ${options.tag}로 보존할 수 있습니다.`)
-        try { await mergeCheckout(root, context.runtime, ['--quiet', '--no-edit', '-m', `vibe ${options.tag}: continue from ${from}`], found.tip) } catch (error) {
-          // A refusal of its own (one task number, two tasks) says what to do; the rest is Git's.
-          if (error instanceof SkillPackageError) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치지 못했습니다. ${error.message}`, error.conflicts)
-          throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})이 이 브랜치와 충돌해 합치지 못했습니다. 충돌 파일을 사용자에게 보고하세요.`, error.conflicts)
+      settleFirst = Boolean(cutHere || previous?.cutClose) && await lacksOurs()
+      if (!settleFirst) {
+        if (behind) {
+          if ((await git(root, ['status', '--porcelain', '--untracked-files=all'])).trim()) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치기 전에 미커밋 변경을 정리하세요 — vibe checkpoint --tag ${options.tag}로 보존할 수 있습니다.`)
+          try { await mergeCheckout(root, context.runtime, ['--quiet', '--no-edit', '-m', `vibe ${options.tag}: continue from ${from}`], found.tip) } catch (error) {
+            // A refusal of its own (one task number, two tasks) says what to do; the rest is Git's.
+            if (error instanceof SkillPackageError) throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})을 합치지 못했습니다. ${error.message}`, error.conflicts)
+            throw new SkillPackageError(`다른 기기가 이어 간 이 세션의 작업(${from})이 이 브랜치와 충돌해 합치지 못했습니다. 충돌 파일을 사용자에게 보고하세요.`, error.conflicts)
+          }
         }
+        // Seen only once this run has saved it as its own record.
+        copyState = found.state
+        // A snapshot that did not arrive cannot be handed to a unit.
+        const arrived = new Set()
+        for (const { snapshot } of [found.record.recovery, found.record.cutClose].filter((entry) => entry?.snapshot)) if (await git(root, ['cat-file', '-e', `${snapshot.commit}^{commit}`], [1, 128]) !== null) arrived.add(snapshot.commit)
+        const record = withSnapshots(found.record, ({ commit }) => arrived.has(commit))
+        previous = { ...previous, cwd: root, priorityTask: record.priorityTask, recovery: record.recovery, openUnit: record.openUnit, cutClose: record.cutClose, stalled: record.stalled, specRepairs: record.specRepairs, specRejected: record.specRejected, checkGates: record.checkGates ?? previous?.checkGates, taskParts: record.taskParts ?? previous?.taskParts, openReviews: undefined,
+          gate: { ...previous?.gate, repair: record.gateRepair ?? undefined }, scope: record.scope, request: record.request, prefer: record.prefer, kind: record.kind, openTasks: record.openTasks }
+        stalled.clear()
+        for (const [id, routes] of stalledOf(previous)) stalled.set(id, routes)
+        requiredVerificationTiers ||= Boolean(record.requiredVerificationTiers)
+        plannedBefore = requestDigest && previous.request?.digest === requestDigest && previous.request.planned
+        if (requestText) selectedIds = plannedBefore ? previous.scope ?? [] : []
+        // Its tasks may have come with the merge.
+        await keepChoices(previous.prefer || previous.kind ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
+        if (prefer) plan.prefer = prefer
+        else delete plan.prefer
+        if (kind) plan.kind = kind
+        else delete plan.kind
+        continued = { remote: found.remote, branch: record.branch, host: record.host ?? null, head: found.tip, snapshots: found.snapshots }
       }
-      await sawCopy(context, options.tag, found.state)
-      const { record } = found
-      // A snapshot that did not arrive cannot be handed to a unit.
-      const recovery = record.recovery?.snapshot && await git(root, ['cat-file', '-e', `${record.recovery.snapshot.commit}^{commit}`], [1, 128]) === null ? { ...record.recovery, snapshot: undefined } : record.recovery
-      previous = { ...previous, cwd: root, priorityTask: record.priorityTask, recovery, stalled: record.stalled, specRepairs: record.specRepairs, specRejected: record.specRejected, checkGates: record.checkGates ?? previous?.checkGates, taskParts: record.taskParts ?? previous?.taskParts, openReviews: undefined,
-        gate: { ...previous?.gate, repair: record.gateRepair ?? undefined }, scope: record.scope, request: record.request, prefer: record.prefer, kind: record.kind, openTasks: record.openTasks }
-      stalled.clear()
-      for (const [id, routes] of stalledOf(previous)) stalled.set(id, routes)
-      requiredVerificationTiers ||= Boolean(record.requiredVerificationTiers)
-      plannedBefore = requestDigest && previous.request?.digest === requestDigest && previous.request.planned
-      if (requestText) selectedIds = plannedBefore ? previous.scope ?? [] : []
-      // Its tasks may have come with the merge.
-      await keepChoices(previous.prefer || previous.kind ? await deps.status({ ...options, targetRoot: root, tag: options.tag }) : {})
-      if (prefer) plan.prefer = prefer
-      else delete plan.prefer
-      if (kind) plan.kind = kind
-      else delete plan.kind
-      continued = { remote: found.remote, branch: record.branch, host: record.host ?? null, head: found.tip, snapshots: found.snapshots }
     }
   } catch (caught) { await releaseLoop(lock, runId); throw caught }
   // since: where this run's own changes start — the session's start, or the land commit last merged in.
@@ -745,7 +758,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   let startReviewed = false, initialized = false, awake = false, stopped = false, reason = null, error = null, base = context.workspace.git.head, pending = [], failureStreak = 0, noProgress = 0, count = 0, codePushed = false, pruned = null, publication = null, integrationState = null, sessionBranch = null, sessionBranchSkip = null, externalWait = null, secretLeak = null, secretGuard = null, secretLeaks = []
   // The unit that a restart of the machine cut. What it left is checked for secret values before anything reads it. The
   // guard is loaded while the record still names the unit: a start that cannot load it leaves the unit to the next one.
-  const cutUnit = !continued && (cutRun || previous?.restarted) ? previous.openUnit ?? null : null
+  const cutUnit = continued ? cutUnitOf(previous) : cutHere
   if (cutUnit) try { secretGuard = await deps.secrets(root, { env: { ...process.env, ...options.env } }) } catch (caught) { await releaseLoop(lock, runId); throw caught }
   // The receipt's evidence: ended is the reason the unit loop stopped on (the close may change reason),
   // closedOk that the close ran to its end, objective what the host read after it (objectiveFacts).
@@ -866,9 +879,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   // stopSignal: the signal that stopped the run. openUnit: the unit under way, for the next run when this host vanishes:
   // { task, head, start, dispatch, lint, route, subject? }, with head the commit its unrecorded work starts from, start the one
   // it began on, lint the errors before it and subject what it works on without a task (request, land-conflict).
-  // cutClose: such a unit of the last run whose task is closed already, until its close is settled here. signalled: the subjects whose last unit a termination signal ended
+  // cut: a restart cut it in an earlier run. It stays on record, here and in the copy for another device, until adoptCut has handed it on.
+  // cutClose: such a unit whose task is closed already, until its close is settled. signalled: the subjects whose last unit a termination signal ended
   // while this run lived on. signalEnds: how many units ended so, which keeps their snapshots apart.
-  let stopReason = null, stopSignal = null, openUnit = null, cutClose = previous?.cutClose ?? null, signalEnds = 0, watching = null, checkpointAt = start
+  let stopReason = null, stopSignal = null, openUnit = cutUnit, cutClose = previous?.cutClose ?? null, signalEnds = 0, watching = null, checkpointAt = start
   const signalled = new Set()
   // The session's row between its start and end beats. A unit can stay quiet past STALE_MINUTES
   // (a long build, a long explore), and another machine would then take its task: the host beats
@@ -971,7 +985,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     // rerun: what goes on with this run when the host vanishes, and until when a unit can start.
-    ...(closing ? { endedAt: new Date(closedAt).toISOString() } : { rerun: { command: rerunLine(), until: new Date(deps.now() + unitRoom(deps.now())).toISOString() }, ...(openUnit ? { openUnit } : {}) }), ...(cutClose ? { cutClose } : {}),
+    ...(closing ? { endedAt: new Date(closedAt).toISOString() } : { rerun: { command: rerunLine(), until: new Date(deps.now() + unitRoom(deps.now())).toISOString() } }), ...(openUnit && (!closing || openUnit.cut) ? { openUnit } : {}), ...(cutClose ? { cutClose } : {}),
     ...(prefer || kind ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), taskParts: Object.fromEntries(taskParts), ...(openReviews.size ? { openReviews: Object.fromEntries(openReviews) } : {}), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
@@ -1512,12 +1526,15 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A cut unit had closed its task: settleCut looks at the close. left: the recovery that unit worked on. The repair of a
   // rejected close goes on when the close is still not in order.
   const leaveClose = (cut, { review = null, left, leftover }) => {
+    openUnit = null
     cutClose = { ...cut, review, ...(leftover ? { snapshot: kept(leftover) } : {}) }
     if (left) recovery = left.reason === 'spec-gate' ? resumed(left, cut.task, leftover, cut.route) : null
   }
   // The unit that a restart of the machine cut with its host: no process of it is left, so what it committed and what
   // lies in the tree since its start are its own. Its task or its request goes first, on the rung and the route it had. A
   // task that it closed is not done again: settleCut looks at the close. A land conflict is met anew at the next boundary.
+  // openUnit goes in the same step that sets what replaces it. A return that hands nothing on leaves it: the caller drops it
+  // once the tree is clean, and files that stay refuse the start with the unit still on record.
   const adoptCut = async (cut) => {
     const { task, head, start = head, dispatch, route, subject } = cut, own = TASK_ID.test(task ?? '')
     if (await git(root, ['merge-base', '--is-ancestor', head, 'HEAD'], [1, 128]) === null) return
@@ -1534,24 +1551,28 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (own && recovery?.taskId === task) recovery = null
         if (own && priorityTask === task) priorityTask = null
         if (!leaked.parked) reason = 'secret-leak'
+        openUnit = null
         since = (await git(root, ['rev-parse', 'HEAD'])).trim()
         return
       }
     }
     const closed = own && await archived(task)
     const planning = subject === 'request' && requestText && !requestPlanned && cut.digest === requestDigest
-    if (own ? !closed && !inScope(task) : !planning && subject !== 'land-conflict') return
     const now = (await git(root, ['rev-parse', 'HEAD'])).trim(), checked = checkGates.get(task)
-    if (own) await recordParts(task, { head, inbox: [] }, { head: now, inbox: await inboxNow() })
-    if (checked) await noteChecks(checked, head, now, lastTaskRuns(await checkRuns(directory, cut.dispatch)))
+    if (checked) await noteChecks(checked, head, now, cut.runs ?? lastTaskRuns(await checkRuns(directory, cut.dispatch)))
+    if (own) {
+      await recordParts(task, { head, inbox: [] }, { head: now, inbox: await inboxNow() })
+      openUnit = { ...openUnit, head: now }
+    }
+    if (own ? !closed && !inScope(task) : !planning && subject !== 'land-conflict') return
     const leftover = await keepLeftover(own ? task : null, 'signal', '-adopted')
-    if (planning) recovery = resumedRequest(recovery?.reason === 'request' ? recovery : null, { from: head, to: now, leftover, route })
+    if (planning) { recovery = resumedRequest(recovery?.reason === 'request' ? recovery : null, { from: head, to: now, leftover, route }); openUnit = null }
     else if (own) {
       const left = recovery?.taskId === task ? recovery : null
-      if (closed) leaveClose(cut, { review: previous.review, left, leftover })
-      else { recovery = resumed(left, task, leftover, route); priorityTask = task }
+      if (closed) leaveClose(cut, { review: cut.review, left, leftover })
+      else { recovery = resumed(left, task, leftover, route); priorityTask = task; openUnit = null }
     }
-    if (leftover) await event('leftover-adopted', { task: task ?? null, ref: leftover.ref, files: leftover.fileCount, from: previous.runId })
+    if (leftover) await event('leftover-adopted', { task: task ?? null, ref: leftover.ref, files: leftover.fileCount, from: previous.runId ?? null })
   }
   // The recovery for the unit that goes on planning the request. from: where the planning commits of the cut one start.
   const resumedRequest = (left, { from, to, leftover, route }) => ({ ...resumed(left ?? { reason: 'request', request: requestText }, null, leftover, route), ...(from !== to ? { from } : {}) })
@@ -2293,6 +2314,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   process.on('SIGINT', interrupted); process.on('SIGTERM', interrupted)
   try {
     await save()
+    if (copyState) await sawCopy(context, options.tag, copyState)
     if (await present(stopFile)) { stop('stop-file'); throw new Error('loop stopped before preflight') }
     try { supervisor = await deps.monitor(directory, runId) }
     catch (caught) { await event('supervisor-error', { error: caught.message }); throw caught }
@@ -2300,10 +2322,9 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!options.notifyCommand) process.stderr.write(`vibe loop ${options.tag}: user notification unavailable; parent must await this run or read ${plan.notification.terminalEvent}\n`)
     // Never adopt pre-existing source, SSOT, STATE or index changes.
     otherReports = await readReports()
-    // restarted: the record was closed since, by a start that failed or a metadata recovery.
-    if (continued) cutClose = null
-    else if (cutUnit) await adoptCut(cutUnit)
+    if (cutUnit) await adoptCut(cutUnit)
     if (await dirty() && !await adoptLeftover()) throw new SkillPackageError('loop 시작 전 미커밋 변경을 보존합니다. 먼저 정리하세요.')
+    if (cutUnit) { openUnit = null; await save() }
     const allowTool = [...new Set(['Bash(git *)', `Bash(${process.execPath} ${cli} *)`, ...(options.allowTool ?? [])])]
     const probe = options.probe ?? `git status --porcelain${context.target ? ` && git push --dry-run ${quote(context.remote)} ${quote(`HEAD:refs/heads/${context.target}`)}` : ''}`
     // The limits that alone keep the probe from running, [] once it passed. Any other failure ends the run here.
@@ -2332,6 +2353,11 @@ export async function vibeLoop(options = {}, injected = {}) {
     beatAt = deps.now()
     await adoptReviews()
     if (cutClose) await settleCut()
+    if (settleFirst) {
+      // The next start takes the ladder of the other device: a failure that the cut task added holds the merge by its line.
+      for (const id of checkGates.keys()) await recordBroken(id)
+      elsewhere = true; reason ??= 'session-moved'
+    }
     if (process.platform === 'darwin') { const receipt = await vibeAwake({ targetRoot: root, hours: Math.min(hours, 72) }); awake = receipt.ok && !receipt.reused }
     for (;;) {
       if (stopped) { reason = stopReason; break }

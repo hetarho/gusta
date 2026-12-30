@@ -1,6 +1,7 @@
 import { git, gitInput } from './workspace.mjs'
 import { runRemote } from './session-publish.mjs'
 import { settledParts } from './task-parts.mjs'
+import { cutUnitOf } from './loop-control.mjs'
 import { heldSecrets, leakedCommits, refuseSecrets } from './secret-guard.mjs'
 
 // The remote copy of a loop session beside its work branch: what another device needs to go on from where
@@ -25,14 +26,15 @@ const leftChoices = (run) => run.prefer || run.kind ? { ...(run.prefer ? { prefe
 // The part of a loop's state (loop.json) every device shares: where its work branch is, and the ladder —
 // the task that goes first, how it is being recovered and from which snapshot, the routes that stalled on
 // a task, the spec repairs spent, the queued gate repair, a request's scope, what the owner chose to run, and per
-// task its check gate and the commits its units made. The rest (budget, history, logs, usage limits) belongs to
+// task its check gate and the commits its units made, and what a restart cut and nobody settled yet. The rest (budget, history, logs, usage limits) belongs to
 // the run of one device. Every way to publish the copy goes through here: a closing, a retry and a recovery.
 export function portable(state, branch) {
   return { schemaVersion: 1, tag: state.tag, branch, host: state.host ?? null, report: state.report ?? null,
     priorityTask: state.priorityTask ?? null, recovery: state.recovery ?? null, stalled: state.stalled ?? {},
     specRepairs: state.specRepairs ?? {}, specRejected: state.specRejected ?? {}, gateRepair: state.gate?.repair ?? null,
     scope: state.scope ?? null, ...(state.request ? { request: state.request } : {}), requiredVerificationTiers: Boolean(state.requiredVerificationTiers),
-    ...leftChoices(state), ...(state.checkGates ? { checkGates: state.checkGates } : {}), ...(state.taskParts ? { taskParts: state.taskParts } : {}) }
+    ...leftChoices(state), ...(state.checkGates ? { checkGates: state.checkGates } : {}), ...(state.taskParts ? { taskParts: state.taskParts } : {}),
+    ...(cutUnitOf(state) ? { openUnit: cutUnitOf(state) } : {}), ...(state.cutClose ? { cutClose: state.cutClose } : {}) }
 }
 
 // { <ref>: <sha> } of the session's snapshots on this device, without the ones that hold a secret.
@@ -48,8 +50,12 @@ async function recordTree(root, record) {
   const blob = String(await gitInput(root, ['hash-object', '-w', '--stdin'], recordText(record))).trim()
   return String(await gitInput(root, ['mktree'], `100644 blob ${blob}\t${FILE}\n`)).trim()
 }
-// A record never names a snapshot the remote does not get.
-const withKept = (record, kept) => record.recovery?.snapshot && !kept[record.recovery.snapshot.ref] ? { ...record, recovery: { ...record.recovery, snapshot: undefined } } : record
+// A record never names a snapshot that is not there: has(snapshot) → whether it is.
+export function withSnapshots(record, has) {
+  const missing = ['recovery', 'cutClose'].filter((key) => record[key]?.snapshot && !has(record[key].snapshot))
+  return missing.length ? { ...record, ...Object.fromEntries(missing.map((key) => [key, { ...record[key], snapshot: undefined }])) } : record
+}
+const withKept = (record, kept) => withSnapshots(record, ({ ref }) => kept[ref])
 
 // Pushes the snapshots the remote lacks, deletes the ones this device dropped (their task is done) and
 // replaces the record. last: this function's previous result in the same run — with nothing changed since,
@@ -110,8 +116,8 @@ export async function withRecord(context, branch, { tag, record, last = null, pu
 // The copy another device left on the remote, when it is not the one this device last saw: its record,
 // the tip of the work branch the record names (under refs/remotes) and its snapshots, fetched under their
 // own names. null when the remote has none, nothing new, or copies are off; record null when this version
-// cannot read it. The caller merges the tip and then calls sawCopy; until then the next start finds the
-// same copy again.
+// cannot read it. The caller merges the tip, saves the record as its own and then calls sawCopy; until then
+// the next start finds the same copy again.
 export async function fetchLoopCopy(context, tag) {
   const { root, remote } = context
   if (!remote || !context.branches.sessionPush) return null

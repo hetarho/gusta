@@ -59,7 +59,6 @@ gusta-registered: true
 | T894 | The skills hold work for shown defects and show a bug before its repair | ARCH | - | todo |
 | T895 | A finding that holds work carries its evidence | ARCH | T894 T888 T693 | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T895 | todo |
-| T901 | The record of a cut unit stays until it is settled | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

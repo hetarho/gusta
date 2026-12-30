@@ -11,6 +11,10 @@ import { appendInbox } from '../src/state-doc.mjs'
 import { recoveryText } from '../src/agent-adapter.mjs'
 
 import { lintSpec } from '../src/spec-lint.mjs'
+import { record, vanish, resume } from './helpers/restart-loop.mjs'
+import { review } from './helpers/review-loop.mjs'
+import { leakedCommits, leakedFiles } from '../src/secret-guard.mjs'
+import { redactSecrets } from '../src/toolkit-secrets.mjs'
 
 // Units that end unfinished or close badly: continuation, split, park, the spec gate and its repair.
 // (Split from vibe-loop.test.mjs: node --test runs files in parallel, tests in a file in order.)
@@ -391,4 +395,51 @@ test('a dirty tree the previous run of the tag left after its last unit is adopt
   const third = await vibeLoop({ ...opts(root), maxUnits: 1 }, { preflight: passed, ...published(), execute: () => assert.fail('no unit') })
   assert.equal(third.ok, false); assert.match(third.error, /미커밋 변경을 보존/)
   assert.equal(await readFile(path.join(root, 'app.js'), 'utf8'), '// someone else\n')
+})
+
+test('a cut unit is still checked for secret values, once, when the starts after the restart failed before they took it over', async (t) => {
+  // A guard that knows one value, without the kit that a project installs for it.
+  const value = 'fixture-secret-0123456789-abcdef', known = [{ id: 'api', value }], redact = (text) => redactSecrets(text, known)
+  for (const place of ['commit', 'file']) {
+    const { root } = await fixture(t, 2), options = { provider: 'claude', review: 'all' }, seen = []
+    const secrets = async () => ({ names: ['API_KEY'], env: {}, redact, scrub: (result) => result, commits: (from, to) => leakedCommits(root, from, to, known), files: () => leakedFiles(root, known), redactFile: async () => {}, exceeded: async () => [] })
+    await vanish(root, options, async (job) => {
+      if (place === 'commit') { await writeFile(path.join(root, 'key.js'), `// ${value}\n`); await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'key') }
+      await completeTask(root, job.brief.taskId)
+      if (place === 'file') await writeFile(path.join(root, 'key.js'), `// ${value}\n`)
+    })
+    // Two starts in a row whose supervisor does not come up, then a metadata recovery.
+    for (let n = 0; n < 2; n++) {
+      const failed = await resume(root, { ...options, review: undefined }, () => assert.fail('no unit'), { secrets, monitor: async () => { throw new Error('no supervisor') } })
+      assert.match(failed.error, /no supervisor/)
+      assert.equal((await record(root)).openUnit?.task, 'T001', `${place}: the failed start ${n + 1} keeps the cut unit`)
+    }
+    await vibeLoop({ targetRoot: root, tag: 'cut01', recoverMetadata: true })
+    const next = await resume(root, options, async (job) => {
+      seen.push([job.role, job.taskId ?? job.brief.taskId])
+      assert.ok(!(await git(root, 'log', '-p', '--format=%B', 'HEAD')).includes(value), 'no session sees the value')
+      return job.role === 'reviewer' ? review('approved') : completeTask(root, job.brief.taskId)
+    }, { secrets })
+    assert.deepEqual(seen, [['unit', 'T002'], ['reviewer', 'T002']], next.error)
+    assert.deepEqual(next.secretLeaks.map(({ task, files, parked }) => [task, files, parked]), [['T001', ['key.js'], true]], place)
+    const last = await record(root)
+    assert.deepEqual([last.openUnit, last.cutClose], [undefined, undefined])
+    assert.ok(!JSON.stringify(last).includes(value))
+  }
+})
+
+test('a failed start keeps the review that the cut unit was to get, and what another scope leaves', async (t) => {
+  const { root } = await fixture(t, 2), options = { provider: 'claude', review: 'all' }
+  await vanish(root, options, (job) => completeTask(root, job.brief.taskId))
+  await resume(root, { provider: 'claude' }, () => assert.fail('no unit'), { monitor: async () => { throw new Error('no supervisor') } })
+  await resume(root, { provider: 'claude', maxUnits: 1 }, (job) => completeTask(root, job.brief.taskId))
+  assert.ok((await record(root)).openReviews.T001?.lined, 'a run without reviews leaves the hold')
+
+  // A run over another task does not take the files over, and does not forget whose they are.
+  const other = await fixture(t, 2), jobs = []
+  await vanish(other.root, { provider: 'claude' }, () => writeFile(path.join(other.root, 'app.js'), '// half of T001\n'))
+  const refused = await resume(other.root, { provider: 'claude', tasks: ['T002'] }, () => assert.fail('no unit'))
+  assert.match(refused.error, /미커밋 변경을 보존/)
+  await resume(other.root, { provider: 'claude', maxUnits: 1 }, async (job) => { jobs.push(job); return completeTask(other.root, job.brief.taskId) })
+  assert.deepEqual([jobs[0].brief.taskId, jobs[0].recovery.snapshot.files], ['T001', ['app.js']])
 })

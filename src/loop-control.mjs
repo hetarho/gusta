@@ -761,6 +761,10 @@ export async function closeCutRun(directory, runId) {
   if (stopped) await loopEvent(directory, stopped, 'stopped', { reason: 'host-lost', restarted: true, error: null })
 }
 
+// The unit that a restart of the machine cut and no run took over yet, from the run record that names it, else null. It
+// stays marked in every later record until its close is settled or its work is handed on. review: the policy of its run.
+export const cutUnitOf = (state) => state?.openUnit && (state.restarted || state.openUnit.cut) ? { review: state.review ?? null, ...state.openUnit, cut: true } : null
+
 // Independent process: observes a host, never restarts a worker or clears a stop request.
 // inbox(root) → inbox lines, for the finished notice of a lost host.
 export async function watchLoop(directory, runId, { intervalMs = 1000, inbox = checkoutInbox } = {}) {
