@@ -6,7 +6,7 @@ import { showcaseTopic, type ExhibitReads } from '../api/exhibits';
 import type { ReleaseReads } from '../api/releases';
 import { centreIn } from '../app/reveal';
 import type { ChipActions } from '../chat/format';
-import { Exhibit, useExhibits, waitingCount, type ExhibitPicks } from '../features/exhibit/Exhibit';
+import { Exhibit, useExhibits, waitingCount, type ExhibitMemory, type ExhibitPicks } from '../features/exhibit/Exhibit';
 import type { RecordPicks } from '../features/live/Record';
 import { Status } from '../features/status/Status';
 import { t, type Language } from '../i18n/strings';
@@ -14,7 +14,7 @@ import { t, type Language } from '../i18n/strings';
 const views = ['chat', 'sketch', 'showcase', 'status'] as const;
 
 export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, roomState,
-  online, progress, picks, exhibitPicks, statusTab, keepStatusTab }: {
+  online, progress, picks, exhibitPicks, exhibitMemory, statusTab, keepStatusTab }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
   /** The buttons for a new and for the past conversations. They stand after the switch in a chat without a tab line, and
@@ -30,11 +30,13 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   picks: RecordPicks;
   /** What the picks of Sketch and Showcase lead to (WEB-53). */
   exhibitPicks: ExhibitPicks; online: boolean;
+  /** What Sketch and Showcase showed last. It outlives this component, which a new conversation mounts again. */
+  exhibitMemory: ExhibitMemory;
   /** The tab of Status that this device showed last, and what keeps the next one. */
   statusTab: () => string | null; keepStatusTab: (tab: string) => void;
 }) {
   const [selected, select] = useState<(typeof views)[number]>('chat');
-  // The topic that a link in the chat named. The switch leads to the newest one again.
+  // The topic that a link in the chat named. The switch leaves the link and shows what was shown last.
   const [linked, setLinked] = useState<string>();
   const link = (address: string) => {
     const topic = showcaseTopic(address, roomId);
@@ -87,6 +89,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
         </>, switchPlace)}
       {selected === 'chat' && chat(link)}
       {exhibited && <Exhibit key={`${selected}/${linked ?? ''}`} lang={lang} kind={selected} first={linked} view={exhibits?.[selected]} failure={exhibitFailure}
+        memory={exhibitMemory}
         picks={{
           say: (text, conversation) => {
             select('chat');

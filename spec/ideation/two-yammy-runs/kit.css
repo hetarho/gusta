@@ -1,0 +1,40 @@
+/* Values of web/src/theme.css, walnut. One class per component or class of the client. */
+:root{--canvas:#070504;--panel:#24170e;--raised:#36251a;--edge:rgb(220 198 152/.2);--gold:rgb(220 198 152/.6);--thin:rgb(255 240 214/.12);--ink:#ece3d3;--muted:#b0a591;--quiet:#d4cab9;--accent:#dcc698;--on-accent:#1f1912;--glass:#3a2d1e}
+*{box-sizing:border-box}
+body{margin:0;padding:12px 6px 24px;background:#000;color:var(--ink);font:15px/1.6 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;word-break:keep-all;overflow-wrap:anywhere}
+.states{display:flex;flex-wrap:wrap;gap:28px 24px;justify-content:center}
+.state{width:360px;max-width:100%}
+.state>p{margin:0 0 8px;font-size:13px;line-height:1.45;color:var(--quiet)}.state>p b{color:var(--ink)}
+.phone{position:relative;height:740px;overflow:hidden;background:var(--canvas);border:1px solid var(--edge);border-radius:22px}
+.header{height:44px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:16px;font-weight:650}
+.room-tabs{height:44px;display:flex;align-items:center;margin:0 10px;font-size:13px;color:var(--muted)}
+.room-tabs span{flex:1;height:30px;display:grid;place-items:center;grid-auto-flow:column;gap:4px;border-block:1px solid var(--thin)}
+.room-tabs .on{color:var(--accent);font-weight:600;border:1px solid var(--gold);border-radius:15px;background:var(--glass)}.room-tabs i{font-style:normal;color:var(--accent);font-weight:600}
+h3{margin:0;font-size:15px;line-height:1.6;font-weight:650;color:var(--quiet)}
+.sec{font-size:13px;line-height:1.45;color:var(--muted)}.nowrap{white-space:nowrap}
+.name{font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--muted);margin:6px 2px 0}
+.scrim{position:absolute;inset:0;background:rgb(0 0 0/.6)}
+.sheet{position:absolute;inset:auto 0 0;background:var(--panel);border-top:1px solid var(--edge);border-radius:18px 18px 0 0;padding:8px 16px 16px}
+.sheet .grab{width:36px;height:4px;margin:0 auto 10px;border-radius:2px;background:var(--gold)}.sheet h2{margin:0 0 6px;font:600 20px/1.3 "Noto Serif KR",AppleMyungjo,Batang,serif}
+/* Rows of topics, in A and C */
+.view-list{list-style:none;margin:0;padding:0}.view-list li{min-height:44px;padding:10px 0 10px 12px;border-left:2px solid transparent}.view-list li+li{border-top:1px solid var(--edge)}
+.view-list .on{border-left-color:var(--accent)}.view-list .on strong{color:var(--accent)}
+.view-list strong{display:block;font-weight:650;line-height:1.45}.view-list .sec{display:flex;flex-wrap:wrap;gap:4px 8px;margin-top:3px}
+/* The Chat view */
+:root{--yammy:#d3bdf5;--yammy-fill:#3a2949}
+.phone{height:680px}
+.conversation-tabs{display:flex;gap:6px;padding:4px 10px;overflow:hidden}
+.conversation-tab{flex:0 0 auto;max-width:150px;height:34px;padding:0 10px;display:flex;align-items:center;gap:6px;border:1px solid var(--thin);border-radius:10px;font-size:13px;color:var(--quiet);white-space:nowrap}
+.conversation-tab.on{border-color:var(--gold);background:var(--raised);color:var(--ink)}
+.conversation-tab.yammy{border-color:rgb(211 189 245/.5);background:var(--yammy-fill)}.conversation-tab b{color:var(--yammy);font-size:12px}
+.talk{padding:12px 14px;display:grid;gap:12px;font-size:14px}.talk .me{justify-self:end;background:var(--raised);border-radius:14px;padding:8px 12px;max-width:80%}
+.dock{position:absolute;inset:auto 0 0;padding:8px 12px 14px;background:var(--canvas)}
+.yammy-line{display:flex;align-items:center;gap:6px;min-height:40px;font-size:13px}.yammy-line .status{margin-left:auto;color:var(--muted);white-space:nowrap}
+.yammy-button{height:34px;padding:0 10px;display:inline-flex;align-items:center;gap:4px;border:1px solid var(--gold);border-radius:10px;font-weight:600;white-space:nowrap}
+.yammy-run{height:34px;min-width:0;max-width:130px;padding:0 10px;display:inline-flex;align-items:center;gap:4px;border:1px solid rgb(211 189 245/.5);border-radius:10px;background:var(--yammy-fill);color:var(--yammy);white-space:nowrap}
+.yammy-run span{overflow:hidden;text-overflow:ellipsis}
+.composer{height:48px;border:1px solid var(--edge);border-radius:14px;padding:11px 14px;color:var(--muted);font-size:14px}
+fieldset{border:0;margin:0 0 8px;padding:0}legend,.label{font-size:13px;color:var(--muted);padding:0}.radio{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px}.radio .on{color:var(--accent);font-weight:600}
+.field{min-height:60px;border:1px solid var(--edge);border-radius:10px;padding:8px 10px;font-size:14px;margin:4px 0}.field.empty{color:var(--muted)}
+.chat-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:10px;font-size:14px}.chat-actions span{padding:7px 14px;border:1px solid var(--gold);border-radius:10px}.chat-actions .primary{background:var(--accent);color:var(--on-accent);font-weight:600}.chat-actions .off{opacity:.45}
+.run-row{display:grid;grid-template-columns:1fr auto;gap:0 10px;align-items:center;min-height:52px;padding:8px 12px;margin:0 0 8px;border:1px solid rgb(211 189 245/.5);border-radius:10px;background:var(--yammy-fill)}.run-row strong{font-size:14px}.run-row .sec{grid-column:1}.run-row i{grid-area:1/2/3/3;font-style:normal;color:var(--yammy)}

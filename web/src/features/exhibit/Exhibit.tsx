@@ -1,6 +1,7 @@
 // A room's Sketch and Showcase views (WEB-53): one component with two kinds. It exhibits the one comparison that waits
 // for a choice, one option at a time. Its picks lead to a conversation: the view chooses, starts and changes nothing.
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import type {
   ExhibitFailure, ExhibitKind, ExhibitOption, ExhibitReads, Exhibits, ExhibitTopic, ExhibitView, PastExhibit, UnsavedSketch,
@@ -9,6 +10,8 @@ import { DownIcon, OpenIcon } from '../../chat/icons';
 import { safeLink } from '../../chat/Report';
 import { Chevron } from '../../components/Chevron';
 import { fill, t, type Language } from '../../i18n/strings';
+import { Sheet } from '../accounts/Sheet';
+import { dayLabel } from '../notices/day';
 import { SWIPE_DISTANCE, SWIPE_SPEED } from '../notices/NoticeCard';
 
 export const EXHIBIT_VIEW = { refreshMs: 60_000 } as const;
@@ -20,6 +23,10 @@ export type ExhibitPicks = {
   /** A new conversation with a request in its input box. Absent where no work may start. */
   start?: (text: string) => void;
 };
+
+/** What the views of one room showed last, kept while the room is open and nowhere else. The two kinds share nothing. */
+export type ExhibitMemory = Record<ExhibitKind, { topic?: string; options: ReadonlyMap<string, string> }>;
+export const newExhibitMemory = (): ExhibitMemory => ({ sketch: { options: new Map() }, showcase: { options: new Map() } });
 
 type Shown = { exhibits?: Exhibits; failure?: ExhibitFailure };
 
@@ -76,23 +83,43 @@ function Step({ lang, way, end, onPress }: { lang: Language; way: 'previous' | '
   );
 }
 
-function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks }) {
-  const [at, setAt] = useState(0);
+function Topic({ lang, kind, topic, picks, seen, see, place, choose }: {
+  lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks;
+  /** The name of the option that was shown last. One that is gone gives way to the first. */
+  seen?: string; see: (option: string) => void;
+  /** Where several topics wait: which one this is, and what opens the list of them. */
+  place?: string; choose: () => void;
+}) {
   const { options, single } = topic;
-  const index = Math.min(at, options.length - 1);
+  const index = Math.max(0, options.findIndex(({ name }) => name === seen));
   const option = options[index];
-  if (!option) return <p className="chat-card" role="status">{t(lang, 'exhibitNoOptions')}</p>;
+  // What is shown is kept by its name, also before a press: options that come or go do not change the picture.
+  useEffect(() => { if (option && option.name !== seen) see(option.name); }, [option?.name, seen]);
+  const count = !single && option && `${index + 1} / ${options.length}`;
+  const head = place ? (
+    <h3 className="exhibit-switch">
+      <button type="button" aria-haspopup="dialog" onClick={choose}>
+        <span className="exhibit-place">{place}</span>
+        <span className="exhibit-switch-title">{topic.title}</span>
+        {count && <span className="exhibit-place">{fill(t(lang, 'exhibitOptionAt'), { at: count })}</span>}
+        <Chevron direction="down" />
+      </button>
+    </h3>
+  ) : option && (
+    <div className="exhibit-head">
+      <h3>{topic.title}</h3>
+      {count && <span className="type-secondary text-muted">{count}</span>}
+    </div>
+  );
+  if (!option) return <>{head}<p className="chat-card" role="status">{t(lang, 'exhibitNoOptions')}</p></>;
   const href = safeLink(option.address);
   // An address the room may not frame offers Open alone (WEB-53).
   const openOnly = Boolean(href) && !option.framed;
   const named = { kind: t(lang, words[kind].kind), title: topic.title, slug: topic.slug, option: optionLabel(option) };
-  const move = (way: -1 | 1) => setAt(Math.max(0, Math.min(options.length - 1, index + way)));
+  const move = (way: -1 | 1) => see(options[Math.max(0, Math.min(options.length - 1, index + way))]!.name);
   return (
     <>
-      <div className="exhibit-head">
-        <h3>{topic.title}</h3>
-        {!single && <span className="type-secondary text-muted">{index + 1} / {options.length}</span>}
-      </div>
+      {head}
       {/* The frame is a page of its own, so the gesture is taken on the band around it (WEB-37). An address the room
           may not frame has no band: its words and Open stand alone. */}
       {!openOnly && <motion.div className="exhibit-band" data-option={option.name} onPanEnd={(event, { offset, velocity }) => {
@@ -113,9 +140,9 @@ function Topic({ lang, kind, topic, picks }: { lang: Language; kind: ExhibitKind
         <div className="exhibit-turn">
           <Step lang={lang} way="previous" end={index === 0} onPress={() => move(-1)} />
           <div className="exhibit-marks" role="group" aria-label={t(lang, 'exhibitOptions')}>
-            {options.map((other, place) => (
-              <button key={other.name} type="button" aria-pressed={place === index} aria-label={optionLabel(other)}
-                onClick={() => setAt(place)} />
+            {options.map((other, at) => (
+              <button key={other.name} type="button" aria-pressed={at === index} aria-label={optionLabel(other)}
+                onClick={() => see(other.name)} />
             ))}
           </div>
           <Step lang={lang} way="next" end={index === options.length - 1} onPress={() => move(1)} />
@@ -227,23 +254,79 @@ function Unsaved({ lang, sketch, picks: { say, start } }: { lang: Language; sket
   );
 }
 
+const topicDay = (lang: Language, day: string | null) => (day ? dayLabel(lang, `${day}T00:00`, new Date()) : '');
+
+/** The topics that wait, each with its whole title. A press hangs one and closes the sheet. */
+function TopicSheet({ lang, waiting, shown, hang, close }: {
+  lang: Language; waiting: ExhibitTopic[]; shown?: string; hang: (slug: string) => void; close: () => void;
+}) {
+  return (
+    <Sheet title={t(lang, 'exhibitTopics')} close={close} dismissable>
+      <ul className="view-list exhibit-topics">
+        {waiting.map(({ slug, title, day, options, pick }) => {
+          const picked = options.find(({ name }) => name === pick);
+          const about = [topicDay(lang, day), fill(t(lang, 'exhibitOptionCount'), { count: options.length }), slug === shown && t(lang, 'exhibitShown')];
+          return (
+            <li key={slug}>
+              <button type="button" className="view-row" aria-current={slug === shown ? 'true' : undefined} onClick={() => hang(slug)}>
+                <span className="view-words">
+                  <strong className="block">{title}</strong>
+                  <span className="block type-secondary text-muted">{about.filter(Boolean).join(' · ')}</span>
+                  {picked && (
+                    <span className="mt-1 inline-block rounded-xl border border-dashed border-accent px-2 type-secondary">
+                      {fill(t(lang, 'exhibitPickNamed'), { option: optionLabel(picked) })}
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <div className="chat-actions">
+        <button type="button" onClick={close}>{t(lang, 'close')}</button>
+      </div>
+    </Sheet>
+  );
+}
+
 /** How many topics of a view wait for a choice. */
 export const waitingCount = (view?: ExhibitView) => view?.waiting.length ?? 0;
 
-export function Exhibit({ lang, kind, first, view, failure, picks }: {
+export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
+  memory: ExhibitMemory;
   /** The topic that a link named. One that no longer waits is never replaced by another that does. */
   first?: string;
   lang: Language; kind: ExhibitKind; view?: ExhibitView & { unsaved?: UnsavedSketch[] }; failure?: ExhibitFailure; picks: ExhibitPicks;
 }) {
-  const [slug, setSlug] = useState(first);
+  const [slug, setSlug] = useState(first ?? memory[kind].topic);
+  const [seen, setSeen] = useState(memory[kind].options);
+  const [choosing, setChoosing] = useState(false);
+  const section = useRef<HTMLElement>(null);
   const waiting = view?.waiting ?? [];
-  // The newest one, until the owner switches. One that was chosen meanwhile gives way to the newest again.
+  // The one that was shown last, or else the newest. One that was chosen meanwhile gives way to the newest again.
   const named = waiting.find((other) => other.slug === slug);
   const lost = Boolean(view) && first !== undefined && slug === first && !named;
   const settled = lost ? view!.past.find((row) => row.slug === first) : undefined;
   const topic = named ?? (lost ? undefined : waiting[0]);
-  // From a link without a waiting topic it leads to the newest one.
-  const next = () => setSlug(waiting[topic ? (waiting.indexOf(topic) + 1) % waiting.length : 0].slug);
+  // What hangs stays when a newer topic comes. A link without a waiting topic leaves what was shown before it.
+  useEffect(() => {
+    if (!topic) return;
+    memory[kind].topic = topic.slug;
+    setSlug(topic.slug);
+  }, [topic?.slug]);
+  const see = (of: string, option: string) => setSeen((before) => memory[kind].options = new Map(before).set(of, option));
+  const hang = (to: string) => {
+    setSlug(to);
+    setChoosing(false);
+  };
+  // The button of a link's notice leaves with the notice: the focus goes on to the title.
+  const fromNotice = useRef(false);
+  useEffect(() => {
+    if (!topic || !fromNotice.current) return;
+    fromNotice.current = false;
+    section.current?.querySelector<HTMLElement>('.exhibit-switch button')?.focus({ preventScroll: true });
+  }, [topic?.slug]);
   const { start } = picks;
   return (
     <div className="chat-scroll exhibit" data-kind={kind}>
@@ -260,17 +343,26 @@ export function Exhibit({ lang, kind, first, view, failure, picks }: {
           {settled && <PastWords lang={lang} row={settled} />}
         </section>
       )}
-      {waiting.length > (lost ? 0 : 1) && (
-        <button type="button" className="exhibit-several" onClick={next}>
+      {lost && waiting.length > 0 && (
+        <button type="button" className="exhibit-several" aria-haspopup={waiting.length > 1 ? 'dialog' : undefined} onClick={() => {
+          fromNotice.current = true;
+          if (waiting.length > 1) setChoosing(true);
+          else hang(waiting[0]!.slug);
+        }}>
           {waiting.length === 1 ? t(lang, 'exhibitOneWaits') : fill(t(lang, 'exhibitSeveral'), { count: waiting.length })}
           <Chevron direction="right" />
         </button>
       )}
       {topic && (
-        <section className="exhibit-topic" aria-label={topic.title}>
-          <Topic key={topic.slug} lang={lang} kind={kind} topic={topic} picks={picks} />
+        <section ref={section} className="exhibit-topic" aria-label={topic.title}>
+          <Topic lang={lang} kind={kind} topic={topic} picks={picks} seen={seen.get(topic.slug)} see={(option) => see(topic.slug, option)}
+            choose={() => setChoosing(true)}
+            place={waiting.length > 1 ? [fill(t(lang, 'exhibitPlace'), { at: waiting.indexOf(topic) + 1, count: waiting.length }),
+              topicDay(lang, topic.day)].filter(Boolean).join(' · ') : undefined} />
         </section>
       )}
+      {choosing && waiting.length > 0 && createPortal(
+        <TopicSheet lang={lang} waiting={waiting} shown={topic?.slug} hang={hang} close={() => setChoosing(false)} />, document.body)}
       {view && !waiting.length && (
         <section className="empty-talk exhibit-empty">
           <div className="exhibit-frame" aria-hidden="true" />
