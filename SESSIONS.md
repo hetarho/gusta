@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| c79387f2 | srv2304254 | pair | 2026-12-30T13:40Z | 2026-12-30T13:40Z | T918 | gusta-chat-79387f2e | 955ea9c846a0 | 2bf3002039d13f489a2caf76 |
+| c79387f2 | srv2304254 | pair | 2026-12-30T13:40Z | 2026-12-30T13:41Z | - | gusta-chat-79387f2e | 955ea9c846a0 | 2bf3002039d13f489a2caf76 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -48,7 +48,13 @@ gusta-kind: sessions
 - 261230 suggest T902: L2 experience ¦ 요청으로 시작한 실행은 기획한 태스크의 열린 선행을 다른 대화가 기획했어도 함께 실행한다. ARCH-53은 다른 곳에서 기획한 태스크가 범위에 들어오지 않는다고 정했고, 요청 실행을 예외로 적지 않았다. ¦ 요청 실행도 --tasks 실행처럼 남이 기획한 선행을 시작하지 않고, 자기 일을 마친 뒤 그 선행을 이름으로 알리고 끝난다. 지금대로 두면 요청 하나가 다른 대화의 태스크까지 실행할 수 있다. ¦ src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청 실행은 예외라고 ARCH-53에 적는다.
 - 261230 suggest T903 WEB-2 WEB-17: L4 record ¦ spec/ssot/WEB.md의 WEB constraints와 CLAUDE.md:42에 로비가 프로젝트 파일을 읽지 않고 넘기기만 한다는 이전 문구가 남아 있으나 T903 touches 밖입니다. ¦ WEB constraints와 CLAUDE.md의 gusta-lobby 역할 설명도 로비가 프로젝트 사용자로 파일을 읽어 질문에 답하고 변경만 방에 넘긴다는 WEB-2·WEB-17과 일치합니다. ¦ spec/ssot/WEB.md WEB constraints의 never reads 문구와 CLAUDE.md:42의 역할 한 줄을 WEB-2·WEB-17(r106)에 맞게 갱신합니다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T918 | c79387f2 | gusta-chat-79387f2e | 955ea9c846a0 | 2026-12-30T13:41Z |
+
 ## log
+- 261230 T918 done
 - 261230 gusta-create-task secret guard read start
 - 261230 gusta-update-ssot ARCH WEB start
 - 261230 sketch yammy-one-after-another start
@@ -68,4 +74,3 @@ gusta-kind: sessions
 - 261230 T906 done
 - 261230 T905 done
 - 261230 T909 dropped: a mistyped check, no failure
-- 261230 ended the reservation of lobread at 2026-12-30T06:19Z
