@@ -2674,6 +2674,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "09ce18a7b8fc7f9170bfae009925a38e26b51b53"
+    },
+    "e66e8ab1dbb21b661ddc13ef": {
+      "id": "e66e8ab1dbb21b661ddc13ef",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "sklink",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-sklink-6aaa4f5d",
+      "head": "b0eab68b7d84b0178d52b55a2919b1ad4461129d",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T15:52:02.757Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
