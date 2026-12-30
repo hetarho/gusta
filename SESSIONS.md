@@ -58,6 +58,7 @@ gusta-kind: sessions
 | T902 | ownscope | gusta-session-start-ownscope-68cf432b | 9d3370140e71 | 2026-12-30T05:34Z |
 
 ## log
+- 261230 sketch lobby-reads-projects start
 - 261230 T902 done
 - 261230 ended the reservation of revhold at 2026-12-30T04:54Z
 - 261230 T888: T901이 남은 지적 P1·P2를 고쳤고 agy/gemini-4-neon 리뷰가 c0cda959c를 승인해 보류를 정리
@@ -77,4 +78,3 @@ gusta-kind: sessions
 - 261230 T886 done
 - 261230 T891 done
 - 261230 T890 done
-- 261230 T889 done
