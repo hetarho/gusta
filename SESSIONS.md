@@ -53,15 +53,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | yamtwo | 2026-12-30T07:32Z | - | T910 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T905 | yamtwo | gusta-session-start-yamtwo-84519de2 | 3ad5bc841942 | 2026-12-30T07:02Z |
-| T906 | yamtwo | gusta-session-start-yamtwo-84519de2 | f93ef9e3876c | 2026-12-30T07:08Z |
-| T907 | yamtwo | gusta-session-start-yamtwo-84519de2 | 75348c286603 | 2026-12-30T07:12Z |
-| T908 | yamtwo | gusta-session-start-yamtwo-84519de2 | 338628ed8fa6 | 2026-12-30T07:19Z |
-| T910 | yamtwo | gusta-session-start-yamtwo-84519de2 | 947ffdc7b974 | 2026-12-30T07:33Z |
-
 ## log
 - 261230 T910 done
 - 261230 ended the reservation of yamtwo at 2026-12-30T07:32Z
