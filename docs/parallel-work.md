@@ -11,7 +11,7 @@
 3. **구현과 검토** — 실행기가 독립 단위는 병렬로 맡기고, 선행 작업이 통합되면 다음 단위를 엽니다. 모든 제출은 별도 리뷰를 거치고 수정 요청은 해당 작업자에게 돌아갑니다. 대화를 닫아도 백그라운드 실행은 계속됩니다.
 4. **결과 확인** — `/status <계획>`에서 배정과 최종 검증을 구분해 확인하고 `/monitor <계획>`에서 질문, 검토와 통합 이력을 봅니다. 질문에는 `/reply <계획> <태스크 ID> <답변>`으로 답합니다. 최종 검사가 등록돼 있으면 통합 후보에서 실행합니다. 미등록, 보류 또는 실패 상태는 별도로 표시합니다.
 
-조정자는 프로젝트의 `agents` 설정과 태스크 `run:`으로 배정합니다. 다른 작업자나 리뷰어를 원하면 대화에서 말하세요. CLI 작업자는 통합된 선행 작업의 결과와 한계를 이어받습니다. 다른 도구에서 선택한 안을 이어갈 때는 `/choices`로 확인합니다. 로컬 조회 결과를 대화 조정자에게 전달하려면 `/share`를 사용합니다.
+도구는 프로젝트의 `agents` 설정 안에서 [일의 종류와 남은 사용량의 점수](cli.md#일의-종류와-점수)가 고르고, 태스크 `run:`은 모델 계열과 에포트를 줍니다. 다른 작업자나 리뷰어를 원하면 대화에서 말하세요. 지정한 도구는 점수와 관계없이 씁니다. CLI 작업자는 통합된 선행 작업의 결과와 한계를 이어받습니다. 다른 도구에서 선택한 안을 이어갈 때는 `/choices`로 확인합니다. 로컬 조회 결과를 대화 조정자에게 전달하려면 `/share`를 사용합니다.
 
 ### 다른 조정자와 대화 이어가기
 
@@ -198,7 +198,7 @@ npx @haeram/gusta work run --work feature --task-verify 'npm run lint' --verify 
 npx @haeram/gusta work run --work feature --task-verify 'npm run lint' --verify 'npm ci && npm run lint' --group-verify 'npm ci && npm run ci' --json
 ```
 
-doctor와 dry-run은 모델을 호출하지 않습니다. `--autopilot`이면 사람이 없다는 전제로 돕니다 — 기획 결정이 필요한 워커는 결정 요청을 남기고 다른 단위가 계속되며, 조정자 세션(`work next --coordinator --autopilot`)이 잠정 결정해 `work update --status doing --note`로 재개하면 실행기가 기획 브랜치를 합치고 **같은 세션**을 이어 실행합니다. 같은 lane의 다음 태스크와 수정도 세션을 이어 쓰고, 워커에게는 태스크·인용 결정·검증 명령을 묶은 브리핑(`work brief`)을 넘깁니다. timeout 전에는 작업 공간을 스냅샷하고 진행분을 커밋해 이어 가며, macOS에서는 실행 중 절전을 막습니다. 새 worktree에는 프로젝트의 권한 허용 목록이 적용되지 않으므로 워커가 실행할 명령은 `--allow-tool`로 묶음에 저장합니다. provider를 생략하면 dispatch마다 그 태스크의 `run:`을 SETTINGS `agents` 정책의 도구 안에서 배정합니다([오래 맡기기](autopilot.md#오래-맡기기--vibe-loop)와 같은 규칙 — 못 쓰면 score가 가장 가까운 조합, 없으면 카탈로그 중간). 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 워커 능력 이상에서 다른 도구를 먼저 씁니다. `--provider`·`--providers`·`--reviewer-provider`는 그 도구로 고정하고(리뷰어를 생략하면 워커와 같은 도구), `--model`·`--reviewer-model`·`--effort`는 그 값을 덮어씁니다. CLI 로그인과 모델 접근 권한은 별도 준비가 필요합니다. 기본 어댑터의 워커는 파일을 편집하고, 호스트가 계약·변경 범위를 검사한 뒤 커밋·검증·제출합니다.
+doctor와 dry-run은 모델을 호출하지 않습니다. `--autopilot`이면 사람이 없다는 전제로 돕니다 — 기획 결정이 필요한 워커는 결정 요청을 남기고 다른 단위가 계속되며, 조정자 세션(`work next --coordinator --autopilot`)이 잠정 결정해 `work update --status doing --note`로 재개하면 실행기가 기획 브랜치를 합치고 **같은 세션**을 이어 실행합니다. 같은 lane의 다음 태스크와 수정도 세션을 이어 쓰고, 워커에게는 태스크·인용 결정·검증 명령을 묶은 브리핑(`work brief`)을 넘깁니다. timeout 전에는 작업 공간을 스냅샷하고 진행분을 커밋해 이어 가며, macOS에서는 실행 중 절전을 막습니다. 새 worktree에는 프로젝트의 권한 허용 목록이 적용되지 않으므로 워커가 실행할 명령은 `--allow-tool`로 묶음에 저장합니다. provider를 생략하면 dispatch마다 [오래 맡기기](autopilot.md#오래-맡기기--vibe-loop)와 같은 규칙으로 고릅니다 — 태스크 `run:`은 모델 계열과 에포트를 주고, 도구는 [점수](cli.md#일의-종류와-점수)가 고릅니다. 수정 요청·재시도는 원래 배정보다 낮아지지 않습니다. 리뷰어는 워커의 모델 계열(균형보다 작으면 균형) 이상에서 고르며, 작성자와 같은 도구·제작사는 점수가 낮아집니다. `--provider`·`--providers`·`--reviewer-provider`는 그 도구로 고정하고(리뷰어를 생략하면 워커와 같은 도구), `--model`·`--reviewer-model`·`--effort`는 그 값을 덮어씁니다. CLI 로그인과 모델 접근 권한은 별도 준비가 필요합니다. 기본 어댑터의 워커는 파일을 편집하고, 호스트가 계약·변경 범위를 검사한 뒤 커밋·검증·제출합니다.
 
 다른 실행기는 `--adapter <json-file>`로 연결할 수 있습니다. [실행 설정과 Orca 연결 방법](../skills/gusta-manage-work/references/runner.md)에 설정 예·권한·복구 절차가, [어댑터 규약](../skills/gusta-manage-work/references/adapter.md)에 입출력 규약이 있습니다. Orca에서는 coordinator가 같은 선점·리뷰 CLI를 호출할 수 있습니다. doctor는 macOS Orca 앱에 포함된 CLI도 찾아 확인하지만 Orca pane/task/dispatch 자동 생성 어댑터는 아직 포함하지 않습니다.
 
@@ -210,7 +210,7 @@ npx @haeram/gusta work start feature --workers 6 --reviewers 1 --max-pending 12 
 npx @haeram/gusta work run --work feature --providers codex,claude --verify 'npm run lint' --group-verify 'npm test' --json
 ```
 
-혼합 목록은 슬롯에 반복 배정합니다. `codex,claude`는 각각 3개, `codex,claude,claude`는 Codex 2개와 Claude 4개가 됩니다. 모델을 생략하면 각 CLI의 설정을 사용하며, 도구별 모델은 [adapter workers 설정](../skills/gusta-manage-work/references/runner.md#단일-도구와-혼합-워커)에 지정합니다. 리뷰어는 워커 6개와 별도로 실행됩니다.
+혼합 목록은 슬롯에 반복 배정합니다. `codex,claude`는 각각 3개, `codex,claude,claude`는 Codex 2개와 Claude 4개가 됩니다. 모델을 생략하면 태스크 `run:`(없으면 난이도)과 [`agents-models`](cli.md#맡김-세션의-모델)를 따르며, 도구별 모델은 [adapter workers 설정](../skills/gusta-manage-work/references/runner.md#단일-도구와-혼합-워커)에 지정합니다. 리뷰어는 워커 6개와 별도로 실행됩니다.
 
 태스크를 미리 5개씩 묶지 않고 빈 슬롯이 다음 가능한 단위(lane이면 줄기 전체)를 가져갑니다. 작업 시간 차이로 일부 슬롯이 더 많은 일을 처리할 수 있고, 의존성·예상 변경 경로·리뷰 적체 때문에 동시 실행 수가 줄어들 수 있습니다.
 

@@ -14,6 +14,7 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 ## 2. 준비
 - 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 start에 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
 - `--provider`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
+- 화면 비교가 아니면 start에 `--kind code`(글이면 `write`)를 준다.
 - `vibe status --section summary`의 settings.ab-mode를 따른다. 이번만 우선순위를 말했으면 start에 `--mode speed|balanced|tokens`를 준다. 이어갈 때는 `vibe ab status`의 mode를 따른다.
 - 속도 우선(speed)은 각 안을 바로 병렬로 만든다. 균형(balanced, 기본)·토큰 우선(tokens)은 이미 찾은 공통 타입·호출 계약만 start에 `--context <경로>:<시작줄>-<끝줄>`로 필요한 만큼 붙인다. 발췌는 합계 8 KiB 이내로 하고 이를 위한 탐색 세션은 열지 않는다.
 - 추천 방식과 비교할 차이는 개별 접근에만 쓴다. 비밀값은 발췌와 공통 글에 넣지 않는다.
