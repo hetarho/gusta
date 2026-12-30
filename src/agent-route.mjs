@@ -282,13 +282,16 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const twoClasses = TWO_CLASS_KINDS.includes(work) && !pin.model
   const oneAbove = (tool, effort) => twoClasses && !stateOf(tool) && !own(tool) && !chosenModels.has(tool)
     ? offered(tool).filter((entry) => familyTier(tool, entry.model).tier === askedTier + 1 && entry.efforts.includes(effort)).map(({ model }) => ({ tool, model, effort })) : []
+  const offClass = ({ tool, model }) => Number(twoClasses && Boolean(model) && familyTier(tool, model).tier !== askedTier)
   // One entry for each account that can run a tool: the first of the tool's options in `chain` that it takes, by `rank`:
   // those that follow the avoided routes (and beside a preference take the difficulty), those that reach the class of a
   // reviewer or the recovery floor, those under the switch. What stands behind by one of these is not scored against the
   // rest. `soft` puts behind, once accounts dropped out: a tool whose models are unread, a class away from the asked one
   // or a stand-in for a blocked combination, a tool that ended with nothing.
   // In the kinds of two classes an account has a second entry one class above, which is neither away nor a stand-in. A tool
-  // that a preference names with a model has none, and one named without a model has the preference on both.
+  // that a preference names with a model has none, and one named without a model has the preference on both. The first entry
+  // is of the class the work needs while the tool lists one that runs, also where the nearest combination is of another
+  // class: the class above comes in by the second entry alone, at the effort of the work.
   const seatsOf = (chain, wishes, raised) => {
     const lead = Math.min(...chain.map((option) => lacks.get(option)))
     const seat = (route, account, more) => ({ tool: route.tool, model: route.model ?? null, account: account.label, route, order: order(route.tool),
@@ -322,7 +325,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
       .filter((option) => option.tool === tool && !blockOn(option, account))
       .map((option) => seat(option, account, { rank: [(raised && !up(option)) || (wishes.length && unapplied(option)) ? 1 : 0, lacks.get(option), past(option, account)],
         soft: [stateOf(tool) === 'unknown' ? 1 : 0, astray(option) || Number(standsIn(option, account)), raised && avoid.some((route) => route.tool === tool) ? 1 : 0] }))
-      .sort((x, y) => byKeys(x.rank, y.rank)).slice(0, 1)))
+      .sort((x, y) => byKeys(x.rank, y.rank) || offClass(x.route) - offClass(y.route)).slice(0, 1)))
     const seats = [...likedAbove, ...liked, ...plainAbove, ...plain]
     return seats.filter((entry, index) => seats.findIndex((other) => other.account === entry.account && same(other.route, entry.route)) === index)
   }
@@ -410,9 +413,11 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     if (model && !set && !entry) return { reason: 'model-unavailable' }
     // Without a model: the route its tool gets without the preference. When it gets none, all its options are blocked, and
     // one of them says why. A tool without options, as one whose models are unread, has its own setting.
-    const ofTool = (option) => option.tool === tool, shut = usable.find(ofTool)
+    // In the kinds of two classes that route is of the class the work needs, where one stands no lower than the first.
+    const ofTool = (option) => option.tool === tool, shut = usable.find(ofTool), first = chain.find(ofTool)
+    const inClass = first && offClass(first) ? chain.find((option) => ofTool(option) && !offClass(option) && up(option) === up(first) && lacks.get(option) === lacks.get(first) && over(option) === over(first)) : null
     let route = entry ? { tool, model, effort: pin.effort ?? (own(tool) ? null : fitEffort(entry.efforts, openEffort)) }
-      : chain.find(ofTool) ?? settle(shut ? { ...shut, effort: pin.effort ?? shut.effort } : withPin(tool))
+      : inClass ?? first ?? settle(shut ? { ...shut, effort: pin.effort ?? shut.effort } : withPin(tool))
     route = { tool, model: route.model ?? null, effort: route.effort ?? null }
     if (roleEffort) route = withRoleEffort(route)
     else if (effort && !pin.effort) route = withEffort(route, effort)
@@ -626,7 +631,8 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
 // is not at its own setting, there is no run: to take as written (a reviewer takes none) and the pin leaves one of the
 // two open, when the owner's effort for the role (agents-efforts) applies, and when the pin takes the model of a run: on
 // the tool without its effort or its effort without its model. A run: of a kind of two classes is read too: the model one
-// class above runs when its score is higher. The effort is checked against the tool's list and never
+// class above runs when its score is higher, and on another tool than that of the run: the catalog fills in both classes.
+// The effort is checked against the tool's list and never
 // changes the tool or the model of the route as written, but for the model of a run:, which nobody pinned: the tool goes on
 // without one that does not take the pinned effort, and at its own setting without one that the list lacks. A reviewer's
 // named model that the tool's list lacks gets no route.
@@ -635,11 +641,11 @@ export async function routeNamed(options, read) {
   const planned = typeof recommended === 'string' ? parseRun(recommended) : recommended
   const roleEffort = role !== 'probe' && !explicit.effort && Boolean(efforts[role])
   const atOwn = atOwnSetting(models, explicit.tool)
-  const written = (planned && role !== 'reviewer') || atOwn || (explicit.model && explicit.effort)
   // The pin leaves the run: on this tool its model at another effort, or hands its effort to another model.
   const onRun = role !== 'reviewer' && planned?.tool === explicit.tool
   const refitted = onRun && (explicit.model ? !atOwn && !explicit.effort && explicit.model !== planned.model : explicit.effort && explicit.effort !== planned.effort)
-  const twoClasses = onRun && !explicit.model && modelChoice(models, explicit.tool) === BY_DIFFICULTY && TWO_CLASS_KINDS.includes(kindOf(role, kind))
+  const twoClasses = !explicit.model && modelChoice(models, explicit.tool) === BY_DIFFICULTY && TWO_CLASS_KINDS.includes(kindOf(role, kind))
+  const written = (planned && role !== 'reviewer' && (onRun || !twoClasses)) || atOwn || (explicit.model && explicit.effort)
   const catalog = written && !roleEffort && !refitted && !twoClasses ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null, listed = catalog?.tools.find((entry) => entry.tool === explicit.tool)
   const refused = role === 'reviewer' && explicit.model && catalog && !mayTake(listed, explicit.model)

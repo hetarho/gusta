@@ -1430,3 +1430,35 @@ test('a named tool keeps the run and also offers its class above for plan and wr
     [['claude/opus@high', 1], ['claude/sonnet@high', 0], ['claude/sonnet@high', 0]])
   assert.deepEqual(await named({ kind: 'plan', ranking: null }), ['claude/sonnet@high', 1])
 })
+
+test('for plan and write a tool whose class above does not take the effort of the work runs the class of the work, also past the switch', () => {
+  // Codex takes no max, and sol@medium is nearer to sonnet@max than terra@xhigh.
+  for (const kind of TWO_CLASSES) {
+    const got = (input) => rising({ kind, recommended: 'claude/sonnet@max', ...input })
+    for (const input of [{ usage: { claude: 95 } }, { blocked: [{ tool: 'claude', reason: 'usage-limit' }] }, { policy: policy(['codex']) }, { explicit: { tool: 'codex' } }]) {
+      assert.deepEqual([label(got(input)), got(input).chosen.neededTier], ['codex/terra@xhigh', undefined], `${kind} ${JSON.stringify(input)}`)
+    }
+    // So does a preference that names the tool alone.
+    assert.equal(label(got({ preferred: prefer('codex'), ranking: null })), 'codex/terra@xhigh')
+    // An effort that both classes take still offers both past the switch.
+    assert.equal(label(got({ recommended: 'claude/sonnet@high', usage: { claude: 95 } })), 'codex/sol@high')
+    // Without a model of the class of the work the nearest combination runs.
+    assert.equal(label(got({ policy: policy(['codex']), catalog: catalog(['codex'], { codex: { ...CODEX, models: CODEX.models.slice(2) } }) })), 'codex/sol@medium')
+  }
+})
+
+test('a named tool other than that of the run: compares its two classes for plan and write', async () => {
+  const named = (input, read = () => catalog(BOTH)) => routeNamed({ policy: policy(BOTH), ranking: RISING, recommended: 'claude/sonnet@high', explicit: { tool: 'codex' }, ...input }, async () => read())
+  const unread = () => assert.fail('no catalog read')
+  for (const kind of TWO_CLASSES) {
+    const above = await named({ kind }), same = await named({ kind, ranking: byFamily({ terra: 80, sol: 60 }) })
+    assert.deepEqual([label(above), above.source, above.chosen.neededTier], ['codex/sol@high', 'explicit', 2])
+    assert.deepEqual([label(same), same.chosen.neededTier], ['codex/terra@high', undefined])
+    assert.equal(label(await named({ kind, explicit: { tool: 'codex', effort: 'low' } })), 'codex/sol@low')
+    // The named tool runs whatever the catalog says of it, and a limit still holds it.
+    assert.equal(label(await named({ kind }, () => catalog(BOTH, { codex: { ...CODEX, loggedIn: false } }))), 'codex')
+    assert.equal((await named({ kind, blocked: [{ tool: 'codex', reason: 'usage-limit' }] })).chosen, null)
+    assert.equal(label(await named({ kind, models: chosen('codex:own') }, unread)), 'codex')
+  }
+  assert.equal(label(await named({ kind: 'code' }, unread)), 'codex')
+})
