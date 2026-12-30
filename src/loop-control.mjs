@@ -243,7 +243,7 @@ export function objectiveBlockers(facts = {}) {
 // ({ again }) · landConflict · heldByOthers (sessionHolds) ·
 // unpublished · unreleased (what the remote lacks or still has of the session) · tasksLeft · openReviews
 // (tasks whose review gave no verdict) · reviewAgain (another run can review them now) · signal (the name of the one that
-// ended the run) · restarted (the host vanished in a restart of the machine).
+// ended the run) · restarted (the host vanished in a restart of the machine) · latestStart (when a unit can start last).
 const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after-unit', 'cancelled']
 const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
 // What other sessions keep from this run, from the `held` and `remaining` of a status: { task, owner, reason, lane?, file? },
@@ -318,7 +318,10 @@ export function loopContinuation(facts = {}) {
     if (room && facts.reviewAgain) return run(`run the command and wait: ${unread}, and the next run reviews first`)
     return user(`${unread}: the owner starts another run with --review, which reviews first, or resolves the parked inbox line (vibe inbox) to merge without a review`)
   }
-  if (cut && room && !facts.secretLeak) return run('run the command and wait: a restart of the machine or a termination signal cut the run, no work failed, and the run goes on where it stopped')
+  if (cut && room && !facts.secretLeak) {
+    const goesOn = run('run the command and wait: a restart of the machine or a termination signal cut the run, no work failed, and the run goes on where it stopped')
+    return goesOn.kind === 'run' && facts.latestStart ? { ...goesOn, until: facts.latestStart } : goesOn
+  }
   // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
   for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
   if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', `none: the requested scope is complete — report the result to the user${mergedOnly(facts.integration) ? `. Not on land yet: ${said(facts.integration.nextAction)}` : ''}`)
@@ -344,8 +347,14 @@ export function loopContinuation(facts = {}) {
   return user(`the run stopped (${reason ?? 'unknown'}) with its objective not complete — ${blocking.join(', ') || 'unknown cause'}`)
 }
 // A receipt written before a condition it names had passed, read later (--status): a usage limit
-// whose reset has passed, with room left before the run's deadline, becomes its rerun.
+// whose reset has passed, with room left before the run's deadline, becomes its rerun. The rerun of a run that was cut
+// goes back to the owner once no unit fits any more: the machine can have stayed off that long.
 export function dueContinuation(continuation, now = Date.now()) {
+  if (continuation?.kind === 'run' && continuation.until) {
+    if (Date.parse(continuation.until) > now) return continuation
+    const { until, command, ...rest } = continuation, remainingMs = Math.max(0, Date.parse(rest.deadline) - now) || 0
+    return { ...rest, kind: 'user', remainingMs, hardStop: remainingMs === 0, recoverable: remainingMs > 0, next: `report to the user: ${STOPPED[rest.reason in STOPPED ? rest.reason : 'signal']()}` }
+  }
   const due = continuation?.after
   if (continuation?.kind !== 'user' || !due?.command || !(Date.parse(due.at) <= now) || !(Date.parse(due.until) > now)) return continuation
   const { after, ...rest } = continuation
@@ -354,7 +363,7 @@ export function dueContinuation(continuation, now = Date.now()) {
 // A host that died wrote no receipt of its own: the supervisor (or a metadata recovery) leaves this one. restarted: it
 // died in a restart of the machine, and the record holds the command that goes on and until when a unit can start.
 export const lostContinuation = (state = {}, { restarted = false } = {}) => loopContinuation({ reason: 'host-lost', restarted, command: state.rerun?.command ?? null,
-  roomMs: (Date.parse(state.rerun?.until ?? '') || 0) - Date.now(), remainingMs: Math.max(0, Date.parse(state.deadline ?? '') - Date.now()) || 0,
+  latestStart: state.rerun?.until ?? null, roomMs: (Date.parse(state.rerun?.until ?? '') || 0) - Date.now(), remainingMs: Math.max(0, Date.parse(state.deadline ?? '') - Date.now()) || 0,
   remainingUnits: Math.max(0, (state.limits?.maxUnits ?? 0) - (state.units ?? 0)), deadline: state.deadline ?? null, pendingRepairTasks: state.continuation?.pendingRepairTasks ?? [], blocking: ['ended: host-lost', 'not-closed'] })
 
 // A hook is a bridge candidate, not proof that a person (or the parent chat) received anything.

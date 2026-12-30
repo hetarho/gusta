@@ -663,6 +663,22 @@ export async function routeNamed(options, read) {
   return kept ? filled : asWritten
 }
 
+// What a unit that was no attempt leaves of its route for the unit that goes on with its work (ARCH-56).
+export const heldRoute = (route, prefer = null) => route ? { tool: route.tool, account: route.account ?? null, model: route.model ?? null, effort: route.effort ?? null,
+  source: route.source ?? null, recommended: route.recommended ?? null, kind: route.kind ?? null, prefer: prefer ?? null } : null
+// A new answer with that route in front, while the choices behind it are the same and the policy and the limits still
+// let it run. The scores alone move no work that was cut. Else the answer as it is.
+export function keepRoute(routed, held, prefer = null) {
+  if (!held || !routed.chosen || ['recommended', 'kind'].some((key) => (routed[key] ?? null) !== held[key]) || (prefer ?? null) !== held.prefer) return routed
+  const on = (option) => option.tool === held.tool && (option.account ?? null) === held.account
+  const index = routed.candidates.findIndex((option) => on(option) && same(option, held))
+  // An account that is past the switch or dropped out of the score is named among the skipped ones.
+  const out = routed.skipped.some(({ option }) => on(option) && (!option.model || option.model === held.model) && (!option.effort || option.effort === held.effort))
+  if (index < 1 || out) return routed
+  const { score, total, parts, lastResort, ...chosen } = routed.candidates[index]
+  return { ...routed, chosen, source: held.source, score, candidates: [routed.candidates[index], ...routed.candidates.toSpliced(index, 1)] }
+}
+
 // The route a dispatch record, manifest and job carry: what ran and why, with the parts of its own score.
 export const routeRecord = (route) => route.chosen ? { ...route.chosen, source: route.source, recommended: route.recommended,
   ...(route.kind ? { kind: route.kind } : {}), ...(route.candidates?.[0]?.parts ? { parts: route.candidates[0].parts } : {}),
