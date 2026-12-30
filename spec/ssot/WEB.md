@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r107 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r108 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -328,10 +328,14 @@ gusta-first: [1, 2, 5]
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through project settings →=WEB-44, the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
-  - The text tells the planning agent what to look at. An empty text starts the run with no focus stated.
+  - The text tells the planning agent what to look at. An empty text starts the run with no focus stated. While another run works the text is required →=ARCH-50, and the sheet says so.
   - Confirming opens a new conversation for the run →=WEB-64 and shows it. The conversation the owner was in gets nothing, and its work does not dim the button.
-  - While a run works in the room, the button leads to that run's conversation and says so.
-  - In the run's own conversation the run band →=ARCH-13 stands in the button's place, with the deadline, the current step and Stop as an ordinary button. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
+  - While runs work in the room, the button says how many and opens the same sheet.
+    - The sheet lists each working run first: its focus, or its conversation's title without one, its step and the time it has left. Pressing one closes the sheet and leads to its conversation.
+    - With one working run the inputs for another follow below it. ← the owner writes a different focus with the first one in sight
+    - With two there are no inputs. The sheet says that another can start once one of them ends.
+    - A held room →=WEB-46 dims the button only while no run works. The way to a working run is never closed.
+  - In a run's own conversation the band of that run →=ARCH-13 stands in the button's place, with the deadline, the current step and Stop as an ordinary button. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
   - Every paired device →=WEB-5 may start one, as it may send a message. No other right is added.
   - Typing `/gusta-yammy` in the room does what confirming the sheet does, with the project's settings and the rest of the line as the text. A request to show or choose a saved candidate stays a message of its conversation.
   - The lobby has no such button. ← the hyper orchestrator never works inside a project →=WEB-2
@@ -1067,6 +1071,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r108 261230 WEB-28✎ The button led to the one working run → it opens the sheet, which lists the working runs and starts a second one.
 - r107 261230 WEB-53✎ One line named how many topics wait and led to the next one, and the view began at the newest topic and the first option each time → the title opens a sheet of all waiting topics, and each view keeps what it showed while the room is open.
 - r106 261230 WEB-2✎ WEB-17✎ The lobby never read a project's files → it reads them as the project user to answer the owner, and still changes nothing there.
 - r105 261229 WEB-3✎ WEB-38✎ Automatic followed the setting, the policy and the stored usage → the score of ARCH-52.

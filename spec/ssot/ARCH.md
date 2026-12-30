@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r100 | Development and verification rules for the GUSTA kit.
+> r101 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -822,7 +822,12 @@ gusta-first: [1, 3, 5]
   - Setting an interval is the owner's go-ahead for the provider quota of every run it starts, each within the time limit. Yammy now is the go-ahead for one run.
   - The interval counts from the start of the last run, or from the moment it was set. Runs missed while the server was off become one run, never several.
   - A run at the interval is left out while a run works, while a proposal waits, while the land branch stands where the last run that found nothing left it, or while no allowed account has quota. ← proposals that pile up are no longer read
-  - Yammy now starts also while a proposal waits. A project has one working run at a time.
+  - Yammy now starts also while a proposal waits.
+  - A project has at most two working runs at a time. The second one starts only as Yammy now, and no setting changes the number. ← every run uses provider quota, and the owner has to judge each result
+    - It needs a focus. One that is empty, or the same words as the focus of the working run, is refused. ← two runs that read the same product pick the same want
+    - Each run has its own conversation, deadline, state and Stop. The end of one changes nothing in the other.
+    - The planning agent of a run is told what the other working run looks for and which proposals wait, and proposes none of them.
+    - A command that names neither a run nor a conversation is refused while two runs work, where it would end or take over one.
   - A proposal waits until the owner writes in its conversation or closes its tab.
   - The core CLI keeps the run: its start, conversation, deadline, state and the planning agent's next message. The interval as a timer is the always-on host's →=ARCH-43.
   - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI.
@@ -934,6 +939,7 @@ gusta-first: [1, 3, 5]
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r101 261230 ARCH-50✎ One working run in a project → two, the second only by the owner and with a focus of its own.
 - r100 261230 ARCH-18✎ The lobby session read no project file → it reads them as the second user.
 - r99 261230 ARCH-53✎ A new task joined the scope of a run by its dependencies alone → only a task the run made joins.
 - r98 261230 ARCH-57- A review held a task only for a likely and serious defect with its evidence, and a review of a correction looked at the correction → removed: the reviewer rule stays as it was before r97.

@@ -32,14 +32,13 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| two-yammy-runs | open@261230 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 100 | 100 | - | 0 |
-| WEB | 107 | 107 | - | 0 |
+| ARCH | 101 | 101 | - | 0 |
+| WEB | 108 | 108 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -62,6 +61,10 @@ gusta-registered: true
 | T903 | The lobby reads project files to answer the owner | WEB ARCH | - | todo |
 | T904 | The title of a waiting topic opens a sheet of all of them, and each view keeps what it showed | WEB | - | todo |
 | T909 | Repair a check that failed before T904 | ARCH | - | todo |
+| T905 | The run file holds two working Yammy runs | ARCH | - | todo |
+| T906 | The server starts a second Yammy run and names every working one | ARCH WEB | T905 | todo |
+| T907 | The web client knows every working Yammy run of a room | WEB | T906 | todo |
+| T908 | The Yammy sheet lists the working runs and starts a second one | WEB | T907 T904 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,6 +82,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T905 (two Yammy runs in a project: T905, T906, T907, T908 in this order; T908 also after T904, which changes the same client files)
 - gusta-implement-task T903
 - gusta-implement-task T894
 - gusta-implement-task T857
