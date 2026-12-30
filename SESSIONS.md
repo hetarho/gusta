@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T02:12Z | T890 | gusta-session-start-revhold-704d7ef8 | a864e772fcff | eaf53e7727c2d48334b9db2b |
+| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T02:15Z | - | gusta-session-start-revhold-704d7ef8 | bae6d487c73a | eaf53e7727c2d48334b9db2b |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -46,8 +46,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T885 | revhold | gusta-session-start-revhold-704d7ef8 | 97cef0ad70c8 | 2026-12-30T02:08Z |
 | T889 | relfix | gusta-session-start-relfix-1f1bc0ea | 4e129a98fdf9 | 2026-12-30T02:11Z |
+| T890 | revhold | gusta-session-start-revhold-704d7ef8 | bae6d487c73a | 2026-12-30T02:15Z |
 
 ## log
+- 261230 T890 done
 - 261230 T889 done
 - 261230 T885 done
 - 261230 수리 중: relfix 세션이 T889(설치되지 않은 도구로 옮겨 가지 않게)를 고친다. src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs를 고치는 중이다. 통과하면 develop에 올리고 바로 main으로 배포한다. T885~T888의 코드는 그 배포 뒤에 합쳐 주세요.
@@ -67,4 +69,3 @@ gusta-kind: sessions
 - 261229 T873 done
 - 261229 T872 done
 - 261229 T871 done
-- 261229 T870 done
