@@ -44,6 +44,7 @@ gusta-kind: sessions
 - 261230 suggest T903 WEB-2 WEB-17: L4 record ¦ spec/ssot/WEB.md의 WEB constraints와 CLAUDE.md:42에 로비가 프로젝트 파일을 읽지 않고 넘기기만 한다는 이전 문구가 남아 있으나 T903 touches 밖입니다. ¦ WEB constraints와 CLAUDE.md의 gusta-lobby 역할 설명도 로비가 프로젝트 사용자로 파일을 읽어 질문에 답하고 변경만 방에 넘긴다는 WEB-2·WEB-17과 일치합니다. ¦ spec/ssot/WEB.md WEB constraints의 never reads 문구와 CLAUDE.md:42의 역할 한 줄을 WEB-2·WEB-17(r106)에 맞게 갱신합니다.
 
 ## log
+- 261230 sketch cli-startup-time: import split built on its branch, compile cache dropped by measurement, not landed
 - 261230 sketch cli-startup-time start
 - 261230 fix test/conversations: ended turns get their own times
 - 261230 ended the reservation of noolder at 2026-12-30T08:33Z
@@ -63,4 +64,3 @@ gusta-kind: sessions
 - 261230 T904 done
 - 261230 ideation exhibit-topic-switch converted
 - 261230 gusta-update-ssot ARCH WEB start (two-yammy-runs)
-- 261230 gusta-update-ssot WEB start
