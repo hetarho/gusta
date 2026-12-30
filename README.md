@@ -55,7 +55,7 @@ Choose **`ab-mode`** in VS Code’s **Config** view or in **Settings** in the te
 
 Tell **GUSTA** what you want in a sentence, such as “Let me filter the list by date.” It asks what needs deciding, shows you options and builds your choice. Saved decisions and tasks carry over to your next conversation.
 
-In the mood for something special? **Yammy** has a planning agent take your seat, work one proposal into a running result and then ask you to look. Nothing is adopted until you say so.
+In the mood for something special? **Yammy** has a planning agent take your seat, work a proposal into a running result and then ask you to look. In the web client a run makes one proposal after another until its time is over; elsewhere it makes one. Nothing is adopted until you say so.
 
 - **Start at once:** press **Yammy now** in the web client, **Yammy** in VS Code's GUSTA Chat, or type `/gusta-yammy`.
 - **Set an interval:** set `yammy-interval` to `6h`, `3d` or another whole number of hours or days. It is `off` by default, needs the always-on server (`gusta vps`), and each run uses provider quota for up to `yammy-hours`.
