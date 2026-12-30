@@ -2590,7 +2590,10 @@
     "version": {
       "skipped": "on-deploy"
     },
-    "ciCommands": []
+    "ciCommands": [],
+    "landings": [
+      "42932a9ead08ec1d6909f6e1a2a94bba0ee30347"
+    ]
   },
   "history": [
     {
