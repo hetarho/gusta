@@ -59,7 +59,7 @@ gusta-registered: true
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
 | T909 | Repair a check that failed before T908 | ARCH | - | todo |
-| T910 | Fix final gate failure | ARCH | - | todo |
+| T910 | Fix final gate failure | ARCH | - | doing@261230.yamtwo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
