@@ -416,6 +416,13 @@ it('opens the past topics from the line at the foot, and offers a showcase of a 
   expect(app!.post.mock.calls.map(([path]) => path)).toEqual([newConversationPath(roomView.stream)]);
 });
 
+it('lists no past topics in Showcase', async () => {
+  await start({ showcase: { waiting: [LIST], past: PAST } });
+  await press(tab('Showcase'));
+  expect(topicName()).toBe('List layout');
+  expect(host().querySelector('.exhibit-past, .exhibit-foot')).toBeNull();
+});
+
 const DRAFT = { slug: 'draft', address: 'https://draft.example.test/', day: '2026-01-06' };
 const notices = () => [...host().querySelectorAll('.exhibit-unsaved')];
 /** `first` stands before `second` in the page. */
@@ -557,8 +564,8 @@ it('shows a branch\'s working screen as a showcase of one option: its frame, Say
 });
 
 it('does not say to ask for an option to be opened again where no option of the topic has an address', async () => {
-  await start({ sketch: { waiting: [{ slug: 'bare', title: 'Bare', day: null, options: [{ name: 'a' }, { name: 'b' }] }], past: [] } });
-  await press(tab('Sketch'));
+  await start({ showcase: { waiting: [{ slug: 'bare', title: 'Bare', day: null, options: [{ name: 'a' }, { name: 'b' }] }], past: [] } });
+  await press(tab('Showcase'));
   expect(host().querySelector('.exhibit-unserved')!.textContent).toBe('This option is not served now.');
 });
 
@@ -566,7 +573,7 @@ it('has every text of the views in both languages', () => {
   for (const key of ['sketch', 'showcase', 'exhibitChoose', 'exhibitChange', 'exhibitPrevious', 'exhibitNext', 'exhibitStartSketch', 'exhibitStartShowcase',
     'exhibitNotServed', 'exhibitNotServedAsk', 'requestExhibitChoose', 'requestSketch',
     'exhibitPreviewOnly', 'exhibitUnsaved', 'exhibitToConversation', 'requestSketchSave',
-    'exhibitOneWaits', 'exhibitLinkPast', 'exhibitLinkGone'] as const) {
+    'exhibitOneWaits', 'exhibitLinkPast', 'exhibitLinkGone', 'exhibitOpening'] as const) {
     expect(t('ko', key)).not.toBe(t('en', key));
   }
 });
@@ -595,15 +602,108 @@ it('shows the record of a linked topic that was settled, says when it is gone, a
   const status = () => host().querySelector('.exhibit [role="status"]')?.textContent;
   await follow();
   expect(topic()).toBeUndefined();
-  expect(status()).toBe(`${t('en', 'exhibitLinkPast')}Entry screen2025-12-30 · a`);
+  expect(status()).toBe(`${fill(t('en', 'exhibitLinkPast'), { kind: 'Showcase' })}Entry screen2025-12-30 · a`);
   await app!.click(t('en', 'exhibitOneWaits'));
   expect([topic(), status()]).toEqual(['List layout', undefined]);
   // Neither waiting nor among the past ones: its preview was closed.
   await press(tab('Chat'));
   tell({ sketch: NONE, showcase: { waiting: [LIST], past: [] } });
   await follow();
-  expect([topic(), status()]).toEqual([undefined, t('en', 'exhibitLinkGone')]);
+  expect([topic(), status()]).toEqual([undefined, fill(t('en', 'exhibitLinkGone'), { kind: 'Showcase' })]);
   // The switch leaves the link, also from the view itself.
   await press(tab('Showcase'));
   expect([topic(), status()]).toEqual(['List layout', undefined]);
+});
+
+const linkTo = (view: string, topic: string) => `/rooms/${encodeURIComponent(project.id)}?view=${view}&topic=${topic}`;
+const follow = () => press(host().querySelector('.message .text-link'));
+
+it('opens the Sketch view on the topic that a link names, and says what was chosen of a settled one', async () => {
+  await start({ sketch: { waiting: [LIST, OLDER], past: PAST }, showcase: { waiting: [OLDER], past: [] },
+    said: `Please check [Entry](${linkTo('sketch', 'entry')}), [Menu](${linkTo('sketch', 'menu')}), [Chat](${linkTo('chat', 'entry')}).` });
+  const links = () => [...host().querySelectorAll<HTMLElement>('.message .text-link')];
+  expect(links().map((link) => link.textContent)).toEqual(['Entry', 'Menu']);
+  await press(links()[0]);
+  expect([pressed()!.startsWith('Sketch'), topicName()]).toEqual([true, 'Entry screen']);
+  await press(tab('Chat'));
+  await press(links()[1]);
+  expect(topicName()).toBeUndefined();
+  expect(host().querySelector('.exhibit [role="status"]')!.textContent)
+    .toBe(`${fill(t('en', 'exhibitLinkPast'), { kind: 'Sketch' })}Menu2026-01-01 · b-drawer`);
+});
+
+it('shows the notice of a linked sketch that is not saved yet, not that the link is gone, and no other topic in its place', async () => {
+  const { tell } = await start({ sketch: { waiting: [LIST], past: [], unsaved: [DRAFT] }, said: `Please check [Draft](${linkTo('sketch', 'draft')}).` });
+  await follow();
+  expect(notices()).toHaveLength(1);
+  expect([topicName(), host().querySelector('.exhibit [role="status"]')]).toEqual([undefined, null]);
+  expect(buttons()).toContain(t('en', 'exhibitOneWaits'));
+  // It was saved meanwhile: the linked topic hangs.
+  tell({ sketch: { waiting: [LIST, { ...OLDER, slug: 'draft', title: 'Draft' }], past: [], unsaved: [] }, showcase: NONE });
+  await press(tab('Chat'));
+  await follow();
+  await expect.poll(topicName).toBe('Draft');
+  expect(notices()).toEqual([]);
+});
+
+const BARE = { slug: 'bare', title: 'Bare', day: null, options: [{ name: 'a' }, { name: 'b' }] };
+const absent = () => host().querySelector('.exhibit-unserved')?.textContent;
+const sketches = (...waiting: unknown[]) => ({ sketch: { waiting, past: [] }, showcase: NONE });
+
+it('shows the reason of a sketch that could not be opened in place of the picture, only where an option has no address', async () => {
+  const unserved = 'The preview could not start.';
+  await start({ sketch: { waiting: [{ ...LIST, unserved }], past: [] } });
+  await press(tab('Sketch'));
+  expect(host().querySelector('iframe')).not.toBeNull();
+  expect(absent()).toBeUndefined();
+  await press(marks()[1]);
+  expect(absent()).toBe(unserved);
+  expect(buttons()).toContain('Choose this one');
+});
+
+it('says that a sketch is opening and reads it again in quick turns, five times, and counts again from the start', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const { exhibits, tell, answers } = await start(sketches(BARE));
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const quick = async (times: number) => { for (let at = 0; at < times; at++) await pass(EXHIBIT_VIEW.openingMs); };
+  // No quick read while the view is closed.
+  await quick(2);
+  expect(reads()).toBe(1);
+  await press(tab('Sketch'));
+  expect(absent()).toBe(t('en', 'exhibitOpening'));
+  expect(reads()).toBe(2);
+  // A failed read counts.
+  exhibits.mockRejectedValueOnce(new HttpError(424, { reason: 'timeout' }));
+  await quick(8);
+  expect(reads()).toBe(2 + EXHIBIT_VIEW.openingReads);
+
+  // The room's state changed.
+  answers['/api/rooms'] = [{ ...project, state: 'working', status: '' }];
+  await app!.emit({ stream: 'system', kind: 'rooms', data: null });
+  await pass(0);
+  const changed = reads();
+  await quick(8);
+  expect(reads()).toBe(changed + EXHIBIT_VIEW.openingReads);
+
+  // The view is opened again.
+  await press(tab('Chat'));
+  await press(tab('Sketch'));
+  const reopened = reads();
+  await quick(1);
+  expect(reads()).toBe(reopened + 1);
+
+  // Nothing is opening any more: no quick read goes on.
+  tell(sketches({ ...BARE, unserved: 'No.' }));
+  await quick(1);
+  expect(absent()).toBe('No.');
+  const settled = reads();
+  await quick(5);
+  expect(reads()).toBe(settled);
+});
+
+it('keeps the words to ask again where another option of a sketch has an address', async () => {
+  await start(sketches(LIST));
+  await press(tab('Sketch'));
+  await press(marks()[1]);
+  expect(absent()).toBe(t('en', 'exhibitNotServedAsk'));
 });

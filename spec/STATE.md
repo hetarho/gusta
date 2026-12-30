@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T921 | Links open a sketch, and Showcase has no past line | WEB | T919 | todo |
+| T921 | Links open a sketch, and Showcase has no past line | WEB | T919 | doing@261230.sklink |
 | T922 | The skills serve a sketch as a sketch and give the address that opens | WEB ARCH | - | todo |
 
 ## work

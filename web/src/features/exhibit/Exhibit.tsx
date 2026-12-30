@@ -14,7 +14,7 @@ import { Sheet } from '../accounts/Sheet';
 import { dayLabel } from '../notices/day';
 import { SWIPE_DISTANCE, SWIPE_SPEED } from '../notices/NoticeCard';
 
-export const EXHIBIT_VIEW = { refreshMs: 60_000 } as const;
+export const EXHIBIT_VIEW = { refreshMs: 60_000, openingMs: 3_000, openingReads: 5 } as const;
 
 /** What the picks lead to. Nothing is sent: the owner can change the words first. */
 export type ExhibitPicks = {
@@ -30,14 +30,22 @@ export const newExhibitMemory = (): ExhibitMemory => ({ sketch: { options: new M
 
 type Shown = { exhibits?: Exhibits; failure?: ExhibitFailure };
 
-/** What was read of one room: on opening it, when `roomState` changes, and every `refreshMs` while a view is `open`. */
-export function useExhibits(reads: ExhibitReads, roomId: string, roomState: string | undefined, online: boolean, open: boolean) {
+/** A sketch that the server has not opened yet: no reason why it could not, and no address on any option. */
+const isOpening = (kind: ExhibitKind, { unserved, options }: ExhibitTopic) =>
+  kind === 'sketch' && !unserved && options.length > 0 && !options.some(({ address }) => address);
+
+/**
+ * What was read of one room: on opening it, when `roomState` changes, and every `refreshMs` while a view is open
+ * (`view`). While the Sketch view waits for a sketch that is opening, it also reads `openingReads` times in quick turns.
+ */
+export function useExhibits(reads: ExhibitReads, roomId: string, roomState: string | undefined, online: boolean, view?: ExhibitKind) {
+  const open = view !== undefined;
   const [shown, setShown] = useState<Shown>({});
   // Reads are numbered: an older answer never replaces a newer one.
   const asked = useRef(0);
   const read = useCallback(() => {
     const request = ++asked.current;
-    void reads.exhibits(roomId).then((answer) => {
+    return reads.exhibits(roomId).then((answer) => {
       if (request !== asked.current) return;
       // A failed read keeps what was shown.
       setShown((before) => 'failure' in answer ? { ...before, failure: answer.failure } : { exhibits: answer.exhibits });
@@ -50,17 +58,32 @@ export function useExhibits(reads: ExhibitReads, roomId: string, roomState: stri
     const timer = setInterval(read, EXHIBIT_VIEW.refreshMs);
     return () => clearInterval(timer);
   }, [online, open, read, roomState]);
+  const opening = online && view === 'sketch' && Boolean(shown.exhibits?.sketch.waiting.some((topic) => isOpening('sketch', topic)));
+  useEffect(() => {
+    if (!opening) return;
+    let left: number = EXHIBIT_VIEW.openingReads;
+    let over = false;
+    let timer: ReturnType<typeof setTimeout>;
+    // Each one waits for the answer before it: a slow read is not overtaken. A failed one counts.
+    const next = () => {
+      timer = setTimeout(() => void read().then(() => { if (!over && --left > 0) next(); }), EXHIBIT_VIEW.openingMs);
+    };
+    next();
+    return () => {
+      over = true;
+      clearTimeout(timer);
+    };
+  }, [opening, read, roomState]);
   return shown;
 }
 
 const words = {
   sketch: {
     kind: 'sketch', empty: 'exhibitNoSketch', hint: 'exhibitNoSketchHint', start: 'exhibitStartSketch', request: 'requestSketch',
-    past: 'exhibitPastSketches',
   },
   showcase: {
     kind: 'showcase', empty: 'exhibitNoShowcase', hint: 'exhibitNoShowcaseHint', start: 'exhibitStartShowcase',
-    request: 'requestShowcase', past: 'exhibitPastShowcases',
+    request: 'requestShowcase',
   },
 } as const satisfies Record<ExhibitKind, Record<string, string>>;
 
@@ -117,6 +140,13 @@ function Topic({ lang, kind, topic, picks, seen, see, place, choose }: {
   const openOnly = Boolean(href) && !option.framed;
   const named = { kind: t(lang, words[kind].kind), title: topic.title, slug: topic.slug, option: optionLabel(option) };
   const move = (way: -1 | 1) => see(options[Math.max(0, Math.min(options.length - 1, index + way))]!.name);
+  // What stands in place of the picture. The server's reason belongs to an option without an address.
+  const absent = () => {
+    if (topic.unserved && !option.address) return topic.unserved;
+    if (isOpening(kind, topic)) return t(lang, 'exhibitOpening');
+    // Without an address on any option nothing was ever served to open again.
+    return t(lang, options.some((other) => other.address) ? 'exhibitNotServedAsk' : 'exhibitNotServed');
+  };
   return (
     <>
       {head}
@@ -133,8 +163,7 @@ function Topic({ lang, kind, topic, picks, seen, see, place, choose }: {
           // Its own origin, never the room's: no top navigation, and a popup stays in the sandbox.
           ? <iframe key={href} className="exhibit-frame" src={href} title={optionLabel(option)}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="no-referrer" />
-          // Without an address on any option nothing was ever served to open again.
-          : <p className="exhibit-frame exhibit-unserved">{t(lang, options.some((other) => other.address) ? 'exhibitNotServedAsk' : 'exhibitNotServed')}</p>}
+          : <p className="exhibit-frame exhibit-unserved wrap-anywhere">{absent()}</p>}
       </motion.div>}
       {!single && options.length > 1 && (
         <div className="exhibit-turn">
@@ -197,13 +226,14 @@ function PastWords({ lang, row }: { lang: Language; row: PastExhibit }) {
   );
 }
 
-function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; rows: PastExhibit[]; start?: (text: string) => void }) {
+/** The past sketches. Showcase has no such line: a name without its pictures tells nothing (WEB-53). */
+function Past({ lang, rows, start }: { lang: Language; rows: PastExhibit[]; start?: (text: string) => void }) {
   const [open, setOpen] = useState(false);
   if (!rows.length) return null;
   return (
     <section className="exhibit-past">
       <button type="button" className="exhibit-foot" aria-expanded={open} onClick={() => setOpen(!open)}>
-        {t(lang, words[kind].past)} {rows.length}
+        {t(lang, 'exhibitPastSketches')} {rows.length}
         <Chevron direction={open ? 'up' : 'down'} />
       </button>
       {open && (
@@ -213,7 +243,7 @@ function Past({ lang, kind, rows, start }: { lang: Language; kind: ExhibitKind; 
               <div className="view-row">
                 <PastWords lang={lang} row={row} />
                 {/* A chosen wireframe that no working variants were made of yet. */}
-                {start && kind === 'sketch' && row.chosen && row.showcase === false && (
+                {start && row.chosen && row.showcase === false && (
                   <div className="chat-actions shrink-0">
                     <button type="button" onClick={() => start(fill(t(lang, 'requestShowcaseThis'),
                       { title: row.title, slug: row.slug, option: row.chosen! }))}>{t(lang, 'exhibitShowcaseThis')}</button>
@@ -308,6 +338,8 @@ export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
   const named = waiting.find((other) => other.slug === slug);
   const lost = Boolean(view) && first !== undefined && slug === first && !named;
   const settled = lost ? view!.past.find((row) => row.slug === first) : undefined;
+  // A linked sketch that is not saved yet has its notice above: it is not gone.
+  const unsaved = lost && !settled && Boolean(view!.unsaved?.some((sketch) => sketch.slug === first));
   const topic = named ?? (lost ? undefined : waiting[0]);
   // What hangs stays when a newer topic comes. A link without a waiting topic leaves what was shown before it.
   useEffect(() => {
@@ -337,9 +369,9 @@ export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
       )}
       {!view && !failure && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
       {kind === 'sketch' && view?.unsaved?.map((sketch) => <Unsaved key={sketch.slug} lang={lang} sketch={sketch} picks={picks} />)}
-      {lost && (
+      {lost && !unsaved && (
         <section className="chat-card mx-0 shrink-0" role="status">
-          <p>{t(lang, settled ? 'exhibitLinkPast' : 'exhibitLinkGone')}</p>
+          <p>{fill(t(lang, settled ? 'exhibitLinkPast' : 'exhibitLinkGone'), { kind: t(lang, words[kind].kind) })}</p>
           {settled && <PastWords lang={lang} row={settled} />}
         </section>
       )}
@@ -375,7 +407,7 @@ export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
           )}
         </section>
       )}
-      {view && <Past lang={lang} kind={kind} rows={view.past} start={start} />}
+      {view && kind === 'sketch' && <Past lang={lang} rows={view.past} start={start} />}
     </div>
   );
 }

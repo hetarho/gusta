@@ -25,6 +25,8 @@ export type ExhibitTopic = {
   single?: true;
   /** The name of the option that the planning agent of a Yammy run picked, provisionally. The topic still waits. */
   pick?: string;
+  /** Of a sketch whose saved wireframes the server could not open a preview for: why, on one line (WEB-6). */
+  unserved?: string;
 };
 export type PastExhibit = {
   slug: string; title: string; day: string | null;
@@ -51,13 +53,15 @@ export type ExhibitReads = { exhibits(roomId: string): Promise<ExhibitsAnswer> }
 
 export const exhibitsPath = (roomId: string) => routes.roomExhibits.path.replace(':id', encodeURIComponent(roomId));
 
-/** The topic that an address of the room's Showcase view names, as the request of a Yammy run links it (WEB-64). */
-export function showcaseTopic(address: string, roomId: string): string | undefined {
+export type LinkedTopic = { kind: ExhibitKind; topic: string };
+
+/** The view and the topic that an address of the room's Sketch or Showcase view names (WEB-6, WEB-64). */
+export function linkedTopic(address: string, roomId: string): LinkedTopic | undefined {
   let url: URL;
   try { url = new URL(address, window.location.href); } catch { return undefined; }
-  if (url.origin !== window.location.origin || url.pathname !== `/rooms/${encodeURIComponent(roomId)}`
-    || url.searchParams.get('view') !== 'showcase') return undefined;
-  return url.searchParams.get('topic') || undefined;
+  if (url.origin !== window.location.origin || url.pathname !== `/rooms/${encodeURIComponent(roomId)}`) return undefined;
+  const [kind, topic] = [url.searchParams.get('view'), url.searchParams.get('topic')];
+  return (kind === 'sketch' || kind === 'showcase') && topic ? { kind, topic } : undefined;
 }
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
@@ -94,7 +98,7 @@ const topic = (frames: string[]) => (row: Record<string, unknown>): ExhibitTopic
   return {
     slug: row.slug, title: textOr(row.title, row.slug), day: textOr(row.day, null), options: rows(row.options, option(frames)),
     ...(isText(row.conversation) && { conversation: row.conversation }), ...(row.single === true && { single: true as const }),
-    ...(isText(row.pick) && { pick: row.pick }),
+    ...(isText(row.pick) && { pick: row.pick }), ...(isText(row.unserved) && { unserved: row.unserved }),
   };
 };
 
