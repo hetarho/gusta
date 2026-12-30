@@ -2596,13 +2596,50 @@
       "branch": "gusta-session-start-noolder-560a0d92",
       "head": "1c30bb7fa9b51ead1a8271ee859e0463e81e5a19",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T08:19:26.885Z",
+      "status": "paused",
+      "at": "2026-12-30T08:19:28.762Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "a2542c9e-328a-470b-874e-461c21821a6f",
+    "owner": "noolder",
+    "ownerId": "1d9edc7eba648114867681e3",
+    "via": "merge",
+    "land": "develop",
+    "base": "c6f6f2332800572435031a5cd1dc1473a6ae6a6a",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "1c30bb7fa9b51ead1a8271ee859e0463e81e5a19"
+    },
+    "at": "2026-12-30T08:19:28.762Z",
+    "deadline": "2026-12-30T16:08:33.971Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1972589
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T08:19:28.762Z",
+    "cohort": [
+      {
+        "id": "1d9edc7eba648114867681e3",
+        "tag": "noolder",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-noolder-560a0d92",
+        "head": "1c30bb7fa9b51ead1a8271ee859e0463e81e5a19",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "9d0a36c7-af9f-4aea-8c9f-e34939d7a7fa",
