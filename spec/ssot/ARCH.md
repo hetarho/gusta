@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r96 | Development and verification rules for the GUSTA kit.
+> r97 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -923,8 +923,22 @@ gusta-first: [1, 3, 5]
   - That command needs no repair of the records first: the start of the run closes what the vanished host left.
   - An interrupt from the keyboard, a requested stop and a host that vanished without a restart of the machine stay with the owner.
   - The run does not start itself again. The conversation that started it goes on after the restart →=WEB-9 and runs the command.
+- ARCH-57 [o] A review holds a task only for a defect it can show, one that is likely and serious. ← measured 261229: of 185 findings that held work about 17 named a run, and 33 of 53 change requests in work groups came in a second round or later
+  - P1 and P2 are such defects, at every product stage: wrong behaviour in ordinary use, a requirement of the task or of a decision that is not met, a security hole, or lost data. A project's ARCH can narrow or widen this for its stage, and that rule then counts →~ARCH-5.
+    - P1 blocks a main function, opens a security hole or loses data. P2 is any other such defect. Both ask for a change.
+  - Each P1 and P2 carries its evidence: a command with the output it gave and the output that was due, or the steps a user or a caller takes with the place in the code where they go wrong. Reading the code is enough for the second. ← a rule that asks for a run alone would drop true defects that a reader can prove
+  - A result with a P1 or P2 without evidence is refused, and the refusal says what is missing. In a `vibe loop` it counts as a review without a verdict →~ARCH-55, in a work group as a failed run of the reviewer. ← a finding turned into a note without a word could hide a true defect
+  - These are P3, a note that holds nothing: a case that needs several unlikely events at once, hardening, a missing test for behaviour that is shown to work, style, and a problem the base already had, unless the change makes it worse or newly reachable.
+  - The review of a correction judges whether the findings are fixed and what the correction broke. What it sees elsewhere is a note, except a security hole or lost data. ← each new look at the whole change found new unlikely cases, up to six rounds on one task
+  - A finding the host writes from a failed check needs no evidence of its own: the failed command is the evidence.
+- ARCH-58 [o] A repair starts from the cause of a defect, not from its symptom.
+  - A bug that a cheap local check can show is shown failing before the change, and the same check passes after it. The result of the task names both. A run in which the host saw the check fail counts as the failing one. ← a test written after the fix can pass without ever having caught the bug
+  - Where that would need an E2E run, a real service or a large fixture, no such check is made, and the result says how the repair was confirmed.
+  - When a repair left the same check of the closing failing, or a review asked for changes again, the next repair gets the earlier ones and their results, the latest three at most. It first writes the assumption they share and tests it by an observation that would come out differently if it were false. ← repairs on one wrong assumption fail one after the other
+  - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r97 261230 ARCH-57+ ARCH-58+ The reviewer's instructions held work for any contract breach or gap in the checks → only for a likely and serious defect with its evidence, and a review of a correction looks at the correction. A repair had no order of steps → the bug is shown first where that is cheap, and a second repair tests the assumption of the first.
 - r96 261230 ARCH-52✎ ARCH-55+ ARCH-56+ The class was never raised → plan and write also score the models one class above. A review without a result let the task merge and a later unit was reviewed alone → the merge waits for a verdict on all commits of the task. A reboot counted as a failed attempt and waited for the owner → no attempt, and the result names the command that goes on.
 - r95 261230 ARCH-45✎ The first ranking came from the few figures the entries cite → from the figures of every board. A machine without a saved ranking waited up to a week → renews at once.
 - r94 261229 ARCH-52✎ ARCH-45✎ ARCH-16✎ Settled the edges of the score: no delegated session is orchestrate, the kind of a task wins over the command, a missing ranking counts all models the same, an account without a pace ranked last → counts as even use, the ranking with the later date counts.
