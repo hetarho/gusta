@@ -53,7 +53,6 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T918 | c79387f2 | gusta-chat-79387f2e | 955ea9c846a0 | 2026-12-30T13:41Z |
 | T693 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 4a36e229363d | 2026-12-30T13:53Z |
 
 ## log
