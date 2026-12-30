@@ -37,9 +37,7 @@ import { NO_E2E } from './e2e-policy.mjs'
 import { lastTaskRuns, recordedCheck } from './vibe-check.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { compareTaskChecks } from './task-check-compare.mjs'
-import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
-import { reserveTaskIds } from './vibe-plan.mjs'
-import { GROUP_TAG } from './coord-doc.mjs'
+import { failureText, oneSpaced } from './repair-task.mjs'
 import { endReservation, holdText, openReservation, unitHold } from './work-reservation.mjs'
 import { HOLD_WAIT } from './task-holds.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -554,8 +552,7 @@ async function runGroup(options, deps, taken) {
     const directive = role === 'worker' ? current.directive ?? null : null
     // An answered decision brings planning in and is not a retry; a time or usage limit's continuation is a run.
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
-    // kind: that of the task alone, for a repair task that the host writes after it.
-    const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, kind, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
+    const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
     const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
     const handoffs = options.handoff && config.kind === 'builtin' && brief
@@ -737,9 +734,9 @@ async function runGroup(options, deps, taken) {
   }
 
   // The failed last runs of a worker's task checks, against the commit before its task (ARCH-41). No
-  // failure: nothing runs. Older failures are left in found, for once the submission is settled.
+  // failure: nothing runs. A failure that commit shows too is only noted.
   const taskNotes = [], noteTask = (job, note) => { taskNotes.push({ attempt: job.attempt, taskId: job.taskId, note }) }
-  const taskGate = (job, found) => async ({ workspace, base, commit }) => {
+  const taskGate = (job) => async ({ workspace, base, commit }) => {
     const runs = await lastRuns(checkLog(context.root, job.attempt, job.taskId)), failed = runs.filter((run) => !run.ok)
     // Unreadable verification settings only cost this note.
     const declared = (await readVerification(group.path).catch(() => null))?.task.map(oneSpaced), chosen = (command) => !recordedCheck(command).plan && !declared.includes(oneSpaced(command))
@@ -751,7 +748,7 @@ async function runGroup(options, deps, taken) {
     try {
       const { added, older, notCompared } = await (deps.compare ?? compareTaskChecks)({ targetRoot: workspace, runs: failed, before: base, signal: abort.signal })
       if (abort.signal.aborted) return undefined
-      Object.assign(found, { older, base })
+      if (older.length) noteTask(job, `failed before the task too, at ${base.slice(0, 12)}: ${failureText(older)}`)
       const unknown = notCompared.map(({ command, reason }) => `\`${command}\` (${reason.replace(/\s+/g, ' ').slice(0, 200)})`)
       for (const each of unknown) noteTask(job, `failed check not compared with the commit before the task: ${each}`)
       // Without an answer the failure may be the task's own. A repair turn could not tell either, so the work is held.
@@ -762,26 +759,6 @@ async function runGroup(options, deps, taken) {
       return failures
     } finally { await phase(false) }
   }
-  // A worker may write no other task's file, so the host writes the repair task in the planning space.
-  const repairInGroup = async (job, { older, base }) => {
-    const create = async (task) => {
-      const live = groupOf(await readRuntime(context.root), group.id)
-      workInternals.noOperation(live)
-      await workInternals.assertWorkspace(context, live)
-      await workInternals.requireClean(live.path)
-      const reserve = (extra) => (deps.reserve ?? reserveTaskIds)({ targetRoot: live.path, tag: live.integrationTag ?? GROUP_TAG, count: 1, ...extra })
-      // Without the remote the number is unique in this clone.
-      const [id] = (await reserve().catch(() => reserve({ offline: true }))).ids
-      await writeRepairTask(live.path, id, { ...task, kind: job.kind })
-      reservation.add(id)
-      await reservation.tick()
-      return `repair task ${id} created`
-    }
-    const made = await repairOlder({ root: group.path, id: job.taskId, older, commit: base, create })
-      .catch((error) => `no repair task was written: ${[error.message, ...(error.details ?? [])].join(' ').replace(/\s+/g, ' ').slice(0, 300)}`)
-    noteTask(job, `failed before the task too, at ${base.slice(0, 12)}: ${failureText(older)}; ${made}`)
-  }
-
   const settle = async (job) => {
     lastActivity = Date.now()
     if (job.sessionFile) {
@@ -809,12 +786,9 @@ async function runGroup(options, deps, taken) {
           current.agentChecks = mergeAgentAcceptance(current.agentChecks ?? [], result.agentChecks, { owned })
         })
         if (config.kind === 'builtin') await commitWorkerWork({ ...options, attempt: job.attempt, expectedHead: job.expectedHead, signal: abort.signal })
-        const found = { older: [] }
-        try {
-          const submitted = await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal, onVerify: verifying(job.taskId) }, { taskGate: taskGate(job, found) })
-          // The one turn to repair it is the host's to give, whatever the run limit of the task says.
-          if (submitted.status === 'changes_requested') counts.set(job.key, Math.max(0, (counts.get(job.key) ?? 1) - 1))
-        } finally { if (found.older.length) await repairInGroup(job, found) }
+        const submitted = await submitWork({ ...options, attempt: job.attempt, verify: taskVerify, signal: abort.signal, onVerify: verifying(job.taskId) }, { taskGate: taskGate(job) })
+        // The one turn to repair it is the host's to give, whatever the run limit of the task says.
+        if (submitted.status === 'changes_requested') counts.set(job.key, Math.max(0, (counts.get(job.key) ?? 1) - 1))
       }
     } catch (error) {
       job.resultError = error.message

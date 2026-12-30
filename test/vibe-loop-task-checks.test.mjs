@@ -87,16 +87,27 @@ for (const [name, compare] of Object.entries(unanswered)) test(`a comparison tha
   assert.deepEqual([last.error, jobs[2]?.id, await shows('delivery-next', 'T001.txt'), await shows('delivery-next', 'T002.txt')], [null, 'T001', 'T001 2', 'T002 1'])
 })
 
-test('an older failure merges the task and leaves one repair task that names it, outside the scope of the loop', async (t) => {
-  const { jobs, loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(false)] }] }, older)
+// The task files a ref still holds open.
+const openFiles = async (root, ref) => (await git(root, 'ls-tree', '--name-only', ref, 'spec/tasks/')).split('\n').filter((file) => file.endsWith('.md')).map((file) => path.basename(file))
+
+test('an older failure merges the task, is named in the checks of the run and leaves no task behind', async (t) => {
+  const { root, jobs, loop, shows, checks } = await project(t, 2, { T001: [{ last: [run(false)] }] }, older)
   const result = await loop({ tasks: 'T001' })
-  assert.deepEqual([result.error, jobs.map(({ id }) => id), result.scope, result.priorityTask, result.continuation.pendingRepairTasks, await shows('delivery-next', 'T001.txt')], [null, ['T001'], ['T001'], null, [], 'T001 1'])
-  const task = await shows('delivery-next', 'spec/tasks/T003.older-failure.md'), part = (name) => task.split(`## ${name}\n`)[1].split('\n## ')[0]
-  assert.ok(part('goal').includes(COMMAND) && part('goal').includes('adds two numbers'), task)
-  assert.ok(part('impl notes').includes(jobs[0].head) && part('impl notes').includes(`- failing: ${COMMAND} :: adds two numbers\n`), task)
-  assert.match(task, /^> st:todo .*run:-$/m)
-  assert.match(await shows('delivery-next', 'spec/STATE.md'), /^\| T003 \| .* \| todo \|$/m)
-  assert.equal((await checks(result)).filter((line) => /^task check T001: failed before the task too, at \w{12}: .*adds two numbers.*; repair task T003 created$/.test(line)).length, 1)
+  assert.deepEqual([result.error, jobs.map(({ id }) => id), result.scope, result.priorityTask, await shows('delivery-next', 'T001.txt')], [null, ['T001'], ['T001'], null, 'T001 1'])
+  assert.deepEqual(await checks(result), [`task check T001: failed before the task too, at ${jobs[0].head.slice(0, 12)}: \`${COMMAND}\` (adds two numbers)`])
+  assert.deepEqual(await openFiles(root, 'delivery-next'), ['T002.example.md'])
+  assert.doesNotMatch(await shows('delivery-next', 'spec/STATE.md'), /T003/)
+})
+
+test('a task that added a failure and met an older one gets its repair turn for the added one alone', async (t) => {
+  const failed = (...failedNames) => ({ ...run(false), failedNames })
+  const both = ({ runs, before }) => ({ before, notCompared: [], added: runs.filter(({ failedNames }) => failedNames.includes('mine')).map(({ command }) => ({ command, test: 'mine' })), older: runs.map(({ command }) => ({ command, test: 'adds', commit: before })) })
+  const { root, jobs, loop, shows } = await project(t, 2, { T001: [{ last: [failed('mine', 'adds')] }, { last: [failed('adds')] }], T002: [{}] }, both)
+  const result = await loop({ tasks: 'T001,T002' })
+  assert.deepEqual([result.error, jobs.map(({ id }) => id), await openFiles(root, 'delivery-next')], [null, ['T001', 'T001', 'T002'], []])
+  const prompt = recoveryText(jobs[1].job.recovery, 'gate0001')
+  assert.ok(prompt.includes('(mine)') && !prompt.includes('adds'), prompt)
+  assert.doesNotMatch(await shows('delivery-next', 'spec/STATE.md'), /T003/)
 })
 
 test('a change outside spec/ with only the declared command is merged and reported', async (t) => {

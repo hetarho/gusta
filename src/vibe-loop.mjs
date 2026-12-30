@@ -15,7 +15,7 @@ import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
 import { runVibeCheck, lastTaskRuns, recordedCheck } from './vibe-check.mjs'
 import { compareTaskChecks } from './task-check-compare.mjs'
-import { failureText, oneSpaced, repairOlder, writeRepairTask } from './repair-task.mjs'
+import { failureText, oneSpaced, writeRepairTask } from './repair-task.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, gitInput, gitOperation, inspectWorkspace } from './workspace.mjs'
@@ -23,7 +23,7 @@ import { mergeCheckout } from './git-merge.mjs'
 import { designOf } from './interactive-state.mjs'
 import { readTimings, recordTiming, timingKey, measured, snapshotTrees, taskCheckRows, taskCheckSummary } from './check-cache.mjs'
 import { inspectWork } from './work-status.mjs'
-import { reserveTaskIds, vibePlanPush } from './vibe-plan.mjs'
+import { reserveTaskIds } from './vibe-plan.mjs'
 import { approvedTasks, overlaps, isTestPath } from './work-policy.mjs'
 import { HOLD_WAIT } from './task-holds.mjs'
 import { LANE, laneValue } from './task-graph.mjs'
@@ -432,7 +432,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')
   const deps = { status: vibeStatus, preflight: vibePreflight, execute: executeVibeUnit, sync: vibeSync, syncLand, merge: mergeIntegration, claim: vibeClaim, hold: vibeClaim, beat: vibeBeat, inbox: vibeInbox, view: coordView, push: vibePush, integration: finalizeIntegration, ci: vibeCIWait, check: runVibeCheck, compare: compareTaskChecks, checkpoint: vibeCheckpoint, prune: vibePrune, lint: lintSpec, closeIssues: specCloseIssues, now: Date.now, monitor: startLoopMonitor, fault: async () => {},
     sleep: interruptibleSleep, bootedAt: machineStart, finishUsageRun, readLimits,
-    publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds, planPush: vibePlanPush,
+    publishSession: publishSessionBranch, publishCopy: publishLoopCopy, fetchCopy: fetchLoopCopy, waitOver, secrets: openSecretGuard, reserve: reserveTaskIds,
     pauseIntegration: async (context, tag, reason = 'external-wait') => (await openIntegration(context)).close({ tag, reason }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ranking: readRanking, ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, a command
@@ -810,10 +810,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A restarted run of the same request keeps what its planning unit already made.
   const scope = selectedIds ? new Set(selectedIds) : null
   let requestPlanned = Boolean(plannedBefore)
-  // deferred: the repair tasks this run made for failures older than its tasks (ARCH-41). They wait for a
-  // later run over the remaining work, unless a task still open here comes to depend on one.
-  const deferred = new Set()
-  const inScope = (id) => !deferred.has(id) && (!scope || scope.has(id))
+  const inScope = (id) => !scope || scope.has(id)
   // A task that this run made joins the scope when it depends on a scoped task or a scoped task depends on it. One
   // planned elsewhere stays out, whatever it depends on or holds up (ARCH-53).
   const growScope = (tasks) => {
@@ -1142,19 +1139,17 @@ export async function vibeLoop(options = {}, injected = {}) {
   // concrete repair task with its evidence and keep it ahead of the normal queue, even though
   // its ID was allocated last. The fresh session needs no output from this conversation.
   // gate: a gate or CI repair (the closing window runs only it); otherwise just the next task.
-  // next: false = an open task like any other, that this run neither orders, scopes nor starts.
-  // run, kind: the planned run: and the kind: of the one task it fixes; a gate, CI or older failure has no such task.
-  const queueRepair = async (slug, title, goal, notes, { gate = true, next = true, run = null, kind: work = null, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
+  // run, kind: the planned run: and the kind: of the one task it fixes; a gate or CI failure has no such task.
+  const queueRepair = async (slug, title, goal, notes, { gate = true, run = null, kind: work = null, acceptance = 'The cause is addressed with regression evidence where appropriate. The host receives any remaining verification.' } = {}) => {
     // Reserved, so no other session gets this number. Without the remote it is unique in this clone.
     const reserve = (extra) => deps.reserve({ targetRoot: root, tag: options.tag, count: 1, ...extra })
     const [id] = (await reserve().catch(async (caught) => {
       await event('task-number-local', { error: caught.message })
       return reserve({ offline: true })
     })).ids
-    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, first: next, run, kind: work })
+    await writeRepairTask(root, id, { slug, title, goal, notes, acceptance, run, kind: work })
     goals.set(id, goal.trim())
     made.add(id)
-    if (!next) { deferred.add(id); return id }
     priorityTask = id
     if (gate) repairTask = id
     scope?.add(id)
@@ -1207,7 +1202,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const open = await read('spec/tasks')
     let archived = null
     const moves = new Map()
-    for (const id of new Set([...(scope ?? []), ...made, ...deferred, ...finishedTasks, ...openReviews.keys(), priorityTask, repairTask].filter(Boolean))) {
+    for (const id of new Set([...(scope ?? []), ...made, ...finishedTasks, ...openReviews.keys(), priorityTask, repairTask].filter(Boolean))) {
       const here = open.filter((task) => task.id === id), goal = goals.get(id)
       if (!goal) { if (here[0]?.goal) goals.set(id, here[0].goal); continue }
       if (here.some((task) => task.goal === goal)) continue
@@ -1220,7 +1215,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     if (!moves.size) return
     const to = (id) => moves.get(id) ?? id
     const rekey = (map) => { const entries = [...map].map(([id, value]) => [to(id), value]); map.clear(); for (const [id, value] of entries) map.set(id, value) }
-    for (const set of [scope, made, deferred, finishedTasks]) if (set) { const ids = [...set].map(to); set.clear(); for (const id of ids) set.add(id) }
+    for (const set of [scope, made, finishedTasks]) if (set) { const ids = [...set].map(to); set.clear(); for (const id of ids) set.add(id) }
     // The line of an open review names the old number: it goes, and syncReviews writes the new one.
     for (const [id, open] of openReviews) if (moves.has(id) || moves.has(open.origin)) {
       await missing.settle(open.origin, `${open.origin} is ${to(open.origin)} now`).catch((caught) => event('inbox-error', { error: caught.message }))
@@ -2059,20 +2054,6 @@ export async function vibeLoop(options = {}, injected = {}) {
     priorityTask = id
     return { reason: 'spec-gate', taskId: id, violations }
   }
-  // Puts the task the last commit made on the plan branch, where a session that only plans finds it. Returns
-  // why it is not there, or null. It stays committed here and lands with the session, so nothing stops.
-  const publishTask = async (id) => {
-    const sent = await deps.planPush({ targetRoot: root }).catch((caught) => ({ ok: false, error: [caught.message, ...(caught.details ?? [])].join(' ') }))
-    if (sent.ok) return null
-    const why = String(sent.error ?? sent.reason).replace(/\s+/g, ' ').slice(0, 200)
-    await event('task-not-published', { task: id, error: why })
-    return why
-  }
-  // The new repair task of an older failure, in words for the record of the task that met it.
-  const createOlder = async ({ slug, title, goal, notes, acceptance }) => {
-    const id = await queueRepair(slug, title, goal, notes, { gate: false, next: false, acceptance }), unpublished = await publishTask(id)
-    return `repair task ${id} created${unpublished ? ` (not on the plan branch: ${unpublished})` : ''}`
-  }
   // The checks of a task whose close passed, before its work may merge (ARCH-41). Every last run passed:
   // nothing runs. Else the failed commands are compared with the commit before the task. A failure it
   // added reopens the task for one repair unit, then parks it. One that could not be compared parks it at
@@ -2086,7 +2067,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const compared = await deps.compare({ targetRoot: root, runs: failed, before: from, signal: controller.signal, timeoutMs: Math.min(3600000, Math.max(MIN_UNIT_MS, deadline - reserve.ms - deps.now())) })
       .catch((caught) => ({ added: [], older: [], notCompared: failed.map(({ command }) => ({ command, reason: caught.message })) }))
     const { added, older, notCompared } = compared
-    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}; ${await repairOlder({ root, id, older, commit: from, create: createOlder })}`)
+    if (older.length) notes.push(`failed before the task too, at ${from.slice(0, 12)}: ${failureText(older)}`)
     const unknowns = notCompared.map(({ command, reason: why }) => `\`${command}\` (${why.replace(/\s+/g, ' ').slice(0, 200)})`)
     for (const each of unknowns) notes.push(`failed check not compared with the commit before the task: ${each}`)
     const held = added.length > 0 || unknowns.length > 0, repair = added.length > 0 && !repairs
@@ -2450,7 +2431,6 @@ export async function vibeLoop(options = {}, injected = {}) {
         if (priorityTask === recovery.taskId) priorityTask = null
         recovery = null
       }
-      for (const task of status.remaining ?? []) for (const dep of depIds(task.dep)) deferred.delete(dep)
       if (scope) growScope(status.remaining ?? [])
       if (!startReviewed) {
         startReviewed = true

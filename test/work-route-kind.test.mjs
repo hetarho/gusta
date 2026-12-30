@@ -9,7 +9,6 @@ import { recordUsage } from '../src/provider-limits.mjs'
 import { readRuntime, runtimeRoot } from '../src/work-runtime.mjs'
 import { workScout } from '../src/work-scout.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
-import { answers, run } from './helpers/task-check-group.mjs'
 import { cli, commit, execute, laneFixture } from './helpers/work-fixture.mjs'
 
 // Codex leads in code and Claude in every other kind.
@@ -20,8 +19,8 @@ const both = async () => buildCatalog({ claude: models('sonnet', 'opus'), codex:
 const ranking = async () => RANKING
 const listed = /plan, write, code, screen, review, search/
 
-// A group over `specs` whose tasks hold these fields beside their lane. older: tasks whose last check failed.
-async function group(t, specs, fields, { agents = 'claude,codex', older = [] } = {}) {
+// A group over `specs` whose tasks hold these fields beside their lane.
+async function group(t, specs, fields, { agents = 'claude,codex' } = {}) {
   const setup = await laneFixture(t, specs), log = path.join(setup.temporary, 'jobs.jsonl')
   for (const [id, text] of Object.entries(fields)) {
     const file = path.join(setup.root, `spec/tasks/${id}.lane.md`)
@@ -40,7 +39,6 @@ if(job.role==='worker') {
  fs.writeFileSync(file, fs.readFileSync(file,'utf8').replace('- [ ]','- [v]').trimEnd()+'\\n- outcome: implemented\\n- at: -\\n- verified: fixture\\n- limits: -\\n');
  fs.writeFileSync(job.taskId+'.txt','done');
  execFileSync('git',['add','.']);execFileSync('git',['commit','-m','implement '+job.taskId]);
- if(${JSON.stringify(older)}.includes(job.taskId)) fs.appendFileSync(process.env.GUSTA_CHECK_LOG, ${JSON.stringify(JSON.stringify(run(false, 'adds')) + '\n')});
  process.stdout.write(JSON.stringify({outcome:'completed',summary:'done'}));
 } else process.stdout.write(JSON.stringify({verdict:'approved',summary:'reviewed',findings:[]}));`)
   await writeFile(adapter, JSON.stringify({ command: process.execPath, args: [script] }))
@@ -98,17 +96,6 @@ test('an attempt whose task holds a wrong kind is blocked with the kinds and the
   assert.match(attempts.T001.reason, /^T001: .*kind:orchestrate/)
   assert.match(attempts.T001.reason, listed)
   assert.deepEqual((await jobs()).map(({ task, role }) => [task, role]), [['T002', 'worker'], ['T002', 'reviewer']])
-})
-
-test('the repair task that a group writes keeps the kind of the task it comes from, and none when that has none', async (t) => {
-  for (const [field, kind] of [['kind:write', / \| kind:write$/m], [null, null]]) {
-    const { made, options } = await group(t, [['T001', '-', 'one']], field ? { T001: field } : {}, { older: ['T001'] })
-    await runWork({ ...options, maxDispatches: 1 }, { catalog: both, ranking, compare: async (asked) => answers.older(asked) })
-    const folder = path.join(made.path, 'spec/tasks'), [name] = (await readdir(folder)).filter((file) => file.includes('older-failure'))
-    const text = await readFile(path.join(folder, name), 'utf8')
-    if (kind) assert.match(text, kind)
-    else assert.doesNotMatch(text, /\| kind:/)
-  }
 })
 
 test('work scout --kind wins over search, stays on the repeat, and a wrong one is refused before a session with the kinds', async (t) => {

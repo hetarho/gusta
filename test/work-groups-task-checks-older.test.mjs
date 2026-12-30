@@ -5,31 +5,26 @@ import test from 'node:test'
 import { COMMAND, answers, project, run } from './helpers/task-check-group.mjs'
 import { git } from './helpers/work-fixture.mjs'
 
-test('work with only older failures is submitted, and one repair task in the planning space names them', async (t) => {
-  const { group, result, status, repairs, notes } = await project(t, [['T001', '-', 'one'], ['T002', 'T001', 'two']], { T001: [[run(false, 'adds')]], T002: [[run(false, 'adds')]] },
-    { compare: answers.older, tasks: 'T001 T002' })
-  assert.deepEqual(result.failures, [])
-  assert.deepEqual([status.T001.status, status.T002.status, repairs], ['integrated', 'integrated', ['T003.older-failure.md']])
-  const text = await readFile(path.join(group.path, 'spec/tasks/T003.older-failure.md'), 'utf8')
-  assert.match(text, /^- failing: node --test a\.test\.mjs :: adds$/m)
-  assert.ok(text.includes(status.T001.startCommit))
-  assert.match(await readFile(path.join(group.path, 'spec/STATE.md'), 'utf8'), /^\| T003 \| .* \| todo \|$/m)
-  assert.match(notes[0], /^T001 failed before the task too, .*; repair task T003 created$/)
-  assert.match(notes[1], /^T002 failed before the task too, .*; already in open repair task T003$/)
+const noTaskMade = async (group, open) => {
+  assert.deepEqual(open, [])
+  assert.doesNotMatch(await readFile(path.join(group.path, 'spec/STATE.md'), 'utf8'), /older-failure|^\| T003 /m)
   assert.equal((await git(group.path, 'status', '--porcelain')).stdout, '')
+}
+
+test('work with only older failures is submitted, noted with the earlier commit, and leaves no task behind', async (t) => {
+  const { group, result, status, open, notes } = await project(t, [['T001', '-', 'one'], ['T002', 'T001', 'two']], { T001: [[run(false, 'adds')]], T002: [[run(false, 'adds')]] },
+    { compare: answers.older, tasks: 'T001 T002' })
+  assert.deepEqual([result.failures, status.T001.status, status.T002.status], [[], 'integrated', 'integrated'])
+  assert.deepEqual(notes, ['T001', 'T002'].map((id) => `${id} failed before the task too, at ${status[id].startCommit.slice(0, 12)}: \`${COMMAND}\` (adds)`))
+  await noTaskMade(group, open)
 })
 
 test('the real check and the real comparison find an older failure and leave no workspace behind', async (t) => {
-  const { setup, result, status, repairs, notes } = await project(t, [['T001', '-', '-']], { T001: [['node -e "process.exit(3)"']] }, { compare: null, tasks: 'T001' })
-  assert.deepEqual([result.failures, status.T001.status, repairs], [[], 'integrated', ['T002.older-failure.md']])
-  assert.match(notes[0], /`node -e "process\.exit\(3\)"` \(its output names no test\); repair task T002 created$/)
+  const { setup, group, result, status, open, notes } = await project(t, [['T001', '-', '-']], { T001: [['node -e "process.exit(3)"']] }, { compare: null, tasks: 'T001' })
+  assert.deepEqual([result.failures, status.T001.status, notes.length], [[], 'integrated', 1])
+  assert.match(notes[0], /^T001 failed before the task too, at \w{12}: `node -e "process\.exit\(3\)"` \(its output names no test\)$/)
   assert.doesNotMatch((await git(setup.root, 'worktree', 'list')).stdout, /task-check-/)
-})
-
-test('a repair task whose worker leaves its failure gets no successor', async (t) => {
-  const { result, status, repairs, notes } = await project(t, [['T001', '-', '-']], { T001: [[run(false, 'adds')]], T002: [[run(false, 'adds')]] }, { compare: answers.older })
-  assert.deepEqual([result.failures, status.T002.status, repairs], [[], 'integrated', []])
-  assert.match(notes[1], /T002 was to repair it and closed with it left$/)
+  await noTaskMade(group, open)
 })
 
 test('a failure that could not be compared holds the work with its command and cause, and unchecked code is named', async (t) => {

@@ -44,6 +44,6 @@ if(job.role==='worker') {
   const result = await runWork({ ...setup, work: group.id, adapter: config, verify, ...options }, compare ? { compare: async (asked) => { compared.push(asked); return compare(asked) } } : {})
   const read = async (role = 'worker') => (await readFile(jobs, 'utf8')).split('\n').filter(Boolean).map((line) => JSON.parse(line)).filter((entry) => entry.role === role)
   const status = Object.fromEntries((await inspectWork(setup)).attempts.map((entry) => [entry.taskId, entry]))
-  const repairs = (await readdir(path.join(group.path, 'spec/tasks'))).filter((name) => name.includes('older-failure'))
-  return { setup, group, result, compared, read, status, repairs, notes: (result.taskChecks ?? []).map(({ taskId, note }) => `${taskId} ${note}`) }
+  const open = (await readdir(path.join(group.path, 'spec/tasks'))).filter((name) => name.endsWith('.md'))
+  return { setup, group, result, compared, read, status, open, notes: (result.taskChecks ?? []).map(({ taskId, note }) => `${taskId} ${note}`) }
 }
