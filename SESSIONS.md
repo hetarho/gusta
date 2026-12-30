@@ -44,7 +44,6 @@ gusta-kind: sessions
 - 261230 suggest ARCH-52: L3 quality ¦ 남은 사용량이 거의 없을 때 쓰던 도구를 지킬지는 점수 규칙(ARCH-52)을 바꾸는 일입니다. ¦ 모든 도구의 사용량이 거의 바닥나도 대화가 도구 사이를 오가지 않고 쓰던 도구를 이어 씁니다. ¦ T874 리뷰(claude/opus)의 P2. 모든 계정이 점수에서 빠지면 하루 여유만으로 순서를 정해 유지 가점(1.1)이 빠진다. 점수 함수만 실행한 결과 두 도구가 메시지마다 번갈아 뽑혔다. 추천: 마지막 순서에도 유지 가점을 곱한다. 대안: 그대로 둔다.
 - 261230 decided T897: L3 quality ¦ 리뷰 판정이 없는 마감 수리를 어떻게 둘지 정해야 했습니다. 기다리면 다른 세션이 마감 관문에 막힙니다. ¦ 판정 없는 수리는 반영되지 않고 마감이 끝나 관문이 비며, 다음 실행이 먼저 리뷰한 뒤 다시 마감합니다. ¦ 질문: 리뷰가 보류한 마감 수리를 어떻게 처리하나. 선택: 마감을 반영 없이 끝낸다(unreviewed). 대안: 관문을 마감 시각까지 쥐고 기다리거나 마감 창에서도 리뷰를 돌린다. 이유: 마감 창에는 리뷰할 시간이 없고 다른 세션이 그 관문을 기다린다.
 - 261230 suggest ARCH-55: L3 quality ¦ 리뷰를 켠 실행에서 리뷰를 건너뛴 태스크가 합쳐질 수 있어, 고칠지 정해야 한다. ¦ 승인하면 태스크를 닫은 직후 시간 상한으로 끊긴 단위의 작업도 다음 태스크보다 먼저 마감 판정과 리뷰를 받는다. ¦ 단위가 태스크를 닫고 커밋한 뒤 결과를 돌려주기 전에 시간 상한에 걸리면, 호스트가 그 마감을 판정하지 않고 다음 태스크로 넘어간다. 가짜 단위로 재현했다. 추천: 종료 신호로 끊긴 단위에 쓰는 settleCut을 결과 없이 끝난 단위에도 적용한다. 대안: 드문 경우로 보고 그대로 둔다.
-- 261230 parked T888: L3 quality ¦ 마지막 자동 수리 뒤에도 리뷰가 이 작업을 막고 있습니다. ¦ 정한 대로 작업을 이어 가고 세션이 합쳐질 수 있습니다. ¦ T888: 리뷰 수리를 2번 한 뒤에도 지적이 남았다(P1 src/vibe-loop.mjs:2295, P2 src/loop-remote.mjs:30). 어떻게 이어 갈지 정해야 한다 [review-findings@T888]
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 
 ## reserved
@@ -67,6 +66,7 @@ gusta-kind: sessions
 | T901 | revhold | gusta-session-start-revhold-704d7ef8 | 533eb669fae8 | 2026-12-30T04:35Z |
 
 ## log
+- 261230 T888: T901이 남은 지적 P1·P2를 고쳤고 agy/gemini-4-neon 리뷰가 c0cda959c를 승인해 보류를 정리
 - 261230 T901 done
 - 261230 T900 done
 - 261230 T899 done
@@ -86,4 +86,3 @@ gusta-kind: sessions
 - 261230 T889 done
 - 261230 T885 done
 - 261230 수리 중: relfix 세션이 T889(설치되지 않은 도구로 옮겨 가지 않게)를 고친다. src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs를 고치는 중이다. 통과하면 develop에 올리고 바로 main으로 배포한다. T885~T888의 코드는 그 배포 뒤에 합쳐 주세요.
-- 261230 배포 보류: T874 리뷰에서 P1이 나왔다 — 자동 대화가 서버에 설치되지 않은 도구로 옮겨 갈 수 있다(src/web-rooms.mjs automaticTool). 고칠지 소유자에게 묻는 중이다. 수리는 src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs만 고칠 예정이고 T885~T888의 touches와 겹치지 않는다. T885~T888의 코드는 배포가 끝난 뒤에 develop-next로 합쳐 주면 섞이지 않는다.
