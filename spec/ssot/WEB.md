@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r110 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r111 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -58,6 +58,12 @@ gusta-first: [1, 2, 5]
     - Paths under `/api/` and `/local/` are not answered on a preview.
     - The server binds to 127.0.0.1 on `$PORT` only.
   - An address stays the same for its project and branch or variant while the preview is open.
+  - A sketch that waits for the owner's choice and has a saved record needs no session to be seen. Where none of its previews is open when its room's views are read, the server opens one from the saved wireframes, at the address the sketch has. ← its server ends by itself or a session served the pictures in another way, and the view then hung empty
+    - It calls no model, and it opens each sketch once however many devices read.
+    - One that could not be opened shows why in the Sketch view and is tried again at a later read.
+  - What a session opened is told with a link, without a model call. After the answer of the turn that opened or served again a sketch or a showcase, one line in that conversation names it and links its topic in the Sketch or Showcase view →=WEB-53. ← a coordinator gave the address in one answer and left it out in the next
+    - A topic is named once for a turn, a comparison with all its variants as one topic.
+    - A preview that names no conversation, one the server opened itself and one in a conversation of a Yammy run get no line. ← the request of the run carries its own link →=WEB-64
   - A preview stays open only while there is something to look at. It closes by itself when:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
     - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
@@ -772,7 +778,7 @@ gusta-first: [1, 2, 5]
   - Sketch exhibits the wireframes of the project's sketches. Showcase exhibits the working variants of its prototype comparisons and the working screen of a branch →~WEB-6.
   - A topic waits from when its wireframes or working screens exist until it is settled →=ARCH-38. Planning without a wireframe is no topic: it is not exhibited and not counted.
   - A showcase of one option, a branch's working screen, offers Say what to change and Open, without Choose this one. It leaves the view when its preview closes →=WEB-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
-  - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~WEB-4, starts no session and changes nothing.
+  - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~WEB-4, starts no session and changes nothing, apart from the preview of a saved sketch that the server opens for it →=WEB-6.
   - A view shows one topic: the one it showed last, or else the newest one without a choice. A newer topic that comes changes the count and not what is shown.
   - Where several wait, the title is a button that says which of how many is shown and its day. It opens a sheet of all of them.
     - Each has its whole title, its day, the number of its options and the provisional pick. The shown one is marked, and a press on another one shows it.
@@ -780,7 +786,7 @@ gusta-first: [1, 2, 5]
     - With one waiting topic the title is no button.
   - Each view keeps the shown topic, and of each topic the shown option by its name, while the room is open. Nothing of it is stored. ← a visit to the conversation or to another topic must not lose the place
     - A shown option that is gone gives way to the first one, and a shown topic without a waiting choice to the newest one.
-  - A link to a topic →=WEB-64 shows that topic. Where it no longer waits, the view says so, shows no other one in its place and leads to those that wait.
+  - A link to a topic →=WEB-6 →=WEB-64 opens its view, Sketch or Showcase, and shows that topic. Where it no longer waits, the view says so, shows no other one in its place and leads to those that wait. A link to a sketch that is not saved yet shows its notice.
   - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~WEB-37
   - The line of the marks has a button at each end, to the previous and to the next option, in Sketch and Showcase alike. It lies under the option and covers none of it. At the first and at the last option the sign on the button that leads nowhere is dimmed. A topic of one option has neither button nor marks. ← the shown option is a page of its own and takes the swipe that starts on it
   - The control plane's pages frame addresses of the preview channel only: those under the preview base →=WEB-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
@@ -803,7 +809,8 @@ gusta-first: [1, 2, 5]
     - To the conversation: the conversation that serves the preview, with a request to save the sketch in the input box. Nothing is sent until the owner sends it. Where that conversation is not known, a new conversation →=WEB-27 with the same request.
     - It is no topic: it is not framed, not counted and offers no Choose this one. ← an unsaved sketch that hangs like a saved one hides the failed save
     - The notice leaves when the record is saved or the preview closes.
-  - One line at the foot opens the past topics of that view, newest first, each with its day and the option that was chosen. A past topic shows no option that is no longer kept →~WEB-6.
+  - In Sketch, one line at the foot opens the past sketches, newest first, each with its day and the option that was chosen. A past sketch shows no option that is no longer kept →~WEB-6.
+  - Showcase lists no past topics. ← a name without its pictures told the owner nothing
   - A held room →=WEB-46 shows both views and offers no pick that starts work.
   - While a view is open it is read again when the room's state changes and at least once a minute. A failed read keeps what was shown and says why →=WEB-13.
   - An external session reads both views of a room in its scope and nothing of another room →=WEB-32. Its picks do what that session may do in the room.
@@ -1075,6 +1082,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r111 261230 WEB-6✎ WEB-53✎ A saved sketch without an open preview hung empty → the server opens it from the saved wireframes. A link to a new sketch or showcase was up to the coordinator → a line of the server after the answer. Past showcases at the foot of Showcase → none.
 - r110 261230 WEB-28✎ WEB-64✎ The sheet started a second run beside the first, and a run had one conversation and one Stop → a run opens a conversation for each proposal, and the band stops this proposal or the whole run.
 - r109 261230 constraints: the line that still forbade reading a project's files → the rule of WEB-17.
 - r108 261230 WEB-28✎ The button led to the one working run → it opens the sheet, which lists the working runs and starts a second one.

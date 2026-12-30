@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 103 | 103 | - | 0 |
-| WEB | 110 | 110 | - | 0 |
+| WEB | 111 | 111 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,10 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
+| T919 | A saved sketch opens without a session | WEB ARCH | - | todo |
+| T920 | The server links a new sketch or showcase after the answer | WEB | T919 | todo |
+| T921 | Links open a sketch, and Showcase has no past line | WEB | T919 | todo |
+| T922 | The skills serve a sketch as a sketch and give the address that opens | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -128,3 +132,4 @@ gusta-registered: true
 - gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
 - gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)
+- gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
