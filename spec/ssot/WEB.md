@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r106 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r107 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -765,7 +765,14 @@ gusta-first: [1, 2, 5]
   - A topic waits from when its wireframes or working screens exist until it is settled →=ARCH-38. Planning without a wireframe is no topic: it is not exhibited and not counted.
   - A showcase of one option, a branch's working screen, offers Say what to change and Open, without Choose this one. It leaves the view when its preview closes →=WEB-6. ← sketch and showcase are how the owner chooses, and a view that waits for a request to fill it is never opened
   - Both are read from the project's files and its coordination record, as the second user →=ARCH-18. Reading them calls no model →~WEB-4, starts no session and changes nothing.
-  - A view shows one topic: the newest one without a choice. Where several wait, one line names how many and switches between them.
+  - A view shows one topic: the one it showed last, or else the newest one without a choice. A newer topic that comes changes the count and not what is shown.
+  - Where several wait, the title is a button that says which of how many is shown and its day. It opens a sheet of all of them.
+    - Each has its whole title, its day, the number of its options and the provisional pick. The shown one is marked, and a press on another one shows it.
+    - A day that is not known is left out.
+    - With one waiting topic the title is no button.
+  - Each view keeps the shown topic, and of each topic the shown option by its name, while the room is open. Nothing of it is stored. ← a visit to the conversation or to another topic must not lose the place
+    - A shown option that is gone gives way to the first one, and a shown topic without a waiting choice to the newest one.
+  - A link to a topic →=WEB-64 shows that topic. Where it no longer waits, the view says so, shows no other one in its place and leads to those that wait.
   - One option fills the view, shown from its preview address, and the owner uses it there. A swipe sideways goes to the next option, and marks show which of how many is shown. ← on a phone options side by side are too small to judge →~WEB-37
   - The line of the marks has a button at each end, to the previous and to the next option, in Sketch and Showcase alike. It lies under the option and covers none of it. At the first and at the last option the sign on the button that leads nowhere is dimmed. A topic of one option has neither button nor marks. ← the shown option is a page of its own and takes the swipe that starts on it
   - The control plane's pages frame addresses of the preview channel only: those under the preview base →=WEB-6 and, without a connected domain, the server's preview addresses on the private network. They frame no other origin, and no page frames the control plane.
@@ -1060,6 +1067,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r107 261230 WEB-53✎ One line named how many topics wait and led to the next one, and the view began at the newest topic and the first option each time → the title opens a sheet of all waiting topics, and each view keeps what it showed while the room is open.
 - r106 261230 WEB-2✎ WEB-17✎ The lobby never read a project's files → it reads them as the project user to answer the owner, and still changes nothing there.
 - r105 261229 WEB-3✎ WEB-38✎ Automatic followed the setting, the policy and the stored usage → the score of ARCH-52.
 - r104 261229 WEB-54✎ Sessions with a kind of four → also a session that a person talks to, and one that only holds a reservation. Added: the list is folded.
