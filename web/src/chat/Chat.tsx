@@ -12,7 +12,8 @@ import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
 import { splitKey } from '../api/conversations';
-import { runIn, stepText } from '../features/yammy/message';
+import { runIn, stepText, timeLeft } from '../features/yammy/message';
+import { useMinute } from '../features/yammy/YammyStart';
 import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
@@ -53,9 +54,11 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, model, link }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, yammyBand, model, link }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
+  /** Actions of the Yammy band in the working proposal's conversation (WEB-28). */
+  yammyBand?: { open: () => void; stoppingAll: boolean; stopAllError?: string; stopAll: () => void };
   /** The input box's control of the conversation's tool and model. */
   model?: ReactNode;
   /** What pressing a link in a message does (WEB-64). */
@@ -181,7 +184,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
   // The Yammy run of this conversation, until it ends or the owner writes here (WEB-28).
-  const yammyRun = runIn(room, splitKey(view.stream).id);
+  const conversationId = splitKey(view.stream).id;
+  const yammyRun = runIn(room, conversationId);
+  const yammyProposal = yammyRun?.proposals.find((one) => one.state === 'working' && one.conversation === conversationId);
+  const yammyNow = useMinute(Boolean(yammyRun));
   const banded = locked || Boolean(yammyRun);
   // A held room starts nothing new (WEB-46): the card takes the input box's place.
   const project = view.id;
@@ -244,11 +250,22 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   };
   // A room has one line above its input box: the Yammy button or the run that works, the resting warnings and the status. The lobby has no
   // such line, so there the last two float over the end of the conversation.
-  const step = yammyRun && stepText(yammyRun.step);
-  const band = yammyRun ? viewOnly(<RunBand lang={lang} title={t(lang, 'yammyWorking')} disabled={blocked}
-    run={{ status: { deadline: yammyRun.deadline, step: step && t(lang, step) } }}
-    stopping={pressed.includes('stopRun')} error={pressError('stopRun', 'stopError')}
-    stop={() => void store.postFrame(view, { type: 'stopRun' })} dismiss={() => {}} />)
+  const yammyDetail = yammyRun && [
+    t(lang, stepText(yammyRun.step) ?? 'working'),
+    timeLeft(lang, yammyRun.deadline, yammyNow),
+  ].filter(Boolean).join(' · ');
+  const band = yammyRun && yammyProposal ? <RunBand lang={lang}
+    title={fillText(t(lang, 'yammyProposal'), { n: yammyProposal.number })}
+    detail={yammyDetail}
+    disabled={blocked || (state.dev && Boolean(view.id))}
+    stopping={pressed.includes('stopRun')}
+    stopLabel={t(lang, 'yammyStopProposal')}
+    stopAll={yammyBand?.stopAll}
+    stopAllLabel={t(lang, 'yammyStopAll')}
+    stoppingAll={yammyBand?.stoppingAll}
+    open={yammyBand?.open}
+    error={pressError('stopRun', 'stopError') ?? yammyBand?.stopAllError}
+    stop={() => void store.postFrame(view, { type: 'stopRun' })} dismiss={() => {}} />
     : locked && !pressed.includes('dismissRun') && viewOnly(<RunBand lang={lang} run={run} disabled={blocked}
     stopping={pressed.includes('stopRun')}
     error={pressError('stopRun', 'stopError') ?? pressError('dismissRun', 'closeError') ?? stopError}

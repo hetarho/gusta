@@ -29,8 +29,8 @@ import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
-import { YammyStart } from './features/yammy/YammyStart';
-import { runsOf } from './features/yammy/message';
+import { YammyDialog, YammyStart } from './features/yammy/YammyStart';
+import { runOf } from './features/yammy/message';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -56,6 +56,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const exhibitMemory = useMemo(newExhibitMemory, [view?.stream]);
   // What became of inbox answers that were refused after their sheet had closed (WEB-45).
   const [lateAnswers, tellLate] = useState<string[]>([]);
+  // Where "Stop all" was pressed last, so an error stands in the sheet or in the band (WEB-28).
+  const [yammyStopFrom, setYammyStopFrom] = useState<{ room: string; where: 'band' | 'sheet' } | null>(null);
   // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
   const [switchPlace, setSwitchPlace] = useState<HTMLElement | null>(null);
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
@@ -238,6 +240,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     showChat(view);
     void store.openYammy(chat);
   }
+  function stopYammy(id: string, where: 'band' | 'sheet') {
+    setYammyStopFrom({ room: id, where });
+    return store.stopYammyRun(id);
+  }
+  const yammyRun = runOf(room);
+  const yammyStopping = Boolean(room && state.yammyStopping[room.id]);
+  const yammyStopRaw = room ? state.yammyStopErrors[room.id] : undefined;
+  const yammyStopText = yammyStopRaw === true ? t(lang, 'stopError') : yammyStopRaw;
+  const yammySheetError = room && yammyStopFrom?.room === room.id && yammyStopFrom.where === 'sheet' ? yammyStopText : undefined;
+  const yammyBandError = room && yammyStopFrom?.room === room.id && yammyStopFrom.where === 'sheet' ? undefined : yammyStopText;
   // The sheet of a setting lies over a conversation: the room's chat, or the lobby's from its Settings.
   function openRoomSetting(view: View, chat: View, key: string) {
     showChat(view);
@@ -432,17 +444,27 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
-                            model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} yammy={room && (
-                              <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
-                                runs={runsOf(room)}
-                                titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}
-                                held={heldReason}
-                                online={state.connection === 'online'} dev={state.dev}
-                                open={() => openYammy(view, chatView)}
-                                show={(conversation) => void store.openLinked(view.stream, conversation)}
-                                start={(choices) => void store.startYammy(chatView, choices, () => hasPanel(view.stream))}
-                                close={() => store.closeYammy(chatView.stream)} />)} />
+                            model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
+                            yammy={room && (
+                              <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
+                                open={() => openYammy(view, chatView)} />)}
+                            yammyBand={room && {
+                              open: () => openYammy(view, chatView),
+                              stoppingAll: yammyStopping,
+                              stopAllError: yammyBandError,
+                              stopAll: () => { void stopYammy(room.id, 'band'); },
+                            }} />
                         </ConversationPanel>
+                        {room && (
+                          <YammyDialog lang={lang} sheet={state.yammy[chatView.stream] ?? null} run={yammyRun}
+                            titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}
+                            held={heldReason} online={state.connection === 'online'} dev={state.dev}
+                            stoppingAll={yammyStopping} stopError={yammySheetError}
+                            show={(conversation) => void store.openLinked(view.stream, conversation)}
+                            start={(choices) => void store.startYammy(chatView, choices, () => hasPanel(view.stream))}
+                            stopAll={async () => { if (await stopYammy(room.id, 'sheet')) store.closeYammy(chatView.stream); }}
+                            close={() => store.closeYammy(chatView.stream)} />
+                        )}
                       </>} />
                   ) : (
                     <>

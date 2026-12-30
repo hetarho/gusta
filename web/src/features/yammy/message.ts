@@ -1,12 +1,10 @@
 // The choices of the Yammy sheet and what the start route takes and answers (WEB-28). No I/O here.
 // @ts-expect-error The server's plain module, which imports nothing.
 import { startsRun as startsTypedRun } from '../../../../src/yammy-command.mjs';
-import type { Room, YammyNow } from '../../api/transport';
+import type { Room, YammyNow, YammyProposalState } from '../../api/transport';
 import { fill, t, type Language } from '../../i18n/strings';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];
-/** How many Yammy runs may work in one room at once (WEB-28). */
-export const MAX_YAMMY_RUNS = 2;
 /** How long the sheet waits for the room's `setup` reply before it says that none came. */
 export const SETUP_WAIT_MS = 60_000;
 
@@ -42,7 +40,6 @@ export function startBody({ hours, level, text }: YammyChoices) {
 
 const REFUSALS = {
   held: 'yammyHeld', working: 'yammyBusy', quota: 'yammyQuota',
-  focus: 'yammyNeedFocus', 'same-focus': 'yammySameFocus',
 } as const;
 /** The client's words for a refused start. Undefined: the server's own reason is shown. */
 export function startRefusal(data: unknown) {
@@ -57,11 +54,6 @@ export function runOf(room: Room | undefined): Required<YammyNow> | undefined {
   const { conversation, proposals = [{ conversation, number: 1, title: null, state: 'working' as const }] } = run;
   return { ...run, focus: run.focus ?? null, proposals };
 }
-
-export const runsOf = (room: Room | undefined): YammyNow[] => {
-  const run = runOf(room);
-  return run ? [run] : [];
-};
 
 /** The run of the room, for the conversation of its proposal that works. Between two proposals none does. */
 export function runIn(room: Room | undefined, conversation: string | undefined) {
@@ -78,6 +70,13 @@ const STEPS = {
 } as const;
 /** The words of a step. Undefined for one that a newer server names. */
 export const stepText = (step: string) => Object.hasOwn(STEPS, step) ? STEPS[step as keyof typeof STEPS] : undefined;
+
+const PROPOSAL_STATES = {
+  waiting: 'yammyStateWaiting', taken: 'yammyStateTaken', stopped: 'yammyStateStopped',
+} as const;
+/** The words of a proposal's state in the sheet: the step while it works, else its ended state. */
+export const proposalStateText = (state: YammyProposalState, step: string) =>
+  state === 'working' ? stepText(step) ?? 'working' : PROPOSAL_STATES[state];
 
 /** Whole minutes left until `deadline`, rounded down. Undefined once it passed or cannot be read. */
 export function timeLeft(lang: Language, deadline: string, now = Date.now()): string | undefined {
