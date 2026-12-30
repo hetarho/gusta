@@ -412,6 +412,8 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return record(place, entryOf(place, id))
     },
 
+    marked: (place, id) => markOf(place, id) !== null,
+
     unmark(place, id) {
       if (!markOf(place, id)) return
       delete placeOf(place).marks[id]

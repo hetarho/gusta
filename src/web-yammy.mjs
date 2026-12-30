@@ -16,7 +16,7 @@ import { LIMIT_KINDS, limitsRuntime } from './provider-limits.mjs'
 import { YAMMY_LEVELS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
-import { CONTRACT } from './web-contract.mjs'
+import { CONTRACT, topicAddress } from './web-contract.mjs'
 import { isHeld, oneLine } from './web-kit.mjs'
 import { runnerHealth, workRun } from './work-runner.mjs'
 import { readRuntime, runtimeRoot } from './work-runtime.mjs'
@@ -370,8 +370,7 @@ export function create(context) {
     return 0
   }
 
-  const linkTo = (entry, topic) => `/rooms/${encodeURIComponent(entry.project.id)}?view=showcase&topic=${encodeURIComponent(topic.slug)}`
-  const linked = (entry, topic) => `[${topic.title.replace(/[[\]]/g, '')}](${linkTo(entry, topic)})`
+  const linked = (entry, topic) => `[${topic.title.replace(/[[\]]/g, '')}](${topicAddress(entry.project.id, 'showcase', topic.slug)})`
 
   // The result is complete: the coordinator is asked for the request to the owner, and its answer is the one question of the run.
   async function request(entry, state, run) {

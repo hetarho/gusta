@@ -1213,3 +1213,47 @@ test('serveSketch serves the saved wireframes from the project folder, and nothi
   // The mark by which the registry knows that it may stop the process.
   if (process.platform === 'linux') assert.ok(readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`${envNames(ENV.project)[0]}=aaa`))
 })
+
+test('a preview a conversation opened hands its topic to the room, and a closing takes it back', async t => {
+  const { world, context, start } = serving(t)
+  const heard = []
+  context.services.rooms.shows = (project, conversation, preview, topic) => heard.push(['shows', project, conversation, preview, topic])
+  context.services.rooms.unshows = (project, preview) => heard.push(['unshows', project, preview])
+  Object.assign(context.deps.previews, {
+    variantSlug: async (root, name) => {
+      if (name === 'broken-a') throw new Error('unreadable')
+      return name.startsWith('cart-') ? 'cart' : null
+    },
+    topicTitle: async (root, view, slug) => {
+      if (slug === 'menu') throw new Error('unreadable')
+      return slug === 'home' ? 'Home screen' : slug === 'cart' ? 'Cart' : null
+    },
+  })
+  const { service } = await start()
+  const open = (kind, name, port, extra) => service.open({ project: 'aaa', kind, name, port, conversation: 'c1', ...extra })
+  await open('sketch', 'home', 5001)
+  await open('variant', 'cart-a', 5002)
+  await open('branch', 'work/one', 5003)
+  await open('sketch', 'menu', 5004)
+  const shown = (preview, kind, slug, title) => ['shows', 'aaa', 'c1', preview, { kind, slug, title }]
+  assert.deepEqual(heard, [
+    shown('sketch:home', 'sketch', 'home', 'Home screen'), shown('variant:cart-a', 'showcase', 'cart', 'Cart'),
+    shown('branch:work/one', 'showcase', 'work/one', 'work/one'), shown('sketch:menu', 'sketch', 'menu', 'menu'),
+  ])
+
+  heard.length = 0
+  await service.closeMatching({ project: 'aaa' })
+  assert.deepEqual(heard.map(([step, , preview]) => `${step} ${preview}`), ['unshows sketch:home', 'unshows variant:cart-a', 'unshows branch:work/one', 'unshows sketch:menu'])
+
+  // None without a conversation, for one the server opened itself or for a variant of no known comparison, which opens.
+  heard.length = 0
+  await open('sketch', 'home', 5001, { conversation: undefined })
+  await open('sketch', 'home', 5001, { conversation: 'zz' })
+  // The server that the registry starts takes a port of its own.
+  world.next = 5004
+  await service.openSaved('aaa', 'list')
+  await open('variant', 'other-a', 5002)
+  assert.ok((await open('variant', 'broken-a', 5003)).url)
+  assert.deepEqual(heard, [])
+  assert.equal(world.served.length, 1)
+})

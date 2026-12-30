@@ -10,6 +10,7 @@
 // branch is gone or landed, or that nobody opened for PREVIEW_IDLE_MS, is `closed`. One whose server no longer
 // runs is `gone`. A variant or sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
 // `openSaved` is the one preview nobody asks for: the exhibits have a saved sketch opened that nothing serves (WEB-6).
+// What a conversation opens is handed to its room as a topic, which links it after the answer (`rooms.shows`).
 import { exec } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { readdir, readFile, rm } from 'node:fs/promises'
@@ -28,7 +29,8 @@ import { branchPlan, readSetting, readSettings } from './settings.mjs'
 import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { git, inspectWorkspace } from './workspace.mjs'
 
-export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, retryMs: 60_000, maxLabel: 63 }
+// `titleMs`: how long an open waits for the saved title of its topic. The command that opens gives up after 15 s.
+export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, commandMs: 30_000, branchCheckMs: 60_000, retryMs: 60_000, titleMs: 5000, maxLabel: 63 }
 // How long a preview of a branch that never lands stays open after its address was last opened.
 export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
 // Why a preview closed by itself, as the room reads it.
@@ -172,6 +174,17 @@ export async function choiceStates(root, previews, { settle = false } = {}) {
   }))
 }
 
+// The slug of the comparison that a variant preview belongs to, or null.
+export async function variantSlug(root, name) {
+  return (await (await import('./vibe-ab.mjs')).previewVariant({ targetRoot: root }, name))?.slug ?? null
+}
+
+// The saved title of a topic of the Sketch or Showcase view, or null for one that is not saved.
+export async function topicTitle(root, view, slug) {
+  const topics = await (await import('./exhibits.mjs')).readExhibits(root)
+  return topics.find(topic => topic.kind === view && topic.slug === slug)?.title || null
+}
+
 // What a comparison leaves once its choice is recorded: the variants not chosen with their worktrees and branches
 // (kept under SETTINGS prune-branches false), and a sketch's server record. `keepBranches`: a showcase its planning
 // record dropped loses its worktrees only (prune takes the branches later), and so does one whose variants landed. Returns the variants removed.
@@ -206,7 +219,7 @@ export async function serveSketch(root, name, { mark } = {}) {
 }
 
 const DEFAULTS = {
-  branchState, removeTree, removeOrphans, connects, choiceStates, removeUnchosen, serveSketch,
+  branchState, removeTree, removeOrphans, connects, choiceStates, removeUnchosen, serveSketch, variantSlug, topicTitle,
   environ: pid => readFile(`/proc/${pid}/environ`, 'utf8'),
   kill: (pid, signal) => process.kill(pid, signal),
   run: promisify(exec),
@@ -294,6 +307,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     entries.delete(entry.id)
     server.drop(entry.id)
     const { id, project, kind, name } = entry
+    services.rooms?.unshows?.(project, `${kind}:${name}`)
     journal.append('system', 'previews', { closed: { id, project, kind, name, reason } })
   }
 
@@ -462,6 +476,31 @@ export async function create({ env, root, settings: initial, journal, services, 
     await Promise.all([save(), ...stopping])
   }
 
+  // The topic a preview shows, as {kind, slug, title}: a branch's screen is a showcase under the branch's name. null
+  // for a variant of no comparison.
+  async function topicOf({ project, kind, name }) {
+    if (kind === 'branch') return { kind: 'showcase', slug: name, title: name }
+    const root = (await services.projects?.find(project))?.root
+    if (!root) return null
+    const view = COMPARISON[kind], slug = kind === 'sketch' ? name : await inProject('variantSlug', root, name)
+    if (!slug) return null
+    let timer
+    const late = new Promise(resolve => { timer = setTimeout(resolve, PREVIEW.titleMs) })
+    const title = await Promise.race([inProject('topicTitle', root, view, slug), late]).catch(() => null).finally(() => clearTimeout(timer))
+    return { kind: view, slug, title: title || slug }
+  }
+
+  // Hands what a conversation opened to its room (WEB-6). It never fails the open.
+  async function link(entry) {
+    const { project, kind, name, conversation } = entry
+    if (!conversation || !services.rooms?.shows) return
+    try {
+      const topic = await topicOf(entry)
+      // It can have closed or been opened again meanwhile.
+      if (topic && entries.get(entry.id) === entry) services.rooms.shows(project, conversation, `${kind}:${name}`, topic)
+    } catch (error) { process.emitWarning(`The preview ${entry.label} gets no link (${error.code ?? error.message}).`) }
+  }
+
   const noHost = 'A sketch or a showcase needs a host name. Set publish-preview-base or web-hostnames: gusta config --global'
   // By project and sketch: the open that is going on, and the last one that failed.
   const opening = new Map()
@@ -551,6 +590,7 @@ export async function create({ env, root, settings: initial, journal, services, 
       if (known && known.port !== entry.port) server.drop(entry.id)
       journal.append('system', 'previews', { opened: view(entry) })
       await save()
+      await link(entry)
       return view(entry)
     },
 

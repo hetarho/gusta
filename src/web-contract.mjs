@@ -146,6 +146,12 @@ import { ENV } from './env-names.mjs'
  *   owner outside the engine
  * @property {(id: string, text: string, conversation?: string) => Promise<void>} tell a notice from the server itself. The history
  *   keeps it, and the session of the conversation gets it with its next message. No model is called for it.
+ * @property {(id: string, conversation: string, preview: string, topic: {kind: 'sketch' | 'showcase', slug: string, title: string}) => void} shows
+ *   a preview opened by the conversation, under its topic and its own name `preview` (WEB-6). One `tell` with a link to
+ *   each topic follows the answer of the turn that works there, however it ends, and at once when none works. A topic is
+ *   named once for a turn. Not kept over a restart, and nothing is told in a conversation of a Yammy run (WEB-64).
+ * @property {(id: string, preview: {kind: 'sketch' | 'showcase', name: string}) => void} unshows that preview closed: a
+ *   topic whose previews opened in the turn all did gets no link
  * @property {(id: string, account: string, conversation?: string) => void} routed the engine runs on another account now
  * @property {(id: string) => Promise<{conversation: string, bytes: number | null, age: number | null, commits: number, dirty: number | null}[]>} workspaces
  *   `GET /api/rooms/:id/workspaces`: the work folders that hold work not landed (WEB-41). `bytes` on disk, `age` in
@@ -304,6 +310,7 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string) => Promise<ConversationRecord>} startRun always a new conversation with the mark `yammy`, whose tab
  *   is the last. It is not the one used last and does not take the project folder.
  * @property {(place: string, id: string) => void} unmark the owner wrote there: the mark ends for good
+ * @property {(place: string, id: string) => boolean} marked whether the mark of a run is still on it
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
  * @property {(place: string, id: string, options?: {fromServer?: boolean}) => void} used a message goes into it: it becomes a tab
  *   and the one used last. With `fromServer` it is the server's own message, which only keeps it from counting as empty.
@@ -722,5 +729,8 @@ export const serverFile = (env = process.env) => path.join(webStateDir(env), 'se
 // A move of prod to another version (src/host-promote.mjs): its record while it works, and how the last one ended.
 export const transactionFile = env => path.join(webStateDir(env), 'owner-transaction.json')
 export const resultFile = env => path.join(webStateDir(env), 'owner-transaction-result.json')
+
+// The control-plane address of a topic in the Sketch or Showcase view of a room (WEB-53).
+export const topicAddress = (id, view, slug) => `/rooms/${encodeURIComponent(id)}?view=${view}&topic=${encodeURIComponent(slug)}`
 
 export const projectId = root => createHash('sha256').update(realpathSync(root)).digest('hex').slice(0, 12)

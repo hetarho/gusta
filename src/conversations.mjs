@@ -415,14 +415,14 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // A damaged file loses its lines only, never the turns.
   const toldIn = async chatId => blocked ? [] : readTold(toldOf(chatId)).catch(() => [])
-  // Keeps a line the server told here. It is no turn: no model wrote it. The same line is kept once. Throws when it
-  // cannot be saved. `at`: when it was told.
-  async function tell(text, { at = new Date().toISOString() } = {}) {
+  // Keeps a line the server told here. It is no turn: no model wrote it. The same line is kept once, unless it is told
+  // `again` for something that happened again. Throws when it cannot be saved. `at`: when it was told.
+  async function tell(text, { at = new Date().toISOString(), again = false } = {}) {
     const line = clean(text)
     if (blocked || !validText(line)) throw new Error('The line cannot be saved')
     await write(id, async () => {
       const { turns } = await readTurns(fileOf(id)), told = await toldIn(id)
-      if (told.some(entry => entry.text === line)) return
+      if (!again && told.some(entry => entry.text === line)) return
       await atomicJSON(toldOf(id), { version: 1, told: [...told, { id: randomUUID(), after: turns.at(-1)?.id ?? null, at, text: line }] })
     }, { wait: WRITE_WAIT_MS })
   }

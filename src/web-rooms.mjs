@@ -11,7 +11,7 @@ import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
-import { CONTRACT, PROJECT_ENV, projectId, webStateDir } from './web-contract.mjs'
+import { CONTRACT, PROJECT_ENV, projectId, topicAddress, webStateDir } from './web-contract.mjs'
 import { askedCard } from './web-defaults.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
 import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside, unfitReason } from './web-kit.mjs'
@@ -33,7 +33,7 @@ import { activeLimits, latestLimits, limitHolds, limitsRuntime, limitStore, limi
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
-import { readUiLanguage, translator } from './ui-language.mjs'
+import { languageFile, readUiLanguage, translator } from './ui-language.mjs'
 
 const CLIENT_FRAMES = new Set(['send', 'attach', 'decision', 'interrupt', 'stopRun', 'runStatus', 'dismissRun', 'withdraw', 'language', 'setup', 'saveSetup', 'models'])
 // The parts of a message.
@@ -59,6 +59,10 @@ const refuse = (statusCode, message, data) => Object.assign(new Error(message), 
 function progressLine(text) {
   const line = String(text ?? '').split(/\r?\n/).map(part => part.trim()).filter(Boolean).at(-1) ?? ''
   return line.length > STATUS_CHARS ? line.slice(0, STATUS_CHARS - 1) + '…' : line
+}
+// The UI language without a wait, for a line that stands before whatever starts next.
+function uiLanguageNow() {
+  try { return nodeFs.readFileSync(languageFile(), 'utf8').trim() === 'ko' ? 'ko' : 'en' } catch { return 'en' }
 }
 // Only the fields the engine put in the band (ARCH-13).
 function runLine({ status, summary }) {
@@ -115,6 +119,9 @@ export function create(context) {
     try { return await work(way) } finally { onWay.delete(way) }
   }
   const frames = openFrames()
+  // `key` of a conversation → the topics opened in the turn that works there, in the order of opening (WEB-6):
+  // `kind:slug` → { kind, slug, title, previews: the open ones }.
+  const shown = new Map()
   // An earlier version named no conversation in its events. It had the one in the project folder.
   const cut = endCutTurns(journal, stream => stream.startsWith('room:'), { env, conversationOf: conversations.folder,
     async foldersOf({ stream, conversation }) {
@@ -515,6 +522,8 @@ export function create(context) {
         break
       case 'answer':
         talk.turn = false
+        // Before the engine starts its next turn with what waits.
+        tellShown(id, talk.id)
         workEnded(room, talk)
         // It looks later: what starts at once keeps the folder.
         sweepAfter(room, talk)
@@ -562,6 +571,7 @@ export function create(context) {
           sweepAfter(room, talk)
           workEnded(room, talk)
         }
+        tellShown(id, talk.id)
         drop(talk)
         talk.stopped = true
         break
@@ -1298,15 +1308,28 @@ export function create(context) {
       '이 제안은 끝났습니다. 제안을 만든 작업 폴더가 지워졌습니다. 다시 요청해 주세요.'), view(room, talk))
   }
 
+  // One line with a link to each topic opened in the turn (WEB-6), none in the conversation of a Yammy run (WEB-64).
+  function tellShown(id, conversation) {
+    const key = `${id}/${conversation}`, topics = shown.get(key)
+    if (!topics) return
+    shown.delete(key)
+    if (conversations.marked(placeOf(id), conversation)) return
+    const t = translator(uiLanguageNow()), words = { sketch: t('sketch', '스케치'), showcase: t('showcase', '쇼케이스') }
+    const links = [...topics.values()]
+      .map(({ kind, slug, title }) => `${words[kind]} [${title.replace(/[[\]]/g, '')}](${topicAddress(id, kind, slug)})`).join(', ')
+    // The same topic served in a later turn gives the same line, which that turn has to keep too.
+    frames.add(tell(id, t(`Opened: ${links}.`, `열림: ${links}.`), conversation, { again: true }))
+  }
+
   // A line in a conversation from the server itself. It opens no engine. The history keeps it for the pages read later
-  // and for the next turn (WEB-48).
-  async function tell(id, text, conversation) {
+  // and for the next turn (WEB-48). `again`: see `tell` of the store.
+  async function tell(id, text, conversation, { again = false } = {}) {
     const to = conversation ?? conversations.last(placeOf(id)) ?? undefined, at = new Date().toISOString()
     journal.append(placeOf(id), 'frame', { type: 'notice', text }, to)
     if (!to) return
     try {
       const { root } = await projectOf(id)
-      await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at })
+      await (await (deps.openConversation ?? openConversation)(root, to, { keepId: true })).tell(text, { at, again })
     } catch (error) {
       // The project was removed meanwhile.
       if (error.statusCode !== 404) process.emitWarning(`A line of the server is not in the history: ${error.code ?? error.message}`)
@@ -1775,7 +1798,21 @@ export function create(context) {
         if (error.statusCode !== 404) throw error
       }
     },
-    tell,
+    tell: (id, text, conversation) => tell(id, text, conversation),
+    shows(id, conversation, preview, { kind, slug, title }) {
+      const key = `${id}/${conversation}`, topics = shown.get(key) ?? new Map(), name = `${kind}:${slug}`
+      if (!topics.has(name)) topics.set(name, { kind, slug, title, previews: new Set() })
+      topics.get(name).previews.add(preview)
+      shown.set(key, topics)
+      if (!rooms.get(id)?.talks.get(conversation)?.turn) tellShown(id, conversation)
+    },
+    unshows(id, preview) {
+      for (const [key, topics] of shown) {
+        if (!key.startsWith(`${id}/`)) continue
+        for (const [name, { previews }] of topics) if (previews.delete(preview) && !previews.size) topics.delete(name)
+        if (!topics.size) shown.delete(key)
+      }
+    },
     // An engine watches a run it finds stored, so its end is noticed without a visit. No model is called.
     // It stores the run while the turn still works. The frames show a run only after the turn.
     async resume() {
@@ -1830,6 +1867,7 @@ export function create(context) {
       kept.forget(`${id}/`)
       for (const key of [...goesOn.keys()]) if (key.startsWith(`${id}/`)) goesOn.delete(key)
       held.forget(`${id}/`)
+      for (const key of [...shown.keys()]) if (key.startsWith(`${id}/`)) shown.delete(key)
       asking.delete(id)
       for (const known of [kits, kitRead]) known.delete(id)
       flags.live.delete(id)

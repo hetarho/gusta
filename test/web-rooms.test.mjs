@@ -3487,3 +3487,72 @@ test('a failure of the removal at the end of a turn fails no turn and tells noth
   await say()
   assert.equal(frames().at(-1).text, 'done')
 })
+
+const sketch = slug => ({ kind: 'sketch', slug, title: slug })
+const showcase = (slug, title = slug) => ({ kind: 'showcase', slug, title })
+const notices = all => all.filter(({ type }) => type === 'notice').map(({ text }) => text)
+
+test('the topics a turn opened are linked once, in one line behind its answer, however the turn ends', async t => {
+  const { id, root, context, rooms, frames, last, emit } = setup(t)
+  await rooms.receive(id, { type: 'send', text: 'show it' })
+  const talk = last()
+  rooms.shows(id, talk, 'sketch:home', { kind: 'sketch', slug: 'home', title: 'Home [new]' })
+  for (const name of ['a', 'b', 'c']) rooms.shows(id, talk, `variant:cart-${name}`, showcase('cart', 'Cart'))
+  rooms.shows(id, talk, 'sketch:home', { kind: 'sketch', slug: 'home', title: 'Home [new]' })
+  rooms.shows(id, talk, 'branch:work/one', showcase('work/one'))
+  // A closed one takes its topic out only when it was the last of it.
+  rooms.shows(id, talk, 'sketch:gone', sketch('gone'))
+  rooms.unshows(id, 'sketch:gone')
+  rooms.unshows(id, 'variant:cart-a')
+  assert.deepEqual(notices(frames()), [])
+  emit({ type: 'answer', text: 'Which one?', choices: ['A', 'B'] })
+  const line = `Opened: sketch [Home new](/rooms/${id}?view=sketch&topic=home), showcase [Cart](/rooms/${id}?view=showcase&topic=cart), showcase [work/one](/rooms/${id}?view=showcase&topic=work%2Fone).`
+  assert.deepEqual(frames().slice(-2).map(({ type, text }) => [type, text]), [['answer', 'Which one?'], ['notice', line]])
+  // The question of the answer stands.
+  assert.equal(rooms.state(id), 'question')
+  await rooms.settled()
+
+  // Served again in a later turn, which failed: the history keeps the same line a second time.
+  await rooms.receive(id, { type: 'send', text: 'A' })
+  rooms.shows(id, talk, 'sketch:home', sketch('home'))
+  emit({ type: 'answer', text: 'It failed.', error: true })
+  await rooms.settled()
+  await rooms.receive(id, { type: 'send', text: 'again' })
+  rooms.shows(id, talk, 'sketch:home', sketch('home'))
+  emit({ type: 'fatal', text: 'The engine ended.' })
+  await rooms.settled()
+  const again = `Opened: sketch [home](/rooms/${id}?view=sketch&topic=home).`
+  assert.deepEqual(notices(frames()), [line, again, again])
+  const kept = (await (await openConversation(root, talk, { keepId: true })).context(root)).told.map(({ text }) => text)
+  assert.deepEqual(kept, [line, again, again])
+  assert.equal(context.services.conversations.last(`room:${id}`), talk)
+})
+
+test('a preview opened while no turn works is told at once, and none in the conversation of a Yammy run', async t => {
+  const language = process.env.XDG_CONFIG_HOME
+  const folder = mkdtempSync(path.join(os.tmpdir(), 'gusta-rooms-language-'))
+  process.env.XDG_CONFIG_HOME = folder
+  t.after(() => {
+    language === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = language
+    rmSync(folder, { recursive: true, force: true })
+  })
+  await setUiLanguage('ko')
+  const { id, context, rooms, frames, emit } = setup(t)
+  const conversations = context.services.conversations, place = `room:${id}`
+  const { id: run } = await conversations.startRun(place)
+  rooms.shows(id, run, 'sketch:home', sketch('home'))
+  assert.deepEqual(notices(frames(run)), [])
+  // The owner took it over.
+  conversations.unmark(place, run)
+  rooms.shows(id, run, 'sketch:home', sketch('home'))
+  assert.deepEqual(notices(frames(run)), [`열림: 스케치 [home](/rooms/${id}?view=sketch&topic=home).`])
+  await rooms.settled()
+
+  // The mark that counts is the one when the line is sent.
+  const { id: marked } = await conversations.startRun(place)
+  await rooms.receive(id, { type: 'runStatus', conversation: marked })
+  emit({ type: 'start', text: 'plan' })
+  rooms.shows(id, marked, 'variant:cart-a', showcase('cart'))
+  emit({ type: 'answer', text: 'done' })
+  assert.deepEqual(notices(frames(marked)), [])
+})
