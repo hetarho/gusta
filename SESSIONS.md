@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-30T00:43Z | 2026-12-30T00:43Z | T881 | gusta-session-start-pscore-ce658d1b | af48cf4ecca4 | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-30T00:43Z | 2026-12-30T00:45Z | - | gusta-session-start-pscore-ce658d1b | 8673d7190c92 | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -52,8 +52,10 @@ gusta-kind: sessions
 | T875 | pscore | gusta-session-start-pscore-ce658d1b | 832e95b0b5e7 | 2026-12-30T00:09Z |
 | T877 | pscore | gusta-session-start-pscore-ce658d1b | da300392bd2c | 2026-12-30T00:24Z |
 | T876 | pscore | gusta-session-start-pscore-ce658d1b | 5a1b3b157662 | 2026-12-30T00:30Z |
+| T881 | pscore | gusta-session-start-pscore-ce658d1b | 8673d7190c92 | 2026-12-30T00:45Z |
 
 ## log
+- 261230 T881 done
 - 261230 T876 done
 - 261230 T877 done
 - 261230 T875 done
@@ -73,4 +75,3 @@ gusta-kind: sessions
 - 261229 sketch delegated-pace start: stage 1, one question open
 - 261229 T848 T849 integrated
 - 261229 T842 T843 T844 T845 integrated
-- 261229 이미 반영됐다: 외부 접속 화면이 mark를 받고(src/publish-external-allow.mjs) mark가 있는 대화는 빈 대화가 아니다(web/src/app/store.ts), develop 55cd48cc9.
