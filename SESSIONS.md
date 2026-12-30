@@ -44,6 +44,7 @@ gusta-kind: sessions
 - 261230 suggest T903 WEB-2 WEB-17: L4 record ¦ spec/ssot/WEB.md의 WEB constraints와 CLAUDE.md:42에 로비가 프로젝트 파일을 읽지 않고 넘기기만 한다는 이전 문구가 남아 있으나 T903 touches 밖입니다. ¦ WEB constraints와 CLAUDE.md의 gusta-lobby 역할 설명도 로비가 프로젝트 사용자로 파일을 읽어 질문에 답하고 변경만 방에 넘긴다는 WEB-2·WEB-17과 일치합니다. ¦ spec/ssot/WEB.md WEB constraints의 never reads 문구와 CLAUDE.md:42의 역할 한 줄을 WEB-2·WEB-17(r106)에 맞게 갱신합니다.
 
 ## log
+- 261230 gusta-update-ssot ARCH WEB start
 - 261230 sketch yammy-one-after-another start
 - 261230 ended the reservation of mz01 at 2026-12-30T11:47Z
 - 261230 T912 done
@@ -63,4 +64,3 @@ gusta-kind: sessions
 - 261230 T909 dropped: a mistyped check, no failure
 - 261230 ended the reservation of lobread at 2026-12-30T06:19Z
 - 261230 T903 done
-- 261230 ideation two-yammy-runs converted: ARCH r101 WEB r107, T905 T906 T907 T908
