@@ -205,13 +205,10 @@ async function run(command, args, { env, cwd, input, until, timeout = 10000 }) {
 }
 
 const AUTH_PROBES = {
-  async claude(call) { return parseClaudeAuth(await call('claude', ['auth', 'status', '--json'])) },
-  async codex(call) { return parseCodexLogin(await call('codex', ['login', 'status'])) },
+  claude: { args: ['auth', 'status', '--json'], parse: parseClaudeAuth },
+  codex: { args: ['login', 'status'], parse: parseCodexLogin },
   // Its text contains the account identity. Only inspect the exit status.
-  async agy(call) {
-    const login = await call('agy', ['login', '--status'])
-    return { loggedIn: login.code === 0 ? true : login.code === 1 && !login.timedOut ? false : null }
-  },
+  agy: { args: ['login', '--status'], parse: login => ({ loggedIn: login.code === 0 ? true : login.code === 1 && !login.timedOut ? false : null }) },
 }
 
 function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), entries, call = run, place } = {}) {
@@ -228,10 +225,19 @@ function accountRunner(tool, account, { env = process.env, cwd = process.cwd(), 
   return Object.assign(runner, { refused })
 }
 
-const signInOf = async (tool, runner) => runner.refused ? { loggedIn: false } : AUTH_PROBES[tool](runner)
+async function signInOf(tool, runner) {
+  if (runner.refused) return { loggedIn: false }
+  const { args, parse } = AUTH_PROBES[tool], result = await runner(tool, args)
+  return result.missing ? { loggedIn: null, missing: true } : parse(result)
+}
 
-export async function accountSignIn(tool, account, options) {
-  return (await signInOf(tool, accountRunner(tool, account, options))).loggedIn
+// What accountSignIn answers for a missing program, as the reason of a tool that cannot run.
+export const NOT_INSTALLED = 'not-installed'
+
+// true, false or null (it does not say). A missing program is null too, and NOT_INSTALLED with `tellMissing`.
+export async function accountSignIn(tool, account, { tellMissing = false, ...options } = {}) {
+  const { loggedIn, missing } = await signInOf(tool, accountRunner(tool, account, options))
+  return missing && tellMissing ? NOT_INSTALLED : loggedIn
 }
 
 // The app-server response with this id, from the complete lines of its output.

@@ -213,7 +213,7 @@ test('with the two users the project user reads and moves the workspace, and not
   }
   const fail = () => assert.fail('the server does nothing itself')
   const room = await setup(t, { skills: false, deps: {
-    projectAccess: async () => users, workspaces: { followLand: fail, takeKit: fail },
+    projectAccess: async () => users, accountSignIn: async () => true, workspaces: { followLand: fail, takeKit: fail },
   } })
   const { base, root, write, send, another } = room
   const b = await another(), folder = path.join(base, '.gusta-worktrees')

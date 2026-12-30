@@ -60,7 +60,7 @@ gusta-registered: true
 | T886 | A loop review covers every commit of its task | ARCH | - | todo |
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
-| T889 | An automatic conversation never moves to a tool that is not installed | ARCH WEB | - | todo |
+| T889 | An automatic conversation never moves to a tool that is not installed | ARCH WEB | - | doing@261230.relfix |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

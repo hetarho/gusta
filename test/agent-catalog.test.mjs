@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { accountIdentity, accountLines, accountUsageReport, asksUsage, agentCatalog, buildCatalog, projectSignInLine, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
+import { accountIdentity, accountLines, accountSignIn, NOT_INSTALLED, accountUsageReport, asksUsage, agentCatalog, buildCatalog, projectSignInLine, parseClaudeHelp, parseCodexModels, parseCodexLogin, parseClaudeAuth, capability, costOrder, TIERS, CONVERSATION, FITS, fitModels, PERMISSION, sandboxHint, modelName, modelNames, modelMemory } from '../src/agent-catalog.mjs'
 import { formatRoute } from '../src/agent-policy.mjs'
 import { routeAgent } from '../src/agent-route.mjs'
 import { translator } from '../src/ui-language.mjs'
@@ -323,6 +323,17 @@ test('a project session reports a tool with its own sign-in as not signed in for
     const agy = of(await read({ ...BOTH, ...signedOut }, place))
     assert.deepEqual([agy.status, agy.loggedIn, agy.installed, 'ownSignIn' in agy], ['unknown', false, true, false])
   }
+})
+
+test('the sign-in question tells a missing program from an answer that could not be read, to a caller that asks for it', async () => {
+  const missing = { missing: true, code: null, stdout: '', stderr: '' }, unread = { code: 2, stdout: '', stderr: 'config error' }
+  const ask = (tool, result, options) => accountSignIn(tool, 'default', { env: {}, place: null, entries: [], call: async () => result, ...options })
+  for (const tool of ['claude', 'codex', 'agy']) {
+    assert.deepEqual([await ask(tool, missing, { tellMissing: true }), await ask(tool, unread, { tellMissing: true })], [NOT_INSTALLED, null], tool)
+    assert.equal(await ask(tool, missing), null, `${tool}: any other caller hears that it does not say`)
+  }
+  // The real runner, with a folder that holds no program.
+  assert.equal(await accountSignIn('codex', 'default', { env: { PATH: import.meta.dirname }, place: null, entries: [], tellMissing: true }), NOT_INSTALLED)
 })
 
 test('account identity parses status and rejects missing or failed answers', async () => {
