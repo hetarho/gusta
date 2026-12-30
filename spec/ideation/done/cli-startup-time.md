@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION cli-startup-time
-> st:open@261230 | stage:1 | Cut the start time of every `gusta` command without changing any output
+> st:converted@261230 | stage:1 | Cut the start time of every `gusta` command without changing any output
 
 ## vision
 - Sessions, loop units and hooks start a new `gusta` process for each `vibe` and `lint` call, so a small saving per call repeats in all work.
@@ -30,6 +30,7 @@ gusta-kind: ideation
 - lint is 27% and brief 22% faster. The other three show no measurable difference.
 
 ## explored
+- [o] The owner adopted the branch as built on 261230 → T912, `sketch/cli-startup-time` ← no decision changes, so no SSOT is written
 - [o] Split the import boundaries first: `verificationTiers` out of `src/vibe-brief.mjs`, and the push record (`PUSH_REPORT`, `recordPush`) out of `src/web-workspaces.mjs` ← the first edge alone brings 77 of the 98 modules of lint, and the second brings 50 of the 96 of brief
 - [o] A small test counts or names the modules that lint and brief may load ← the graph grew unseen
 - [x] Compile cache switched on in `bin/gusta.mjs` ← after the split it saves 1.8% on lint and 4.3% on brief, below the 10% set for it before measuring. That does not pay for the folder rights, the cleaning and the version exceptions
@@ -44,7 +45,7 @@ gusta-kind: ideation
 - limit: the whole run uses at most 15% of the weekly quota (claude2 read 32% at the start)
 
 ## domains
-- -
+- [o] ARCH: the core records a push without loading a module of the screen, which ARCH-43 already asks →ARCH
 
 ## open
-- Does the owner adopt the branch?
+- -
