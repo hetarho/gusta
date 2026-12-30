@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { execFile } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import { access, readFile, realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
@@ -43,6 +43,29 @@ export function gitInput(cwd, args, input) {
       (error, stdout, stderr) => error ? reject(Object.assign(error, { stderr })) : resolve(stdout))
     child.stdin.on('error', () => {})
     child.stdin.end(input)
+  }), ['git', '-C', cwd, ...args])
+}
+
+// The same for output of any size: `open()` returns what takes each chunk of stdout. It is called again when the
+// command runs again as the owner, so an attempt starts from nothing. What the taker throws ends the command.
+export function gitStream(cwd, args, input, open) {
+  return asOwner(([program, ...rest]) => new Promise((resolve, reject) => {
+    const take = open(), child = spawn(program, rest, { env: gitEnv() })
+    let stderr = '', failure = null
+    child.on('error', reject)
+    child.on('close', (code, signal) => {
+      if (code === 0 && !failure) return resolve()
+      reject(failure ?? Object.assign(new Error(stderr.trim() || `git ${args[0]} ended with ${signal ?? code}`), { code, signal, stderr }))
+    })
+    // A process that could not start for want of file descriptors has no streams.
+    child.stderr?.on('data', (chunk) => { stderr = (stderr + chunk).slice(-8192) })
+    child.stdout?.on('error', (error) => { failure ??= error })
+    child.stdout?.on('data', (chunk) => {
+      if (failure) return
+      try { take(chunk) } catch (error) { failure = error; child.kill() }
+    })
+    child.stdin?.on('error', () => {})
+    child.stdin?.end(input)
   }), ['git', '-C', cwd, ...args])
 }
 

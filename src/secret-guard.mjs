@@ -3,11 +3,10 @@
 // log lines, planning pushes, the host's own logs and report — is checked or redacted against those
 // values here. A value is recognised as written and in its usual encodings (secretForms), not after
 // any other transformation.
-import { spawn } from 'node:child_process'
 import { createReadStream } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { git } from './workspace.mjs'
+import { git, gitStream } from './workspace.mjs'
 import { readKitSecrets, findSecretLeaks, redactSecrets, secretSpans, settledText, spendStatus, secretForms } from './toolkit-secrets.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -75,47 +74,123 @@ export async function refuseCommitSecrets(root, parent, commit, what, options = 
 
 const needlesOf = (secrets) => secrets.flatMap((secret) => secretForms(secret.value).map((form) => ({ id: secret.id, bytes: Buffer.from(form) })))
 
-// The ids whose value is in a byte stream of any size (a blob, a file): chunks overlap by the longest value.
-function streamIds(stream, needles) {
+// Collects in `found` the ids whose value is in the chunks given to `add`, of content of any size: chunks overlap by the longest value.
+function idScanner(needles) {
   const keep = Math.max(0, ...needles.map((needle) => needle.bytes.length)) - 1, found = new Set()
   let tail = Buffer.alloc(0)
-  return new Promise((resolve) => {
-    stream.on('data', (chunk) => {
+  return {
+    found,
+    add(chunk) {
       const window = tail.length ? Buffer.concat([tail, chunk]) : chunk
       for (const needle of needles) if (!found.has(needle.id) && window.includes(needle.bytes)) found.add(needle.id)
       tail = keep > 0 ? window.subarray(Math.max(0, window.length - keep)) : Buffer.alloc(0)
-    })
+    },
+  }
+}
+function streamIds(stream, needles) {
+  const { found, add } = idScanner(needles)
+  return new Promise((resolve) => {
+    stream.on('data', add)
     stream.on('error', () => resolve([...found]))
     stream.on('close', () => resolve([...found]))
   })
 }
-// A path of a commit that is not a blob (deleted there, a submodule) has no content to hold a value.
-function blobIds(root, spec, needles) {
-  const child = spawn('git', ['-C', root, 'cat-file', 'blob', spec], { stdio: ['ignore', 'pipe', 'ignore'] })
-  child.on('error', () => {})
-  return streamIds(child.stdout, needles)
-}
 const names = (text) => text.split('\0').filter(Boolean)
+
+// Reads the blobs of `wanted` ([{ oid, commit, file }]) through one Git process and puts the ids each holds into
+// `read` (oid → ids). A blob that cannot be read to its end is an error: unread content is not clean content.
+async function readBlobs(root, wanted, needles, secrets, read) {
+  let index
+  const open = () => {
+    let header = [], scanner = null, left = 0
+    index = 0
+    return (chunk) => {
+      for (let at = 0; at < chunk.length;) {
+        if (!scanner) {
+          const end = chunk.indexOf(10, at)
+          header.push(chunk.subarray(at, end < 0 ? chunk.length : end))
+          if (end < 0) return
+          const line = Buffer.concat(header).toString(), size = line.match(/^[0-9a-f]{40,64} blob (\d+)$/)?.[1]
+          if (!size) throw new Error(line)
+          // A line feed follows the content.
+          header = []; scanner = idScanner(needles); left = Number(size) + 1; at = end + 1
+          continue
+        }
+        const part = chunk.subarray(at, at + left), content = part.length === left ? part.subarray(0, -1) : part
+        if (content.length) scanner.add(content)
+        at += part.length; left -= part.length
+        if (left) return
+        read.set(wanted[index].oid, [...scanner.found])
+        scanner = null; index += 1
+      }
+    }
+  }
+  try {
+    await gitStream(root, ['cat-file', '--batch'], wanted.map(({ oid }) => `${oid}\n`).join(''), open)
+    if (index < wanted.length) throw new Error('git cat-file ended early')
+  } catch (error) {
+    // Answers come in order: the first one that is not whole is the one that failed.
+    const { commit, file } = wanted[Math.min(index, wanted.length - 1)], shown = redactSecrets(file, secrets)
+    throw new SkillPackageError(`커밋 ${commit.slice(0, 12)}의 파일 ${JSON.stringify(shown.length > 120 ? `…${shown.slice(-120)}` : shown)}을 읽지 못해 secret 값 검사를 끝내지 못했습니다: ${redactSecrets(error.message, secrets).slice(0, 200)}`)
+  }
+}
+
+// What Git prints for `commits` on its input, in fields that end with NUL.
+async function fieldsOf(root, args, commits) {
+  let chunks
+  await gitStream(root, args, commits.map((commit) => `${commit}\n`).join(''), () => { chunks = []; return (chunk) => { chunks.push(chunk) } })
+  return Buffer.concat(chunks).toString().split('\0').slice(0, -1)
+}
+// The message of each commit and the paths it changed, with the blob there: Map of commit → { message, files: [{ file, oid }] }.
+// `oid` is null where the mode says there is no blob: a submodule, or a path a merge deleted.
+async function changesOf(root, commits) {
+  const [messages, fields] = await Promise.all([
+    fieldsOf(root, ['log', '--stdin', '--no-walk=unsorted', '--no-show-signature', '-z', '--format=tformat:%H%n%B'], commits),
+    fieldsOf(root, ['diff-tree', '--stdin', '--always', '-r', '-c', '--root', '--no-renames', '--diff-filter=d', '--raw', '--no-abbrev', '-z'], commits),
+  ])
+  const texts = new Map(messages.map((text) => [text.slice(0, text.indexOf('\n')), text.slice(text.indexOf('\n') + 1)])), changes = new Map()
+  let files
+  for (let index = 0; index < fields.length; index += 1) {
+    const field = fields[index]
+    if (!field.startsWith(':')) { changes.set(field, { message: texts.get(field), files: files = [] }); continue }
+    // One colon, old mode and old object per parent, then the commit's own mode and object.
+    const parents = field.match(/^:+/)[0].length, parts = field.slice(parents).split(' '), mode = parts[parents]
+    files.push({ file: fields[index += 1], oid: ['000000', '160000'].includes(mode) ? null : parts[2 * parents + 1] })
+  }
+  const unread = commits.find((commit) => changes.get(commit)?.message === undefined)
+  if (unread) throw new SkillPackageError(`커밋 ${unread.slice(0, 12)}을 읽지 못해 secret 값 검사를 끝내지 못했습니다.`)
+  return changes
+}
+
+// Commits read together: a long history is never held in memory whole.
+const COMMITS_AT_ONCE = 500
 
 // Commits of from..to that carry a value in their message or in a file they changed: [{ commit, ids, files }].
 // A merge is read by what it changed against every parent's version (its own resolution).
 export async function leakedCommits(root, from, to, secrets, { remote } = {}) {
   const needles = needlesOf(secrets)
   if (!needles.length || from === to) return []
-  const found = []
+  const found = [], read = new Map()
   // Session publication may include older local commits. Skip history already on that remote.
   const range = from ? [`${from}..${to}`] : remote ? [to, '--not', `--remotes=${remote}`] : [to]
-  for (const commit of (await git(root, ['rev-list', '--reverse', ...range])).split('\n').filter(Boolean)) {
-    const ids = new Set(findSecretLeaks(await git(root, ['log', '-1', '--format=%B', commit]), secrets)), files = []
-    for (const file of names(await git(root, ['diff-tree', '-r', '-c', '--root', '--no-commit-id', '--no-renames', '--diff-filter=d', '--name-only', '-z', commit]))) {
-      const pathIds = findSecretLeaks(file, secrets)
-      const hit = await blobIds(root, `${commit}:${file}`, needles)
-      if (pathIds.length || hit.length) {
-        files.push(pathIds.length ? redactSecrets(file, secrets) : file)
-        for (const id of [...pathIds, ...hit]) ids.add(id)
-      }
+  const all = (await git(root, ['rev-list', '--reverse', ...range])).split('\n').filter(Boolean)
+  for (let start = 0; start < all.length; start += COMMITS_AT_ONCE) {
+    const commits = all.slice(start, start + COMMITS_AT_ONCE), changes = await changesOf(root, commits), wanted = new Map()
+    for (const commit of commits) {
+      for (const { file, oid } of changes.get(commit).files) if (oid && !read.has(oid) && !wanted.has(oid)) wanted.set(oid, { oid, commit, file })
     }
-    if (ids.size) found.push({ commit, ids: [...ids], files })
+    if (wanted.size) await readBlobs(root, [...wanted.values()], needles, secrets, read)
+    for (const commit of commits) {
+      const { message, files: changed } = changes.get(commit), ids = new Set(findSecretLeaks(message, secrets)), files = []
+      for (const { file, oid } of changed) {
+        const pathIds = findSecretLeaks(file, secrets), hit = oid ? read.get(oid) : []
+        if (pathIds.length || hit.length) {
+          files.push(pathIds.length ? redactSecrets(file, secrets) : file)
+          for (const id of [...pathIds, ...hit]) ids.add(id)
+        }
+      }
+      if (ids.size) found.push({ commit, ids: [...ids], files })
+    }
   }
   return found
 }
