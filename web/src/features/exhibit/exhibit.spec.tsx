@@ -6,6 +6,7 @@ import { exhibitsPath, readExhibits, underFrameSource } from '../../api/exhibits
 import { HttpError, lobbyStream } from '../../api/transport';
 import { shownKey } from '../../app/places';
 import { fill, t } from '../../i18n/strings';
+import { dayLabel } from '../notices/day';
 import { mount, project, roomView } from '../../test/harness';
 import { EXHIBIT_VIEW } from './Exhibit';
 
@@ -57,6 +58,13 @@ const tab = (word: string) => tabs().find((button) => button.textContent!.starts
 const pressed = () => host().querySelector('.room-tabs [aria-pressed="true"]')!.textContent;
 const shown = () => shownKey(app!.store.getState(), roomView.stream);
 const buttons = () => [...host().querySelectorAll('.exhibit button, .exhibit a')].map((button) => button.textContent);
+const title = () => host().querySelector<HTMLButtonElement>('.exhibit-switch button')!;
+const place = () => host().querySelector('.exhibit-place')?.textContent;
+const topicName = () => host().querySelector('.exhibit-topic')?.getAttribute('aria-label');
+const optionName = () => host().querySelector('.exhibit-words strong')?.textContent;
+const marks = () => [...host().querySelectorAll('.exhibit-marks button')];
+const sheet = () => document.querySelector<HTMLElement>('.sheet-backdrop:not([inert]) [role="dialog"]');
+const rows = () => [...sheet()!.querySelectorAll('.exhibit-topics button')];
 const reads = () => app!.get.mock.calls.filter(([path]) => path === EXHIBITS).length;
 
 /** A room whose first conversation is a tab and whose second one is closed. */
@@ -172,7 +180,7 @@ it('exhibits the newest waiting topic, one option in a frame of its address, wit
   await press(tab('Sketch'));
   expect(pressed()).toContain('Sketch');
   expect(host().querySelector('.exhibit')!.getAttribute('data-kind')).toBe('sketch');
-  expect(host().querySelector('.exhibit-head')!.textContent).toBe('List layout1 / 2');
+  expect(title().textContent).toContain('List layoutOption 1 / 2');
   const frame = host().querySelector<HTMLIFrameElement>('iframe.exhibit-frame')!;
   expect(frame.getAttribute('src')).toBe(LIST.options[0]!.address);
   expect(frame.title).toBe('a-rows · One line rows');
@@ -233,15 +241,106 @@ it('goes to the neighbouring option by a button at each end of the marks, in bot
   }
 });
 
-it('says in one line how many wait and switches the topic with it', async () => {
+it('has the title as the button of a sheet that names every waiting topic and hangs the pressed one', async () => {
   await start({ made: true });
   await press(tab('Sketch'));
-  const line = host().querySelector('.exhibit-several')!;
-  expect(line.textContent).toBe('2 wait for your choice. Show the next one');
-  await press(line);
-  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('Entry screen');
-  await press(line);
-  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+  expect(host().querySelector('.exhibit-several, .exhibit-head')).toBeNull();
+  expect(place()).toBe(`Waiting topic 1 / 2 · ${dayLabel('en', '2026-01-05T00:00', new Date())}`);
+  title().focus();
+  await press(title());
+  expect(rows().map((row) => [row.textContent, row.getAttribute('aria-current')])).toEqual([
+    [`List layout${dayLabel('en', '2026-01-05T00:00', new Date())} · Options: 2 · Shown now`, 'true'],
+    [`Entry screen${dayLabel('en', '2026-01-02T00:00', new Date())} · Options: 1`, null],
+  ]);
+  await press(rows()[1]);
+  expect([topicName(), sheet(), document.activeElement === title()]).toEqual(['Entry screen', null, true]);
+  expect(place()).toContain('Waiting topic 2 / 2');
+  // Escape closes it, changes nothing and gives the focus back to the title.
+  await press(title());
+  await act(async () => { sheet()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+  expect([topicName(), sheet(), document.activeElement === title()]).toEqual(['Entry screen', null, true]);
+});
+
+it('names the provisional pick in the sheet and leaves out a day that cannot be read', async () => {
+  await start({ sketch: { waiting: [{ ...LIST, pick: 'b-cards' }, { ...OLDER, day: null }, { ...OLDER, slug: 'odd', title: 'Odd', day: 'soon' }], past: [] } });
+  await press(tab('Sketch'));
+  await press(title());
+  expect(rows()[0]!.textContent).toContain('Provisional pick · b-cards · Cards');
+  expect(rows().slice(1).map((row) => row.textContent)).toEqual(['Entry screenOptions: 1', 'OddOptions: 1']);
+  await press(rows()[1]);
+  expect(place()).toBe('Waiting topic 2 / 3');
+});
+
+it('keeps the topic and the option of each view while the room is open, also through Chat and a new conversation', async () => {
+  const waiting = [LIST, { ...OLDER, options: [...OLDER.options, { name: 'z', title: 'Last' }] }];
+  await start({ sketch: { waiting, past: [] }, showcase: { waiting, past: [] } });
+  await press(tab('Sketch'));
+  await press(marks()[1]);
+  await press(title());
+  await press(rows()[1]);
+  await press(marks()[1]);
+  expect([topicName(), optionName()]).toEqual(['Entry screen', 'z · Last']);
+  // The other kind has a memory of its own.
+  await press(tab('Showcase'));
+  expect([topicName(), optionName()]).toEqual(['List layout', 'a-rows · One line rows']);
+  await press(tab('Chat'));
+  await press(tab('Sketch'));
+  expect([topicName(), optionName()]).toEqual(['Entry screen', 'z · Last']);
+  await press(title());
+  await press(rows()[0]);
+  expect(optionName()).toBe('b-cards · Cards');
+  // A pick leads to the chat, and from there back.
+  await app!.click('Choose this one');
+  expect(pressed()).toContain('Chat');
+  await press(tab('Sketch'));
+  expect([topicName(), optionName()]).toEqual(['List layout', 'b-cards · Cards']);
+  // Another place forgets.
+  await app!.open({ stream: 'settings', screen: 'settings' } as never);
+  await app!.open(roomView);
+  await press(tab('Sketch'));
+  expect([topicName(), optionName()]).toEqual(['List layout', 'a-rows · One line rows']);
+});
+
+it('keeps what hangs when a newer topic or option comes, and goes to the first option when the shown one is gone', async () => {
+  const { answers, tell } = await start({ sketch: { waiting: [LIST, OLDER], past: [] } });
+  let working = false;
+  const again = () => {
+    working = !working;
+    answers['/api/rooms'] = [{ ...project, state: working ? 'working' : 'idle', status: '' }];
+    return app!.emit({ stream: 'system', kind: 'rooms', data: null });
+  };
+  const [rowsOption, cardsOption] = LIST.options;
+  const extra = { name: 'n', title: 'New' };
+  await press(tab('Sketch'));
+  // Nothing was pressed yet.
+  tell({ sketch: { waiting: [{ ...OLDER, slug: 'newer', title: 'Newer' }, { ...LIST, options: [extra, ...LIST.options] }, OLDER], past: [] }, showcase: NONE });
+  await again();
+  await expect.poll(place).toContain('Waiting topic 2 / 3');
+  expect([topicName(), optionName()]).toEqual(['List layout', 'a-rows · One line rows']);
+  tell({ sketch: { waiting: [{ ...LIST, options: [cardsOption, extra] }, OLDER], past: [] }, showcase: NONE });
+  await again();
+  await expect.poll(optionName).toBe('b-cards · Cards');
+  // The one that is back does not take the place again.
+  tell({ sketch: { waiting: [{ ...LIST, options: [rowsOption, cardsOption] }, OLDER], past: [] }, showcase: NONE });
+  await again();
+  await expect.poll(() => marks()[0]!.getAttribute('aria-label')).toBe('a-rows · One line rows');
+  expect(optionName()).toBe('b-cards · Cards');
+  // Its topic was settled meanwhile: the newest one hangs, and with one topic the title is no button.
+  tell({ sketch: { waiting: [OLDER], past: [] }, showcase: NONE });
+  await again();
+  await expect.poll(topicName).toBe('Entry screen');
+  expect([title(), host().querySelector('.exhibit-head')!.textContent]).toEqual([null, 'Entry screen1 / 1']);
+});
+
+it('opens the sheet from the notice of a link whose topic no longer waits', async () => {
+  await start({ showcase: { waiting: [LIST, OLDER], past: [] },
+    said: `Please check [Gone](/rooms/${encodeURIComponent(project.id)}?view=showcase&topic=gone).` });
+  await press(host().querySelector('.message .text-link'));
+  expect(topicName()).toBeUndefined();
+  await app!.click('2 wait for your choice. Choose one');
+  expect(rows().map((row) => row.getAttribute('aria-current'))).toEqual([null, null]);
+  await press(rows()[1]);
+  expect([topicName(), sheet(), document.activeElement === title()]).toEqual(['Entry screen', null, true]);
 });
 
 it('opens the conversation that made the topic, a closed one as a tab, with the message in its box, and sends nothing', async () => {
@@ -392,7 +491,7 @@ it('shows the notice in a held room with Open alone', async () => {
 it('shows both views in a held room without the buttons that start work', async () => {
   await start({ made: true, room: { kit: { state: 'older', installed: '1.2.0', server: '1.3.0' } } });
   await press(tab('Sketch'));
-  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+  expect(topicName()).toBe('List layout');
   await press(host().querySelector('.exhibit-foot'));
   expect(buttons()).not.toContain('Showcase this');
   await press(tab('Showcase'));
@@ -428,7 +527,7 @@ it('reads again on a change of the room’s state and once a minute, and keeps w
   await app!.emit({ stream: 'system', kind: 'rooms', data: null });
   await expect.poll(reads).toBe(4);
   await expect.poll(() => host().querySelector('.exhibit [role="alert"]')?.textContent).toBe('The project could not be read.');
-  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('List layout');
+  expect(topicName()).toBe('List layout');
 
   exhibits.mockRejectedValueOnce(new HttpError(424, { reason: 'timeout' }));
   await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
@@ -438,7 +537,7 @@ it('reads again on a change of the room’s state and once a minute, and keeps w
   tell({ sketch: { waiting: [OLDER], past: PAST }, showcase: NONE });
   await act(() => vi.advanceTimersByTimeAsync(EXHIBIT_VIEW.refreshMs));
   expect(host().querySelector('.exhibit [role="alert"]')).toBeNull();
-  expect(host().querySelector('.exhibit-head h3')!.textContent).toBe('Entry screen');
+  expect(topicName()).toBe('Entry screen');
   expect(tab('Sketch').querySelector('.view-count')!.textContent).toContain('1');
 });
 
@@ -481,10 +580,10 @@ it('opens the topic that a link in a message names, and leaves a link that leads
   await press(links()[0]);
   expect(pressed()).toContain('Showcase');
   expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('Entry screen');
-  // The switch leads to the newest one again.
+  // It was shown last, so the switch leads to it too.
   await press(tab('Chat'));
   await press(tab('Showcase'));
-  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('List layout');
+  expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('Entry screen');
 });
 
 it('shows the record of a linked topic that was settled, says when it is gone, and never exhibits another one in its place', async () => {

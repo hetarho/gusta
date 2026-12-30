@@ -1204,6 +1204,17 @@
   .exhibit-topic { @apply flex min-h-0 flex-1 flex-col gap-2; }
   .exhibit-head { @apply flex items-baseline justify-between gap-3; overflow-wrap: anywhere; }
   .exhibit-head h3 { @apply type-heading-3; color: var(--tone-quiet); }
+  /* Where several topics wait the title is a button: its place and day over it, the shown option and the sign beside it. */
+  .exhibit-switch button { @apply grid w-full items-center gap-x-2.5 border-b border-edge text-left -outline-offset-2; min-height: var(--size-touch); grid-template-columns: minmax(0, 1fr) auto auto; }
+  .exhibit-place { @apply type-secondary font-normal whitespace-nowrap text-muted; }
+  .exhibit-place:first-child { grid-column: 1 / -1; }
+  .exhibit-switch-title { @apply truncate type-heading-3; color: var(--tone-quiet); }
+  .exhibit-switch .chevron { @apply text-accent; }
+  /* The shown topic has a gold line at its side and gold words. */
+  .exhibit-topics .view-row { @apply rounded-none border-l-2 border-transparent pl-3; }
+  .exhibit-topics > li:is(:first-child, :last-child) > .view-row { @apply py-2.5; }
+  .exhibit-topics .view-row[aria-current] { @apply border-accent; }
+  .exhibit-topics .view-row[aria-current] strong { @apply text-accent; }
   .exhibit-band { @apply flex min-h-[45dvh] flex-1 flex-col px-3 py-2; touch-action: pan-y; }
   .exhibit-frame { @apply min-h-0 w-full flex-1 rounded-xl border bg-panel; border-color: var(--edge-gold); box-shadow: var(--shadow-lit); }
   .exhibit-unserved { @apply grid place-items-center p-6 text-center type-secondary; color: var(--tone-quiet); text-wrap: balance; }

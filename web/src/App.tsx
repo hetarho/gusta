@@ -1,5 +1,5 @@
 import { PendingButton } from './ui/PendingButton';
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { heldKit } from './api/kit';
 import { lobbyStream, roomStream } from './api/transport';
@@ -24,7 +24,7 @@ import { ModelControl } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
-import type { ExhibitPicks } from './features/exhibit/Exhibit';
+import { newExhibitMemory, type ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
@@ -51,6 +51,8 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const chatView = view && !view.screen ? { ...view, stream: shownKey(state, view.stream) } : null;
   const chatRoom = chatView ? conversationRoom(state, room, chatView.stream) : undefined;
   const [reading] = useState<ReadingPlaces>(() => new Map());
+  // What Sketch and Showcase showed last, while one room is open (WEB-53). Another view starts anew.
+  const exhibitMemory = useMemo(newExhibitMemory, [view?.stream]);
   // What became of inbox answers that were refused after their sheet had closed (WEB-45).
   const [lateAnswers, tellLate] = useState<string[]>([]);
   // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
@@ -423,7 +425,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     <Room key={`${view.stream}#${toChat}`} switchPlace={switchPlace} headerButtons={headerButtons(view)}
                       tabbed={Boolean(state.places[view.stream])} lang={lang} roomId={view.id} roomState={room?.state}
                       progress={store.progress} picks={recordPicks(view, view.id)}
-                      exhibitPicks={exhibitPicks(view, chatView, view.id)} online={state.connection === 'online'}
+                      exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
                       chat={(link) => <>
                         {tabLine(view)}
