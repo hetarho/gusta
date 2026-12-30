@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| lobread | srv2304254 | autopilot | 2026-12-30T05:58Z | 2026-12-30T05:58Z | T903 | gusta-session-start-lobread-6ea11aa8 | c673d9c203c5 | cb4ed8ea2c103a57da9095bb |
+| lobread | srv2304254 | autopilot | 2026-12-30T05:58Z | 2026-12-30T06:06Z | - | gusta-session-start-lobread-6ea11aa8 | 47fdc4158e43 | cb4ed8ea2c103a57da9095bb |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -57,8 +57,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T904 | exswtwo | gusta-session-start-exswtwo-cc2d2cc4 | 987e4e4f0961 | 2026-12-30T06:03Z |
+| T903 | lobread | gusta-session-start-lobread-6ea11aa8 | 47fdc4158e43 | 2026-12-30T06:06Z |
 
 ## log
+- 261230 T903 done
 - 261230 ideation two-yammy-runs converted: ARCH r101 WEB r107, T905 T906 T907 T908
 - 261230 ended the reservation of exswtwo at 2026-12-30T06:05Z
 - 261230 T904 done
@@ -78,4 +80,3 @@ gusta-kind: sessions
 - 261230 T899 done
 - 261230 T888 done
 - 261230 T898 done
-- 261230 T897 done
