@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T922 | The skills serve a sketch as a sketch and give the address that opens | WEB ARCH | - | todo |
+| T922 | The skills serve a sketch as a sketch and give the address that opens | WEB ARCH | - | doing@261230.sklink |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

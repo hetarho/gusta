@@ -161,7 +161,7 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
   assert.doesNotMatch(sketch, /시각화를 제안|말로 계속/)
   assert.match(await read('gusta-sketch/assets/ideation.md'), /^---\ngusta-kind: ideation\n---\n# IDEATION <slug>\n/)
   const visualize = await read('gusta-sketch/references/visualize.md')
-  for (const pattern of [/ARCH의 디자인 토큰·공용 컴포넌트/, /`vibe sketch serve <slug> --json`/, /`stage:2`로 저장한다/, /묻지 않고 의미 있는 차이 하나로 갈리는 2안으로 시작한다/]) assert.match(visualize, pattern)
+  for (const pattern of [/ARCH의 디자인 토큰·공용 컴포넌트/, /`vibe sketch serve <slug> --json`으로만/, /`preview` 주소가 있으면 `preview`를/, /`preview: null`이면 `previewError` 이유와 `url`이 이 기기에서만/, /`preview` 필드가 없을 때만 `url`/, /`stage:2`로 저장한다/, /묻지 않고 의미 있는 차이 하나로 갈리는 2안으로 시작한다/]) assert.match(visualize, pattern)
   // The description the session is told to write is the form the reader accepts, with every field it knows.
   const form = visualize.match(/`options\.json`에 안마다 `(\{[^`]+\})`를 담은 JSON 배열/)?.[1]
   const fields = form.match(/"(\w+)"/g).map((field) => field.slice(1, -1))
@@ -171,7 +171,7 @@ test('gusta-sketch: 네 단계(아이디어·시각화·프로토타입·문서�
   assert.deepEqual(sketchOptionErrors([{ name: 'a', title: 't', approach: 'p', strengths: ['s'], weaknesses: ['w'], recommended: true }, { name: 'b' }]), [])
   assert.notDeepEqual(sketchOptionErrors([{ name: 'a', [fields[1] + 'x']: 't' }]), [])
   const prototype = await read('gusta-sketch/references/prototype.md')
-  for (const pattern of [/이 checkout에 반영하지 않고/, /`vibe ab keep <slug> --variant <v>/, /`pushed:false`면 이유를 보고/, /\[scaffold\]\(scaffold\.md\)/]) assert.match(prototype, pattern)
+  for (const pattern of [/이 checkout에 반영하지 않고/, /`vibe ab keep <slug> --variant <v>/, /`pushed:false`면 이유를 보고/, /\[scaffold\]\(scaffold\.md\)/, /변형 결과에 `preview` 필드가 있으면[^\n]*`preview`[^\n]*`previewError`/, /어느 변형에도 `preview` 필드가 없을 때만 hub URL/, /늘 켜진 서버 아래에서는 `vibe ab serve`를 다시 돌려 `preview` 주소를/]) assert.match(prototype, pattern)
   assert.doesNotMatch(prototype + sketch, /ab main|ab pick/)
   assert.match(await read('gusta-create-task/SKILL.md'), /\*\*참고 브랜치 `ref:`\*\*/)
   assert.match(await read('gusta-implement-task/SKILL.md'), /`ref:`[^\n]*그대로 합치지 않고/)
