@@ -2384,11 +2384,11 @@
       "branch": "gusta-session-start-pscore-ce658d1b",
       "head": "42932a9ead08ec1d6909f6e1a2a94bba0ee30347",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T01:19:26.045Z",
+      "status": "paused",
+      "at": "2026-12-30T01:19:27.809Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "e454f1ed8acd1f41baa4a88a": {
       "id": "e454f1ed8acd1f41baa4a88a",
