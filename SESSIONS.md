@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| noolder | srv2304254 | autopilot | 2026-12-30T08:08Z | 2026-12-30T08:17Z | T911 | gusta-session-start-noolder-560a0d92 | e7895a86f20b | 1d9edc7eba648114867681e3 |
+| noolder | srv2304254 | autopilot | 2026-12-30T08:08Z | 2026-12-30T08:17Z | - | gusta-session-start-noolder-560a0d92 | e7895a86f20b | 1d9edc7eba648114867681e3 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -53,7 +53,13 @@ gusta-kind: sessions
 |---|---|---|---|
 | noolder | 2026-12-30T08:08Z | - | T911 |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T911 | noolder | gusta-session-start-noolder-560a0d92 | e7895a86f20b | 2026-12-30T08:17Z |
+
 ## log
+- 261230 T911 done
 - 261230 ended the reservation of yamtwo at 2026-12-30T08:01Z
 - 261230 T910 done
 - 261230 ended the reservation of yamtwo at 2026-12-30T07:32Z
@@ -73,4 +79,3 @@ gusta-kind: sessions
 - 261230 sketch two-yammy-runs start
 - 261230 ended the reservation of ownscope at 2026-12-30T05:52Z
 - 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
-- 261230 sketch exhibit-topic-switch start
