@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 97 | 97 | - | 0 |
+| ARCH | 98 | 98 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -60,9 +60,8 @@ gusta-registered: true
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
 | T901 | The record of a cut unit stays until it is settled | ARCH | - | todo |
-| T894 | The skills hold work for shown defects and show a bug before its repair | ARCH | - | todo |
-| T895 | A finding that holds work carries its evidence | ARCH | T894 T888 T693 | todo |
-| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T895 | todo |
+| T894 | A bug is shown failing before its repair | ARCH | - | todo |
+| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,7 +79,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-implement-task T894 (a review holds a task only for a shown defect: T894 first and independent, T895 after T888 and T693, T896 last)
+- gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
 - gusta-implement-task T857
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
