@@ -2614,13 +2614,50 @@
       "branch": "gusta-session-start-endedat-3a7d96c2",
       "head": "5f73c966174957513bf229d04e4bf2658ddba71b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T09:20:22.911Z",
+      "status": "paused",
+      "at": "2026-12-30T09:20:25.035Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "cab8ebb4-8ffb-44e6-b974-68a981b353b0",
+    "owner": "endedat",
+    "ownerId": "9b106903b400cace3703ba7d",
+    "via": "merge",
+    "land": "develop",
+    "base": "f5f22e98d527c1365b541d05c5ab5ffe2a01c67a",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "5f73c966174957513bf229d04e4bf2658ddba71b"
+    },
+    "at": "2026-12-30T09:20:25.035Z",
+    "deadline": "2026-12-30T10:20:19.030Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3116603
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T09:20:25.035Z",
+    "cohort": [
+      {
+        "id": "9b106903b400cace3703ba7d",
+        "tag": "endedat",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-endedat-3a7d96c2",
+        "head": "5f73c966174957513bf229d04e4bf2658ddba71b",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "a2542c9e-328a-470b-874e-461c21821a6f",
