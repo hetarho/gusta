@@ -6,7 +6,7 @@ import { realpath } from 'node:fs/promises'
 import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
-import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
+import { accountSignIn, agentCatalog, NOT_INSTALLED } from './agent-catalog.mjs'
 import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
@@ -143,7 +143,7 @@ export function create(context) {
     // The answer is project data: `limitStore` drops what is no figure and no limit.
     return latestLimits([own, limitStore(JSON.stringify(project))])
   }
-  const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside })
+  const signIn = (tool, label) => (deps.accountSignIn ?? accountSignIn)(tool, label, { env, cwd: outside, tellMissing: true })
   const toolbox = toolCatalog({ clock, signIn, read: () => (deps.agentCatalog ?? agentCatalog)({ targetRoot: outside, env }, { limits: () => null }) })
   const policyOf = async root => policyFromSettings((await readSettings({ root })).settings)
   const launcherOf = (users, variables = env) => projectLauncher({ users, env: { ...variables, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
@@ -582,13 +582,13 @@ export function create(context) {
   const signInOf = (tool, users) => users && !sharedSignIn(tool) ? launcherOf(users).signedIn : signIn
 
   // The tool an automatic conversation goes on with, by the score (ARCH-52), as { tool, kind, scores }. An account that is
-  // signed out, and a tool that the project has no GUSTA for, drop out before it.
+  // signed out, and a tool that is not installed or that the project has no GUSTA for, drop out before it.
   async function automaticTool(root, talk, { policy, minPace, configured, users, entries }) {
     const current = automaticTools.get(talk.key)
     const [limits, ranking, models] = await Promise.all([limitsOf(root, users), readRanking(deps.readStrengths), ownerModels.turn(talk.key)]), now = clock()
     let tools = policy.tools.map(tool => ({ tool, labels: allowedLabels(policy, tool, entries) })).filter(({ labels }) => labels.length)
     const all = tools.map(({ tool }) => tool), scored = () => scoreConversation({ tools, limits, models, switchAt: policy.switchAt, minPace, ranking, current, preferred: configured, now })
-    const first = scored(), out = [], kits = new Map(), bare = new Set()
+    const first = scored(), out = [], kits = new Map(), bare = new Set(), absent = new Set()
     const answer = (tool, { kind, scores } = first) => ({ tool, kind, scores: [...scores, ...out] })
     const hasKit = async tool => {
       if (!kits.has(tool)) kits.set(tool, (await (users ? users.invoke('./web-kit.mjs', 'toolKits', root, [tool]) : toolKits(root, [tool])).catch(() => ({})))?.[tool])
@@ -600,7 +600,8 @@ export function create(context) {
     for (let record = first; record.scores.length; record = scored()) {
       const [{ tool, account }] = record.scores
       const state = await signInOf(tool, users)(tool, account).catch(() => null)
-      let reason = state === false ? 'not-logged-in' : null
+      let reason = state === false ? 'not-logged-in' : state === NOT_INSTALLED ? state : null
+      if (state === NOT_INSTALLED) absent.add(tool)
       if (!reason && !await hasKit(tool)) {
         bare.add(tool)
         reason = 'tool-kit'
@@ -611,12 +612,14 @@ export function create(context) {
         if (state || current || tool === configured) return answer(tool, record)
         unsaid ??= answer(tool, record)
       } else out.push({ tool, account, reasons: [reason] })
-      tools = tools.map(entry => entry.tool === tool ? { tool, labels: reason === 'tool-kit' ? [] : entry.labels.filter(label => label !== account) } : entry)
+      tools = tools.map(entry => entry.tool === tool ? { tool, labels: bare.has(tool) || absent.has(tool) ? [] : entry.labels.filter(label => label !== account) } : entry)
     }
     if (unsaid) return unsaid
-    // Nothing can run. The turn, or the check of the folder, shows what is wrong with the tool that stands nearest.
-    const home = [current, configured].find(tool => all.includes(tool)), [unfit] = bare
-    return { ...answer(bare.has(home) ? home : unfit ?? home ?? all.find(tool => signInOf(tool, users) === signIn) ?? all[0] ?? policy.tools[0]), scores: out }
+    // Nothing can run. The turn, or the check of the folder, shows what is wrong with the tool that stands nearest,
+    // an installed one first.
+    const present = all.filter(tool => !absent.has(tool)), near = present.length ? present : all
+    const home = [current, configured].find(tool => near.includes(tool)), [unfit] = bare
+    return { ...answer(bare.has(home) ? home : unfit ?? home ?? near.find(tool => signInOf(tool, users) === signIn) ?? near[0] ?? policy.tools[0]), scores: out }
   }
 
   // Keeps the tool that the conversation runs on now. With another choice since, that one decides.
@@ -1154,8 +1157,8 @@ export function create(context) {
     if (approval && session?.engine && !turning(talk)) await forward(room, talk, session, { type: 'decision', id: approval.id, approve: false })
   }
 
-  // Whether an allowed tool can run in the project now: an account that no usage limit holds and that is not signed out. The
-  // tool of the project's coordinator comes first. null: none can.
+  // Whether an allowed tool can run in the project now: it is installed and has an account that no usage limit holds and that
+  // is not signed out. The tool of the project's coordinator comes first. null: none can.
   async function runnable({ root }) {
     const [users, { settings, values }] = await Promise.all([access(), readSettings({ root })]), policy = policyFromSettings(settings), entries = accounts()
     const limits = await limitsOf(root, users)
@@ -1164,7 +1167,7 @@ export function create(context) {
       for (const label of allowedLabels(policy, tool, entries)) {
         if (stopped.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label)) continue
         // null: the tool does not say. The session then shows it.
-        if (await signInOf(tool, users)(tool, label).catch(() => null) !== false) return tool
+        if (![false, NOT_INSTALLED].includes(await signInOf(tool, users)(tool, label).catch(() => null))) return tool
       }
     }
     return null

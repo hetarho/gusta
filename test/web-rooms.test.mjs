@@ -5,6 +5,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import os from 'node:os'
 import path from 'node:path'
 import test, { after } from 'node:test'
+import { formatRoute } from '../src/agent-policy.mjs'
 import { openConversation } from '../src/conversations.mjs'
 import { create as accountsView } from '../src/web-accounts-view.mjs'
 import { editorChat, waitingFrame } from '../src/editor-chat.mjs'
@@ -2248,14 +2249,15 @@ test('an account switch of an engine changes the account of its own conversation
   assert.deepEqual(context.journal.since(0, ['system']).filter(({ kind }) => kind === 'accounts').at(-1).conversation, a)
 })
 
-// A room whose conversation can move between two tools. `signedIn`: the tools that say so.
+// A room whose conversation can move between two tools. `signedIn`: the tools that say so. `answers`: what another tool
+// answers instead of false.
 function twoTools(t, options = {}, models = { claude: ['opus'], codex: ['terra'] }) {
-  const signedIn = new Set(Object.keys(models)), read = lists(models)
-  const room = setup(t, { ...options, accountSignIn: async tool => signedIn.has(tool),
+  const signedIn = new Set(Object.keys(models)), answers = {}, read = lists(models)
+  const room = setup(t, { ...options, accountSignIn: async tool => signedIn.has(tool) || (answers[tool] === undefined ? false : answers[tool]),
     agentCatalog: async () => ({ tools: (await read()).tools.map(entry => ({ ...entry, loggedIn: signedIn.has(entry.tool) })) }) })
   mkdirSync(path.join(room.root, '.agents/skills/gusta'), { recursive: true })
   writeFileSync(path.join(room.root, '.agents/skills/gusta/SKILL.md'), '')
-  return { ...room, signedIn,
+  return { ...room, signedIn, answers,
     opened: () => room.log.filter(([what]) => what === 'open').map(([, options]) => options),
     say: (text, conversation) => room.rooms.receive(room.id, { type: 'send', text, conversation }),
     choose: (tool, conversation) => room.rooms.chooseModel(room.id, { choice: { tool }, conversation }) }
@@ -2746,6 +2748,88 @@ test('automatic passes over a tool that the project has no GUSTA for', async t =
   await say('one')
   emit({ type: 'answer', text: 'done' })
   assert.deepEqual(opened().map(({ provider }) => provider), ['claude'])
+})
+
+test('automatic never moves to a tool that is not installed', async t => {
+  const { root, answers, signedIn, asked, providers, turn, record } = await pacedTools(t)
+  signedIn.delete('codex')
+  answers.codex = 'not-installed'
+  const runtime = await limitsRuntime(root), hour = 3600000, day = 24 * hour
+  // The room asks for the missing tool each time, so the figures alone would have moved the conversation.
+  const stays = async (name, prepare) => {
+    await record({ codex: 20 })
+    await prepare()
+    asked.length = 0
+    await turn(name)
+    assert.deepEqual([providers(), asked.includes('codex')], [['claude'], true], name)
+  }
+  await stays('a new conversation under the least room a day', () => record({ claude: 2 }))
+  await stays('under the least room a day', () => record({ claude: 2 }))
+  await stays('at 90% of its five-hour window', async () => {
+    const fiveHours = new Date(Date.now() + 4 * hour).toISOString(), week = new Date(Date.now() + 5 * day).toISOString()
+    for (const account of labelsOf('claude')) await recordUsage(runtime, { tool: 'claude', account, percent: 10, resetAt: week,
+      windows: [{ spanMs: 5 * hour, percent: 92, resetAt: fiveHours }, { spanMs: 7 * day, percent: 10, resetAt: week }] })
+  })
+  await stays('past the switch rule', async () => {
+    const policy = 'Claude first, over 60% the other one'
+    writeFileSync(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n\n- orchestrator: claude\n- agents: ${policy}\n- agents-route: ${formatRoute({ tools: ['claude', 'codex'], switchAt: 60 }, policy)}\n`)
+    await record({ claude: 7.5 })
+  })
+  // Installed since, it takes the conversation.
+  delete answers.codex
+  signedIn.add('codex')
+  await turn('installed')
+  assert.deepEqual(providers(), ['claude', 'codex'])
+})
+
+test('a conversation whose stored tool is not installed goes on with an installed one, also after a restart', async t => {
+  for (const restarted of [false, true]) {
+    const { id, answers, signedIn, restart, rooms, emit, last, providers, turn, record } = await pacedTools(t)
+    await record({ claude: 2, codex: 20 })
+    await turn('one')
+    assert.deepEqual(providers(), ['codex'])
+    const conversation = last()
+    signedIn.delete('codex')
+    answers.codex = 'not-installed'
+    if (restarted) {
+      await rooms.dispose()
+      const again = await restart()
+      await again.receive(id, { type: 'send', text: 'two', conversation })
+      emit({ type: 'answer', text: 'done' })
+      assert.equal((await again.model(id)).tool, 'claude')
+    } else await turn('two')
+    assert.deepEqual([providers(), last()], [['codex', 'claude'], conversation], `restarted: ${restarted}`)
+  }
+})
+
+test('a tool that does not say whether it is signed in runs on, and a chosen or an only tool that is not installed is not replaced', async t => {
+  const silent = await pacedTools(t)
+  silent.signedIn.delete('claude')
+  silent.answers.claude = null
+  await silent.record({ claude: 14, codex: 14 })
+  await silent.turn('one')
+  await silent.turn('two')
+  assert.deepEqual(silent.providers(), ['claude'])
+
+  const chosen = await pacedTools(t)
+  await chosen.choose('codex')
+  chosen.signedIn.delete('codex')
+  chosen.answers.codex = 'not-installed'
+  await chosen.turn('one')
+  assert.deepEqual(chosen.providers(), ['codex'], 'its turn shows what is wrong')
+
+  // Nothing can run: the signed-out tool that is installed comes before the one of the setting.
+  const none = await pacedTools(t)
+  none.signedIn.clear()
+  none.answers.claude = 'not-installed'
+  await none.turn('one')
+  assert.deepEqual(none.providers(), ['codex'])
+  none.answers.codex = 'not-installed'
+  const neither = await pacedTools(t)
+  neither.signedIn.clear()
+  Object.assign(neither.answers, none.answers)
+  await neither.turn('one')
+  assert.deepEqual(neither.providers(), ['claude'])
 })
 
 test('a full group of models refuses the message of a chosen tool only when the model of the turn is in that group', async t => {
