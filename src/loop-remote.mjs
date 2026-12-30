@@ -17,15 +17,21 @@ const reason = (error) => String(error.stderr || error.message).trim().slice(-40
 const commitOf = async (root, name) => (await git(root, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1]))?.trim() || null
 const same = (first, second = {}) => Object.keys(first).length === Object.keys(second).length && Object.entries(first).every(([ref, sha]) => second[ref] === sha)
 
+// The preference and the kind of work of a run and the tasks it had open, which tell a later run of the tag that it goes
+// on with them.
+const leftChoices = (run) => run.prefer || run.kind ? { ...(run.prefer ? { prefer: run.prefer } : {}), ...(run.kind ? { kind: run.kind } : {}), openTasks: run.openTasks ?? [] } : {}
+
 // The part of a loop's state (loop.json) every device shares: where its work branch is, and the ladder —
 // the task that goes first, how it is being recovered and from which snapshot, the routes that stalled on
-// a task, the spec repairs spent, the queued gate repair, a request's scope. The rest (budget, history,
-// logs, usage limits) belongs to the run of one device.
+// a task, the spec repairs spent, the queued gate repair, a request's scope, what the owner chose to run, and per
+// task its check gate and the commits its units made. The rest (budget, history, logs, usage limits) belongs to
+// the run of one device. Every way to publish the copy goes through here: a closing, a retry and a recovery.
 export function portable(state, branch) {
   return { schemaVersion: 1, tag: state.tag, branch, host: state.host ?? null, report: state.report ?? null,
     priorityTask: state.priorityTask ?? null, recovery: state.recovery ?? null, stalled: state.stalled ?? {},
     specRepairs: state.specRepairs ?? {}, specRejected: state.specRejected ?? {}, gateRepair: state.gate?.repair ?? null,
-    scope: state.scope ?? null, ...(state.request ? { request: state.request } : {}), requiredVerificationTiers: Boolean(state.requiredVerificationTiers) }
+    scope: state.scope ?? null, ...(state.request ? { request: state.request } : {}), requiredVerificationTiers: Boolean(state.requiredVerificationTiers),
+    ...leftChoices(state), ...(state.checkGates ? { checkGates: state.checkGates } : {}), ...(state.taskParts ? { taskParts: state.taskParts } : {}) }
 }
 
 // { <ref>: <sha> } of the session's snapshots on this device, without the ones that hold a secret.

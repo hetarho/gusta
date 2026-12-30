@@ -10,6 +10,7 @@ import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { loopCommand } from '../src/loop-control.mjs'
 import { vibeSession } from '../src/vibe.mjs'
+import { retrySessionPush } from '../src/session-publish.mjs'
 import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, dropLoopCopy } from '../src/loop-remote.mjs'
 import { said } from './helpers/inbox.mjs'
 
@@ -280,6 +281,35 @@ await vibeLoop(${JSON.stringify({ targetRoot: root, tag, provider: 'codex', maxU
   assert.equal(await git(remote, 'ls-tree', '-r', '--name-only', branch, 'spec/reports'), '')
   assert.equal((await read()).sessionBranch.pushed, true)
   assert.equal((await record(remote, tag)).branch, branch)
+})
+
+for (const [way, send] of [
+  ['session publish', (root, tag) => retrySessionPush({ targetRoot: root, tag })],
+  ['recover-metadata', (root, tag) => vibeLoop({ targetRoot: root, tag, recoverMetadata: true })],
+]) test(`a copy sent by ${way} after a failed upload lets another device review every unit of the task`, async (t) => {
+  // Without a pushed landing the closing commit is the one the retry names.
+  const { root, remote, temporary } = await project(t, 1, '- push: false\n'), tag = 'parts001'
+  let start
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 1 }, { ...base, publishCopy: async () => ({ pushed: false, reason: 'push-failed', error: 'remote unavailable' }),
+    execute: async (options) => { start = await git(options.targetRoot, 'rev-parse', 'HEAD'); return cut(options) } })
+  assert.equal(first.sessionBranch.record.reason, 'push-failed')
+  assert.deepEqual(await remoteRefs(remote, 'refs/gusta/loops/'), {})
+  assert.equal((await send(first.sessionWorkspace.root, tag)).sessionBranch.record.pushed, true)
+  const state = JSON.parse(await readFile(first.manifest, 'utf8')), sent = await record(remote, tag)
+  assert.equal(state.taskParts.T001.parts[0].base, start)
+  assert.deepEqual([sent.taskParts, sent.checkGates], [state.taskParts, state.checkGates])
+  // What the owner chose to run goes along on every way too.
+  assert.deepEqual((({ kind, openTasks }) => [kind, openTasks])(portable({ tag, kind: 'code', openTasks: ['T001'] }, 'feature-work')), ['code', ['T001']])
+
+  const b = path.join(temporary, 'device-b'), jobs = []
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1, review: 'all' }, { ...base, execute: async (options, job) => {
+    if (job.role !== 'reviewer') return complete(options, job)
+    jobs.push({ first: (job.ranges?.[0] ?? { base: job.baseCommit }).base, files: (await Promise.all((job.ranges ?? [{ base: job.baseCommit, head: job.commit }]).map(({ base: from, head }) => git(b, 'diff', '--name-only', from, head, '--', '*.txt')))).join('\n').split('\n').sort() })
+    return { exitCode: 0, result: { verdict: 'approved', summary: 'read', findings: [] } }
+  } })
+  assert.equal(second.ok, true, JSON.stringify([second.reason, second.error, second.operationalErrors]))
+  assert.deepEqual(jobs, [{ first: start, files: ['T001.txt', 'partial.txt'] }])
 })
 
 test('prune removes a landed session\'s snapshots and record here and on the remote, never a -leak ref or one the inbox still names', async (t) => {

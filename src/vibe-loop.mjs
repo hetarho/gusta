@@ -111,9 +111,6 @@ export function loopReviewRisk({ files = [], touches = [], decided = false, revi
 const openRepair = (repair) => Boolean(repair?.task && !repair.again && !repair.submitted)
 // The recovery of a task that a run of this tag left to the next one.
 const leftRecovery = (run) => ['blocked-task', 'interrupted', 'split', 'spec-gate'].includes(run?.recovery?.reason) && TASK_ID.test(run.recovery.taskId ?? '') ? run.recovery : null
-// The preference and the kind of work of a run and the tasks it had open, which tell a later run of the tag that it goes
-// on with them.
-const leftChoices = (run) => run.prefer || run.kind ? { ...(run.prefer ? { prefer: run.prefer } : {}), ...(run.kind ? { kind: run.kind } : {}), openTasks: run.openTasks ?? [] } : {}
 // The rung for a task whose unit ended unfinished: continue from the snapshot, then split it once
 // into tasks that fit a unit, then park it. A split restarts the count for the narrowed task.
 export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split && cuts === 2 ? 'split' : 'park'
@@ -491,7 +488,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         let sessionBranch = null
         if (deps.integration) {
           const branch = state.secretLeak ? { pushed: false, reason: 'secret-leak' } : await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-          const sent = (await withRecord(context, branch, { tag: options.tag, record: { ...portable(state, context.branch), ...leftChoices(state) }, publish: deps.publishCopy })).receipt
+          const sent = (await withRecord(context, branch, { tag: options.tag, record: portable(state, context.branch), publish: deps.publishCopy })).receipt
           const failed = [sent, sent.record].some((part) => part?.reason === 'push-failed')
           sessionBranch = { ...sent, at: new Date().toISOString(), ...(failed ? { nextAction: `From the session worktree, check remote access and retry with vibe session publish --tag ${options.tag}` } : {}) }
         }
@@ -1659,7 +1656,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const publishSession = async (at, there = null) => {
     if (secretLeak) return { pushed: false, reason: 'secret-leak' }
     const branch = there ?? await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: { ...portable(snapshot(), context.branch), ...leftChoices({ prefer, kind, openTasks }), checkGates: Object.fromEntries(checkGates), taskParts: Object.fromEntries(taskParts) }, last: copied, publish: deps.publishCopy })
+    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: portable(snapshot(), context.branch), last: copied, publish: deps.publishCopy })
     copied = copy
     elsewhere ||= copy?.reason === 'remote-ahead'
     sessionBranch = { ...sent, at: new Date(deps.now()).toISOString() }

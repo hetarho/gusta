@@ -345,3 +345,16 @@ test('a part that a rewritten branch no longer holds is left out and named', asy
   assert.deepEqual([entry.base, entry.verdict, entry.lost], [seen.starts[0], 'approved', [{ base: seen.starts[0], head: dropped }]])
   assert.ok((await runEnd(result)).checks.includes(`review T001: commits left out, no longer on the branch: ${seen.starts[0].slice(0, 12)}..${dropped.slice(0, 12)}`))
 })
+
+test('a unit that amends only the last commit of an earlier unit leaves the commits before it in the review', async (t) => {
+  const { root } = await fixture(t, 1), seen = { jobs: [], starts: [] }
+  let kept, dropped
+  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: stepped(root, [
+    async () => { kept = await put(root, 'src/first.js', '1\n'); dropped = await put(root, 'src/second.js', '2\n'); return handOn('T001') },
+    async () => { await git(root, 'commit', '-q', '--amend', '-m', 'rewritten'); return completeTask(root, 'T001', 'src/third.js') },
+  ], seen) })
+  assert.equal(result.ok, true, result.error)
+  const [job] = seen.jobs, [entry] = (await manifestOf(result)).reviews
+  assert.deepEqual([job.baseCommit, job.ranges, entry.lost], [seen.starts[0], undefined, [{ base: kept, head: dropped }]])
+  assert.deepEqual((await git(root, 'diff', '--name-only', job.baseCommit, job.commit, '--', 'src')).split('\n'), ['src/first.js', 'src/second.js', 'src/third.js'])
+})

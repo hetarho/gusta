@@ -30,6 +30,13 @@ async function sharedRefs({ root, branches, remote, branch }) {
   return lines(await git(root, ['for-each-ref', '--format=%(refname)', ...names.flatMap((name) => [`refs/heads/${name}`, ...(remote ? [`refs/remotes/${remote}/${name}`] : [])])]))
 }
 
+// The newest commit of `commit`'s own line that `tip` still holds: `commit` itself, or where a rewritten branch
+// left it. null when it holds none.
+async function keptUpTo(root, commit, tip) {
+  const gone = await git(root, ['rev-list', '--first-parent', '--parents', commit, `^${tip}`], [128])
+  return gone === null ? null : lines(gone).length ? lines(gone).at(-1).split(' ')[1] ?? null : commit
+}
+
 // What a unit that started at `from` committed up to `to`. The branch's own line is followed: a merge of others
 // and commits taken by a fast-forward end one part, and the next starts after them. A merge of a branch the unit
 // made from its own work stays inside. Read right after the unit, before its work reaches a shared branch.
@@ -37,7 +44,7 @@ export async function unitParts(context, from, to) {
   const { root } = context
   if (from === to) return []
   // The unit rewrote commits from before it: its work starts where the two histories part.
-  const start = await contains(root, to, from) ? from : (await git(root, ['merge-base', from, to], [1, 128]))?.trim()
+  const start = await keptUpTo(root, from, to)
   if (!start) return []
   const line = lines(await git(root, ['rev-list', '--first-parent', '--reverse', '--parents', `${start}..${to}`])).map((row) => row.split(' '))
   const shared = await sharedRefs(context)
@@ -63,11 +70,17 @@ export async function unitParts(context, from, to) {
   return parts
 }
 
-// Which parts the branch at `tip` still holds. lost: those that a rewritten branch dropped.
+// Which parts the branch at `tip` still holds. lost: what a rewritten branch dropped. A part it rewrote from the
+// middle on is held up to there, and that joins with the part the rewriting unit made from there.
 export async function heldParts(root, parts, tip) {
   const held = [], lost = []
-  for (const part of parts) (await contains(root, tip, part.head) && await contains(root, tip, part.base) ? held : lost).push(part)
-  return { held, lost }
+  for (const part of parts) {
+    const end = await contains(root, tip, part.base) ? await keptUpTo(root, part.head, tip) : null
+    if (end === part.head) held.push(part)
+    else if (!end || end === part.base || !await contains(root, end, part.base)) lost.push(part)
+    else { held.push({ base: part.base, head: end }); lost.push({ base: end, head: part.head }) }
+  }
+  return { held: joinParts(held), lost }
 }
 
 // The files outside spec/ that the parts changed, with the sum of their lines: [{ file, lines }].
