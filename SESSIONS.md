@@ -50,6 +50,7 @@ gusta-kind: sessions
 | T903 | lobread | gusta-session-start-lobread-6ea11aa8 | 47fdc4158e43 | 2026-12-30T06:06Z |
 
 ## log
+- 261230 T909 dropped: a mistyped check, no failure
 - 261230 ended the reservation of lobread at 2026-12-30T06:19Z
 - 261230 T903 done
 - 261230 ideation two-yammy-runs converted: ARCH r101 WEB r107, T905 T906 T907 T908
@@ -69,4 +70,3 @@ gusta-kind: sessions
 - 261230 T901 done
 - 261230 T900 done
 - 261230 T899 done
-- 261230 T888 done
