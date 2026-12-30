@@ -1,5 +1,5 @@
 import { readFile, writeFile, mkdir, rename, rm, readdir, appendFile, open } from 'node:fs/promises'
-import { openSync, writeFileSync, closeSync, readFileSync, unlinkSync } from 'node:fs'
+import { openSync, writeFileSync, closeSync, readFileSync, unlinkSync, statSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -71,6 +71,13 @@ export const processAlive = (pid) => {
   if (!Number.isSafeInteger(pid) || pid <= 0) return false
   try { process.kill(pid, 0); return true } catch (error) { return error.code === 'EPERM' }
 }
+// When this machine started, and whether that was after `at` (ISO or ms). Both come from the clock, so 5 seconds between
+// them show nothing: a live run must never look cut.
+export const machineStart = () => Date.now() - os.uptime() * 1000
+const RESTART_TOLERANCE_MS = 5000
+export const restartedSince = (at, bootedAt = machineStart()) => bootedAt - (typeof at === 'number' ? at : Date.parse(at)) > RESTART_TOLERANCE_MS
+// The process that wrote a lock here is gone. After a restart of the machine its pid can belong to another process.
+const ownerGone = (file, { pid }, bootedAt) => !processAlive(pid) || restartedSince(statSync(file).mtimeMs, bootedAt)
 export async function readJSON(file) {
   try { return JSON.parse(await readFile(file, 'utf8')) } catch (error) { if (error.code === 'ENOENT') return null; throw error }
 }
@@ -101,7 +108,7 @@ export async function controlTransaction(lock, run, { wait = 2000 } = {}) {
       writeFileSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname() }))
       let owner = null
       try { owner = JSON.parse(readFileSync(guard, 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
-      if (owner?.host === os.hostname() && !processAlive(owner.pid)) { unlinkSync(guard); owner = null }
+      if (owner?.host === os.hostname() && ownerGone(guard, owner)) { unlinkSync(guard); owner = null }
       if (!owner) {
         const guardFD = openSync(guard, 'wx', 0o600)
         try { writeFileSync(guardFD, JSON.stringify({ pid: process.pid, host: os.hostname() })) } finally { closeSync(guardFD) }
@@ -115,10 +122,10 @@ export async function controlTransaction(lock, run, { wait = 2000 } = {}) {
   try { return await run() } finally { await rm(guard, { force: true }) }
 }
 
-export async function acquireLoop(lock, owner) {
+export async function acquireLoop(lock, owner, { bootedAt } = {}) {
   return controlTransaction(lock, async () => {
     const previous = await readJSON(lock)
-    if (previous && (previous.host !== os.hostname() || processAlive(previous.pid))) throw new SkillPackageError('이 checkout에서 vibe loop가 실행 중입니다.', [JSON.stringify(previous)])
+    if (previous && (previous.host !== os.hostname() || !ownerGone(lock, previous, bootedAt))) throw new SkillPackageError('이 checkout에서 vibe loop가 실행 중입니다.', [JSON.stringify(previous)])
     await atomicJSON(lock, owner)
     return previous
   })
@@ -235,7 +242,8 @@ export function objectiveBlockers(facts = {}) {
 // waitCommand (a running host's wait line) · limit ({ resetAt, now, latestStart }) · integration · gateRepair
 // ({ again }) · landConflict · heldByOthers (sessionHolds) ·
 // unpublished · unreleased (what the remote lacks or still has of the session) · tasksLeft · openReviews
-// (tasks whose review gave no verdict) · reviewAgain (another run can review them now).
+// (tasks whose review gave no verdict) · reviewAgain (another run can review them now) · signal (the name of the one that
+// ended the run) · restarted (the host vanished in a restart of the machine).
 const HARD_STOPS = ['max-hours', 'max-units', 'stop-file', 'signal', 'stop-after-unit', 'cancelled']
 const said = (text) => String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 240)
 // What other sessions keep from this run, from the `held` and `remaining` of a status: { task, owner, reason, lane?, file? },
@@ -294,7 +302,9 @@ const LANDING = {
 export function loopContinuation(facts = {}) {
   const { reason = null, running = false, remainingMs = 0, remainingUnits = 0, deadline = null, pendingRepairTasks = [], rerunTasks = [], blocking = [] } = facts
   const stop = facts.stopReason ?? reason, roomMs = facts.roomMs ?? remainingMs
-  const hardStop = remainingMs === 0 || remainingUnits === 0 || HARD_STOPS.includes(stop)
+  // Told to terminate, or gone in a restart of the machine: nobody decided to end the run (ARCH-56). SIGINT is the owner's.
+  const cut = Boolean(facts.restarted) || (stop === 'signal' && facts.signal === 'SIGTERM')
+  const hardStop = remainingMs === 0 || remainingUnits === 0 || (HARD_STOPS.includes(stop) && !cut)
   const answer = (kind, next, command = null) => ({ objectiveComplete: kind === 'done', recoverable: !hardStop, hardStop, reason, remainingMs, remainingUnits, deadline, pendingRepairTasks,
     kind, next: facts.unreleased ? `${next}${unreleasedText(facts.unreleased)}` : next, ...(kind === 'run' ? { command } : {}), ...(kind !== 'done' && blocking.length ? { blocking } : {}) })
   const user = (text) => answer('user', `report to the user: ${text}`)
@@ -308,6 +318,7 @@ export function loopContinuation(facts = {}) {
     if (room && facts.reviewAgain) return run(`run the command and wait: ${unread}, and the next run reviews first`)
     return user(`${unread}: the owner starts another run with --review, which reviews first, or resolves the parked inbox line (vibe inbox) to merge without a review`)
   }
+  if (cut && room && !facts.secretLeak) return run('run the command and wait: a restart of the machine or a termination signal cut the run, no work failed, and the run goes on where it stopped')
   // A stop someone asked for, then a reason only the owner moves on from, come before any rerun.
   for (const why of [stop, reason, facts.secretLeak ? 'secret-leak' : null]) if (Object.hasOwn(STOPPED, why)) return user(STOPPED[why](facts))
   if (CLEAN_ENDS.includes(reason) && facts.blocking?.length === 0 && !rerunTasks.length && !pendingRepairTasks.length) return answer('done', `none: the requested scope is complete — report the result to the user${mergedOnly(facts.integration) ? `. Not on land yet: ${said(facts.integration.nextAction)}` : ''}`)
@@ -340,8 +351,10 @@ export function dueContinuation(continuation, now = Date.now()) {
   const { after, ...rest } = continuation
   return { ...rest, kind: 'run', remainingMs: Math.max(0, Date.parse(rest.deadline) - now), next: 'run the command and wait: the usage limits have reset, so the host can start units again', command: due.command }
 }
-// A host that died wrote no receipt of its own: the supervisor (or a metadata recovery) leaves this one.
-export const lostContinuation = (state = {}) => loopContinuation({ reason: 'host-lost', remainingMs: Math.max(0, Date.parse(state.deadline ?? '') - Date.now()) || 0,
+// A host that died wrote no receipt of its own: the supervisor (or a metadata recovery) leaves this one. restarted: it
+// died in a restart of the machine, and the record holds the command that goes on and until when a unit can start.
+export const lostContinuation = (state = {}, { restarted = false } = {}) => loopContinuation({ reason: 'host-lost', restarted, command: state.rerun?.command ?? null,
+  roomMs: (Date.parse(state.rerun?.until ?? '') || 0) - Date.now(), remainingMs: Math.max(0, Date.parse(state.deadline ?? '') - Date.now()) || 0,
   remainingUnits: Math.max(0, (state.limits?.maxUnits ?? 0) - (state.units ?? 0)), deadline: state.deadline ?? null, pendingRepairTasks: state.continuation?.pendingRepairTasks ?? [], blocking: ['ended: host-lost', 'not-closed'] })
 
 // A hook is a bridge candidate, not proof that a person (or the parent chat) received anything.
@@ -406,7 +419,7 @@ export function foreignTasks(stateText, coordination = {}, tag) {
 const capped = (items) => ({ count: items.length, items: items.slice(0, NOTIFY_CAP), more: Math.max(0, items.length - NOTIFY_CAP) })
 
 // A unit's outcome in words, as the run record holds it for its readers.
-export const unitOutcome = (entry) => entry.limit ? `ended by a limit (${entry.limit})` : entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : entry.result?.outcome
+export const unitOutcome = (entry) => entry.limit ? `ended by a limit (${entry.limit})` : entry.signal && !entry.stopped ? `ended by ${entry.signal}` : entry.specGate?.ok === false ? 'rejected by spec gate' : entry.checkGate?.held ? 'held by a failed task check' : entry.result?.outcome
   ?? (['unit-timeout', 'output-limit'].includes(entry.stopped) ? `cut (${entry.stopped})` : entry.stopped ? `cancelled (${entry.stopped})` : 'failed')
 // A check's result in words: a timeout-only failure is not an assertion failure, and a pass that needed
 // the second run says so.
@@ -572,15 +585,16 @@ export async function loopEvent(directory, state, type, detail = {}, { id = rand
   return event
 }
 
-export async function inspectLoop(directory, root) {
+export async function inspectLoop(directory, root, { bootedAt } = {}) {
   let state = await readJSON(path.join(directory, 'loop.json'))
   if (!state) throw new SkillPackageError('loop 상태가 없습니다.', [directory])
   const terminal = await readJSON(path.join(directory, 'terminal.json'))
   if (terminal?.runId === state.runId) state = { ...state, ...terminal }
   if (state.cwd !== root) throw new SkillPackageError('이 tag는 다른 checkout 소유입니다.', [state.cwd])
-  let health = state.running ? 'running' : 'stopped'
+  let health = state.running ? 'running' : 'stopped', restarted = false
   if (state.running) {
     if (state.host && state.host !== os.hostname()) health = 'unknown-host'
+    else if (restartedSince(state.heartbeatAt ?? state.startedAt, bootedAt)) { health = 'host-lost'; restarted = true }
     else if (!processAlive(state.pid)) health = 'host-lost'
     else if (!(Date.now() - Date.parse(state.heartbeatAt ?? state.startedAt) <= 60000)) health = 'heartbeat-stale'
   }
@@ -589,8 +603,8 @@ export async function inspectLoop(directory, root) {
   const requestedConfig = requests.filter((request) => request.status === 'pending' && request.type === 'configure').at(-1)?.requested ?? state.requestedConfig
   const terminalEvent = await readJSON(path.join(directory, 'terminal-event.json'))
   const delivery = terminalEvent && terminalEvent.runId === state.runId ? { delivery: terminalEvent.delivery, deliveredToHook: terminalEvent.deliveredToHook, receipt: terminalEvent.receipt } : {}
-  const continuation = health === 'host-lost' ? lostContinuation(state) : state.running ? state.continuation : dueContinuation(state.continuation)
-  return { ...state, ...(continuation ? { continuation, objectiveComplete: continuation.objectiveComplete === true } : {}), requestedConfig, health, running: health === 'host-lost' ? false : state.running, requests, ok: !['host-lost', 'heartbeat-stale', 'unknown-host', 'supervisor-lost'].includes(health) && state.status !== 'failed' && !state.error && !(state.operationalErrors?.length), notification: { ...notificationCapability(directory, state.notifyCommand), ...delivery } }
+  const continuation = health === 'host-lost' ? lostContinuation(state, { restarted }) : state.running ? state.continuation : dueContinuation(state.continuation)
+  return { ...state, ...(continuation ? { continuation, objectiveComplete: continuation.objectiveComplete === true } : {}), requestedConfig, health, ...(restarted ? { restarted } : {}), running: health === 'host-lost' ? false : state.running, requests, ok: !['host-lost', 'heartbeat-stale', 'unknown-host', 'supervisor-lost'].includes(health) && state.status !== 'failed' && !state.error && !(state.operationalErrors?.length), notification: { ...notificationCapability(directory, state.notifyCommand), ...delivery } }
 }
 export async function readRequests(directory, runId) {
   const dir = path.join(directory, 'requests')
@@ -614,7 +628,7 @@ export const requestPath = (directory, request) => path.join(directory, 'request
 // the run before it): without --run, the wait gives it START_GRACE_MS to appear.
 export const WAIT_EVENTS = { 'unit-finished': ['unit-finished'], 'needs-judgment': ['needs-judgment', 'integration-attention'], finished: ['finished'], failed: ['failed'] }
 export const START_GRACE_MS = 120000
-export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS } = {}) {
+export async function waitLoopEvent(directory, root, options, { sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)), pollMs = 1000, graceMs = START_GRACE_MS, bootedAt } = {}) {
   const wanted = String(options.waitEvent).split(/[\s,|]+/).filter(Boolean)
   const unknown = wanted.filter((name) => !Object.hasOwn(WAIT_EVENTS, name))
   if (!wanted.length || unknown.length) throw new SkillPackageError(`--wait-event는 ${Object.keys(WAIT_EVENTS).join('|')} 중에서 쉼표로 고릅니다.`, unknown)
@@ -641,13 +655,13 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
     // Lines before the state: a run writes loop.json before its first event, so every line read here
     // belongs to a run the state already names (or an earlier one), never one it does not know yet.
     const all = await lines()
-    const state = await inspectLoop(directory, root)
+    const state = await inspectLoop(directory, root, { bootedAt })
     const run = options.run ?? state.runId
     for (let index = cursor; index < all.length; index++) {
       const event = parse(all[index])
       if (event?.runId !== run || !types.has(event.type) || (event.type === 'needs-judgment' && types.has('unit-finished'))) continue
       cursor = index + 1
-      const latest = state.runId === run ? await inspectLoop(directory, root) : state
+      const latest = state.runId === run ? await inspectLoop(directory, root, { bootedAt }) : state
       if (event.type === 'finished') return finishedView(latest, run, event)
       const { schemaVersion, id, runId, tag, ...detail } = event
       return view(latest, run, { event: detail })
@@ -682,12 +696,12 @@ export async function waitLoopEvent(directory, root, options, { sleep = (ms) => 
   }
 }
 
-export async function requestControl(directory, root, options) {
+export async function requestControl(directory, root, options, { bootedAt } = {}) {
   const waitMs = Number(options.waitMs ?? 0)
   if (!Number.isFinite(waitMs) || waitMs < 0) throw new SkillPackageError('--wait-ms에는 0 이상의 값이 필요합니다.')
-  if (options.status) return inspectLoop(directory, root)
+  if (options.status) return inspectLoop(directory, root, { bootedAt })
   const request = await controlTransaction(path.join(directory, 'requests-control'), async () => {
-    const state = await inspectLoop(directory, root)
+    const state = await inspectLoop(directory, root, { bootedAt })
     if (state.controlVersion !== 1 || !state.runId) throw new SkillPackageError('이 호스트는 실행 중 제어를 지원하지 않습니다. 기존 실행을 보존하고 다음 명시적 실행부터 새 버전을 사용하세요.')
     if (!state.running || state.health !== 'running') throw new SkillPackageError('실행 중인 건강한 loop에만 요청할 수 있습니다.', [state.health])
     const type = options.stopAfterUnit ? 'stop-after-unit' : 'configure'
@@ -704,7 +718,7 @@ export async function requestControl(directory, root, options) {
   while (receipt.status === 'pending' && Date.now() < until) {
     await new Promise((resolve) => setTimeout(resolve, Math.min(100, until - Date.now())))
     receipt = await readJSON(requestPath(directory, request))
-    const current = await inspectLoop(directory, root)
+    const current = await inspectLoop(directory, root, { bootedAt })
     if (!current.running) break
   }
   return { schemaVersion: 1, ok: !['cancelled', 'failed'].includes(receipt.status), runId: request.runId, request: receipt, applied: receipt.status === 'applied', effectiveAt: 'unit-boundary', receipt: requestPath(directory, request) }
@@ -721,6 +735,22 @@ async function checkoutInbox(root) {
   } catch { return [] }
 }
 
+// The end of a run whose host is gone, in its record: its pending requests are cancelled. fields(state) → what the end
+// says. null when the record already names another run or an end.
+const endLostRun = (directory, runId, fields) => controlTransaction(path.join(directory, 'requests-control'), () => controlTransaction(path.join(directory, 'state'), async () => {
+  const current = await readJSON(path.join(directory, 'loop.json'))
+  if (current?.runId !== runId || !current.running) return null
+  const stopped = { ...current, running: false, reason: 'host-lost', endedAt: new Date().toISOString(), objectiveComplete: false, ...fields(current) }
+  for (const request of await readRequests(directory, runId)) if (request.status === 'pending') await atomicJSON(requestPath(directory, request), { ...request, status: 'cancelled', reason: 'host-lost' })
+  await atomicJSON(path.join(directory, 'loop.json'), stopped)
+  return stopped
+}))
+// The next run of the tag closes the one that a restart of the machine cut. Nothing failed, so nobody is notified.
+export async function closeCutRun(directory, runId) {
+  const stopped = await endLostRun(directory, runId, (state) => ({ status: 'stopped', restarted: true, continuation: lostContinuation(state, { restarted: true }) }))
+  if (stopped) await loopEvent(directory, stopped, 'stopped', { reason: 'host-lost', restarted: true, error: null })
+}
+
 // Independent process: observes a host, never restarts a worker or clears a stop request.
 // inbox(root) → inbox lines, for the finished notice of a lost host.
 export async function watchLoop(directory, runId, { intervalMs = 1000, inbox = checkoutInbox } = {}) {
@@ -732,14 +762,7 @@ export async function watchLoop(directory, runId, { intervalMs = 1000, inbox = c
     if ((await readJSON(path.join(directory, 'terminal.json')))?.runId === runId) return
     if (state.host !== os.hostname()) throw new Error('supervisor host mismatch')
     if (!processAlive(state.pid)) {
-      const stopped = await controlTransaction(path.join(directory, 'requests-control'), () => controlTransaction(path.join(directory, 'state'), async () => {
-        const current = await readJSON(path.join(directory, 'loop.json'))
-        if (current?.runId !== runId || !current.running) return null
-        const stopped = { ...current, running: false, status: 'failed', reason: 'host-lost', error: 'loop host exited without finalization', endedAt: new Date().toISOString(), objectiveComplete: false, continuation: lostContinuation(current) }
-        for (const request of await readRequests(directory, runId)) if (request.status === 'pending') await atomicJSON(requestPath(directory, request), { ...request, status: 'cancelled', reason: 'host-lost' })
-        await atomicJSON(path.join(directory, 'loop.json'), stopped)
-        return stopped
-      }))
+      const stopped = await endLostRun(directory, runId, (state) => ({ status: 'failed', error: 'loop host exited without finalization', continuation: lostContinuation(state) }))
       if (stopped) {
         await loopEvent(directory, stopped, 'host-lost', { error: stopped.error })
         // The lost host cannot close its run: the supervisor sends the one finished notice.

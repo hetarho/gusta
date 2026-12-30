@@ -58,7 +58,7 @@ loop가 끝나면 결과 JSON(`vibe loop … --json`)·종료 알림·`loop.json
 | `kind` | 뜻 | 시작 대화가 하는 일 |
 | --- | --- | --- |
 | `done` | 요청한 범위가 끝남 | 결과를 사용자에게 보고합니다 |
-| `run` | 새 단위 세션이 할 수 있는 일이 남음 — 대기 중인 수리 태스크, 리셋된 사용량 한도, 호스트가 다시 시도할 수 있는 보류된 마감 | `command`를 그대로 실행하고 다시 기다립니다 |
+| `run` | 새 단위 세션이 할 수 있는 일이 남음 — 대기 중인 수리 태스크, 리셋된 사용량 한도, 호스트가 다시 시도할 수 있는 보류된 마감, 기기 재시작이나 종료 신호(SIGTERM)로 끊긴 실행 | `command`를 그대로 실행하고 다시 기다립니다 |
 | `user` | 그 밖의 모든 경우 — `next`가 "report to the user:"로 시작해 사람이 할 일을 말함 | 그 내용을 사용자에게 보고합니다 |
 
 어떤 `next`·hint도 "이 세션에서" 이어서 하거나 병합하거나 고치라고 하지 않습니다. 회복할 수 있는 일은 호스트가 띄우는 단위 세션이 합니다 — 같은 실행 안에서, 또는 `continuation.command`가 시작하는 다음 실행에서입니다.
@@ -66,6 +66,7 @@ loop가 끝나면 결과 JSON(`vibe loop … --json`)·종료 알림·`loop.json
 - **실패한 전체 검사**: 검사가 실제로 실패했으면(대기·보류가 아니라) 호스트가 실패한 명령을 담은 수리 태스크 하나를 대기열에 넣고 `kind: run`으로 끝냅니다. 다음 실행이 그 태스크를 보통 단위로 고친 뒤 검사를 다시 돌립니다. 수리를 두 번 이어 해도 실패가 줄지 않거나 환경 실패·시간 소진이면 마감을 끝내고 작업은 통합 브랜치에 남습니다.
 - **land 충돌**: 호스트가 병합 단위 세션을 한 번 띄웁니다. 그 단위는 land와 통합 브랜치를 세션 worktree에 merge하고(rebase 없음) 양쪽의 의도를 모두 살려 커밋합니다. 풀지 못하면 `kind: user`로 끝납니다.
 - **원격 무응답**: 호스트가 30초마다 다시 시도하고 10분이 지나면 `remote-unreachable`로 끝납니다. 연결을 복구한 뒤 안내된 `vibe integration finish`를 실행합니다.
+- **기기 재시작**: 재시작에 끊긴 단위는 실패로 세지 않고, 시간과 단위가 남아 있으면 `kind: run`으로 같은 실행을 이어 갈 명령을 줍니다. 기록을 먼저 복구할 필요 없이 그 명령을 실행하면 끊긴 태스크가 남긴 변경부터 이어 갑니다.
 - **`vibe task start`**: 태스크를 구현하는 세션이 부르는 명령입니다. 시작 대화가 부르면 거절되고 `vibe loop --tag <tag> --json`을 안내받습니다.
 
 병합과 마감은 loop 사건으로 남습니다: `integration-merged`·`integration-merge-waits`(병합 결과), `shared-integration`(마감 결과), `integration-waiting`·`integration-settled`(원격 재시도), `integration-attention`(주인이 볼 관찰), `gate-failed`·`repair-merged`·`closing-ended`(실패한 검사와 수리), `land-conflict`·`land-synced`.

@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
-import { nextRung, timeboxMs, EXPLORE_EXIT_MS } from '../src/vibe-loop.mjs'
+import { nextRung, timeboxMs, EXPLORE_EXIT_MS, executeVibeUnit } from '../src/vibe-loop.mjs'
 import { vibeStatus } from '../src/vibe.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
@@ -104,6 +104,69 @@ test('an idle cut counts as a session failure; two stop the run, which still pub
   assert.equal(result.reason, 'session-failures'); assert.equal(result.ok, false); assert.equal(calls, 3)
   assert.equal(checks, 1); assert.ok(pushes >= 1)
   assert.equal(await git(root, 'status', '--porcelain'), '')
+})
+
+const killed = (stopped = null) => ({ exitCode: 1, stopped, signal: 'SIGTERM', result: null })
+const routeOf = ({ route }) => `${route.tool}/${route.model}@${route.effort}`
+
+for (const hostFirst of [false, true]) test(`a unit that ended with its host is no attempt: the next run gives its task to the same route with the snapshot; host signalled first: ${hostFirst}`, async (t) => {
+  const { root } = await fixture(t)
+  const jobs = []
+  const run = (execute) => vibeLoop({ ...opts(root), maxUnits: 10 }, { preflight: passed, ...published(), execute: async (options, job) => { jobs.push(job); return execute(job) } })
+  // The newest listener is the run's own. The test runner has one too, which a real signal would reach.
+  const cut = await run(async () => {
+    await writeFile(path.join(root, 'app.js'), '// half of T001\n')
+    if (hostFirst) { process.listeners('SIGTERM').at(-1)('SIGTERM'); return killed('signal') }
+    // The session was first: the host gets its signal while it reads what the unit left.
+    setImmediate(process.listeners('SIGTERM').at(-1), 'SIGTERM')
+    return killed()
+  })
+  const { record } = await runEnd(cut)
+  assert.deepEqual([cut.reason, record.signal, record.units, record.stalled, record.priorityTask], ['signal', 'SIGTERM', 0, {}, 'T001'])
+  assert.deepEqual([record.recovery.reason, record.recovery.cause, record.recovery.cuts, record.recovery.snapshot.files], ['interrupted', 'signal', undefined, ['app.js']])
+  assert.equal(record.dispatches[0].signal, 'SIGTERM')
+  assert.equal(await git(root, 'status', '--porcelain'), '')
+  const next = await run(async (job) => completeTask(root, job.brief.taskId))
+  assert.equal(next.ok, true, next.error)
+  assert.deepEqual([jobs[1].brief.taskId, jobs[1].recovery.snapshot.commit, routeOf(jobs[1])], ['T001', record.recovery.snapshot.commit, routeOf(jobs[0])])
+})
+
+test('a signal that ends the session alone gives its task a fresh unit; a second in a row is a failure, and a new run starts at zero', async (t) => {
+  const { root } = await fixture(t)
+  const jobs = []
+  const execute = async (options, job) => {
+    jobs.push(job)
+    if (jobs.length > 4) return completeTask(root, job.brief.taskId)
+    if (jobs.length === 1) await writeFile(path.join(root, 'app.js'), '// half of T001\n')
+    if (jobs.length === 4) process.listeners('SIGTERM').at(-1)('SIGTERM')
+    return killed(jobs.length === 4 ? 'signal' : null)
+  }
+  const first = await vibeLoop({ ...opts(root), maxUnits: 10 }, { preflight: passed, ...published(), execute })
+  assert.equal(first.reason, 'session-failures')
+  const { record } = await runEnd(first)
+  // Three ends: the first is no attempt, the second and the third are the two failures in a row.
+  assert.deepEqual([jobs.length, jobs.map((job) => job.brief.taskId), record.units], [3, ['T001', 'T001', 'T001'], 2])
+  assert.deepEqual([routeOf(jobs[1]), jobs[1].recovery.snapshot.files], [routeOf(jobs[0]), ['app.js']])
+  assert.equal(record.stalled.T001.length >= 1, true)
+  assert.deepEqual(record.dispatches.map(({ outcome }) => outcome), Array(3).fill('ended by SIGTERM'))
+  // The next run counts anew, and its cut by the host adds no route to those avoided.
+  const second = await vibeLoop({ ...opts(root), maxUnits: 10 }, { preflight: passed, ...published(), execute })
+  assert.deepEqual([second.reason, (await runEnd(second)).record.stalled], ['signal', record.stalled])
+})
+
+test('the receipt of a unit names the signal that ended its session, its adapter or the tool\'s own exit code for it', async (t) => {
+  const { root, temporary, initial } = await fixture(t)
+  const bin = path.join(temporary, 'bin'), directory = path.join(temporary, 'logs')
+  await mkdir(bin); await mkdir(directory)
+  const unit = async (end) => {
+    await writeFile(path.join(bin, 'claude'), `#!${process.execPath}\nif(process.argv.includes('--help'))console.log('--print');else{process.stdin.resume();process.stdin.on('end',()=>{${end}})}`, { mode: 0o755 })
+    return executeVibeUnit({ provider: 'claude', tag: 't060', env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } }, { workspace: root, role: 'unit', diffBase: initial }, directory, { stopFile: path.join(directory, 'STOP'), deadline: Date.now() + 60000, timeoutMs: 60000 })
+  }
+  for (const [end, signal] of [["process.kill(process.pid,'SIGTERM')", 'SIGTERM'], ['process.exit(143)', 'SIGTERM'], ["process.kill(process.ppid,'SIGTERM');setTimeout(()=>{},9000)", 'SIGTERM'], ['process.exit(1)', undefined]]) {
+    const receipt = await unit(end)
+    assert.deepEqual([receipt.signal, receipt.stopped, receipt.result], [signal, null, null], end)
+    assert.notEqual(receipt.exitCode, 0)
+  }
 })
 
 async function exploreFixture(t) {

@@ -208,10 +208,13 @@ const TASK_CHECKS = [
   'Reuse existing evidence. Add a small deterministic test with small fixtures only for a real gap. Classify tests by isolation and dependencies.',
 ].join('\n')
 
+// The termination signal that ended a process, or null. A tool that handles the signal exits with 128 + 15 instead.
+export const terminatedBy = ({ code, signal }) => signal === 'SIGTERM' || code === 143 ? 'SIGTERM' : null
+
 // Tool configuration, usage logs and session handles belong to the runner.
 // In the model's copy each request, note and finding has one home.
 function assignmentData(job) {
-  const { allowTools, sessionFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, ...data } = job
+  const { allowTools, sessionFile, signalFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, ...data } = job
   if (job.role === 'unit' && job.status) {
     // Scheduling and unrelated planning queues are host decisions. A planning
     // recovery still needs the dependency rows it will edit.
@@ -619,7 +622,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       // job.headlessMcp is the host's SETTINGS value; a job without one is isolated.
       const args = [...accountArguments(provider, account), ...providerArguments(provider, job.role, files, model, { allowTools: WRITES.includes(job.role) ? job.allowTools ?? [] : [], resume, session: resume ? null : session, permissionMode: job.permissionMode ?? 'acceptEdits', flags, headlessMcp: job.headlessMcp ?? 'isolate', effort })]
       const child = spawn(provider, args, { cwd: job.workspace, env: childEnv, shell: false, stdio: ['pipe', 'pipe', 'pipe'] })
-      let partial = '', answer = '', last = '', events = '', errorOutput = '', tooLarge = false, interrupted = false, timedOut = false, forced, agyResult = null
+      let partial = '', answer = '', last = '', events = '', errorOutput = '', tooLarge = false, interrupted = false, timedOut = false, told = null, forced, agyResult = null
       // Claude keeps only the last result event (or a lone envelope line) in memory; every event
       // already went to the log as it arrived, so a long session does not grow the buffer. The few
       // events that say why a run failed (a rejected rate limit, API retries; Codex: turn.failed and
@@ -656,7 +659,8 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
         forced ??= setTimeout(() => child.kill('SIGKILL'), 2000)
         forced.unref()
       }
-      process.on('SIGTERM', stop); process.on('SIGINT', stop)
+      const onSignal = (name) => { told ??= name; stop() }
+      process.on('SIGTERM', onSignal); process.on('SIGINT', onSignal)
       signal?.addEventListener('abort', stop, { once: true })
       if (signal?.aborted) stop()
       const limit = timeoutMs ? setTimeout(() => { timedOut = true; stop() }, timeoutMs) : null
@@ -686,14 +690,17 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
         })
       } finally {
         clearTimeout(forced); clearTimeout(limit)
-        process.off('SIGTERM', stop); process.off('SIGINT', stop)
+        process.off('SIGTERM', onSignal); process.off('SIGINT', onSignal)
         signal?.removeEventListener('abort', stop)
       }
       provider === 'codex' ? watch(partial) : agy ? take(partial) : keep(partial)
-      // A run the host or a limit here cut short is not classified: only what the tool itself reported.
+      // The signal that ended this process or the tool alone. The host reads it from a file of its own, like the session ID.
+      const ended = told ?? (interrupted ? null : terminatedBy(exit))
+      if (ended && job.signalFile) await writeFile(job.signalFile, ended).catch(() => {})
+      // A run the host, a signal or a limit here cut short is not classified: only what the tool itself reported.
       const failed = (message, extra = []) => {
         const error = new SkillPackageError(message, [errorOutput, ...extra].filter(Boolean))
-        if (!tooLarge && !timedOut && !interrupted) {
+        if (!tooLarge && !timedOut && !interrupted && !ended) {
           const failure = classifyFailure({ tool: provider, model, events: [...failing, ...(answer ? [resultEvent(answer)] : []), ...(agyResult ? [agyResult] : [])], text: errorOutput })
           if (account) failure.account = account
           if (failure.kind !== 'other') error.failure = failure

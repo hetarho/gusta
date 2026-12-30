@@ -299,6 +299,52 @@ test('independent supervisor observes an actually killed isolated host and emits
   assert.deepEqual(readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).active, [])
 })
 
+test('a host that vanished in a restart of the machine leaves the command that goes on, and the next run needs no repair', async (t) => {
+  const { root } = await fixture(t)
+  const file = path.join(root, '.git/gusta/v1/loops/ctrl01/loop.json'), lock = path.join(root, '.git/gusta-vibe-loop.lock')
+  // A real record and lock of a unit under way, put back after the run closed: what a lost host leaves.
+  let left, held
+  const run = await vibeLoop({ ...options(root), maxUnits: 4 }, { preflight: passed, execute: async () => {
+    left = JSON.parse(await readFile(file, 'utf8')); held = await readFile(lock, 'utf8')
+    await vibeLoop({ targetRoot: root, tag: 'ctrl01', stop: true })
+    await pause(1150)
+    return { exitCode: 1, stopped: 'stop-file', result: null }
+  } })
+  assert.equal(run.reason, 'stop-file')
+  await rm(path.join(path.dirname(file), 'STOP'))
+  assert.deepEqual([left.running, left.openUnit.task], [true, 'T001'])
+  await writeFile(path.join(root, 'app.js'), '// half of T001\n')
+  await writeFile(lock, held)
+  // This process has the pid of the lost host, as another one can after a restart.
+  await atomicJSON(file, { ...left, supervisor: null, heartbeatAt: new Date().toISOString() })
+  const status = (after, extra = {}) => vibeLoop({ targetRoot: root, tag: 'ctrl01', status: true, ...extra }, { bootedAt: () => Date.now() + after })
+  const bytes = await readFile(file, 'utf8')
+  const lost = await status(60000)
+  assert.deepEqual([lost.health, lost.running, lost.continuation.kind, lost.continuation.recoverable, lost.continuation.hardStop], ['host-lost', false, 'run', true, false])
+  assert.equal(lost.continuation.command, left.rerun.command)
+  assert.match(lost.continuation.command, /^vibe loop --tag ctrl01 --json .*--provider codex --max-units 4 --deadline /)
+  assert.equal(await readFile(file, 'utf8'), bytes)
+  // Within the tolerance, and with the machine up all along, the live pid counts.
+  for (const after of [2000, -3600000]) assert.equal((await status(after)).health, 'running')
+  // The host is gone and the machine did not restart: the owner's. So is a restart after the deadline.
+  const gone = spawn(process.execPath, ['-e', '']); await new Promise((resolve) => gone.once('exit', resolve))
+  await atomicJSON(file, { ...JSON.parse(bytes), pid: gone.pid })
+  const crashed = await status(-3600000)
+  assert.deepEqual([crashed.health, crashed.continuation.kind, crashed.continuation.command], ['host-lost', 'user', undefined])
+  await atomicJSON(file, { ...JSON.parse(bytes), deadline: new Date(Date.now() - 1000).toISOString() })
+  assert.equal((await status(60000)).continuation.kind, 'user')
+
+  await writeFile(file, bytes)
+  const jobs = []
+  const next = await vibeLoop({ ...options(root), maxUnits: 1 }, { preflight: passed, bootedAt: () => Date.now() + 60000, check: async () => ({ ok: true }), push: async () => ({ ok: true, pushed: null }),
+    execute: async (config, job) => { jobs.push(job); return code(root) } })
+  assert.equal(next.ok, true, next.error)
+  assert.deepEqual([jobs.length, jobs[0].brief.taskId, jobs[0].recovery.cause, jobs[0].recovery.snapshot.files], [1, 'T001', 'signal', ['app.js']])
+  const events = (await readFile(path.join(path.dirname(file), 'events.jsonl'), 'utf8')).split('\n').filter(Boolean).map((line) => JSON.parse(line))
+  assert.deepEqual(events.filter((event) => event.restarted).map(({ type, runId, reason, level }) => [type, runId, reason, level]), [['stopped', left.runId, 'host-lost', undefined]])
+  assert.ok(!events.some(({ type }) => ['host-lost', 'failed'].includes(type)))
+})
+
 test('stale heartbeat is reported without stealing a live host or restarting after a user stop', async (t) => {
   const { root } = await fixture(t)
   const directory = path.join(root, '.git/gusta/v1/loops/stale1')
@@ -306,7 +352,7 @@ test('stale heartbeat is reported without stealing a live host or restarting aft
   await atomicJSON(path.join(directory, 'loop.json'), state)
   const watching = watchLoop(directory, state.runId, { intervalMs: 20 })
   await pause(50)
-  const status = await vibeLoop({ targetRoot: root, tag: 'stale1', status: true })
+  const status = await vibeLoop({ targetRoot: root, tag: 'stale1', status: true }, { bootedAt: () => 0 })
   assert.equal(status.health, 'heartbeat-stale'); assert.equal(status.ok, false)
   assert.match(await readFile(path.join(directory, 'events.jsonl'), 'utf8'), /heartbeat-stale/)
   await atomicJSON(path.join(directory, 'loop.json'), { ...state, running: false, reason: 'stop-file' })

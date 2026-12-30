@@ -4,7 +4,7 @@ import { readFile, readdir, writeFile, rename } from 'node:fs/promises'
 import path from 'node:path'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { passed, opts, completeTask, review } from './helpers/review-loop.mjs'
+import { passed, opts, completeTask, review, quiet } from './helpers/review-loop.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { lintSpec } from '../src/spec-lint.mjs'
 import { reserveTaskIds } from '../src/vibe-plan.mjs'
@@ -46,6 +46,19 @@ test('a fix task has no run: when the reviewed task has none', async (t) => {
 test('a pinned run writes the planned run: into the fix task, not the pin, and its unit runs on the pin', async (t) => {
   const planned = 'claude/sonnet@medium'
   for (const { planned: run, route } of await fixRounds(t, planned, { provider: 'claude', model: 'haiku', effort: 'low' })) assert.deepEqual([run, route], [planned, ['claude', 'haiku', 'low', 'explicit']])
+})
+
+test('a review that a termination signal ended alone stays open without a second try, and the next one takes the same route', async (t) => {
+  const { root } = await fixture(t, 1), routes = []
+  const result = await vibeLoop(opts(root, { review: 'all' }), { ...quiet, execute: async (_options, job) => {
+    if (job.role !== 'reviewer') return completeTask(root, job.brief.taskId)
+    routes.push(job.route)
+    return routes.length === 1 ? { exitCode: 1, stopped: null, signal: 'SIGTERM', result: null } : review('approved')
+  } })
+  assert.equal(result.ok, true, result.error)
+  const { reviews } = JSON.parse(await readFile(result.manifest, 'utf8'))
+  assert.deepEqual(reviews.map(({ verdict, reason }) => [verdict, reason]), [['not-run', 'signal'], ['approved', undefined]])
+  assert.deepEqual(routes[1], routes[0])
 })
 
 const once = (seen) => async (options, job) => {

@@ -50,6 +50,14 @@ const TABLE = [
   ['stop-file', { rerunTasks: ['T004'] }, 'user', /stopped on request \(--stop\)/],
   ['stop-after-unit', {}, 'user', /--stop-after-unit/],
   ['signal', {}, 'user', /interrupted by a signal/],
+  ['signal', { signal: 'SIGINT' }, 'user', /interrupted by a signal/],
+  ['signal', { signal: 'SIGTERM' }, 'run', /goes on where it stopped/],
+  ['signal', { signal: 'SIGTERM', roomMs: 0 }, 'user', /interrupted by a signal/],
+  ['signal', { signal: 'SIGTERM', remainingMs: 0 }, 'user', /interrupted by a signal/],
+  ['signal', { signal: 'SIGTERM', remainingUnits: 0 }, 'user', /interrupted by a signal/],
+  ['signal', { signal: 'SIGTERM', secretLeak: true }, 'user', /^report to the user/],
+  // The owner's stop came first: a restart after it starts nothing.
+  ['stop-file', { signal: 'SIGTERM' }, 'user', /stopped on request/],
   ['cancelled', {}, 'user', /was cancelled/],
   ['max-hours', { remainingMs: 0, rerunTasks: ['T004'] }, 'user', /reached its deadline/],
   ['operational-error', {}, 'user', /could not keep its own records/],
@@ -198,6 +206,33 @@ test('a run that finishes its queue and closes cleanly ends done; one that leave
   assert.deepEqual([late.ended, late.objectiveComplete, late.continuation], [true, true, result.continuation])
   const waited = await vibeLoop({ targetRoot: root, tag: 'rc01', run: result.runId, after: 0, waitEvent: 'finished', waitMs: 0 })
   assert.deepEqual([waited.event.type, waited.objectiveComplete, waited.continuation], ['finished', true, result.continuation])
+})
+
+test('a run that a termination signal ended names the command that goes on; SIGINT, --stop and no time left stay with the owner', async (t) => {
+  const end = async (tag, stop, extra = {}) => {
+    const { root } = await fixture(t)
+    const result = await vibeLoop({ targetRoot: root, tag, provider: 'claude', maxUnits: 5, ...extra }, { preflight: async () => ({ ok: true, checks: [] }),
+      execute: async () => { await stop(root); return { exitCode: 1, stopped: null, result: null } } })
+    return { result, record: JSON.parse(await readFile(result.manifest, 'utf8')) }
+  }
+  // The newest listener is the run's own. The test runner has one too, which a real signal would reach.
+  const signal = (name) => async () => { process.listeners(name).at(-1)(name) }
+  const { result: cut, record } = await end('cut01', signal('SIGTERM'))
+  assert.deepEqual([cut.reason, cut.signal, record.reason, record.signal], ['signal', 'SIGTERM', 'signal', 'SIGTERM'])
+  const { kind, command, recoverable, hardStop, objectiveComplete, deadline } = cut.continuation
+  assert.deepEqual([kind, recoverable, hardStop, objectiveComplete], ['run', true, false, false])
+  assert.match(command, new RegExp(`^vibe loop --tag cut01 --json .*--provider claude .*--deadline ${deadline}`))
+  assert.deepEqual([record.continuation.command, cut.finishedSummary.continuation.command, record.rerun], [command, command, undefined])
+
+  const { result: keyboard } = await end('cut02', signal('SIGINT'))
+  assert.deepEqual([keyboard.reason, keyboard.signal, keyboard.continuation.kind, keyboard.continuation.hardStop], ['signal', 'SIGINT', 'user', true])
+  const { result: asked } = await end('cut03', async (root) => { await vibeLoop({ targetRoot: root, tag: 'cut03', stop: true }); await new Promise((resolve) => setTimeout(resolve, 1150)); await signal('SIGTERM')() })
+  assert.deepEqual([asked.reason, asked.signal, asked.continuation.kind], ['stop-file', undefined, 'user'])
+  let now = Date.now()
+  const { root } = await fixture(t)
+  const late = await vibeLoop({ targetRoot: root, tag: 'cut04', provider: 'claude', maxUnits: 5, maxHours: 2 }, { preflight: async () => ({ ok: true, checks: [] }), now: () => now,
+    execute: async () => { await signal('SIGTERM')(); now += 2 * 3600000 - 1000; return { exitCode: 1, stopped: null, result: null } } })
+  assert.deepEqual([late.reason, late.continuation.kind], ['signal', 'user'])
 })
 
 test('a unit that parks its task leaves the run for the owner, never done', async (t) => {
