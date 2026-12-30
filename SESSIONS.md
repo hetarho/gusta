@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | lobread | srv2304254 | autopilot | 2026-12-30T05:58Z | 2026-12-30T05:58Z | T903 | gusta-session-start-lobread-6ea11aa8 | c673d9c203c5 | cb4ed8ea2c103a57da9095bb |
-| exswtwo | srv2304254 | autopilot | 2026-12-30T06:01Z | 2026-12-30T06:01Z | T904 | gusta-session-start-exswtwo-cc2d2cc4 | 987e4e4f0961 | dea4bc71fdd32cdefdabb4df |
+| exswtwo | srv2304254 | autopilot | 2026-12-30T06:01Z | 2026-12-30T06:03Z | - | gusta-session-start-exswtwo-cc2d2cc4 | 987e4e4f0961 | dea4bc71fdd32cdefdabb4df |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -54,7 +54,13 @@ gusta-kind: sessions
 | lobread | 2026-12-30T05:58Z | - | T903 |
 | exswtwo | 2026-12-30T06:01Z | - | T904 |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T904 | exswtwo | gusta-session-start-exswtwo-cc2d2cc4 | 987e4e4f0961 | 2026-12-30T06:03Z |
+
 ## log
+- 261230 T904 done
 - 261230 ideation exhibit-topic-switch converted
 - 261230 gusta-update-ssot ARCH WEB start (two-yammy-runs)
 - 261230 gusta-update-ssot WEB start
@@ -74,4 +80,3 @@ gusta-kind: sessions
 - 261230 T897 done
 - 261230 T887 done
 - 261230 배포 끝: 0.36.0이 npm에, VS Code 확장 0.3.22가 Marketplace에 게시됐다(T869~T885, T889~T891). 이제 develop에 합치는 작업은 다음 배포에 나간다.
-- 261230 sketch review-evidence: ARCH r97 (ARCH-57 ARCH-58), T894 T895 T896
