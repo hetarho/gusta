@@ -2602,6 +2602,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "4b0b59dec95d03c2e131f52810ada09e56024c78"
+    },
+    "9b106903b400cace3703ba7d": {
+      "id": "9b106903b400cace3703ba7d",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "endedat",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-endedat-3a7d96c2",
+      "head": "f5f22e98d527c1365b541d05c5ab5ffe2a01c67a",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T09:20:00.459Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
