@@ -51,6 +51,7 @@ gusta-kind: sessions
 | T893 | revhold | gusta-session-start-revhold-704d7ef8 | 594546178e7e | 2026-12-30T02:43Z |
 
 ## log
+- 261230 sketch review-evidence: ARCH r97 (ARCH-57 ARCH-58), T894 T895 T896
 - 261230 T893 done
 - 261230 sketch review-evidence start
 - 261230 T892 done
@@ -70,4 +71,3 @@ gusta-kind: sessions
 - 261230 T878 done
 - 261230 T881 done
 - 261230 T876 done
-- 261230 T877 done
