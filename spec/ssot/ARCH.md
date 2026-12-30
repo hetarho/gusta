@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r95 | Development and verification rules for the GUSTA kit.
+> r96 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -863,7 +863,10 @@ gusta-first: [1, 3, 5]
     - Keeping is 1.1 for the tool a conversation runs on, else 1. ← without it a conversation would change its tool with every read
     - Preference is 1.1 for a combination the coordinator prefers and for the tool of the `orchestrator` setting, else 1.
     - A tie follows the order of the policy, then the order of registration.
-  - The class is never raised for a better score. ← the most expensive models are for the hardest work
+  - For the kinds plan and write, an account also offers the models of its tool one class above the one the work needs. ← planning and text use few tokens beside code, and their quality differs most between classes
+    - The score decides between the classes, and the effort stays that of the work. A tie goes to the smaller class.
+    - A model that the owner set for the tool →!ARCH-15 or that a command names stays alone.
+  - For every other kind the class is never raised for a better score. ← the most expensive models are for the hardest work
   - An orchestrator is scored by the model chosen for its conversation, else by the largest class of its tool. It still runs at its own setting →!ARCH-15.
   - A model of a group with its own window →=ARCH-16 takes the pace of that window.
   - A tool, a model or an account that the owner named is not scored against others. A probe is not scored.
@@ -903,8 +906,24 @@ gusta-first: [1, 3, 5]
   - Two lanes that declare one file without a dependency between them are named as a review candidate by the lint. ← a declaration can be wrong, so it stops nothing
   - A stage gives a result the owner can use. The later stages of a large request stay in its ideation document without tasks. ← a task written long before its turn describes code that others have changed since
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
+- ARCH-55 [o] In a `vibe loop` with reviews, a task that is to be reviewed is merged only after a review of all its commits gave a verdict. ← measured 261229: a review that ended without a result let its task merge unread
+  - The review covers what every unit of the task changed, also when several units or several runs of the same tag worked on it. Commits of other tasks and merged work of other sessions between them are not part of it. ← a review of the last unit alone reported finished work as missing (measured 261230)
+  - A review without a verdict is one that failed, that was stopped, that changed the commit or the branch, or that had no reviewer or no time left to start.
+  - A review that ran and gave no verdict is repeated once at once, on another route when one can run →=ARCH-15.
+  - When no verdict comes, the task stays done and nothing of the session is merged. One parked inbox line names the task and the reason. The loop goes on with the other tasks.
+  - The loop tries an open review again before its closing, and the next run of the tag before its first unit. A verdict removes the line. ← a limit or a short time passes by itself
+  - The owner can release the merge without a review by settling that line. No session does it for the owner.
+  - A task that `--review risky` finds without a risk needs no review and holds nothing.
+- ARCH-56 [o] A `vibe loop` that a restart of the machine cut is no failure of its work, and it can go on without a decision of the owner. ← measured 261229: after a reboot the cut unit counted as an attempt without a result, and its task moved to another tool
+  - A restart of the server alone cuts no run →=WEB-9. A restart of the machine ends every process.
+  - A unit or a review that ended because its process or its host got a termination signal counts as no attempt: not for the next route →!ARCH-15, not toward a split or a parking, and not as a failure in a row.
+  - What the unit left uncommitted is kept, and the next unit of the task starts from it.
+  - The run counts as cut by the machine when it was told to terminate, or when its host vanished and the machine started after the last sign of life of the run. Its result then names the command that goes on with the same tag, scope, choices and deadline.
+  - An interrupt from the keyboard, a requested stop and a host that vanished without a restart of the machine stay with the owner.
+  - The run does not start itself again. The conversation that started it goes on after the restart →=WEB-9 and runs the command.
 
 ## chg
+- r96 261230 ARCH-52✎ ARCH-55+ ARCH-56+ The class was never raised → plan and write also score the models one class above. A review without a result let the task merge and a later unit was reviewed alone → the merge waits for a verdict on all commits of the task. A reboot counted as a failed attempt and waited for the owner → no attempt, and the result names the command that goes on.
 - r95 261230 ARCH-45✎ The first ranking came from the few figures the entries cite → from the figures of every board. A machine without a saved ranking waited up to a week → renews at once.
 - r94 261229 ARCH-52✎ ARCH-45✎ ARCH-16✎ Settled the edges of the score: no delegated session is orchestrate, the kind of a task wins over the command, a missing ranking counts all models the same, an account without a pace ranked last → counts as even use, the ranking with the later date counts.
 - r93 261229 ARCH-52✎ ARCH-15✎ ARCH-16✎ ARCH-45✎ The pace moved only the orchestrator and delegated sessions followed the policy order → one score chooses the tool of every session: the ranking for the kind of work times the usage left. Strengths changed no route → the weekly renewal computes a ranking per kind that routes read. A pace under 7% a day drops an account out.

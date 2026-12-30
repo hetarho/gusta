@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 95 | 95 | - | 0 |
+| ARCH | 96 | 96 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -56,6 +56,10 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
+| T885 | Plan and write score the models one class above | ARCH | - | todo |
+| T886 | A loop review covers every commit of its task | ARCH | - | todo |
+| T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
+| T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
