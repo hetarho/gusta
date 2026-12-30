@@ -1,7 +1,7 @@
 import { accounts, DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { routeAgent } from './agent-route.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { readStrengths } from './agent-strengths.mjs'
 // The lobby: the owner's conversations with the administrator (WEB-2, WEB-3), each with an engine of its own
 // (WEB-39).
@@ -20,8 +20,9 @@ import { chosenRefusal, modelChoices, toolCatalog } from './web-models.mjs'
 import { CONVERSATION_ENV, endCutTurns, goingOn, openFrames } from './web-turns.mjs'
 import { asProjectUser, projectAccess } from './host-users.mjs'
 import { heldDecision, heldFrames, keptMessages, proposalGone } from './web-waiting.mjs'
-import { orchestratorTool } from './orchestrator-tool.mjs'
-import { accountKey, accountPace, earliestReset, fiveHourShare, latestLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, modelShare, readLimits, routingLimits } from './provider-limits.mjs'
+import { conversationTools, runnableLabels, scoreConversation, toolOrder } from './orchestrator-tool.mjs'
+import { readRanking } from './route-score.mjs'
+import { accountKey, earliestReset, latestLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -45,23 +46,13 @@ export function lobbyProvider(configured, { policy, tools }) {
   return ready.find(tool => policy.switchAt === null || !(known.get(tool).usage?.percent >= policy.switchAt)) ?? ready[0] ?? order[0]
 }
 
-// The tool of an automatic conversation by the stored figures (ARCH-52), as { base, tool }. null: no tool can run.
-// `runnable`: [{ tool, labels }] in the order of the policy, the accounts of each that can run. `current`: the tool the
-// conversation moved to. `models`: the owner's choices, by which a limit and the switch rule count.
-function automaticTool({ configured, current, runnable, limits, held, models, switchAt, now }) {
-  if (!runnable.length) return null
-  const base = (runnable.find(({ tool }) => tool === configured) ?? runnable[0]).tool
-  const tools = runnable.map(({ tool, labels }) => {
-    const model = models?.[tool]
-    return { tool, accounts: labels.map(label => ({
-      label,
-      limited: held.some(limit => (limit.account ?? DEFAULT_ACCOUNT) === label && limitHolds(limit, { tool, model })),
-      past: switchAt !== null && modelShare(limits, tool, model, now, label) >= switchAt,
-      pace: accountPace(limits, tool, label, now)?.pace ?? null,
-      fiveHour: fiveHourShare(limits, tool, label, now),
-    })) }
-  })
-  return { base, tool: orchestratorTool({ base, current, tools }) }
+// How an automatic conversation goes on by the stored figures (ARCH-52), as { order, record }: the tools with the best
+// first, and what scoreConversation says of them. null: no tool can run.
+// `runnable`: [{ tool, labels }] in the order of the policy, the accounts of each that can run.
+function automaticTool({ runnable, ...figures }) {
+  if (!runnable.some(({ labels }) => labels.length)) return null
+  const record = scoreConversation({ tools: runnable, ...figures })
+  return { order: toolOrder(record), record }
 }
 
 export const lobbyDirectory = env => path.join(webStateDir(env), 'lobby')
@@ -189,8 +180,6 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   function talkOf(id) {
     if (!talks.has(id)) talks.set(id, {
       id, key: `${STREAM}/${id}`, opening: null, engine: null,
-      // The tool an automatic conversation moved to, null on the default one (ARCH-52).
-      automatic: null,
       working: false, failed: false, approval: false,
       // When the turn began and the route it took. A local command takes none.
       startedAt: undefined, used: null,
@@ -281,33 +270,34 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     own: (_, tool) => ownModel({ tool, cwd: root, env: cleaned }),
     announce: (key, now) => { if (!disposed) journal.append(STREAM, 'model', now, key.slice(STREAM.length + 1)) },
   })
+  // The tool each automatic conversation runs on, the one of the setting too (ARCH-52).
+  const automaticTools = conversationTools({ file: path.join(lobbyDirectory(env), 'conversation-tools.json') })
   // `models`: the owner's choices as the turn started. A limit of one's family counts against its tool.
   // `chosen`: the tool the owner chose, null for automatic. No other tool then runs.
-  // `current`: the tool an automatic conversation moved to. `moved` in the answer: whether its route leaves the default tool.
+  // `current`: the tool an automatic conversation runs on.
+  // The route has the record of the score beside the tool and the account.
   async function select(failed, models, chosen, current) {
     const env = cleaned
-    const [{ values, settings }, limits] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps })])
+    const [{ values, settings }, limits, ranking] = await Promise.all([readSettings({ root }), accountUsage({ env, services, deps }), readRanking(deps.readStrengths)])
     const now = clock()
     const policy = policyFromSettings(settings)
     const entries = accounts()
-    const { held, usage, pace, fiveHour } = routingLimits(limits, policy.tools, now)
+    const { held, ...figures } = routingLimits(limits, policy.tools, now), minPace = minPaceFromSettings(settings)
     if (failed) checkSignIn = true
-    const automatic = (runnable, switchAt) => automaticTool({ configured: values.orchestrator, current, runnable, limits, held, models, switchAt, now })
+    const automatic = (runnable, switchAt) => automaticTool({ runnable, limits, models, switchAt, minPace, ranking, now, ...(chosen ? {} : { current, preferred: values.orchestrator }) })
     if (chosen && !policy.tools.includes(chosen)) await refuseChosen(chosen)
     if (entries.length || policy.excludedAccounts?.length || held.length || checkSignIn) {
       const tools = chosen ? [chosen] : [...policy.tools].sort((a, b) => Number(b === values.orchestrator) - Number(a === values.orchestrator))
       const scopedPolicy = { ...policy, tools }
       const blocked = limitBlocks(held)
-      let limited = null, base = null
+      let limited = null, record = null
       const route = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-        const routed = (order, blocks) => routeAgent({ role: 'coordinator', policy: { ...policy, tools: order }, catalog, usage, pace, fiveHour, models, blocked: [...blocks, ...signedOut] }).chosen
-        // The accounts of a tool that can run here, whatever its limits.
-        const labels = tool => (catalog.tools.find(entry => entry.tool === tool)?.accounts ?? [{ label: DEFAULT_ACCOUNT }])
-          .filter(({ label, loggedIn }) => loggedIn !== false && !policy.excludedAccounts?.includes(accountKey(tool, label)) &&
-            !signedOut.some(block => block.tool === tool && (block.account ?? DEFAULT_ACCOUNT) === label)).map(({ label }) => label)
-        const next = chosen ? null : automatic(policy.tools.filter(tool => routed([tool], [])).map(tool => ({ tool, labels: labels(tool) })), policy.switchAt)
-        base = next?.base
-        const order = next ? [next.tool, ...tools.filter(tool => tool !== next.tool)] : tools
+        const routed = (order, blocks) => routeAgent({ role: 'coordinator', policy: { ...policy, tools: order }, catalog, ...figures, minPace, ranking, models, blocked: [...blocks, ...signedOut] }).chosen
+        const runnable = policy.tools.filter(tool => tools.includes(tool) && routed([tool], []))
+          .map(tool => ({ tool, labels: runnableLabels(catalog, tool, { excludedAccounts: policy.excludedAccounts, signedOut }) }))
+        const next = automatic(runnable, policy.switchAt)
+        record = next?.record
+        const order = [...new Set([...next?.order ?? [], ...tools])]
         const pick = blocks => routed(order, blocks)
         const picked = pick(blocked)
         // First a tool that a limit holds for some models only: the owner can go on with another of them.
@@ -330,7 +320,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         toolbox.outdate()
         refuse(409, 'No signed-in account is available under the agents policy.')
       }
-      return { route, moved: !chosen && route.tool !== base }
+      return { route: { ...route, ...record } }
     }
     const kept = setupRead
     const readTools = () => setupRead ??= setup({ root, env }).catch(error => { setupRead = null; throw error })
@@ -341,13 +331,13 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         setupRead = null
         if (!kept || !await canRun()) await refuseChosen(chosen)
       }
-      return { route: { tool: chosen } }
+      return { route: { tool: chosen, ...automatic([{ tool: chosen, labels: [DEFAULT_ACCOUNT] }], policy.switchAt).record } }
     }
     const choices = await readTools()
     const allowed = choices.policy.source ? policy : choices.policy
     const ready = allowed.tools.filter(tool => choices.tools.some(entry => entry.tool === tool && entry.available))
     const next = automatic(ready.map(tool => ({ tool, labels: [DEFAULT_ACCOUNT] })), allowed.switchAt)
-    if (next) return { route: { tool: next.tool }, moved: next.tool !== next.base }
+    if (next) return { route: { tool: next.order[0], ...next.record } }
     // The owner can sign in or install a tool at any time, so this answer is not kept.
     setupRead = null
     return { route: { tool: lobbyProvider(values.orchestrator, { tools: choices.tools, policy: allowed }) }, unready: true }
@@ -355,7 +345,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // The route a turn would take now. `unready`: no tool can run, and a turn on this route lets the tool say why.
   function nextRoute(talk, chosen = ownerModels.chosen(talk.key)) {
     if (talk.routing?.chosen !== chosen) {
-      const routing = talk.routing = { chosen, route: ownerModels.turn(talk.key).then(models => select(undefined, models, chosen, talk.automatic))
+      const routing = talk.routing = { chosen, route: ownerModels.turn(talk.key).then(models => select(undefined, models, chosen, automaticTools.get(talk.key)))
         .finally(() => { if (talk.routing === routing) talk.routing = null }) }
     }
     return talk.routing.route
@@ -402,12 +392,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         return ownerModels.turn(talk.key)
       },
       async selectRoute(failed, models) {
-        const { route, unready, moved } = await select(failed, models, talk.picked, talk.automatic).catch(error => {
+        const { route, unready } = await select(failed, models, talk.picked, automaticTools.get(talk.key)).catch(error => {
           if (error.statusCode) runsOn(talk, error.route ?? null)
           throw error
         })
         // A refused or unready turn leaves it.
-        if (!unready) talk.automatic = moved ? route.tool : null
+        if (!unready && talk.picked === ownerModels.chosen(talk.key)) automaticTools.set(talk.key, talk.picked ? null : route.tool)
         talk.used = route
         runsOn(talk, unready ? null : route)
         return route
@@ -545,8 +535,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       await checkSignedIn(talk)
       const { conversations: all } = await conversations.list(STREAM, { limit: Infinity })
       const now = await ownerModels.choose(talk.key, toolNow(talk), choice, all.map(({ id }) => `${STREAM}/${id}`))
-      // Automatic starts from the default tool again.
-      if (choice.choice) talk.automatic = null
+      // Automatic starts afresh, without a tool to keep.
+      if (choice.choice) automaticTools.set(talk.key, null)
       return now
     },
     // {id} while a turn the owner started is open in this conversation, else null.

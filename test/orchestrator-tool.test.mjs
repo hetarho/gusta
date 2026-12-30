@@ -1,109 +1,97 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ORCHESTRATOR_PACE, accountToUse, orchestratorTool } from '../src/orchestrator-tool.mjs'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { conversationTools, runnableLabels, scoreConversation, toolOrder } from '../src/orchestrator-tool.mjs'
 
-const account = (pace, fiveHour = null, extra = {}) => ({ label: 'default', limited: false, past: false, pace, fiveHour, ...extra })
-const limited = account(50, null, { limited: true })
-const past = (pace, fiveHour) => account(pace, fiveHour, { past: true })
-
-// A case is [name, expected, figures]: each key of the figures is a tool in the order of the policy, the first one the
-// default, with one account or a list of them.
-const answers = (cases, current = null) => {
-  for (const [name, expected, figures] of cases) {
-    const tools = Object.entries(figures).map(([tool, accounts]) => ({ tool, accounts: [accounts].flat() }))
-    assert.equal(orchestratorTool({ base: tools[0].tool, current, tools }), expected, name)
-  }
+const DAY = 86_400_000, NOW = Date.parse('2026-01-05T00:00:00Z'), at = new Date(NOW - 1000).toISOString()
+const windowsOf = (pace, fiveHour) => {
+  const percent = 100 - pace, resetAt = new Date(NOW + DAY).toISOString()
+  return { percent, resetAt, windows: [{ spanMs: 7 * DAY, percent, resetAt },
+    ...(fiveHour === undefined ? [] : [{ spanMs: 5 * 3_600_000, percent: fiveHour, resetAt: new Date(NOW + 3_600_000).toISOString() }])] }
 }
+// One day is left of the week, so the pace is the unused percent.
+// `figures`: a pace in percent a day, [pace, five-hour share] or null for none, by tool or tool/account, in the order of
+// the policy. `limited`: the keys that a recorded limit holds.
+function score(figures, { limited = [], ...options } = {}) {
+  const keys = Object.keys(figures), idOf = key => key.includes('/') ? key : `${key}/default`
+  const tools = [...new Set(keys.map(key => key.split('/')[0]))].map(tool => ({ tool, labels: keys.filter(key => key.split('/')[0] === tool).map(key => idOf(key).split('/')[1]) }))
+  const usage = Object.fromEntries(keys.filter(key => figures[key] !== null).map(key => [idOf(key), { at, ...windowsOf(...[figures[key]].flat()) }]))
+  const entries = limited.map(key => ({ tool: idOf(key).split('/')[0], account: idOf(key).split('/')[1], reason: 'usage-limit', resetAt: new Date(NOW + DAY).toISOString() }))
+  return scoreConversation({ tools, limits: { entries, usage }, now: NOW, ...options })
+}
+const first = (...input) => score(...input).scores[0]
+const best = (...input) => first(...input).tool
+const reasons = (...input) => Object.fromEntries(score(...input).scores.map(({ tool, account, reasons }) => [`${tool}/${account}`, reasons ?? []]))
 
-test('the values of the rule', () => {
-  assert.deepEqual(ORCHESTRATOR_PACE, { short: 7, enough: 10, times: 2, fiveHourFull: 90 })
+test('a new conversation takes the highest score of the figures and of the ranking', () => {
+  assert.equal(best({ claude: 10, codex: 18 }), 'codex')
+  assert.equal(best({ claude: 21, codex: 90 }), 'claude', 'the room ends at 21, and a tie follows the policy')
+  const ranking = { orchestrate: { 'fable@5.2': 100, 'astra@6.3': 80, 'opus@5.6': 60 } }
+  assert.equal(best({ codex: null, claude: null }, { ranking }), 'claude', 'by the largest class of each tool')
+  assert.equal(best({ codex: null, claude: null }, { ranking, models: { claude: 'opus' } }), 'codex', 'by the model that was chosen')
+  const { kind, scores: [{ model, total, parts }] } = score({ claude: 21 }, { ranking, current: 'claude' })
+  assert.deepEqual([kind, model, total, parts], ['orchestrate', null, 126.5, { performance: 100, room: 1.15, independence: 1, keeping: 1.1, preference: 1 }])
 })
 
-test('the default is left by its pace only when it is short and a tool that is not has twice its pace', () => {
-  answers([
-    ['6.9 to 13.8', 'codex', { claude: account(6.9), codex: account(13.8) }],
-    ['6.9 to 13.7', 'claude', { claude: account(6.9), codex: account(13.7) }],
-    ['7 is not short', 'claude', { claude: account(7), codex: account(100) }],
-    ['a five-hour share of 90 is short', 'codex', { claude: account(20, 90), codex: account(40) }],
-    ['89 is not', 'claude', { claude: account(20, 89), codex: account(40) }],
-    ['a short pace is never a target', 'claude', { claude: account(1), codex: account(6.9) }],
-    ['a full five-hour share is never a target', 'claude', { claude: account(1), codex: account(50, 90) }],
-    ['the higher pace wins', 'agy', { claude: account(1), codex: account(20), agy: account(30) }],
-    ['a tie follows the policy', 'codex', { claude: account(1), codex: account(20), agy: account(20) }],
-    ['in either order', 'agy', { claude: account(1), agy: account(20), codex: account(20) }],
-    ['the pace of a tool is that of its account to use', 'codex', { claude: account(1), codex: [account(50, 90), account(20)] }],
-    ['between tools that are past the switch rule alike', 'codex', { claude: past(1), codex: past(20) }],
-  ])
+test('a conversation stays within the keeping factor, and the setting raises its tool without deciding alone', () => {
+  // 1.0 x 1.1 at 14 a day against 1.086 at 18 and 1.15 at 21.
+  assert.deepEqual([18, 21].map(pace => best({ claude: pace, codex: 14 }, { current: 'codex' })), ['codex', 'claude'])
+  assert.deepEqual([18, 21].map(pace => best({ claude: pace, codex: 14 }, { preferred: 'codex' })), ['codex', 'claude'])
+  // Both factors are alike, so the usage decides, and a tie stays.
+  assert.deepEqual([13, 14, 16].map(pace => best({ claude: pace, codex: 14 }, { current: 'codex', preferred: 'claude' })), ['codex', 'codex', 'claude'])
 })
 
-test('a moved conversation returns once the default has enough, and leaves a tool that became short', () => {
-  answers([
-    ['stays at 9.9', 'codex', { claude: account(9.9), codex: account(30) }],
-    ['returns at 10', 'claude', { claude: account(10), codex: account(30) }],
-    ['a full five-hour share keeps it', 'codex', { claude: account(10, 90), codex: account(30) }],
-    ['returns when the default has no pace', 'claude', { claude: account(null), codex: account(30) }],
-    ['another higher pace does not move it', 'codex', { claude: account(1), codex: account(8), agy: account(100) }],
-    ['the default is taken back below 10', 'claude', { claude: account(9.9), codex: account(6) }],
-    ['also when its five-hour share made it short', 'claude', { claude: account(9.9), codex: account(30, 90) }],
-    ['unless another tool meets both conditions', 'agy', { claude: account(5), codex: account(6), agy: account(10) }],
-    ['one under twice the pace does not', 'claude', { claude: account(5), codex: account(6), agy: account(9) }],
-    ['a short default without another tool', 'claude', { claude: account(1), codex: account(6) }],
-  ], 'codex')
+test('without figures and a ranking the current tool stays, and a new conversation takes the tool of the setting, else the first of the policy', () => {
+  const none = { claude: null, codex: null, agy: null }
+  assert.deepEqual([{ current: 'agy', preferred: 'codex' }, { preferred: 'codex' }, { preferred: 'off' }, {}].map(options => best(none, options)), ['agy', 'codex', 'claude', 'claude'])
+  assert.equal(scoreConversation({ tools: [{ tool: 'claude', labels: ['default'] }], limits: null, now: NOW }).scores[0].tool, 'claude')
 })
 
-test('a missing figure is never a reason to move', () => {
-  answers([
-    ['no pace on the default', 'claude', { claude: account(null, 90), codex: account(50) }],
-    ['no pace on the target', 'claude', { claude: account(1), codex: account(null) }],
-    ['no figures at all', 'claude', { claude: account(null), codex: account(null) }],
-  ])
+test('an account drops out by its pace, its five hours, the switch rule or a limit, with the reason', () => {
+  assert.deepEqual(reasons({ claude: 6.9, codex: [20, 90], agy: 8 }), { 'agy/default': [], 'claude/default': ['low-pace'], 'codex/default': ['five-hour-full'] })
+  assert.equal(best({ claude: 9, codex: 8 }, { minPace: 10, current: 'codex' }), 'claude', 'with none left the highest pace runs')
+  assert.equal(first({ claude: 5, codex: 6 }).lastResort, true)
+  assert.equal(best({ claude: 5, codex: 6 }, { minPace: 0, current: 'claude' }), 'claude', '0 turns the drop by pace off')
+  assert.deepEqual(reasons({ claude: 8, codex: 10 }, { switchAt: 91, current: 'claude' }), { 'codex/default': [], 'claude/default': ['over-switch'] })
+  assert.deepEqual(reasons({ claude: 8, codex: 7.5 }, { switchAt: 60 }), { 'claude/default': [], 'codex/default': [] }, 'no other one is under it')
+  assert.deepEqual(reasons({ claude: 20, codex: 2.9 }, { limited: ['claude'], current: 'claude' }), { 'codex/default': ['low-pace', 'nearly-empty'], 'claude/default': ['usage-limit'] })
+  // Nothing can run: the current tool stays, then that of the setting.
+  const all = { limited: ['claude', 'codex', 'agy'] }
+  assert.deepEqual(toolOrder(score({ claude: 20, codex: 20, agy: 20 }, { ...all, current: 'agy', preferred: 'codex' })), ['agy', 'codex', 'claude'])
 })
 
-test('a limit and the switch rule come before the pace', () => {
-  answers([
-    ['a short tool is taken when no better one stands', 'codex', { claude: limited, codex: account(1) }],
-    ['past the switch rule is left for one under it', 'codex', { claude: past(50), codex: account(1, 95) }],
-    ['the standing comes before the pace', 'agy', { claude: limited, codex: past(100), agy: account(1) }],
-    ['a tool that is not short comes first', 'agy', { claude: limited, codex: account(6), agy: account(null) }],
-    ['then the highest pace', 'agy', { claude: limited, codex: account(20), agy: account(30) }],
-    ['a tool without a pace follows those with one', 'agy', { claude: limited, codex: account(null), agy: account(8) }],
-    ['then the order of the policy', 'codex', { claude: limited, codex: account(20), agy: account(20) }],
-    ['one account under a limit is enough to stay', 'claude', { claude: [limited, account(20)], codex: account(100) }],
-    ['no other tool stands better', 'claude', { claude: past(50), codex: past(50), agy: limited }],
-    ['nothing can run', 'claude', { claude: limited, codex: limited }],
-  ])
-  answers([
-    ['the tool it runs on stays', 'codex', { claude: limited, codex: account(8), agy: account(100) }],
-    ['unless it is short', 'agy', { claude: limited, codex: account(6), agy: account(8) }],
-    ['a short one can still be the best', 'codex', { claude: limited, codex: account(5), agy: account(3) }],
-    ['nothing can run: the moved-to tool', 'codex', { claude: limited, codex: limited }],
-    ['a default that stands lower does not take it back', 'codex', { claude: past(100), codex: account(8) }],
-  ], 'codex')
+test('the best account stands for its tool, and a model of a group goes by the windows of its group', () => {
+  const { tool, account } = first({ claude: 8, 'claude/backup': 19, codex: 14 })
+  assert.deepEqual([tool, account], ['claude', 'backup'])
+  const own = windowsOf(20, 95), group = windowsOf(5)
+  const agy = model => scoreConversation({ tools: ['agy', 'claude'].map(tool => ({ tool, labels: ['default'] })), models: model && { agy: model }, now: NOW,
+    limits: { entries: [], usage: { 'agy/default': { at, ...own, groups: [{ id: '3p', ...group }] } } } }).scores.find(({ tool }) => tool === 'agy').reasons
+  assert.deepEqual([agy(), agy('gemini-neon'), agy('claude-opus-5-5')], [['five-hour-full'], ['five-hour-full'], ['low-pace']])
 })
 
-test('a current tool that no longer counts is chosen for as from the default', () => {
-  answers([
-    ['it stands lower than the default', 'claude', { claude: account(1), codex: past(100) }],
-    ['it stands lower than a third tool', 'agy', { claude: account(5), codex: past(8), agy: account(30) }],
-    ['the default is not short', 'claude', { claude: account(8), codex: past(100), agy: account(30) }],
-    ['it is not among the tools', 'claude', { claude: account(8), agy: account(30) }],
-    ['not among the tools, nothing can run', 'claude', { claude: limited, agy: limited }],
-  ], 'codex')
-  answers([['it is the default', 'codex', { claude: account(1), codex: account(30) }]], 'claude')
+test('the accounts of a catalog that can run are neither signed out nor excluded nor refused', () => {
+  const catalog = { tools: [{ tool: 'claude', accounts: ['default', 'a', 'b', 'c'].map(label => ({ label, loggedIn: label === 'a' ? false : null })) }] }
+  assert.deepEqual(runnableLabels(catalog, 'claude', { excludedAccounts: ['claude/b'], signedOut: [{ tool: 'claude' }] }), ['c'])
+  assert.deepEqual(runnableLabels(catalog, 'codex'), ['default'])
 })
 
-test('the account to use is under the switch rule, has room in its five hours and the highest pace', () => {
-  const chosen = (...accounts) => accountToUse(accounts.map(([label, ...figures]) => ({ ...account(...figures), label })))?.label ?? null
-  // 95% used with 2 days left loses to 50% used with 3 days left.
-  assert.equal(chosen(['spent', 5 / 2], ['half', 50 / 3]), 'half')
-  assert.equal(chosen(['full', 50, 90], ['room', 1, 89]), 'room')
-  assert.equal(chosen(['full', 50, 90], ['unknown', 1]), 'unknown')
-  assert.equal(chosen(['past', 50, null, { past: true }], ['under', 1, 95]), 'under')
-  assert.equal(chosen(['held', 50, null, { limited: true }], ['free', 1]), 'free')
-  assert.equal(chosen(['none', null], ['paced', 1]), 'paced')
-  assert.equal(chosen(['first', null], ['second', null]), 'first')
-  assert.equal(chosen(['first', 8], ['second', 8]), 'first')
-  assert.equal(chosen(['lower', 8.01], ['higher', 8.04]), 'higher')
-  assert.equal(chosen(['held', 50, null, { limited: true }]), null)
-  assert.equal(chosen(), null)
+test('the tool of a conversation is stored, and a file without it or a damaged one says none', async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-tools-')), file = path.join(folder, 'state/tools.json')
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const tools = conversationTools({ file })
+  assert.equal(tools.get('app/one'), null)
+  tools.set('app/one', 'codex')
+  tools.set('app/two', 'claude')
+  tools.set('other/one', 'agy')
+  tools.set('app/two', null)
+  const again = conversationTools({ file })
+  assert.deepEqual(['app/one', 'app/two', 'other/one'].map(again.get), ['codex', null, 'agy'])
+  again.forget('app')
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), { 'other/one': 'agy' })
+  for (const text of ['{', 'null', '{"other/one":"unknown"}']) {
+    await writeFile(file, text)
+    assert.equal(conversationTools({ file }).get('other/one'), null)
+  }
 })

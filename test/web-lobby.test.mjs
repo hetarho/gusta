@@ -35,6 +35,8 @@ const modelState = (tool, model, models, usable = tool ? [tool] : [], reasons) =
 
 // No test starts a tool of the machine to read its own setting: the answer would differ by machine.
 const ownModel = async () => null
+// No test depends on the shipped ranking. Without one all models count the same.
+const noRanking = async () => ({ ranking: null })
 
 // The lobby with the conversations service of the same server.
 function create({ services, ...rest }) {
@@ -75,7 +77,7 @@ async function lobby(t, deps = {}) {
     const { installed, loggedIn } = (await deps.agentCatalog()).tools.find(entry => entry.tool === tool)
     return installed ? loggedIn : null
   }
-  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ownModel, ...deps } }
+  const context = { root, env: process.env, journal, clock: Date.now, deps: { readSetup: async () => setup, accountSignIn, ownModel, readStrengths: noRanking, ...deps } }
   // Hooks run in the order they were added. A service still writes until it is disposed, so the folder goes last.
   const stops = []
   t.after(async () => {
@@ -1486,6 +1488,8 @@ test('with one sign-in for each tool the automatic lobby reads the switch rule b
   const resetAt = new Date(Date.now() + 3600000).toISOString()
   const route = async (own, group, model) => {
     await recordUsage(path.join(webStateDir(process.env), 'lobby'), { tool: 'agy', percent: own, resetAt, groups: [{ id: '3p', percent: group, resetAt }] })
+    // Each time as a conversation that keeps no tool yet.
+    await service.chooseModel({ choice: { tool: null } })
     return (await engine.opened[0].selectRoute(undefined, model ? { agy: model } : {})).tool
   }
   const [mine, other] = agy
@@ -1495,9 +1499,9 @@ test('with one sign-in for each tool the automatic lobby reads the switch rule b
 })
 
 // Claude, Codex and their accounts as a catalog, both with fake programs that note their calls.
-async function twoTools(t, { agents = 'claude,codex', orchestrator, backup = false } = {}) {
+async function twoTools(t, { agents = 'claude,codex', orchestrator, backup = false, ...deps } = {}) {
   const models = { claude: ['opus', 'sonnet'], codex: ['terra'] }
-  const { root, frames, start } = await lobby(t, { agentCatalog: async () => buildCatalog(Object.fromEntries(Object.entries(models).map(([tool, names]) =>
+  const { root, frames, start } = await lobby(t, { readSetup: async () => ({ ...setup, policy: { ...setup.policy, tools: agents.split(',') } }), ...deps, agentCatalog: async () => buildCatalog(Object.fromEntries(Object.entries(models).map(([tool, names]) =>
     [tool, { installed: true, loggedIn: true, models: names.map(model => ({ model, efforts: ['high'], context: null })),
       accounts: accounts(tool).concat({ label: 'default' }).reverse().map(({ label }) => ({ label, loggedIn: true })) }]))) })
   if (backup) await addAccount('claude', 'backup')
@@ -1507,7 +1511,7 @@ async function twoTools(t, { agents = 'claude,codex', orchestrator, backup = fal
   await writeFile(globalSettingsFile(), `# SETTINGS\n\n- agents: ${agents}\n${orchestrator ? `- orchestrator: ${orchestrator}\n` : ''}`)
   const { service, post } = start(env)
   const directory = path.join(webStateDir(process.env), 'lobby')
-  return { frames, service, post, calls, directory, choose: tool => service.chooseModel({ choice: { tool } }),
+  return { frames, start: () => start(env), service, post, calls, directory, choose: tool => service.chooseModel({ choice: { tool } }),
     async turn(text = 'Go') {
       await ask(frames, post, text)
       return (await calls()).at(-1)
@@ -1550,49 +1554,65 @@ for (const backup of [false, true]) {
   // The pace of the default tool, on its best account.
   const claude = pace => ({ claude: [pace], ...backup && { 'claude/backup': [pace - 1] } })
 
-  test(`${named} an automatic conversation leaves a short default tool for one with twice its pace and returns at 10`, async t => {
-    const { service, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
-    await record({ ...claude(8), codex: [18] })
-    assert.equal((await turn('first words')).tool, 'claude')
-    await record({ ...claude(5), codex: [9] })
-    assert.equal((await turn()).tool, 'claude', 'less than twice its pace')
-    await record({ codex: [12] })
-    const moved = await turn()
-    assert.equal(moved.tool, 'codex')
-    assert.match(moved.prompt, /Prior conversation.*first words/)
-    await record(claude(8))
-    assert.equal((await service.model()).tool, 'codex')
+  test(`${named} an automatic conversation takes the highest score and leaves its tool only for one beyond the keeping factor`, async t => {
+    const { start, service, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
+    await record({ ...claude(14), codex: [18] })
+    assert.equal((await turn('first words')).tool, 'codex')
+    await record({ ...claude(18), codex: [14] })
     const stayed = await turn()
-    assert.deepEqual([stayed.tool, stayed.args.includes('resume')], ['codex', true])
-    await record(claude(10))
+    assert.deepEqual([stayed.tool, stayed.args.includes('resume')], ['codex', true], '1.086 against 1.1')
+    await record(claude(20))
     assert.equal((await service.model()).tool, 'codex', 'the tool of the last turn')
+    const moved = await turn()
+    assert.equal(moved.tool, 'claude')
+    assert.match(moved.prompt, /Prior conversation.*first words/)
+    await record({ codex: [20], ...claude(18) })
     assert.equal((await turn()).tool, 'claude')
-    await record(claude(8))
-    assert.equal((await turn()).tool, 'claude', 'it returned')
+    await service.dispose()
+    assert.equal((await start().service.model()).tool, 'claude', 'it is kept over a restart')
+  })
+
+  test(`${named} the orchestrator setting raises its tool, and the ranking and the usage can outweigh it`, async t => {
+    let ranking = null
+    const { service, choose, turn, directory } = await twoTools(t, { backup, orchestrator: 'codex', readStrengths: async () => ({ ranking: ranking && { scores: { orchestrate: ranking } } }) }), record = paces(directory)
+    assert.equal((await service.model()).tool, 'codex', 'without any figure the setting names the tool')
+    await record({ ...claude(18), codex: [14] })
+    assert.equal((await turn()).tool, 'codex')
+    await choose(null)
+    await record(claude(20))
+    assert.equal((await turn()).tool, 'claude')
+    await choose(null)
+    await record({ ...claude(14), codex: [14] })
+    ranking = { 'fable@5.2': 100, 'astra@6.3': 80 }
+    assert.equal((await turn()).tool, 'claude')
+    // Neither figures nor a ranking: the conversation stays, also beside the tool of the setting.
+    ranking = null
+    await rm(limitsFile(directory))
+    assert.equal((await turn()).tool, 'claude')
   })
 
   test(`${named} reading the state remembers no tool`, async t => {
     const { service, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
-    await record({ ...claude(5), codex: [12] })
+    await record({ ...claude(5), codex: [14] })
     assert.equal((await service.model()).tool, 'codex')
-    await record(claude(8))
+    await record(claude(16))
     assert.equal((await turn()).tool, 'claude')
   })
 
-  test(`${named} a chosen tool stays at any pace, and automatic starts from the default tool again`, async t => {
+  test(`${named} a chosen tool stays at any pace, and automatic then starts afresh`, async t => {
     const { choose, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
     await record({ ...claude(5), codex: [12] })
     await choose('claude')
     assert.equal((await turn()).tool, 'claude')
     await choose(null)
     assert.equal((await turn()).tool, 'codex')
-    await record(claude(8))
+    await record(claude(14))
     assert.equal((await turn()).tool, 'codex')
     await choose(null)
     assert.equal((await turn()).tool, 'claude')
   })
 
-  test(`${named} a refused turn leaves the tool that the conversation moved to`, async t => {
+  test(`${named} a refused turn leaves the tool that the conversation runs on`, async t => {
     const { frames, post, turn, directory } = await twoTools(t, { backup }), record = paces(directory)
     await record({ ...claude(5), codex: [12] })
     assert.equal((await turn()).tool, 'codex')
@@ -1600,12 +1620,12 @@ for (const backup of [false, true]) {
     for (const [tool, account] of [['claude', 'default'], ['claude', 'backup'], ['codex', 'default']]) await recordLimit(directory, { kind: 'usage-limit', tool, account, resetAt })
     await assert.rejects(ask(frames, post, 'Go on'), /Every allowed account|허용된 모든 계정/)
     await rm(limitsFile(directory))
-    await record({ ...claude(8), codex: [12] })
+    await record({ ...claude(14), codex: [12] })
     assert.equal((await turn()).tool, 'codex')
   })
 }
 
-test('an automatic conversation counts a new default tool as the default, and a chosen tool takes its account by the figures of now', async t => {
+test('a changed orchestrator setting moves a conversation only with more usage left, the route has the score, and a chosen tool takes its account by the figures of now', async t => {
   const engine = fakeEngine(), { deps } = signIns('claude', 'codex')
   const { start } = await lobby(t, { ...deps, editorChat: engine.editorChat })
   await addAccount('claude', 'backup')
@@ -1615,16 +1635,21 @@ test('an automatic conversation counts a new default tool as the default, and a 
     await writeFile(globalSettingsFile(), `# SETTINGS\n\n- agents: claude,codex\n- orchestrator: ${tool}\n`)
   }
   await orchestrator('claude')
-  await record({ claude: [8], 'claude/backup': [7], codex: [8] })
+  await record({ claude: [14], 'claude/backup': [6], codex: [14] })
   const { service, post } = start()
   await post({ type: 'send', text: 'hi' })
   const route = async () => engine.opened[0].selectRoute(undefined, await engine.opened[0].modelChoice())
-  assert.deepEqual((({ tool, account }) => [tool, account])(await route()), ['claude', 'default'])
+  const { tool, account, kind, scores } = await route()
+  assert.deepEqual([tool, account, kind], ['claude', 'default', 'orchestrate'])
+  assert.deepEqual(scores.map(({ tool, account, parts, reasons }) => [tool, account, parts.preference, reasons]),
+    [['claude', 'default', 1.1, undefined], ['codex', 'default', 1, undefined], ['claude', 'backup', 1.1, ['low-pace']]])
   await orchestrator('codex')
+  assert.equal((await route()).tool, 'claude')
+  await record({ codex: [16] })
   assert.equal((await route()).tool, 'codex')
   engine.answer()
   await service.chooseModel({ choice: { tool: 'claude' } })
-  await record({ claude: [8, 95] })
+  await record({ claude: [14, 95], 'claude/backup': [8] })
   assert.deepEqual((({ tool, account }) => [tool, account])(await route()), ['claude', 'backup'])
 })
 

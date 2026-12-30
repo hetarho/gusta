@@ -7,7 +7,7 @@ import path from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog } from './agent-catalog.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
@@ -27,8 +27,9 @@ import { findWorkspace, followLand, hasStart, removeWorkspace, sweepWorkspaces, 
 import { coordinatorSkill } from './orchestrator.mjs'
 import { getPackageInfo } from './package-info.mjs'
 import { registeredProjects } from './project-registry.mjs'
-import { orchestratorTool } from './orchestrator-tool.mjs'
-import { accountKey, accountPace, activeLimits, fiveHourShare, latestLimits, limitHolds, limitsRuntime, limitStore, limitTimes, projectLimits, readLimits, routingUsage } from './provider-limits.mjs'
+import { conversationTools, scoreConversation } from './orchestrator-tool.mjs'
+import { readRanking } from './route-score.mjs'
+import { activeLimits, latestLimits, limitHolds, limitsRuntime, limitStore, limitTimes, projectLimits, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
@@ -171,6 +172,8 @@ export function create(context) {
       if (!disposed) journal.append(placeOf(id), 'model', now, conversation)
     },
   })
+  // The tool each automatic conversation runs on, the one of the setting too (ARCH-52).
+  const automaticTools = conversationTools({ file: path.join(webStateDir(env), 'conversation-tools.json'), fs })
   const tokens = new Map() // project id → the token this server minted
 
   function closeCut() {
@@ -269,8 +272,6 @@ export function create(context) {
       turn: false, locked: false, approval: false, choices: false, questions: false, seen: false, stopped: false, interrupted: false,
       // The number of turns that began since the room was opened.
       began: 0,
-      // The tool an automatic conversation moved to, null on the default one (ARCH-52). It outlasts the engine.
-      automatic: null,
     })
     return room.talks.get(id)
   }
@@ -567,70 +568,60 @@ export function create(context) {
   const failed = (room, talk, session, error) => onFrame(room, talk, session, { type: 'fatal', text: String(error?.message ?? error).slice(0, 1000) })
 
   // The tool the project's coordinator opens with, and what was read to know it. It throws when none can run.
-  // `chosen`: the tool the owner chose, null for automatic. `current`: the tool an automatic conversation moved to.
-  // `base`: the default tool an open engine began with.
-  async function toolOf(root, chosen, { current = null, base = null } = {}) {
+  // `chosen`: the tool the owner chose, null for automatic. `route` in the answer: the record of the score for automatic.
+  async function toolOf(root, talk, chosen) {
     const users = await access()
     const { settings, values } = await readSettings({ root })
     const policy = policyFromSettings(settings), launcher = launcherOf(users), entries = accounts()
-    if (!chosen) {
-      base = [base, values.orchestrator].find(tool => policy.tools.includes(tool) && allowedLabels(policy, tool, entries).length)
-        ?? await automaticTool(policy, users, entries)
-    }
-    const provider = chosen ?? await openTool(root, { base, current, policy, users, entries })
+    const { tool: provider, ...route } = chosen ? { tool: chosen } : await automaticTool(root, talk, { policy, minPace: minPaceFromSettings(settings), configured: values.orchestrator, users, entries })
     if (launcher) await refuseLobbyTool(provider, allowedLabels(policy, provider, entries), launcher.signedIn)
-    return { provider, base, users, values }
+    return { provider, route: chosen ? null : route, users, values }
   }
 
   // Whose sign-in a session of the tool runs on: the project user's own, or the one the server has too.
   const signInOf = (tool, users) => users && !sharedSignIn(tool) ? launcherOf(users).signedIn : signIn
 
-  // The first tool of the policy with an allowed account that is signed in. Without one, the first that does not say,
-  // then the first that opens at all: its turn shows what is wrong.
-  async function automaticTool(policy, users, entries) {
-    let best = policy.tools[0], most = -1
-    for (const tool of policy.tools) {
-      const labels = allowedLabels(policy, tool, entries), ask = signInOf(tool, users)
-      if (!labels.length) continue
-      const states = await Promise.all(labels.map(label => ask(tool, label).catch(() => null)))
-      if (states.includes(true)) return tool
-      const rank = states.includes(null) ? 2 : ask === signIn ? 1 : 0
-      if (rank > most) [best, most] = [tool, rank]
+  // The tool an automatic conversation goes on with, by the score (ARCH-52), as { tool, kind, scores }. An account that is
+  // signed out, and a tool that the project has no GUSTA for, drop out before it.
+  async function automaticTool(root, talk, { policy, minPace, configured, users, entries }) {
+    const current = automaticTools.get(talk.key)
+    const [limits, ranking, models] = await Promise.all([limitsOf(root, users), readRanking(deps.readStrengths), ownerModels.turn(talk.key)]), now = clock()
+    let tools = policy.tools.map(tool => ({ tool, labels: allowedLabels(policy, tool, entries) })).filter(({ labels }) => labels.length)
+    const all = tools.map(({ tool }) => tool), scored = () => scoreConversation({ tools, limits, models, switchAt: policy.switchAt, minPace, ranking, current, preferred: configured, now })
+    const first = scored(), out = [], kits = new Map(), bare = new Set()
+    const answer = (tool, { kind, scores } = first) => ({ tool, kind, scores: [...scores, ...out] })
+    const hasKit = async tool => {
+      if (!kits.has(tool)) kits.set(tool, (await (users ? users.invoke('./web-kit.mjs', 'toolKits', root, [tool]) : toolKits(root, [tool])).catch(() => ({})))?.[tool])
+      return kits.get(tool)
     }
-    return best
-  }
-
-  // The tool automatic goes on with (ARCH-52): `base`, or a tool of the policy that is signed in and has GUSTA in the
-  // project.
-  async function openTool(root, { base, current, policy, users, entries }) {
-    if (!base) return base
-    const limits = await limitsOf(root, users), now = clock()
-    if (!limits) return base
-    const usage = routingUsage(limits, policy.tools, now)
-    // A limit of one model family is left to the tool, as in `checkChosen`.
-    const held = activeLimits(limits, now).filter(limit => limit.families ? limitHolds(limit, { tool: limit.tool }) : !limit.family)
-    const tools = policy.tools.map(tool => ({ tool, accounts: allowedLabels(policy, tool, entries).map(label => ({
-      label,
-      limited: held.some(({ tool: name, account = DEFAULT_ACCOUNT }) => name === tool && account === label),
-      past: usage[accountKey(tool, label)] >= (policy.switchAt ?? Infinity),
-      pace: accountPace(limits, tool, label, now)?.pace ?? null,
-      fiveHour: fiveHourShare(limits, tool, label, now),
-    })) })).filter(({ tool, accounts }) => tool === base || accounts.length)
-    // Sign-ins and kits are asked only when they can matter: each one can start a process.
-    const settled = (!current || current === base) && !tools.find(({ tool }) => tool === base).accounts.some(({ limited, past }) => limited || past)
-    if (settled && orchestratorTool({ base, tools }) === base) return base
-    const kits = await (users ? users.invoke('./web-kit.mjs', 'toolKits', root, AGENT_TOOLS) : toolKits(root, AGENT_TOOLS)).catch(() => ({}))
-    // A signed-out account is no way on. One that does not say is.
-    const runnable = await Promise.all(tools.filter(({ tool }) => tool === base || kits[tool]).map(async ({ tool, accounts }) => {
-      const states = await Promise.all(accounts.map(({ label, limited }) => limited || signInOf(tool, users)(tool, label).catch(() => null)))
-      return { tool, accounts: accounts.filter((_, index) => states[index] !== false) }
-    }))
-    return orchestratorTool({ base, current, tools: runnable })
+    let unsaid = null
+    // Only the best one is asked for its sign-in and its kit, and the next one when it drops out: each question can start a
+    // process. So nothing that scores below the current tool is asked while that one can run.
+    for (let record = first; record.scores.length; record = scored()) {
+      const [{ tool, account }] = record.scores
+      const state = await signInOf(tool, users)(tool, account).catch(() => null)
+      let reason = state === false ? 'not-logged-in' : null
+      if (!reason && !await hasKit(tool)) {
+        bare.add(tool)
+        reason = 'tool-kit'
+      }
+      if (!reason) {
+        // A tool that does not say runs. It only gives way to one that is signed in while neither the conversation nor the
+        // owner's setting names it.
+        if (state || current || tool === configured) return answer(tool, record)
+        unsaid ??= answer(tool, record)
+      } else out.push({ tool, account, reasons: [reason] })
+      tools = tools.map(entry => entry.tool === tool ? { tool, labels: reason === 'tool-kit' ? [] : entry.labels.filter(label => label !== account) } : entry)
+    }
+    if (unsaid) return unsaid
+    // Nothing can run. The turn, or the check of the folder, shows what is wrong with the tool that stands nearest.
+    const home = [current, configured].find(tool => all.includes(tool)), [unfit] = bare
+    return { ...answer(bare.has(home) ? home : unfit ?? home ?? all.find(tool => signInOf(tool, users) === signIn) ?? all[0] ?? policy.tools[0]), scores: out }
   }
 
   // Keeps the tool that the conversation runs on now. With another choice since, that one decides.
-  function remember(talk, { chosen, provider, base }) {
-    if (chosen === ownerModels.chosen(talk.key)) talk.automatic = !chosen && provider !== base ? provider : null
+  function remember(talk, { chosen, provider }) {
+    if (chosen === ownerModels.chosen(talk.key)) automaticTools.set(talk.key, chosen ? null : provider)
   }
 
   // For `ownerModels`, which asks for automatic only: the tool of the conversation's open engine, else the one the next
@@ -638,20 +629,19 @@ export function create(context) {
   const toolNow = (room, talk) => ({
     known: () => talk.session?.chosen === null ? talk.session.provider : undefined,
     // The room says what is wrong when it opens.
-    find: () => toolOf(room.project.root, null, { current: talk.automatic }).then(({ provider }) => provider, () => null),
+    find: () => toolOf(room.project.root, talk, null).then(({ provider }) => provider, () => null),
   })
 
   // Whether the next turn belongs to another tool than the engine's, which has one for good.
   async function outmoded(room, talk, session) {
     const chosen = ownerModels.chosen(talk.key), same = session.chosen === chosen
     if (chosen && same) return false
-    // Automatic follows the limits and the pace (ARCH-52).
-    const now = chosen ? { provider: chosen, base: null }
-      : await toolOf(room.project.root, null, { current: talk.automatic, base: same ? session.base : null }).catch(() => null)
+    // Automatic follows the score (ARCH-52).
+    const now = chosen ? { provider: chosen, route: null } : await toolOf(room.project.root, talk, null).catch(() => null)
     // An engine opened for another choice ends, and the next one says what is wrong.
     if (!now) return !same
     if (now.provider !== session.provider) return true
-    Object.assign(session, { chosen, base: now.base })
+    Object.assign(session, { chosen, route: now.route })
     remember(talk, session)
     return false
   }
@@ -719,7 +709,7 @@ export function create(context) {
     // They go with the others that wait.
     if (talk.next) return
     await checkChosen(room, talk, true)
-    const { provider, users } = await toolOf(room.project.root, ownerModels.chosen(talk.key), { current: talk.automatic })
+    const { provider, users } = await toolOf(room.project.root, talk, ownerModels.chosen(talk.key))
     await fit(room, talk, { folder: session.folder, provider }, users)
     // A command can have begun meanwhile. Its end asks again.
     if (talk.session !== session || talk.turn || talk.next || !session.waiting.size) return
@@ -999,8 +989,8 @@ export function create(context) {
     const { id, root } = room.project
     // It would stop this conversation's first turn too.
     await swept
-    const { provider, base, users, values } = await toolOf(root, session.chosen, { current: talk.automatic })
-    Object.assign(session, { provider, base })
+    const { provider, route, users, values } = await toolOf(root, talk, session.chosen)
+    Object.assign(session, { provider, route })
     await place(room, talk, session)
     // With another choice since, the devices already know the tool of the next turn.
     if (owns(talk, session) && session.chosen === ownerModels.chosen(talk.key)) ownerModels.ran(talk.key, provider)
@@ -1057,8 +1047,8 @@ export function create(context) {
     // The room was closed meanwhile.
     if (!owns(talk, session)) session.engine.dispose()
     else {
-      // One that opens beside another has not taken over yet.
-      if (talk.session === session) remember(talk, session)
+      // One that opens beside another has not taken over yet, and one without a message has run nothing.
+      if (works && talk.session === session) remember(talk, session)
       settle(room, talk)
     }
   }
@@ -1744,8 +1734,8 @@ export function create(context) {
       const room = await roomOf(id), talk = await target(room, conversation)
       const { conversations: all } = await conversations.list(room.place, { limit: Infinity })
       const now = await ownerModels.choose(talk.key, toolNow(room, talk), choice, all.map(entry => `${id}/${entry.id}`))
-      // Automatic starts from the default tool again.
-      if (choice.choice) talk.automatic = null
+      // Automatic starts afresh, without a tool to keep.
+      if (choice.choice) automaticTools.set(talk.key, null)
       return now
     },
     // The engine of a conversation went on with another account of its tool.
@@ -1822,6 +1812,7 @@ export function create(context) {
       await room?.finding
       endTokens(id)
       ownerModels.forget(id)
+      automaticTools.forget(id)
       kept.forget(`${id}/`)
       for (const key of [...goesOn.keys()]) if (key.startsWith(`${id}/`)) goesOn.delete(key)
       held.forget(`${id}/`)

@@ -4,8 +4,7 @@ import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { BY_DIFFICULTY, OWN, modelChoice } from './agent-policy.mjs'
 import { AGENT_TOOLS, SETTINGS } from './settings.mjs'
-import { ORCHESTRATOR_PACE } from './orchestrator-tool.mjs'
-import { scoreRoutes } from './agent-score.mjs'
+import { SCORE_RULE, scoreRoutes } from './agent-score.mjs'
 import { WORK_KINDS } from './work-ranking.mjs'
 import { SkillPackageError } from './errors.mjs'
 
@@ -52,13 +51,14 @@ export const DEFAULT_SCORE = capability(2, 'high')
 // The kind of work of each scored role while its caller names none. A reviewer and a gap reading are always review.
 const KINDS = Object.freeze({ worker: 'code', scout: 'search', variant: 'screen', reviewer: 'review', gaps: 'review' })
 const DELEGATED_KINDS = WORK_KINDS.filter((kind) => kind !== 'orchestrate')
-// null: the score does not choose for the role (a probe, a coordinator).
+// null: the score does not choose the tool for the role (a probe, a coordinator).
 function kindOf(role, kind = null) {
   if (kind === null || !Object.hasOwn(KINDS, role) || KINDS[role] === 'review') return KINDS[role] ?? null
   if (!DELEGATED_KINDS.includes(kind)) throw new SkillPackageError(`알 수 없는 작업 종류: ${kind}. ${DELEGATED_KINDS.join(', ')} 중 선택하세요.`)
   return kind
 }
-const MIN_PACE = Number(SETTINGS['agents-min-pace'].default)
+// The minimum pace while a caller hands in none.
+export const MIN_PACE = Number(SETTINGS['agents-min-pace'].default)
 
 const scoreOf = ({ tool, model, effort }) => tool && model && effort ? capability(familyTier(tool, model).tier, effort) : null
 const costOf = ({ tool, model, effort }) => costOrder(familyTier(tool, model).tier, effort)
@@ -118,11 +118,10 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // setting agents-min-pace, null = its default. They count for the scored roles, with the catalog alone: without it no
 // model of another tool is known, and nothing is scored.
 // pace, unused: { tool or tool/account: number or null } (routingLimits), read with usage, with those of the groups of
-// models as `groups`. The score reads them. Missing = the pace on the catalog's account row, and no unused share. For a
-// coordinator the pace orders the accounts of one tool under the switch, highest first, and never the tools.
-// fiveHour: { tool or tool/account: percent or null } (routingFiveHour). The score drops an account by it. For a
-// coordinator an account whose share is ORCHESTRATOR_PACE.fiveHourFull or more comes after the others, before the pace,
-// under the switch and past it (ARCH-52).
+// models as `groups`. The score reads them. Missing = the pace on the catalog's account row, and no unused share.
+// fiveHour: { tool or tool/account: percent or null } (routingFiveHour). The score drops an account by it.
+// A coordinator runs the first tool of its policy that can run. The score of an orchestrator orders the accounts of that
+// tool (ARCH-52), those under the switch before the others. Its caller scores the tools (scoreConversation).
 // models: { tool: model, BY_DIFFICULTY or OWN } the owner chose for delegated sessions (modelsFromSettings). A tool
 // not named runs by difficulty. At OWN a session gets no model and no effort but those of a pin, of a preference or
 // of a worker's run: on the tool it names. It decides the model a tool runs, never which tool runs. Only callers that
@@ -217,7 +216,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   }
   const fiveHourFull = (tool, { label }) => {
     const key = accountKey(tool, label), share = fiveHour[key] !== undefined ? fiveHour[key] : label === DEFAULT_ACCOUNT ? fiveHour[tool] : null
-    return (share ?? 0) >= ORCHESTRATOR_PACE.fiveHourFull
+    return (share ?? 0) >= SCORE_RULE.fiveHourFull
   }
   // What the score counts of an account for a route. A model of a group with its own window has the figures of that window
   // and no five-hour share.
@@ -231,6 +230,12 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   // The account a settled route runs on. undefined: none can take it.
   const accountFor = (route, blocks) => {
     const eligible = choices(route.tool).filter(account => !blockOn(route, account, blocks))
+    if (role === 'coordinator') {
+      const under = eligible.filter(account => !atSwitch(route, account))
+      // They all run the same model, so its class makes no difference between them.
+      const seats = (under.length ? under : eligible).map(account => ({ tool: route.tool, model: route.model ?? null, tier: null, order: 0, account, ...figuresOf(route, account) }))
+      return scoreRoutes(seats, { kind: 'orchestrate', ranking, minPace: minPace ?? MIN_PACE }).ordered[0]?.account
+    }
     // The highest pace first; an account without one keeps its place after them (a stable sort). With the five-hour
     // shares a full one goes behind, and accounts past the switch are ordered the same way.
     const rank = account => paceOf(route.tool, account) ?? -Infinity

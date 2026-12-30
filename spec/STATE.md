@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | todo |
+| T874 | Automatic conversations choose their tool by the same score | ARCH WEB | T870 T872 | doing@261229.pscore |
 | T875 | The briefing shows the ranking per kind and the usage left a day | ARCH | T869 T870 | todo |
 | T876 | The skills and guides name the kind of work and the score | ARCH | T877 T874 T875 | todo |
 | T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |

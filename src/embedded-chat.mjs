@@ -4,8 +4,10 @@ import { AGENT_TOOLS } from './providers.mjs'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog, chatAccountCache } from './agent-catalog.mjs'
 import { coordinatorEffort, fitCoordinatorEffort } from './orchestrator.mjs'
-import { policyFromSettings } from './agent-policy.mjs'
+import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { routeAgent } from './agent-route.mjs'
+import { runnableLabels, scoreConversation } from './orchestrator-tool.mjs'
+import { readRanking } from './route-score.mjs'
 import { activeLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, recordLimit, recordUsage, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
@@ -60,6 +62,7 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     const { resetAt } = await recordLimit(dir, failure)
     return { ...failure, resetAt }
   }
+  // The tool stays, and the score chooses its account (ARCH-52). The route has the record of the score beside them.
   async function fixedTool(failed, models) {
     const entries = accounts(provider)
     const { settings } = await readSettings({ root: project })
@@ -71,6 +74,8 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     // What stops the tool or a group of its models, not one model family alone.
     const wide = limit => !limit.family || limit.families
     const holding = active => active.filter(limit => limitHolds(limit, { tool: provider, model: selected }))
+    const minPace = minPaceFromSettings(settings), ranking = await readRanking()
+    const recordOf = labels => scoreConversation({ tools: [{ tool: provider, labels }], limits, models: { [provider]: selected }, switchAt: policy.switchAt, minPace, ranking, now })
     const none = held => {
       const until = limitTimes(held, now)
       return new SkillPackageError(`No account is available for ${provider}.` +
@@ -81,25 +86,27 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
       const known = activeLimits({ ...limits, entries: limits.entries.filter(entry => entry.source === 'reported') }, now)
       const held = holding(known).filter(limit => wide(limit) && (limit.account ?? DEFAULT_ACCOUNT) === (account ?? DEFAULT_ACCOUNT))
       if (held.length) throw none(held)
-      return { tool: provider, account }
+      return { tool: provider, account, ...recordOf([account ?? DEFAULT_ACCOUNT]) }
     }
     // The launcher refuses a sign-in of the project user's own that ended, before the tool can report it.
     if (launcher && !sharedSignIn(provider)) chooseAccount.outdate()
     const scopedPolicy = { tools: [provider], switchAt: policy.switchAt, excludedAccounts: exclusions }
     const active = activeLimits(limits, now).filter(limit => limit.tool === provider)
     // Read for this turn: the catalog can be older than the figures (ARCH-52).
-    const { usage, pace, fiveHour } = routingLimits(limits, scopedPolicy.tools, now), held = limitBlocks(active)
+    const { held: _, ...figures } = routingLimits(limits, scopedPolicy.tools, now), held = limitBlocks(active)
     const toolLimits = held.filter(wide)
+    let record
     const picked = await chooseAccount({ entries, policy: scopedPolicy, failed }, (catalog, signedOut) => {
-      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, usage, pace, fiveHour, explicit: { model: selected },
+      const route = blocks => routeAgent({ role: 'coordinator', policy: scopedPolicy, catalog, ...figures, minPace, ranking, explicit: { model: selected },
         blocked: [...blocks, ...signedOut] }).chosen
+      record = recordOf(runnableLabels(catalog, provider, { excludedAccounts: exclusions, signedOut }))
       // A fixed chat has no alternate model to select. Let the CLI handle a
       // family limit if it is the only obstacle to an eligible account. A group
       // of models that is full has its reset here, so it is refused with it.
       return route(held) ?? (toolLimits.length < held.length ? route(toolLimits) : null)
     })
     if (!picked) throw none(holding(active))
-    return picked
+    return { ...picked, ...record }
   }
   const pick = selectRoute ?? (provider && !lobby ? fixedTool : null)
   const open = route => cliCoordinator({ ...options, provider: route.tool, account: route.account,
