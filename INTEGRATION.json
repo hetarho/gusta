@@ -2655,6 +2655,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "23d2ad3e4d9a356039717808": {
+      "id": "23d2ad3e4d9a356039717808",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "yamseq",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-yamseq-5ac59fb0",
+      "head": "4a36e229363df4f4bb4a5ca7ff8275c88128005c",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T13:47:15.247Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
