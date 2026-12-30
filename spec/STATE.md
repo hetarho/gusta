@@ -60,6 +60,7 @@ gusta-registered: true
 | T886 | A loop review covers every commit of its task | ARCH | - | todo |
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
+| T891 | Fix review findings of T889 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,6 +78,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T891
 - gusta-implement-task T885
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
 - gusta-implement-task T857
