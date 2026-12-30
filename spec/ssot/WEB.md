@@ -63,6 +63,7 @@ gusta-first: [1, 2, 5]
     - One that could not be opened shows why in the Sketch view and is tried again at a later read.
   - What a session opened is told with a link, without a model call. After the answer of the turn that opened or served again a sketch or a showcase, one line in that conversation names it and links its topic in the Sketch or Showcase view →=WEB-53. ← a coordinator gave the address in one answer and left it out in the next
     - A topic is named once for a turn, a comparison with all its variants as one topic.
+    - A turn that failed or was stopped is followed by the line too. What opens while no turn of its conversation works is told at once. ← what was opened is there to see in both cases
     - A preview that names no conversation, one the server opened itself and one in a conversation of a Yammy run get no line. ← the request of the run carries its own link →=WEB-64
   - A preview stays open only while there is something to look at. It closes by itself when:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
