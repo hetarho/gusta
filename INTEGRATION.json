@@ -5881,7 +5881,8 @@
     }
   },
   "releaseNotes": {
-    "T693": "병렬 작업·자가 개선·사용량 측정 안내와 FORMAT이 리뷰어의 모델 계열과 high 에포트, Claude loop 단위의 요청 대기 기록을 현재 동작대로 설명합니다."
+    "T693": "병렬 작업·자가 개선·사용량 측정 안내와 FORMAT이 리뷰어의 모델 계열과 high 에포트, Claude loop 단위의 요청 대기 기록을 현재 동작대로 설명합니다.",
+    "T913": "Yammy는 프로젝트마다 한 번에 하나만 작업하며, 명령줄에서는 run-start --series와 run-continue로 한 마감 안에 제안을 이어 만들고 run-stop --all로 전체를 멈출 수 있습니다."
   },
   "codeNotes": {}
 }
