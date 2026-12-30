@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r94 | Development and verification rules for the GUSTA kit.
+> r95 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -705,7 +705,9 @@ gusta-first: [1, 3, 5]
   - Beside them the table holds a ranking of the models for each kind of work →=ARCH-52, with a score from 0 to 100. The route of every session reads it.
     - The weekly renewal computes it from the collected figures by fixed weights and saves it, also when no session writes entries. No model takes part, and no text of the renewal session enters it. ← what a session wrote must not steer the routes
     - Each kind has its own weights over the boards nearest to such work. A model that lacks the boards for half of the weight or more has no score of its own in that kind.
-    - The package ships a first ranking. Of the shipped and the saved ranking the one with the later date counts, and a saved one that is invalid counts as none. A failed renewal keeps the ranking before it.
+    - The package ships a first ranking, computed from the figures of every board. ← a ranking with gaps let a model without figures stand above the best measured one
+    - A table without a saved ranking is due for renewal at once, not after a week. A try that failed waits a day as any other.
+    - Of the shipped and the saved ranking the one with the later date counts, and a saved one that is invalid counts as none. A failed renewal keeps the ranking before it.
     - The renewal starts no session to measure a model. ← a benchmark run of our own costs quota
   - The strengths are one table per machine.
     - It covers the models of Claude Code, Codex and Antigravity (agy) that the tools list, by family and version.
@@ -903,6 +905,7 @@ gusta-first: [1, 3, 5]
   - More tasks do not mean more work at the same time. ← measured 261229: of 50 tasks that declare files, 40 were connected through shared ones, and 10 without the ten most shared files
 
 ## chg
+- r95 261230 ARCH-45✎ The first ranking came from the few figures the entries cite → from the figures of every board. A machine without a saved ranking waited up to a week → renews at once.
 - r94 261229 ARCH-52✎ ARCH-45✎ ARCH-16✎ Settled the edges of the score: no delegated session is orchestrate, the kind of a task wins over the command, a missing ranking counts all models the same, an account without a pace ranked last → counts as even use, the ranking with the later date counts.
 - r93 261229 ARCH-52✎ ARCH-15✎ ARCH-16✎ ARCH-45✎ The pace moved only the orchestrator and delegated sessions followed the policy order → one score chooses the tool of every session: the ranking for the kind of work times the usage left. Strengths changed no route → the weekly renewal computes a ranking per kind that routes read. A pace under 7% a day drops an account out.
 - r92 261229 ARCH-31✎ Every reading role ran in Codex without its sandbox → the planning agent of a Yammy run runs there only inside it, and Codex is passed over where the sandbox does not hold.

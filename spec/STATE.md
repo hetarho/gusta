@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 94 | 94 | - | 0 |
+| ARCH | 95 | 95 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -67,6 +67,8 @@ gusta-registered: true
 | T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |
 | T878 | Repair a check that failed before T873 | ARCH | - | todo |
 | T880 | Repair a check that failed before T874 | ARCH | - | todo |
+| T882 | The first ranking has the figures of every board | ARCH | - | todo |
+| T883 | The remaining guides say that the score chooses the tool | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
