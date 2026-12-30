@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| pscore | srv2304254 | autopilot | 2026-12-30T00:43Z | 2026-12-30T01:04Z | T884 | gusta-session-start-pscore-ce658d1b | d5c3e3e084ea | 3c0ae813611059cfa4c16383 |
+| pscore | srv2304254 | autopilot | 2026-12-30T00:43Z | 2026-12-30T01:06Z | - | gusta-session-start-pscore-ce658d1b | d5c3e3e084ea | 3c0ae813611059cfa4c16383 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -58,8 +58,10 @@ gusta-kind: sessions
 | T880 | pscore | gusta-session-start-pscore-ce658d1b | aa5be48d5d03 | 2026-12-30T00:51Z |
 | T882 | pscore | gusta-session-start-pscore-ce658d1b | 29c6ba64ea79 | 2026-12-30T00:56Z |
 | T883 | pscore | gusta-session-start-pscore-ce658d1b | a62fce63df43 | 2026-12-30T01:04Z |
+| T884 | pscore | gusta-session-start-pscore-ce658d1b | d5c3e3e084ea | 2026-12-30T01:06Z |
 
 ## log
+- 261230 T884 done
 - 261230 T883 done
 - 261230 T882 done
 - 261230 T880 done
@@ -79,4 +81,3 @@ gusta-kind: sessions
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
 - 261229 T846 integrated
-- 261229 sketch delegated-pace: one score for all roles drafted, strength of the room open
