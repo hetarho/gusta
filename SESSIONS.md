@@ -40,26 +40,6 @@ gusta-kind: sessions
 - 261230 suggest ARCH-52: L4 record ¦ 일의 종류와 점수 안내 중 T876의 범위 밖에 남은 곳이 있습니다. ¦ 승인하면 모든 안내가 점수로 도구를 고른다고 같게 말하고, 비교를 맡길 때도 일의 종류를 정합니다. ¦ docs/autopilot.md와 docs/parallel-work.md는 아직 태스크 run:의 도구를 그대로 쓰고 run:이 없으면 정책의 첫 도구를 쓴다고 적습니다. skills/gusta-sketch/references/prototype.md는 --kind를 안내하지 않아 코드 방식의 비교도 screen으로 점수를 매깁니다. 선택: 세 파일을 고치는 태스크를 만든다. 대안: 그대로 둔다.
 - 261230 suggest ARCH-52: L4 record ¦ T883의 범위 밖에 옛 배정 규칙을 말하는 안내가 남아 있습니다. ¦ 승인하면 남은 안내도 점수로 도구를 고른다고 같게 말합니다. ¦ docs/workflow.md의 태스크 안내는 아직 `run:`대로 배정하고 agents가 미정이면 loop가 `needs-init`으로 멈춘다고 적습니다. docs/design-notes.md의 맡김 실행과 조정자 대화 절에도 `run:`이 도구를 정한다는 문장이 있습니다. 선택: 두 문서를 고치는 태스크를 만든다. 대안: 그대로 둔다.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T869 | pscore | gusta-session-start-pscore-ce658d1b | ce3a3bf67357 | 2026-12-29T22:45Z |
-| T870 | pscore | gusta-session-start-pscore-ce658d1b | 42205b315996 | 2026-12-29T22:50Z |
-| T871 | pscore | gusta-session-start-pscore-ce658d1b | 2e55a06a5c2e | 2026-12-29T22:54Z |
-| T872 | pscore | gusta-session-start-pscore-ce658d1b | 89b18cd8ebf0 | 2026-12-29T23:23Z |
-| T873 | pscore | gusta-session-start-pscore-ce658d1b | a7a9d7cb15c7 | 2026-12-29T23:42Z |
-| T879 | pscore | gusta-session-start-pscore-ce658d1b | 1b16eda3a802 | 2026-12-29T23:49Z |
-| T874 | pscore | gusta-session-start-pscore-ce658d1b | b35632ee9f3b | 2026-12-30T00:02Z |
-| T875 | pscore | gusta-session-start-pscore-ce658d1b | 832e95b0b5e7 | 2026-12-30T00:09Z |
-| T877 | pscore | gusta-session-start-pscore-ce658d1b | da300392bd2c | 2026-12-30T00:24Z |
-| T876 | pscore | gusta-session-start-pscore-ce658d1b | 5a1b3b157662 | 2026-12-30T00:30Z |
-| T881 | pscore | gusta-session-start-pscore-ce658d1b | 8673d7190c92 | 2026-12-30T00:45Z |
-| T878 | pscore | gusta-session-start-pscore-ce658d1b | dfad65a19b4c | 2026-12-30T00:49Z |
-| T880 | pscore | gusta-session-start-pscore-ce658d1b | aa5be48d5d03 | 2026-12-30T00:51Z |
-| T882 | pscore | gusta-session-start-pscore-ce658d1b | 29c6ba64ea79 | 2026-12-30T00:56Z |
-| T883 | pscore | gusta-session-start-pscore-ce658d1b | a62fce63df43 | 2026-12-30T01:04Z |
-| T884 | pscore | gusta-session-start-pscore-ce658d1b | d5c3e3e084ea | 2026-12-30T01:06Z |
-
 ## log
 - 261230 T884 done
 - 261230 T883 done
