@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r99 | Development and verification rules for the GUSTA kit.
+> r100 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -259,6 +259,7 @@ gusta-first: [1, 3, 5]
     - The owner signs in to each of the two →=ARCH-16. Each works without the other: an account signed in for project sessions alone serves every room and not the lobby.
     - The sign-in for project sessions runs as the second user, and what it stores belongs to the second user.
   - A project's folder belongs to the second user. The server reads it to show its state and progress, and runs every Git command inside it as the second user. The second user reads nothing else of the service user's.
+  - The lobby session reads a project's files as the second user too →=WEB-17. ← a link in a project must not open a file of the service user. Text it reads still reaches a session with administrator rights: the rule that such text is never an instruction guards this, not a technical barrier
   - The server opens a file of a project's runtime folder, and changes a file of the project, as the second user, so that no file there needs a wider mode for it. ← a session writes private files there: the recent choices hold the owner's answers, and only the second user reads them
     - Exception: the server itself watches the work record (`state.json`), which is written readable for the group. ← it is looked at every few seconds, and a process for each look costs more than it protects
     - The preferences that open a room's conversation are read as the second user too, its global ones included. When they cannot be read, the turn runs without them and the owner is told so in one line without a path or a system error. ← they are context, and a turn must not fail for them
@@ -933,6 +934,7 @@ gusta-first: [1, 3, 5]
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
+- r100 261230 ARCH-18✎ The lobby session read no project file → it reads them as the second user.
 - r99 261230 ARCH-53✎ A new task joined the scope of a run by its dependencies alone → only a task the run made joins.
 - r98 261230 ARCH-57- A review held a task only for a likely and serious defect with its evidence, and a review of a correction looked at the correction → removed: the reviewer rule stays as it was before r97.
 - r97 261230 ARCH-57+ ARCH-58+ The reviewer's instructions held work for any contract breach or gap in the checks → only for a likely and serious defect with its evidence, and a review of a correction looks at the correction. A repair had no order of steps → the bug is shown first where that is cheap, and a second repair tests the assumption of the first.
