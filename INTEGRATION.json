@@ -2602,8 +2602,8 @@
       "host": "srv2304254",
       "pid": 3484466
     },
-    "phase": "checking",
-    "signal": "2026-12-30T07:21:07.051Z",
+    "phase": "failed",
+    "signal": "2026-12-30T07:32:14.129Z",
     "cohort": [
       {
         "id": "8d3337114558c7bb4f280988",
@@ -2618,14 +2618,109 @@
       }
     ],
     "candidate": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 662854,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "85bd73c5e691cb0b5a5f5d3ac28f51520f9af9e1",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
+        "tree": "4bf739fb4cd46f6ed3baf146344df60b577bc4cb",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-1178edf4-1b2c-4c0b-87a9-694a0fba80a5.log",
+        "tail": [
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ { id: 'a', name: 'app', state: 'idle', status: 'claude could not finish. Usage limit until claude 08:28.', kit: [Object], yammy: null, yammyRuns: [], lastChat: '2026-12-30T07:28:55.206Z', result: 9 } ],",
+          "    expected: [ { id: 'a', name: 'app', state: 'idle', status: 'claude could not finish. Usage limit until claude 08:28.', kit: [Object], yammy: null, lastChat: '2026-12-30T07:28:55.206Z', result: 9 } ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [
+          "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (560.267911ms)",
+          "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (244.559162ms)",
+          "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (1778.633093ms)",
+          "✖ a usage limit on every allowed tool shows its reset time in the room (376.733012ms)"
+        ],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 662854,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "85bd73c5e691cb0b5a5f5d3ac28f51520f9af9e1",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
+            "tree": "4bf739fb4cd46f6ed3baf146344df60b577bc4cb",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-1178edf4-1b2c-4c0b-87a9-694a0fba80a5.log",
+            "tail": [
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ { id: 'a', name: 'app', state: 'idle', status: 'claude could not finish. Usage limit until claude 08:28.', kit: [Object], yammy: null, yammyRuns: [], lastChat: '2026-12-30T07:28:55.206Z', result: 9 } ],",
+              "    expected: [ { id: 'a', name: 'app', state: 'idle', status: 'claude could not finish. Usage limit until claude 08:28.', kit: [Object], yammy: null, lastChat: '2026-12-30T07:28:55.206Z', result: 9 } ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [
+              "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (560.267911ms)",
+              "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (244.559162ms)",
+              "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (1778.633093ms)",
+              "✖ a usage limit on every allowed tool shows its reset time in the room (376.733012ms)"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-30T07:32:14.130Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-383adee0-ac74-477b-9bb6-745097b42b56",
     "branch": "integration/383adee0-ac74-477b-9bb6-745097b42b56",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
