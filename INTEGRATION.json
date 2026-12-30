@@ -2564,6 +2564,22 @@
         "verificationCommands": []
       },
       "reason": "merged"
+    },
+    "8d3337114558c7bb4f280988": {
+      "id": "8d3337114558c7bb4f280988",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "yamtwo",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-yamtwo-84519de2",
+      "head": "292f7e9be4a741ce43ca439442e1c0ac83496f88",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-30T06:52:07.093Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
