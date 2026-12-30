@@ -4,7 +4,7 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
-- -
+- T912 `gusta lint`와 `gusta vibe brief`가 쓰지 않는 모듈을 읽지 않아 더 빨리 시작합니다. 출력은 그대로입니다.
 
 ## 0.37.4 | 261230
 - -
