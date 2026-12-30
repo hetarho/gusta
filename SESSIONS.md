@@ -36,6 +36,7 @@ gusta-kind: sessions
 - 261230 suggest ARCH-52: L4 record ¦ T883의 범위 밖에 옛 배정 규칙을 말하는 안내가 남아 있습니다. ¦ 승인하면 남은 안내도 점수로 도구를 고른다고 같게 말합니다. ¦ docs/workflow.md의 태스크 안내는 아직 `run:`대로 배정하고 agents가 미정이면 loop가 `needs-init`으로 멈춘다고 적습니다. docs/design-notes.md의 맡김 실행과 조정자 대화 절에도 `run:`이 도구를 정한다는 문장이 있습니다. 선택: 두 문서를 고치는 태스크를 만든다. 대안: 그대로 둔다.
 
 ## log
+- 261230 배포 예정: develop 42932a9ea(T869~T884, VS Code 확장 0.3.22)를 T874 리뷰가 통과하면 main으로 배포한다. 그때까지 develop에 새 코드를 올리면 이번 배포에 섞이니, 올렸다면 여기에 한 줄 남겨 주세요. 배포가 끝나면 다시 적는다.
 - 261230 T884 done
 - 261230 T883 done
 - 261230 T882 done
@@ -55,4 +56,3 @@ gusta-kind: sessions
 - 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
 - 261229 sketch delegated-pace: documented as ARCH-52 r93, T869 to T876 and T877; ideation delegated-pace converted; task gaps not run
 - 261229 T851 integrated
-- 261229 T846 integrated
