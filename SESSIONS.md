@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamtwo | srv2304254 | autopilot | 2026-12-30T06:55Z | 2026-12-30T06:55Z | - | gusta-session-start-yamtwo-84519de2 | 9da3c180ea77 | 8d3337114558c7bb4f280988 |
+| yamtwo | srv2304254 | autopilot | 2026-12-30T06:55Z | 2026-12-30T06:56Z | - | gusta-session-start-yamtwo-84519de2 | 9da3c180ea77 | 8d3337114558c7bb4f280988 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -47,6 +47,11 @@ gusta-kind: sessions
 - 261230 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS node --test test/context-budget.test.mjs test/inbox-answer.test.mjs test/inbox-level.test.mjs test/integration-acceptance.test.mjs test/integration-branch.test.mjs test/integration-closing.test.mjs test/integration-flow.test.mjs test/integration-gate.test.mjs test/loop-secret-guard.test.mjs test/skill-rules.test.mjs test/surface-boundary.test.mjs test/vibe-loop-continuation.test.mjs test/vibe-loop-control.test.mjs test/vibe-loop-coord.test.mjs test/vibe-loop-gate-repair.test.mjs test/vibe-loop-holds.test.mjs test/vibe-loop-host.test.mjs test/vibe-loop-landing.test.mjs test/vibe-loop-limits.test.mjs test/vibe-loop-ownership.test.mjs test/vibe-loop-phase.test.mjs test/vibe-loop-recovery.test.mjs test/vibe-loop-reliability.test.mjs test/vibe-loop-remote.test.mjs test/vibe-loop-review-meddle.test.mjs test/vibe-loop-review-parts.test.mjs test/vibe-loop-review-route.test.mjs test/vibe-loop-review.test.mjs test/vibe-loop-route.test.mjs test/vibe-loop-task-check-holds.test.mjs test/vibe-loop-task-check-older.test.mjs test/vibe-loop-task-check-publish.test.mjs test/vibe-loop-task-check-records.test.mjs test/vibe-loop-task-checks.test.mjs test/vibe-loop-turn.test.mjs test/vibe-loop-verification.test.mjs test/vibe-loop.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 274초 걸렸다
 - 261230 suggest T902: L2 experience ¦ 요청으로 시작한 실행은 기획한 태스크의 열린 선행을 다른 대화가 기획했어도 함께 실행한다. ARCH-53은 다른 곳에서 기획한 태스크가 범위에 들어오지 않는다고 정했고, 요청 실행을 예외로 적지 않았다. ¦ 요청 실행도 --tasks 실행처럼 남이 기획한 선행을 시작하지 않고, 자기 일을 마친 뒤 그 선행을 이름으로 알리고 끝난다. 지금대로 두면 요청 하나가 다른 대화의 태스크까지 실행할 수 있다. ¦ src/vibe-loop.mjs의 requestTasks가 선행을 모두 범위에 더하고, test/vibe-loop-coord.test.mjs의 --request-file 테스트가 그 동작을 기대한다. T902의 범위 밖이라 고치지 않았다. 추천: ARCH-53에 맞춰 선행을 빼는 태스크를 만든다. 대안: 요청 실행은 예외라고 ARCH-53에 적는다.
 - 261230 suggest T903 WEB-2 WEB-17: L4 record ¦ spec/ssot/WEB.md의 WEB constraints와 CLAUDE.md:42에 로비가 프로젝트 파일을 읽지 않고 넘기기만 한다는 이전 문구가 남아 있으나 T903 touches 밖입니다. ¦ WEB constraints와 CLAUDE.md의 gusta-lobby 역할 설명도 로비가 프로젝트 사용자로 파일을 읽어 질문에 답하고 변경만 방에 넘긴다는 WEB-2·WEB-17과 일치합니다. ¦ spec/ssot/WEB.md WEB constraints의 never reads 문구와 CLAUDE.md:42의 역할 한 줄을 WEB-2·WEB-17(r106)에 맞게 갱신합니다.
+
+## reserved
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| yamtwo | 2026-12-30T06:56Z | - | T905 T906 T907 T908 |
 
 ## log
 - 261230 T909 dropped: a mistyped check, no failure
