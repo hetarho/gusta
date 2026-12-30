@@ -52,11 +52,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | ownscope | 2026-12-30T05:23Z | - | T902 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T902 | ownscope | gusta-session-start-ownscope-68cf432b | 9d3370140e71 | 2026-12-30T05:34Z |
-
 ## log
 - 261230 ideation lobby-reads-projects converted; WEB r106 ARCH r100, T903 planned
 - 261230 sketch exhibit-topic-switch start
