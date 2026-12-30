@@ -1345,3 +1345,120 @@ test('a model of a group is scored by the pace and the unused share of its own w
   assert.deepEqual([seen(80, 40).unused.agy, seen(80, 40).unused.groups], [20, { 'agy/default': { '3p': 60 } }])
   assert.deepEqual(seen(80, 40).pace.groups, { 'agy/default': { '3p': 15 } })
 })
+
+// A ranking that gives each family its own score, the same in every kind.
+const byFamily = (scores) => Object.fromEntries(['orchestrate', 'plan', 'write', 'code', 'screen', 'review', 'search'].map((kind) => [kind,
+  Object.fromEntries(Object.entries(scores).map(([family, score]) => [`${family}@${['haiku', 'sonnet', 'opus', 'fable'].includes(family) ? '5.6' : '6.2'}`, score]))]))
+// The larger the better, and Claude ahead of Codex.
+const RISING = byFamily({ haiku: 40, sonnet: 60, opus: 80, fable: 100, luna: 30, terra: 50, sol: 70, astra: 90 })
+const TWO_CLASSES = ['plan', 'write'], rising = (input) => scored({ ranking: RISING, ...input })
+
+test('for plan and write a model one class above runs when its score is higher, never one two classes above, at the effort of the work', () => {
+  for (const kind of TWO_CLASSES) {
+    for (const [run, chosenOne] of [['claude/haiku@high', 'claude/sonnet@high'], ['claude/sonnet@medium', 'claude/opus@medium'], ['codex/terra@low', 'claude/opus@low'], ['claude/opus@max', 'claude/fable@max']]) {
+      const got = rising({ kind, recommended: run })
+      assert.deepEqual([label(got), got.source, got.recommended, got.chosen.neededTier], [chosenOne, 'score', run, { haiku: 1, sonnet: 2, terra: 2, opus: 3 }[run.split(/[/@]/)[1]]], `${kind} ${run}`)
+      assert.equal(routeRecord(got).neededTier, got.chosen.neededTier)
+    }
+    // Without a run: the class is that of the start, also of a scout and a comparison.
+    assert.deepEqual(['worker', 'scout', 'variant'].map((role) => label(rising({ kind, role }))), ['claude/fable@high', 'claude/opus@medium', 'claude/opus@high'])
+    // Nothing is above the largest class.
+    assert.deepEqual([label(rising({ kind, recommended: 'claude/fable@high' })), rising({ kind, recommended: 'claude/fable@high' }).source], ['claude/fable@high', 'task'])
+    // The smaller class where it scores higher, and of equal scores, whatever the order of the policy.
+    for (const scores of [{ sonnet: 90, opus: 80, terra: 10, sol: 10 }, { sonnet: 80, opus: 80, terra: 10, sol: 10 }]) {
+      const got = rising({ kind, recommended: 'claude/sonnet@high', ranking: byFamily(scores) })
+      assert.deepEqual([label(got), got.source, got.chosen.neededTier], ['claude/sonnet@high', 'task', undefined])
+    }
+    const alone = catalog(CODEX_FIRST, { codex: { ...CODEX, models: CODEX.models.slice(3) } }), tie = { kind, recommended: 'claude/opus@high', policy: policy(CODEX_FIRST), catalog: alone, ranking: null }
+    assert.equal(label(scored(tie)), 'claude/opus@high')
+    // A tool with nothing but the class above offers that one, not behind the others.
+    assert.equal(label(scored({ ...tie, ranking: byFamily({ opus: 70, fable: 70, astra: 90 }) })), 'codex/astra@high')
+    // When every account drops out, the one with the highest pace runs its better class.
+    assert.equal(label(rising({ kind, recommended: 'claude/sonnet@high', pace: { claude: 5, codex: 4 } })), 'claude/opus@high')
+  }
+})
+
+test('every other kind, a review and a gap reading keep their class, and so do a named model, the owner\'s one and a tool at its own setting', () => {
+  for (const kind of ['code', 'screen', 'search', null]) assert.deepEqual([label(rising({ kind, recommended: 'claude/sonnet@high' })), label(rising({ kind }))], ['claude/sonnet@high', 'claude/opus@high'], kind)
+  for (const kind of TWO_CLASSES) {
+    assert.equal(label(rising({ kind, role: 'reviewer', recommended: 'claude/sonnet@high' })), 'claude/sonnet@high')
+    assert.equal(label(rising({ kind, role: 'gaps' })), 'claude/haiku@high')
+    const work = { kind, recommended: 'claude/sonnet@high', policy: policy(['claude']), catalog: catalog(['claude']) }
+    assert.equal(label(rising(work)), 'claude/opus@high')
+    assert.equal(label(rising({ ...work, explicit: { model: 'sonnet' } })), 'claude/sonnet@high')
+    assert.equal(label(rising({ ...work, models: chosen('claude:sonnet') })), 'claude/sonnet@high')
+    assert.equal(label(rising({ ...work, models: chosen('claude:own') })), 'claude/sonnet@high')
+    assert.equal(label(rising({ kind, models: chosen('claude:own'), policy: policy(['claude']) })), 'claude')
+    // A preference for a model names it, one for a tool raises both classes.
+    assert.equal(label(rising({ ...work, preferred: prefer('claude/sonnet') })), 'claude/sonnet@high')
+    const tool = rising({ kind, recommended: 'claude/sonnet@high', preferred: prefer('codex@low'), ranking: byFamily({ sonnet: 70, opus: 80, terra: 60, sol: 76 }) })
+    assert.deepEqual([label(tool), tool.source, tool.chosen.neededTier, passed(tool)], ['codex/sol@low', 'preference', 2, []])
+  }
+})
+
+test('the class above is not offered at another effort than that of the work, and limits, pace and avoided routes hold in both classes', () => {
+  const kind = 'plan', recommended = 'claude/sonnet@medium'
+  // opus takes no medium.
+  const models = CLAUDE.models.map((entry) => entry.model === 'opus' ? { ...entry, efforts: ['low', 'high'] } : entry), only = { policy: policy(['claude']), catalog: catalog(['claude'], { claude: { ...CLAUDE, models } }) }
+  const of = (input) => label(rising({ kind, recommended, ...only, ...input }))
+  assert.deepEqual([of({}), of({ explicit: { effort: 'high' } }), of({ explicit: { effort: 'xhigh' } })], ['claude/sonnet@medium', 'claude/opus@high', 'claude/sonnet@xhigh'])
+  assert.deepEqual([of({ efforts: { worker: 'high' } }), of({ efforts: { worker: 'max' } })], ['claude/opus@high', 'claude/sonnet@max'])
+  // A limit on the class above leaves the class of the work.
+  assert.equal(label(rising({ kind, recommended, blocked: [{ tool: 'claude', family: 'opus', reason: 'usage-limit' }, { tool: 'codex', reason: 'usage-limit' }] })), 'claude/sonnet@medium')
+  // After a session with nothing to show the next one is at its level or above, on another tool.
+  assert.equal(label(rising({ kind, recommended, avoid: [rising({ kind, recommended }).chosen] })), 'codex/sol@medium')
+  // A model of a group has the pace of its window: without room only that class drops out, and the account does not.
+  const agy = { policy: policy(['agy']), catalog: catalog(['agy'], { agy: { ...GROUPED, models: [{ model: 'gemini-neon', efforts: ['high'], context: null }, { model: 'claude-fable-5-5', efforts: ['high'], context: null }] } }) }
+  const grouped = (group) => rising({ kind, recommended: 'claude/opus@high', ...agy, pace: { agy: 20, groups: { 'agy/default': { '3p': group } } }, ranking: byFamily({ neon: 60, fable: 90 }) })
+  assert.deepEqual([label(grouped(20)), label(grouped(2)), grouped(2).skipped.filter(({ reason }) => reason === 'low-pace')], ['agy/claude-fable-5-5@high', 'agy/gemini-neon@high', []])
+})
+
+test('the reviewer of work that ran one class above takes the class the work needs', () => {
+  for (const kind of TWO_CLASSES) {
+    const worker = routeRecord(rising({ kind, recommended: 'claude/sonnet@high' }))
+    assert.deepEqual([worker.model, worker.neededTier], ['opus', 2])
+    // As it is read back from a record.
+    const review = (route) => rising({ kind, role: 'reviewer', recommended: 'claude/sonnet@high', worker: JSON.parse(JSON.stringify(route)) })
+    assert.deepEqual([label(review(worker)), label(review({ ...worker, neededTier: undefined }))], ['codex/terra@high', 'codex/sol@high'])
+    assert.equal(label(review(routeRecord(rising({ kind, recommended: 'claude/haiku@high' })))), 'codex/terra@high')
+  }
+})
+
+test('a named tool keeps the run and also offers its class above for plan and write', async () => {
+  const named = async (input) => { let reads = 0; const got = await routeNamed({ explicit: { tool: 'claude' }, ranking: RISING, recommended: 'claude/sonnet@high', ...input }, async () => { reads++; return catalog(BOTH) }); return [label(got), reads] }
+  assert.deepEqual([await named({ kind: 'plan' }), await named({ kind: 'code' }), await named({ kind: 'plan', explicit: { tool: 'claude', model: 'sonnet' } })],
+    [['claude/opus@high', 1], ['claude/sonnet@high', 0], ['claude/sonnet@high', 0]])
+  assert.deepEqual(await named({ kind: 'plan', ranking: null }), ['claude/sonnet@high', 1])
+})
+
+test('for plan and write a tool whose class above does not take the effort of the work runs the class of the work, also past the switch', () => {
+  // Codex takes no max, and sol@medium is nearer to sonnet@max than terra@xhigh.
+  for (const kind of TWO_CLASSES) {
+    const got = (input) => rising({ kind, recommended: 'claude/sonnet@max', ...input })
+    for (const input of [{ usage: { claude: 95 } }, { blocked: [{ tool: 'claude', reason: 'usage-limit' }] }, { policy: policy(['codex']) }, { explicit: { tool: 'codex' } }]) {
+      assert.deepEqual([label(got(input)), got(input).chosen.neededTier], ['codex/terra@xhigh', undefined], `${kind} ${JSON.stringify(input)}`)
+    }
+    // So does a preference that names the tool alone.
+    assert.equal(label(got({ preferred: prefer('codex'), ranking: null })), 'codex/terra@xhigh')
+    // An effort that both classes take still offers both past the switch.
+    assert.equal(label(got({ recommended: 'claude/sonnet@high', usage: { claude: 95 } })), 'codex/sol@high')
+    // Without a model of the class of the work the nearest combination runs.
+    assert.equal(label(got({ policy: policy(['codex']), catalog: catalog(['codex'], { codex: { ...CODEX, models: CODEX.models.slice(2) } }) })), 'codex/sol@medium')
+  }
+})
+
+test('a named tool other than that of the run: compares its two classes for plan and write', async () => {
+  const named = (input, read = () => catalog(BOTH)) => routeNamed({ policy: policy(BOTH), ranking: RISING, recommended: 'claude/sonnet@high', explicit: { tool: 'codex' }, ...input }, async () => read())
+  const unread = () => assert.fail('no catalog read')
+  for (const kind of TWO_CLASSES) {
+    const above = await named({ kind }), same = await named({ kind, ranking: byFamily({ terra: 80, sol: 60 }) })
+    assert.deepEqual([label(above), above.source, above.chosen.neededTier], ['codex/sol@high', 'explicit', 2])
+    assert.deepEqual([label(same), same.chosen.neededTier], ['codex/terra@high', undefined])
+    assert.equal(label(await named({ kind, explicit: { tool: 'codex', effort: 'low' } })), 'codex/sol@low')
+    // The named tool runs whatever the catalog says of it, and a limit still holds it.
+    assert.equal(label(await named({ kind }, () => catalog(BOTH, { codex: { ...CODEX, loggedIn: false } }))), 'codex')
+    assert.equal((await named({ kind, blocked: [{ tool: 'codex', reason: 'usage-limit' }] })).chosen, null)
+    assert.equal(label(await named({ kind, models: chosen('codex:own') }, unread)), 'codex')
+  }
+  assert.equal(label(await named({ kind: 'code' }, unread)), 'codex')
+})

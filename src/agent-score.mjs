@@ -11,6 +11,9 @@ export const SCORE_RULE = Object.freeze({
   independence: 0.8, keeping: 1.1, preference: 1.1,
 })
 
+// The kinds whose accounts also offer the models one class above the one the work needs.
+export const TWO_CLASS_KINDS = Object.freeze(['plan', 'write'])
+
 const paceOf = ({ pace }) => pace ?? SCORE_RULE.evenPace
 
 function dropReasons(candidate, minPace) {
@@ -56,7 +59,7 @@ function makerOf({ tool, model }) {
 // pace and the unused share of that window and no five-hour share. `ranking` is the whole map of workRanking, `author`
 // the { tool, model } of the work under review, `current` the tool a conversation runs on, `preferred` a predicate.
 // Returns { ordered, dropped }: the candidates with their score and its parts, best first, and those that dropped out
-// with their reasons. When all drop out, `ordered` holds them by pace, the first one marked `lastResort`.
+// with their reasons. In the kinds of two classes the smaller class goes first of equal scores. When all drop out, `ordered` holds them by pace, the first one marked `lastResort`.
 export function scoreRoutes(candidates, { kind, ranking = null, minPace, author = null, current = null, preferred = () => false }) {
   if (!WORK_KINDS.includes(kind)) throw new Error(`unknown kind of work: ${kind}`)
   if (!Number.isFinite(minPace)) throw new Error(`the minimum pace is not a number: ${minPace}`)
@@ -73,7 +76,8 @@ export function scoreRoutes(candidates, { kind, ranking = null, minPace, author 
     return { ...candidate, score: Object.values(parts).reduce((product, part) => product * part, 1), parts }
   })
   const reasons = new Map(scored.map((entry) => [entry, dropReasons(entry, minPace)]))
-  const byScore = (a, b) => b.score - a.score || a.order - b.order
+  const smaller = (a, b) => TWO_CLASS_KINDS.includes(kind) ? (a.tier ?? 0) - (b.tier ?? 0) : 0
+  const byScore = (a, b) => b.score - a.score || smaller(a, b) || a.order - b.order
   const dropped = scored.filter((entry) => reasons.get(entry).length).map((entry) => ({ ...entry, reasons: reasons.get(entry) }))
   const left = scored.filter((entry) => !reasons.get(entry).length)
   if (left.length) return { ordered: left.sort(byScore), dropped }

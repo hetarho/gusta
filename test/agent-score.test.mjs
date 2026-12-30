@@ -84,6 +84,19 @@ test('a tie follows the order of the policy, then the order of registration', ()
   assert.deepEqual(names(score([opus({ pace: 14 }), sol({ pace: 14.0001 })]).ordered), ['codex', 'claude'])
 })
 
+test('for plan and write the smaller class goes first of equal scores, and every other kind keeps the order of the policy', () => {
+  const seats = [candidate('claude', { model: 'opus', tier: 3 }), candidate('codex', { model: 'terra', tier: 2, order: 1 }), candidate('claude', { model: 'sonnet', tier: 2 })]
+  const order = (kind, list = seats, options) => score(list, { kind, ...options }).ordered.map(({ model }) => model)
+  for (const kind of ['plan', 'write']) {
+    assert.deepEqual(order(kind), ['sonnet', 'terra', 'opus'], kind)
+    // Only a tie: the larger class with the higher score goes first.
+    assert.deepEqual(order(kind, seats, { ranking: { [kind]: { 'opus@5.6': 90, 'terra@6.1': 80, 'sonnet@5.6': 80 } } }), ['opus', 'sonnet', 'terra'], kind)
+    // Also of accounts that all dropped out.
+    assert.deepEqual(order(kind, seats.map((entry) => ({ ...entry, pace: 1 }))), ['sonnet', 'terra', 'opus'], kind)
+  }
+  for (const kind of ['orchestrate', 'code', 'screen', 'review', 'search']) assert.deepEqual(order(kind), ['opus', 'sonnet', 'terra'], kind)
+})
+
 test('the example of 261229: code stays on claude, and the review of its work goes to agy', () => {
   const candidates = [opus({ pace: 12.8 }), neon({ pace: 28.2 }), sol({ pace: 5.4 })]
   const ranking = { code: { 'opus@5.6': 95.8, 'neon@4': 78.3, 'sol@6.2': 100 }, review: { 'opus@5.6': 95.6, 'neon@4': 88.5, 'sol@6.2': 100 } }

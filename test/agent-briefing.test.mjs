@@ -128,7 +128,7 @@ const KINDS = ['orchestrate', 'plan', 'write', 'code', 'screen', 'review', 'sear
 test('each account shows the usage left a day and why it drops out, and each kind the models in the order of their score', async () => {
   const names = ['claude', 'codex', 'agy'], tools = [tool('claude', [account(), account('spare')]), tool('codex'), tool('agy')]
   const record = { 'claude/default': stored(40, 50 * HOUR), 'claude/spare': stored(98, 100 * HOUR, 92), 'codex/default': stored(30, 168 * HOUR) }
-  const data = await brief({ tools, record, table: ranked({ plan: { 'terra@6.1': 90 } }) }), text = briefingText(data)
+  const data = await brief({ tools, record, table: ranked({ plan: { 'terra@6.1': 90 }, write: { 'sonnet@5.6': 80, 'terra@6.1': 90, 'opus@5.6': 95, 'sol@6.2': 95 } }) }), text = briefingText(data)
 
   assert.deepEqual(data.accounts.map(({ tool: name, account: label, pace, drops }) => [name, label, pace === null ? null : Math.round(pace * 10) / 10, drops]), [
     ['claude', 'default', 28.8, []], ['claude', 'spare', 0.5, ['low-pace', 'five-hour-full', 'nearly-empty']], ['codex', 'default', 10, []], ['agy', 'default', null, []]])
@@ -140,9 +140,11 @@ test('each account shows the usage left a day and why it drops out, and each kin
   assert.deepEqual(Object.keys(data.rankings), KINDS)
   assert.deepEqual(text.split('\n').filter((line) => KINDS.some((kind) => line.startsWith(`- ${kind}: `))), [
     '- orchestrate: codex/astra 91.4, claude/fable 80.5, agy/carbon 70.4 (no figure)',
-    '- plan: codex/gpt-6.1-terra 82.3, claude/sonnet 103.5 (no figure), agy/claude-sonnet-5-6 90.6 (no figure)',
-    ...['write', 'code', 'screen', 'review', 'search'].map((kind) => `- ${kind}: claude/sonnet 92.0, codex/gpt-6.1-terra 82.3, agy/claude-sonnet-5-6 80.5`)])
-  assert.match(text, /\n## Score per kind \(balanced class; orchestrate: largest\)\nThe highest runs\. Left out: author, conversation tool, preferences\./)
+    // Plan and write hold both classes of each tool.
+    '- plan: codex/gpt-6.1-terra 82.3, claude/sonnet 103.5 (no figure), claude/opus 103.5 (no figure), agy/claude-sonnet-5-6 90.6 (no figure), agy/gemini-4-neon 90.6 (no figure), codex/gpt-6.2-sol 82.3 (no figure)',
+    '- write: claude/opus 109.2, claude/sonnet 92.0, codex/gpt-6.2-sol 86.9, codex/gpt-6.1-terra 82.3, agy/claude-sonnet-5-6 80.5, agy/gemini-4-neon 95.6 (no figure)',
+    ...['code', 'screen', 'review', 'search'].map((kind) => `- ${kind}: claude/sonnet 92.0, codex/gpt-6.1-terra 82.3, agy/claude-sonnet-5-6 80.5`)])
+  assert.match(text, /\n## Score per kind \(balanced class; plan and write: also one class above; orchestrate: largest\)\nThe highest runs\. Left out: author, conversation tool, preferences\./)
   const [first] = data.rankings.code
   assert.deepEqual([first.tool, first.account, first.model, first.figure, Object.keys(first.parts)], ['claude', 'default', 'sonnet', 80, ['performance', 'room', 'independence', 'keeping', 'preference']])
   assert.equal(data.rankings.orchestrate.at(-1).figure, null)
