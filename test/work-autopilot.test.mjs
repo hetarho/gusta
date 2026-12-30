@@ -395,7 +395,7 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
   const setup = await fixture(t)
   const { env, log } = await fakeProvider(setup, ['claude', 'codex'], { askDecision: false })
   const group = await startWork({ ...setup, name: 'routed', verify: ['node -e "0"'] })
-  const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true, dryRun: true }, { catalog: () => assert.fail('no catalog on dry-run') })
+  const undecided = await runWork({ ...setup, work: group.id, env, autopilot: true, dryRun: true }, unread)
   assert.deepEqual([undecided.outcome, undecided.agents, undecided.warning], [undefined, ['claude', 'codex', 'agy'], undefined])
   // The group branch takes the planning commit (runs + agents) before the runner starts.
   for (const [id, run] of [['T001.limits', 'codex/terra@high'], ['T002.runtime', 'claude/fable@low']]) {
@@ -406,7 +406,7 @@ test('맡김 work run: --provider 없이 dispatch마다 태스크 run:을 SETTIN
   await commit(group.path, 'plan runs')
   const CLAUDE = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus', 'fable'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh', 'max'], context: null })) }
   const CODEX = { installed: true, loggedIn: true, models: ['terra', 'sol'].map((model) => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'], context: 272000 })) }
-  const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']) })
+  const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, { ranking: async () => null, catalog: () => buildCatalog({ claude: CLAUDE, codex: CODEX }, ['claude', 'codex']) })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   const workers = Object.fromEntries((await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker').map(({ taskId, tool, model, effort, envEffort }) => [taskId, { tool, model, effort, envEffort }]))
   // Codex, first in the policy, takes T001 as planned. It has no model of the class of T002, and agents-models replaces
@@ -587,7 +587,8 @@ async function preferring(t, name, provider = {}) {
   await writeFile(file, (await readFile(file, 'utf8')).replace('lane:-', 'lane:- | run:claude/opus@low'))
   await writeFile(path.join(group.path, 'spec/SETTINGS.md'), '# SETTINGS\n- agents: claude,codex\n- agents-models: claude:difficulty,codex:difficulty\n')
   await commit(group.path, 'plan runs')
-  const deps = { catalog: () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex']) }
+  // Without a ranking every model counts the same, so the preference decides.
+  const deps = { ranking: async () => null, catalog: () => buildCatalog({ claude: LIMIT_CLAUDE, codex: LIMIT_CODEX }, ['claude', 'codex']) }
   const calls = async (role) => (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === role)
     .map(({ taskId, tool, model }) => [taskId, tool, model]).sort((a, b) => a[0].localeCompare(b[0]))
   return { setup, options: { ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20 }, deps, calls, runtime: runtimeRoot(await inspectWorkspace(setup)) }
@@ -598,7 +599,8 @@ test('work run --prefer routes every worker before its run:, never a reviewer, a
   const prefer = 'codex/retired@high,codex/terra@low', asked = [{ tool: 'codex', model: 'retired', effort: 'high' }, { tool: 'codex', model: 'terra', effort: 'low' }]
   const rows = [['T001', 'claude/opus@low'], ['T002', null]].map(([task, recommended]) => ({ task, recommended, run: 'codex/terra@low', source: 'preference', preference: { asked, passed: [{ option: asked[0], reason: 'model-unavailable' }] } }))
   const dry = await runWork({ ...options, prefer, dryRun: true }, deps)
-  assert.deepEqual([dry.prefer, dry.routing, dry.modelRequests], [prefer, rows, 0])
+  assert.deepEqual([dry.prefer, dry.routing.map(({ kind, scores, ...row }) => row), dry.modelRequests], [prefer, rows, 0])
+  assert.deepEqual(dry.routing.map(({ kind, scores }) => [kind, scores[0].tool]), [['code', 'codex'], ['code', 'codex']])
   // Stands in for the detached host: it takes the config and ends without a runner.
   let handed = null
   const spawn = (command, args) => {
@@ -666,8 +668,8 @@ test('work run keeps the preference of the run whose unfinished units it takes o
     for (const own of [{}, { prefer: 'claude/sonnet@high' }, { provider: 'auto' }, { provider: 'claude' }]) seen.push(await runWork({ ...options, ...own, dryRun: true }, clocked))
     return seen.map((dry) => [dry.prefer, dry.routing?.map(({ run }) => run)])
   }
-  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, undefined]
-  assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, none])
+  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, ['claude/opus@low', 'claude/opus@high']], pinned = [undefined, ['claude/opus@low', 'claude/opus@high']]
+  assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, pinned])
   await pulledRun(runtime, options.work)
   assert.deepEqual((await previews())[0], [prefer, ['codex/terra@low', 'codex/terra@low']])
   const result = await runWork(options, clocked)
@@ -679,7 +681,7 @@ test('work run keeps the preference of the run whose unfinished units it takes o
   await pulledRun(runtime, options.work)
   assert.deepEqual(await told(), here)
   // Nothing of it is left: the next run of the group is a new one.
-  assert.deepEqual((await previews())[0], none)
+  assert.deepEqual((await previews())[0], [undefined, []])
 })
 
 test('work run --status names the tasks of a lane that ran, also on another device: of a run that stopped inside the lane and of the one that finished it', async (t) => {
@@ -713,7 +715,7 @@ test('work run --status names the tasks of a lane that ran, also on another devi
 test('work run --dry-run routes a unit with a correction as the recovery that its run starts', async (t) => {
   const { options, runtime } = await preferring(t, 'corrected')
   const efforts = ['low', 'medium', 'high', 'xhigh', 'max'], models = (names, takes) => ({ installed: true, loggedIn: true, models: names.map((model, priority) => ({ model, efforts: takes, context: null, priority })) })
-  const deps = { catalog: () => buildCatalog({ claude: models(['sonnet', 'opus', 'fable'], efforts), codex: models(['terra', 'sol', 'astra'], efforts.slice(0, 4)) }, ['claude', 'codex']) }
+  const deps = { ranking: async () => null, catalog: () => buildCatalog({ claude: models(['sonnet', 'opus', 'fable'], efforts), codex: models(['terra', 'sol', 'astra'], efforts.slice(0, 4)) }, ['claude', 'codex']) }
   const file = path.join(options.targetRoot, 'spec/tasks/T001.limits.md')
   await writeFile(file, (await readFile(file, 'utf8')).replace('run:claude/opus@low', 'run:claude/fable@max'))
   // The default policy: past its switch the preferred tool yields to another one, unless that one is below what a recovery may run on.

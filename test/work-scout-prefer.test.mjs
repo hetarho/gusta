@@ -22,6 +22,7 @@ async function setup(t, limits = []) {
   const deps = {
     inspect: async () => ({ providers: order.map(provider => ({ provider, compatible: true })) }),
     catalog: async () => buildCatalog(tools, order),
+    ranking: async () => null,
     flags: async provider => [provider],
     now: () => calls.length * 100,
     execute: async input => {

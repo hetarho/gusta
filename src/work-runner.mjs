@@ -26,7 +26,8 @@ import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
-import { OWN, effortsFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf } from './agent-policy.mjs'
+import { OWN, effortsFromSettings, minPaceFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf, taskKindOf } from './agent-policy.mjs'
+import { readRanking, scoreLines, scoreRows } from './route-score.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
 import { startDailyRead } from './usage-read.mjs'
@@ -106,12 +107,13 @@ export async function recoverRunner(options) {
   return { ...recovered.lastRun, ...(coordinationError ? { coordinationError } : {}) }
 }
 
-// The run: a task file plans (tool/model@effort), read from the workspace that runs it.
-async function taskRun(workspace, taskId) {
+// The run: a task file plans (tool/model@effort) and its kind: as written, read from the workspace that runs it.
+async function taskPlan(workspace, taskId) {
   try {
     const name = (await readdir(path.join(workspace, 'spec/tasks'))).find((entry) => entry.startsWith(`${taskId}.`) && entry.endsWith('.md'))
-    return name ? runValue(quoteFields(quoteLine(await readFile(path.join(workspace, 'spec/tasks', name), 'utf8')) ?? '').get('run')) : null
-  } catch { return null }
+    const fields = quoteFields(quoteLine(name ? await readFile(path.join(workspace, 'spec/tasks', name), 'utf8') : '') ?? '')
+    return { run: runValue(fields.get('run')), kind: fields.get('kind') ?? null }
+  } catch { return { run: null, kind: null } }
 }
 
 // What brings back a run checkout that vanished (another session's sweep, a manual removal): the
@@ -193,7 +195,7 @@ export async function runWork(options, deps = {}) {
 
 // Three verification tiers: taskVerify at every task submission (optional, fast),
 // verify at every unit integration, groupVerify once after the last integration.
-// deps.catalog replaces the agentCatalog read (no model call) that routing uses.
+// deps.catalog replaces the agentCatalog read (no model call) that routing uses, deps.ranking that of the model ranking.
 async function runGroup(options, deps, taken) {
   for (const key of ['verify', 'taskVerify', 'groupVerify']) if (options[key] !== undefined) commands(options, key, true)
   if (options.effort !== undefined && !EFFORTS.includes(options.effort)) fail(`--effort는 ${EFFORTS.join('|')} 중 하나입니다.`)
@@ -218,18 +220,24 @@ async function runGroup(options, deps, taken) {
   const mcp = settings['headless-mcp']
   // Every dispatch's tool·model·effort comes from agent-route: the task's run: within the resolved
   // agents policy, a pinned tool (--provider, --providers, --reviewer-provider) narrowed to that tool.
-  // The catalog is read once. Under the default policy, a command adapter without a
-  // preference needs none while SETTINGS names no tool by difficulty or with a model. With no model chosen there, a
+  // The catalog and the ranking of the models per kind are read once. Under the default policy, a command adapter without a
+  // preference needs no catalog for a task without a run: and a kind:, while SETTINGS names no tool by difficulty or with a model. With no model chosen there, a
   // run with every tool pinned reads it, for a tool not at its own setting, for a task without a run: and for a
   // reviewer (routeNamed).
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
-  let catalogRead = null
+  let catalogRead = null, rankingRead = null
+  const minPace = minPaceFromSettings(read.settings)
   const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !namesModel(models)
   const allOwn = () => Object.values(models).every((choice) => choice === OWN)
   const loadCatalog = () => catalogRead ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
-  const routeDispatch = async (request) => config.kind === 'builtin' && asWritten() ? routeNamed(request, loadCatalog)
-    : routeAgent({ ...request, catalog: config.kind !== 'builtin' && asWritten() && allOwn() && !request.preferred.length ? null : await loadCatalog() })
+  const loadRanking = () => rankingRead ??= Promise.resolve((deps.ranking ?? readRanking)())
+  const routeDispatch = async (asked) => {
+    const request = { ...asked, minPace, ranking: await loadRanking() }
+    if (config.kind === 'builtin' && asWritten()) return routeNamed(request, loadCatalog)
+    const unscored = config.kind !== 'builtin' && asWritten() && allOwn() && !request.preferred.length && !request.recommended && !request.kind
+    return routeAgent({ ...request, catalog: unscored ? null : await loadCatalog() })
+  }
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
   // A usage or rate limit, an overload or a failed sign-in is not a run of the task (maxTaskRuns): the clone's
   // limits.json and this run's signed-out tools steer the next dispatch to another allowed combination.
@@ -254,8 +262,13 @@ async function runGroup(options, deps, taken) {
     const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
     return config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
   }
-  const routeFor = (role, adapter, { held, usage, pace }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, usage, pace, models, efforts,
+  const routeFor = (role, adapter, { held, ...figures }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, ...figures, models, efforts,
     explicit: pinOf(role, adapter), blocked: [...incompatible, ...limitBlocks(held), ...blocked], ...task })
+  // The scores of a route, none beside a pinned tool: that one is not scored against others.
+  const scoresOf = (role, adapter, routed) => pinOf(role, adapter).tool ? [] : scoreRows(routed)
+  const tellScores = async (label, kind, scores) => {
+    if (scores.length) process.stderr.write([`[work run] ${label} · kind ${kind}`, ...scoreLines(scores, { ranked: Boolean(await loadRanking()) })].join('\n  ') + '\n')
+  }
   const verify = tierChecks(options, stored, 'unit')
   const taskVerify = options.taskVerify ?? stored.verify?.task ?? []
   const groupVerify = options.groupVerify ?? stored.verify?.group ?? []
@@ -264,17 +277,26 @@ async function runGroup(options, deps, taken) {
   if (options.dryRun) {
     const group = groupOf(await readRuntime(context.root), options.work)
     const limits = workLimits(group.limits)
-    const routing = []
-    if (preferred.length) {
-      const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
-      // A task that its unit has submitted already, a finished step of a lane included, has no worker ahead.
-      const submitted = (id, attempt) => pendingReview(attempt) || unitTasks(attempt).indexOf(id) < unitTasks(attempt).indexOf(attempt.taskId)
-      for (const { id, attempt, mainSession } of (await workBoard(options)).tasks) if (!mainSession && !(attempt && submitted(id, attempt))) {
-        // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
-        routing.push({ ...routeRow(id, await routeFor('worker', slotAdapter(config, 'worker', 1), spent, { recommended: await taskRun(attempt?.workspace ?? group.path, id), recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })), ...(config.workers?.length > 1 ? { slot: 1 } : {}) })
-      }
+    const routing = [], told = new Map(), { tasks, units } = await workBoard(options)
+    const spent = routingLimits(await readLimits(context.root), policy.tools, limitNow())
+    // A task that its unit has submitted already, a finished step of a lane included, has no worker ahead.
+    const submitted = (id, attempt) => pendingReview(attempt) || unitTasks(attempt).indexOf(id) < unitTasks(attempt).indexOf(attempt.taskId)
+    // The tasks of a unit that waits for another one are not ready.
+    const waits = new Set(units.filter((unit) => unit.waitingOn?.length).flatMap((unit) => unit.tasks))
+    // Workers with tools of their own differ by slot, and the slot of a task is open until it starts: slot 1 is shown.
+    const adapter = slotAdapter(config, 'worker', 1), slot = config.workers?.length > 1 ? { slot: 1 } : {}
+    for (const { id, attempt, mainSession } of tasks) if (!mainSession && !waits.has(id) && !(attempt && submitted(id, attempt))) {
+      const planned = await taskPlan(attempt?.workspace ?? group.path, id)
+      let kind
+      // The run blocks the attempt of such a task and goes on with the others.
+      try { kind = taskKindOf(id, planned.kind) } catch (error) { routing.push({ task: id, recommended: planned.run, run: null, error: error.message, ...slot }); continue }
+      const routed = await routeFor('worker', adapter, spent, { recommended: planned.run, kind, recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })
+      const scores = scoresOf('worker', adapter, routed), key = JSON.stringify([routed.kind, scores])
+      told.set(key, { tasks: [...(told.get(key)?.tasks ?? []), id], kind: routed.kind, scores })
+      routing.push({ ...routeRow(id, routed), kind: routed.kind, ...(scores.length ? { scores } : {}), ...slot })
     }
-    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer, routing } : {}), agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
+    for (const { tasks: ids, kind, scores } of told.values()) await tellScores(ids.join(' '), kind, scores)
+    return { schemaVersion: 1, dryRun: true, work: group.id, limits, slots: slotPlan(config, limits), adapter: config, ...(preferred.length ? { prefer } : {}), routing, agents: policy.tools, ...(policy.warning ? { warning: policy.warning } : {}), verify, taskVerify, groupVerify, autopilot, waitForDecisions, decisionWaitMs, permissionMode: mode, headlessMcp: mcp, modelRequests: 0 }
   }
   // Another device went on with this group since this one last saw it: its state comes first.
   const twin = await remoteTwin(options, stored.id, stored.remoteCopy?.state ?? null)
@@ -317,6 +339,8 @@ async function runGroup(options, deps, taken) {
   let measurement
   const limits = workLimits(group.limits)
   const jobs = new Map()
+  // What the last worker and the last reviewer of each task ran on, with the scores: for the result alone, not for the records.
+  const routing = new Map()
   // One wake-up per scheduler pass. Repeatedly racing the same long-running
   // promise retains a reaction for every shorter sibling until it settles.
   let wakeScheduler
@@ -463,7 +487,7 @@ async function runGroup(options, deps, taken) {
     await recordDecisionWait([])
     await recordHoldWait([])
     const workspace = review?.workspace ?? attempt.workspace
-    let expectedHead = null
+    let expectedHead = null, planned = null, kind = null
     const live = await readRuntime(context.root)
     const current = attemptOf(live, attempt.id)
     const liveGroup = groupOf(live, group.id)
@@ -476,6 +500,8 @@ async function runGroup(options, deps, taken) {
         }
       }
       if (config.kind === 'builtin' && role === 'worker') expectedHead = await workInternals.head(workspace)
+      planned = await taskPlan(workspace, attempt.taskId)
+      if (role === 'worker') kind = taskKindOf(attempt.taskId, planned.kind)
     } catch (error) {
       failures.push({ attempt: attempt.id, role, error: error.message })
       if (review) await releaseReview({ ...options, review: review.id, reason: error.message })
@@ -496,7 +522,7 @@ async function runGroup(options, deps, taken) {
     // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
     await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
     const spent = routingLimits(store, policy.tools, at), { held } = spent
-    const routed = await routeFor(role, adapter, spent, { recommended: await taskRun(workspace, attempt.taskId), recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0,
+    const routed = await routeFor(role, adapter, spent, { recommended: planned.run, kind, recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0,
       blocked: [...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)
@@ -528,7 +554,8 @@ async function runGroup(options, deps, taken) {
     const directive = role === 'worker' ? current.directive ?? null : null
     // An answered decision brings planning in and is not a retry; a time or usage limit's continuation is a run.
     const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
-    const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
+    // kind: that of the task alone, for a repair task that the host writes after it.
+    const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, kind, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
     const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
     const handoffs = options.handoff && config.kind === 'builtin' && brief
@@ -565,6 +592,9 @@ async function runGroup(options, deps, taken) {
     if (!reserved) return void await notStarted()
     if (role === 'worker') await announceAccountSwitch(current.workerRoute, route, { root: context.cwd, env: options.env ?? process.env })
     jobs.set(id, job)
+    const scores = scoresOf(role, adapter, routed)
+    routing.set(`${role}:${attempt.taskId}`, { task: attempt.taskId, role, kind: routed.kind, run: routed.chosen ? runLabel(routed.chosen) : null, ...(scores.length ? { scores } : {}) })
+    await tellScores(`${attempt.taskId} ${role}`, routed.kind, scores)
     dispatched += 1
     lastActivity = Date.now()
     // Resuming after an answered decision is progress, not a retry; decisions have their own limit.
@@ -742,7 +772,7 @@ async function runGroup(options, deps, taken) {
       const reserve = (extra) => (deps.reserve ?? reserveTaskIds)({ targetRoot: live.path, tag: live.integrationTag ?? GROUP_TAG, count: 1, ...extra })
       // Without the remote the number is unique in this clone.
       const [id] = (await reserve().catch(() => reserve({ offline: true }))).ids
-      await writeRepairTask(live.path, id, task)
+      await writeRepairTask(live.path, id, { ...task, kind: job.kind })
       reservation.add(id)
       await reservation.tick()
       return `repair task ${id} created`
@@ -906,8 +936,8 @@ async function runGroup(options, deps, taken) {
         hosted.delete(approved.taskId)
         continue
       }
-      // A passed reset frees the hold; the tools are read again (a login may have changed meanwhile).
-      if (limitHold && limitNow() >= limitHold.until) { limitHold = null; catalogRead = null }
+      // A passed reset frees the hold; the tools and the ranking are read again (a login may have changed meanwhile).
+      if (limitHold && limitNow() >= limitHold.until) { limitHold = null; catalogRead = rankingRead = null }
       // Whether a free slot stays empty for a unit that waits for files: they are looked at again meanwhile.
       let watching = false
       // The tasks this pass left alone because another session holds them.
@@ -1107,7 +1137,7 @@ async function runGroup(options, deps, taken) {
   const held = [...new Map([...heldByOthers, ...lost].map((entry) => [entry.id, entry])).values()].filter(({ id }) => last.tasks.some((task) => task.id === id))
   return { schemaVersion: 1, run: run.id, dispatched, failures, decisions, heartbeatError, coordinationError: reservation.error, snapshot, snapshotError, finish, finishError, pruned, pruneError, published, summary: last.summary,
     ...(held.length ? { heldByOthers: held } : {}),
-    ...preferenceView(run), ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
+    ...preferenceView(run), ...(routing.size ? { routing: [...routing.values()] } : {}), ...(taskNotes.length ? { taskChecks: taskNotes } : {}), ...(measurement ? { measurement } : {}), ...(limitHits.length ? { limitHits } : {}), ...(run.limit ? { limit: run.limit } : {}),
     ...(limitStopped === 'usage-limit' && run.limit ? { hint: `${run.limit.limits.map((entry) => `${limitTarget(entry)} ${entry.resetAt}`).join(', ')}까지 사용량 한도 — 그 뒤 work run을 다시 실행하세요` } : limitStopped ? { hint: loopHint(limitStopped) }
       : outcome === 'held-by-others' ? { hint: `${held.map(holdText).join(', ')}. 그 세션이 끝낸 뒤 work run을 다시 실행하세요.` } : archived.length ? { hint: archived.map((entry) => entry.reason).join('\n') } : {}),
     outcome, ...(deadline === null ? {} : { yammyDeadline: run.yammyDeadline, yammyExpired: Boolean(run.yammyExpired) }),

@@ -19,9 +19,10 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> [--provider auto|codex|claude|agy | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
     [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--reviewer-effort <level>] [--prefer <tool>[/<model>][@<effort>],..] [--dry-run]
-                                    auto(기본): dispatch마다 그 태스크의 run:을 SETTINGS agents 정책이 정한 도구 안에서 배정(리뷰어는 워커와 같은 모델 계열(균형 이상)@high·다른 도구 먼저).
+                                    auto(기본): dispatch마다 태스크 run:이 모델 등급과 에포트를, SETTINGS agents 정책 안에서 일의 종류별 점수(scores)가 도구와 계정을 정한다.
+                                    종류는 태스크의 kind:(없으면 code)이고 리뷰어는 늘 review. 리뷰어는 워커와 같은 모델 계열(균형 이상)@high로 돈다. --dry-run의 routing이 준비된 태스크별 배정.
                                     --provider/--providers/--reviewer-provider는 그 도구로 고정
-                                    --prefer는 조정자의 선호를 앞에서부터: 지금 돌 수 있는 첫 조합을 워커의 run:보다 먼저 쓰고, 없으면 원래 배정으로 간다. 멈추거나 거절하지 않는다
+                                    --prefer는 조정자의 선호: 지금 돌 수 있는 조합의 점수를 워커 배정에서 올린다. 선호만으로 정해지지는 않고, 멈추거나 거절하지 않는다
                                       사용자가 도구·모델을 지정했으면 --prefer 대신 --provider/--model(함께 쓸 수 없음)
                                     --effort는 워커와 리뷰어 모두에 적용되고 리뷰어만 --reviewer-effort가 이긴다. 둘 다 없으면 SETTINGS agents-efforts의 worker·reviewer
     [--timeout-ms <ms>] [--max-dispatches <n>] [--max-task-runs <n>]
@@ -32,9 +33,10 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work run --work <name> (--status | --stop)   --detach는 분리된 호스트로 시작해 {runId,pid,log}만 반환. --status는 파일만 읽어
                                     호스트 생존·dispatch 로그 경로·종료 결과 요약을, --stop은 호스트에 정상 종료 신호(SIGTERM)를 보낸다
   work runner-recover --work <name>
-  work scout --prompt-file <file> [--provider auto|codex|claude|agy | --providers claude,codex] [--model <id>] [--effort <level>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--parallel 3] [--timeout-ms 900000] [--dry-run]
+  work scout --prompt-file <file> [--provider auto|codex|claude|agy | --providers claude,codex] [--model <id>] [--effort <level>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--parallel 3] [--timeout-ms 900000] [--dry-run]
                                     읽기 전용 탐색. --providers는 여러 세션의 제안을 입력 순서로 모은다(동시 실행 최대 8개).
-                                    --prefer codex,claude/opus@high는 조정자의 선호: 지금 돌 수 있는 첫 조합, 없으면 원래 배정. --provider·--providers·--model과 함께 쓸 수 없다
+                                    --prefer codex,claude/opus@high는 조정자의 선호: 지금 돌 수 있는 조합의 점수를 올린다. 선호만으로 정해지지는 않는다.
+                                    --kind <종류>는 점수를 매길 일의 종류(기본 search). 둘 다 --provider·--providers·--model과 함께 쓸 수 없다
                                     --effort는 그 에포트로만 돈다(받는 모델이 없으면 시작 전 거절). --difficulty와 함께면 계열은 난이도, 에포트는 --effort
                                     실패하거나 빈손인 탐색은 그 조합을 피해 한 번 더 돈다(도구·모델·에포트를 지정했거나 더 나은 조합이 없으면 그대로 실패)
   work status [--work <name>] [--details]     기본은 소유권·현재 태스크 요약; 전체 기록은 --details
@@ -90,7 +92,7 @@ const allowed = {
   'review-claim': ['work', 'owner', 'attempt', 'wait'], 'review-finish': ['review', 'result-file'],
   'review-update': ['review'], 'review-release': ['review', 'reason'],
   doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'reviewer-effort', 'prefer', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
-  scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'effort', 'difficulty', 'prefer', 'timeout-ms'],
+  scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   monitor: ['work', 'task'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
   submit: ['attempt', 'verify', 'verify-timeout-ms'], integrate: ['attempt', 'verify', 'verify-timeout-ms'], finish: ['work', 'verify', 'verify-timeout-ms'], release: ['attempt', 'reason'],
@@ -181,7 +183,11 @@ async function dispatch(args) {
     if (LISTS.includes(key)) (options[field] ??= []).push(value)
     else options[field] = value
   }
-  if (options.prefer !== undefined) (await import('./agent-policy.mjs')).preferencesOf(options)
+  if (options.prefer !== undefined || options.kind !== undefined) {
+    const { preferencesOf, workKindOf } = await import('./agent-policy.mjs')
+    preferencesOf(options)
+    workKindOf(options)
+  }
   // All Yammy coordinators leave agent and model selection to the same
   // project router. A changed or undecided list must not trigger CLI auto-probing.
   const yammyAccess = process.env.GUSTA_YAMMY_ACCESS

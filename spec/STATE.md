@@ -57,7 +57,7 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T876 | The skills and guides name the kind of work and the score | ARCH | T877 T874 T875 | todo |
-| T877 | Work groups and scouts pass the kind of work | ARCH | T873 | todo |
+| T877 | Work groups and scouts pass the kind of work | ARCH | T873 | doing@261230.pscore |
 | T878 | Repair a check that failed before T873 | ARCH | - | todo |
 | T880 | Repair a check that failed before T874 | ARCH | - | todo |
 

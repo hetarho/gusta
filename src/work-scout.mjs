@@ -12,7 +12,8 @@ import { workingTree } from './check-cache.mjs'
 import { yammyDeadline } from './yammy-policy.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { recordLimit, BLOCKING } from './provider-limits.mjs'
-import { preferencesOf } from './agent-policy.mjs'
+import { preferencesOf, workKindOf } from './agent-policy.mjs'
+import { readRanking, scoreLines } from './route-score.mjs'
 import { above, runLabel } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -37,8 +38,8 @@ export async function runningScouts(runtime, { now = Date.now, alive = processAl
 // The CLI prints the same object in the terminal and with --json. Keep the readable line
 // beside the router's reasons, separate from the scout's own summary.
 function shownRoute(route) {
-  const { tool, model, account, effort, preference } = route
-  const shown = { provider: tool, model: model ?? null, ...(account ? { account } : {}), ...(effort ? { effort } : {}) }
+  const { tool, model, account, effort, preference, kind, scores } = route
+  const shown = { provider: tool, model: model ?? null, ...(account ? { account } : {}), ...(effort ? { effort } : {}), ...(kind ? { kind } : {}), ...(scores ? { scores } : {}) }
   if (!preference) return shown
   const reasons = preference.passed.map(({ option, reason }) => `${runLabel(option)} (${reason})`)
   const assigned = model ? runLabel(route) : `${runLabel(route)} (도구 자체 설정)`
@@ -49,8 +50,9 @@ function shownRoute(route) {
 // Resolve every slot before starting any billable work. Keep a single scout's
 // public contract, and collect independent successes when a sibling fails.
 export async function workScout(options = {}, injected = {}) {
-  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, now: Date.now, ...injected }
+  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, ranking: readRanking, now: Date.now, ...injected }
   preferencesOf(options)
+  workKindOf(options)
   if (options.prompt === undefined && !options.promptFile) throw new SkillPackageError('--prompt-file이 필요합니다(채운 탐색 프롬프트).')
   const prompt = options.prompt ?? await readFile(path.resolve(options.promptFile), 'utf8')
   const timeoutMs = Number(options.timeoutMs ?? 900000)
@@ -71,15 +73,19 @@ export async function workScout(options = {}, injected = {}) {
   const settings = (await readSettings({ targetRoot: workspace })).values
   const inspected = await inspectWorkspace({ targetRoot: workspace })
   const deadline = inspected.git ? await yammyDeadline(runtimeRoot(inspected), inspected.git.branch, deps.now) : null
-  let inspection
+  let inspection, ranked
   const runtime = inspected.git ? runtimeRoot(inspected) : null
-  const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, now: deps.now }
+  const routing = { root: workspace, runtime, inspect: () => inspection ??= deps.inspect(options), catalog: deps.catalog, ranking: () => ranked ??= Promise.resolve(deps.ranking()), now: deps.now }
+  const tellScores = async (slot, { kind, scores }) => {
+    if (scores) process.stderr.write([`[work scout] ${slot} · kind ${kind}`, ...scoreLines(scores, { ranked: Boolean(await ranked) })].join('\n  ') + '\n')
+  }
   const flagsOf = provider => deps.flags(provider, { cwd: workspace, env: options.env ?? process.env })
   const plans = []
   for (const name of providers) {
     const model = options.models?.[plans.length] ?? options.model
     const route = await sessionRoute({ ...options, provider: name, model }, 'scout', routing)
     plans.push({ slot: plans.length + 1, route, pinned: name !== 'auto' || Boolean(model), flags: await flagsOf(route.tool) })
+    await tellScores(plans.length, route)
   }
   const timeLeft = () => {
     if (options.signal?.aborted) throw new SkillPackageError('탐색이 중단됐습니다.')
@@ -131,6 +137,7 @@ export async function workScout(options = {}, injected = {}) {
         if (options.signal?.aborted || budget <= 0) break
         earlier = { provider, model, effort: effort ?? null, ...(account ? { account } : {}), error: error.message, ...(earlier ? { earlier } : {}) }
         route = next
+        await tellScores(slot, route)
         slots[slot - 1] = { slot, ...shownRoute(route), earlier }
       } catch (unavailable) {
         error.details.push(`다시 돌릴 조합이 없습니다: ${unavailable.message}`)

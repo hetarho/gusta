@@ -7,6 +7,7 @@ import { SkillPackageError } from './errors.mjs'
 import { readSettings } from './settings.mjs'
 import { readTaskBoard } from './task-board.mjs'
 import { checkoutChange, checkoutState } from './work-scout.mjs'
+import { readRanking } from './route-score.mjs'
 import { inspectProviders, providerFlags, sessionRoute } from './work-providers.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 
@@ -20,7 +21,7 @@ const fail = (message, details = []) => { throw new SkillPackageError(message, d
 // options: tasks (IDs), targetRoot, provider, model, effort, parallel, timeoutMs, dryRun, env, signal.
 // A reading that fails is its task's result and never the command's. Only a stop (signal) makes ok false.
 export async function taskGaps(options = {}, injected = {}) {
-  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, now: Date.now, ...injected }
+  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, flags: providerFlags, ranking: readRanking, now: Date.now, ...injected }
   const ids = [...new Set(options.tasks ?? [])]
   if (!ids.length) fail(`읽을 태스크 ID가 필요합니다: ${GAPS_USAGE}`)
   const parallel = Number(options.parallel ?? GAPS_PARALLEL), timeoutMs = Number(options.timeoutMs ?? GAPS_TIMEOUT_MS)
@@ -37,7 +38,7 @@ export async function taskGaps(options = {}, injected = {}) {
   const env = options.env ?? process.env
   // Every reading asks for the same route, so it is chosen once.
   const { tool: provider, model = null, effort = null, account } = await sessionRoute(options, 'gaps',
-    { root: workspace, runtime: repository ? runtimeRoot(board.workspace) : null, inspect: deps.inspect, catalog: deps.catalog, now: deps.now })
+    { root: workspace, runtime: repository ? runtimeRoot(board.workspace) : null, inspect: deps.inspect, catalog: deps.catalog, ranking: deps.ranking, now: deps.now })
   const route = { provider, model, ...(effort ? { effort } : {}) }
   const running = Math.min(parallel, ids.length)
   if (options.dryRun) return { schemaVersion: 1, ok: true, dryRun: true, parallel: running, timeoutMs, modelRequests: 0,

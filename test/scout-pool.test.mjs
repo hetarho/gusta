@@ -27,7 +27,7 @@ async function setup(t, models = 'claude:difficulty,codex:difficulty') {
   let probes = 0, calls = 0, active = 0, peak = 0, second
   const overlap = new Promise(resolve => { second = resolve })
   const deps = {
-    flags: async () => [], catalog,
+    flags: async () => [], catalog, ranking: async () => null,
     inspect: async () => {
       probes++
       return { providers: ['codex', 'claude'].map(provider => ({ provider, compatible: true })) }
