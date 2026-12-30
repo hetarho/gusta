@@ -58,7 +58,6 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
-| T906 | The server starts a second Yammy run and names every working one | ARCH WEB | T905 | doing@261230.yamtwo |
 | T907 | The web client knows every working Yammy run of a room | WEB | T906 | todo |
 | T908 | The Yammy sheet lists the working runs and starts a second one | WEB | T907 T904 | todo |
 
