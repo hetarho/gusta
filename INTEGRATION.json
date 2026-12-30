@@ -2578,13 +2578,50 @@
       "branch": "gusta-session-start-yamtwo-84519de2",
       "head": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T07:21:01.604Z",
+      "status": "paused",
+      "at": "2026-12-30T07:21:03.279Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "383adee0-ac74-477b-9bb6-745097b42b56",
+    "owner": "yamtwo",
+    "ownerId": "8d3337114558c7bb4f280988",
+    "via": "merge",
+    "land": "develop",
+    "base": "85bd73c5e691cb0b5a5f5d3ac28f51520f9af9e1",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04"
+    },
+    "at": "2026-12-30T07:21:03.279Z",
+    "deadline": "2026-12-30T14:55:50.276Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3484466
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T07:21:03.279Z",
+    "cohort": [
+      {
+        "id": "8d3337114558c7bb4f280988",
+        "tag": "yamtwo",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-yamtwo-84519de2",
+        "head": "61a198d6e9f5499085e3f2df44ef8038f9c6ed04",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "bf08ed01-6b96-4937-aa05-f86938290194",
