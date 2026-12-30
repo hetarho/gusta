@@ -30,6 +30,7 @@ import { kitReason } from './features/kit/KitCard';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { YammyStart } from './features/yammy/YammyStart';
+import { runsOf } from './features/yammy/message';
 import { Chat } from './chat/Chat';
 import type { Speech } from './features/voice/speech';
 
@@ -433,10 +434,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                           <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
                             model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} yammy={room && (
                               <YammyStart lang={lang} sheet={state.yammy[chatView.stream] ?? null}
-                                working={Boolean(room.yammy)} held={heldReason}
+                                runs={runsOf(room)}
+                                titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}
+                                held={heldReason}
                                 online={state.connection === 'online'} dev={state.dev}
                                 open={() => openYammy(view, chatView)}
-                                show={() => { if (room.yammy) void store.openLinked(view.stream, room.yammy.conversation); }}
+                                show={(conversation) => void store.openLinked(view.stream, conversation)}
                                 start={(choices) => void store.startYammy(chatView, choices, () => hasPanel(view.stream))}
                                 close={() => store.closeYammy(chatView.stream)} />)} />
                         </ConversationPanel>

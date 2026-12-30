@@ -118,7 +118,10 @@ it('shows the conversation of the run with its band, and leads to it from every 
   await app.show(app.talk);
   expect(app.band()).toBeNull();
   expect(app.button()!.getAttribute('aria-disabled')).toBeNull();
-  await app.press('Yammy working, open');
+  expect(app.button()!.textContent).toBe('Yammy: 1 working');
+  await app.press('Yammy: 1 working');
+  await act(async () => app.dialog()!.querySelector<HTMLButtonElement>('.yammy-runs button')!.click());
+  expect(app.dialog()).toBeNull();
   expect(app.shown()).toBe(app.run());
 
   // Stop is of that conversation, and the end of the run answers it.
@@ -208,5 +211,5 @@ it('does not move the screen when a run starts by itself', async () => {
   const app = await mount();
   await app.start();
   expect(app.shown()).toBe(app.talk);
-  expect(app.button()!.textContent).toBe('Yammy working, open');
+  expect(app.button()!.textContent).toBe('Yammy: 1 working');
 });

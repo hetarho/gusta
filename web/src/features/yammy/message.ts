@@ -2,8 +2,11 @@
 // @ts-expect-error The server's plain module, which imports nothing.
 import { startsRun as startsTypedRun } from '../../../../src/yammy-command.mjs';
 import type { Room, YammyNow } from '../../api/transport';
+import { fill, t, type Language } from '../../i18n/strings';
 
 export const YAMMY_HOURS = [1, 2, 4, 8];
+/** How many Yammy runs may work in one room at once (WEB-28). */
+export const MAX_YAMMY_RUNS = 2;
 /** How long the sheet waits for the room's `setup` reply before it says that none came. */
 export const SETUP_WAIT_MS = 60_000;
 
@@ -37,7 +40,10 @@ export function startBody({ hours, level, text }: YammyChoices) {
   return { hours, level, ...(focus ? { text: focus } : {}) };
 }
 
-const REFUSALS = { held: 'yammyHeld', working: 'yammyBusy', quota: 'yammyQuota' } as const;
+const REFUSALS = {
+  held: 'yammyHeld', working: 'yammyBusy', quota: 'yammyQuota',
+  focus: 'yammyNeedFocus', 'same-focus': 'yammySameFocus',
+} as const;
 /** The client's words for a refused start. Undefined: the server's own reason is shown. */
 export function startRefusal(data: unknown) {
   const reason = (data as { reason?: unknown } | null | undefined)?.reason;
@@ -59,3 +65,16 @@ const STEPS = {
 } as const;
 /** The words of a step. Undefined for one that a newer server names. */
 export const stepText = (step: string) => Object.hasOwn(STEPS, step) ? STEPS[step as keyof typeof STEPS] : undefined;
+
+/** Whole minutes left until `deadline`, rounded down. Undefined once it passed or cannot be read. */
+export function timeLeft(lang: Language, deadline: string, now = Date.now()): string | undefined {
+  const ms = Date.parse(deadline) - now;
+  if (!Number.isFinite(ms) || ms <= 0) return undefined;
+  const total = Math.floor(ms / 60_000);
+  if (total < 1) return t(lang, 'yammyUnderMinute');
+  const hours = Math.floor(total / 60), minutes = total % 60;
+  const time = lang === 'ko'
+    ? [hours && `${hours}시간`, minutes && `${minutes}분`].filter(Boolean).join(' ')
+    : [hours && `${hours}h`, minutes && `${minutes}m`].filter(Boolean).join(' ');
+  return fill(t(lang, 'yammyTimeLeft'), { time });
+}

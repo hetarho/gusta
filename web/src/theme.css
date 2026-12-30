@@ -465,7 +465,10 @@
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply relative z-10 shrink-0 bg-panel; }
   .yammy-line { @apply flex shrink-0 items-center; }
-  .yammy-button { @apply inline-flex shrink-0 items-center border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
+  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
+  .yammy-runs { @apply divide-y divide-edge; }
+  .yammy-runs .yammy-run-focus { @apply font-semibold line-clamp-2; }
+  .yammy-heading { @apply type-secondary font-semibold text-muted; }
   .approval-preview { white-space: pre-wrap; }
   /* A resting warning stands beside it. The status, which is wider, takes a line of its own. */
   .run-band { @apply flex min-w-0 items-center gap-2.5 px-1 py-1.5 type-secondary; flex: 1 1 15rem; }
