@@ -232,14 +232,12 @@ it('is not dimmed by a turn of the shown conversation', async () => {
   expect(app!.post).toHaveBeenLastCalledWith(RUN, { hours: 2, level: 'quality' });
 });
 
-it('requires a focus once one run works in the room, and hides the inputs once two work', async () => {
-  const first = { conversation: 'first', deadline: '2030-01-01T00:00:00.000Z', step: 'looking', focus: 'speed' };
-  const second = { conversation: 'second', deadline: '2030-01-01T02:00:00.000Z', step: 'sketching', focus: 'theme' };
-  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: null as unknown, yammyRuns: [] as unknown[] }];
+it('requires a focus in a sheet that is open when a run begins to work in the room', async () => {
+  const run = { conversation: 'first', deadline: '2030-01-01T00:00:00.000Z', step: 'looking', focus: 'speed' };
+  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: null as unknown }];
   await open({ rooms });
   await openSheet();
-  rooms[0]!.yammy = first;
-  rooms[0]!.yammyRuns = [first];
+  rooms[0]!.yammy = run;
   await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
   expect(dialog()!.querySelector('h3')?.textContent).toBe('Start another');
   expect(dialog()!.querySelector('label:has(textarea)')!.textContent).toContain('What to look at (required)');
@@ -248,14 +246,6 @@ it('requires a focus once one run works in the room, and hides the inputs once t
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
   await type('accessibility');
   expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(false);
-
-  rooms[0]!.yammy = second;
-  rooms[0]!.yammyRuns = [first, second];
-  await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
-  expect(dialog()!.querySelector('form')).toBeNull();
-  expect(dialog()!.querySelectorAll('.yammy-runs button')).toHaveLength(2);
-  expect(dialog()!.textContent).toContain(BUSY);
-  expect(buttons().at(-1)).toBe('Close');
 });
 
 it('shows the working count with a chevron, lists the run with its step and time left, and refreshes every minute', async () => {
@@ -264,32 +254,24 @@ it('shows the working count with a chevron, lists the run with its step and time
   const run = { conversation: 'run-1', deadline: '2030-01-01T01:12:30.000Z', step: 'sketching', focus: '로그인 화면' };
   await open({
     language: 'ko',
-    rooms: [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: run, yammyRuns: [run] }],
+    rooms: [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: run }],
   });
   expect(button().textContent).toBe('Yammy 1개 작업 중');
   expect(button().querySelector('.chevron')?.getAttribute('data-direction')).toBe('right');
   expect(button().getAttribute('aria-disabled')).toBeNull();
 
-  // Rows stand before setup replies, and also after it fails.
   await press(button());
   expect(dialog()!.textContent).not.toContain('정한 시간 동안 스스로 개선');
   const row = () => dialog()!.querySelector<HTMLButtonElement>('.yammy-runs button')!;
   expect(row().querySelector('.yammy-run-focus')!.textContent).toBe('로그인 화면');
   expect(row().querySelector('.menu-reason')!.textContent).toBe('스케치 중 · 1시간 12분 남음');
   expect(row().querySelector('.chevron')?.getAttribute('data-direction')).toBe('right');
-  expect(dialog()!.querySelector('h3')!.textContent).toBe('하나 더 시작');
-
-  await reply(undefined, 'No tool is signed in.');
-  expect(row().querySelector('.yammy-run-focus')!.textContent).toBe('로그인 화면');
-  expect(alert()).toBe('No tool is signed in.');
+  expect(dialog()!.querySelector('form')).toBeNull();
 
   await act(async () => { vi.advanceTimersByTime(60_000); });
   expect(row().querySelector('.menu-reason')!.textContent).toBe('스케치 중 · 1시간 11분 남음');
   await press(inDialog('닫기'));
-
-  await openSheet();
-  expect(dialog()!.querySelector('label:has(textarea)')!.textContent).toContain('살펴볼 것(필수)');
-  expect((inDialog('시작') as HTMLButtonElement).disabled).toBe(true);
+  expect(dialog()).toBeNull();
 });
 
 it('falls back to the conversation title or No focus, and omits unknown step and passed deadline', async () => {
@@ -298,12 +280,10 @@ it('falls back to the conversation title or No focus, and omits unknown step and
   const runA = '11111111-1111-4111-8111-111111111111';
   const runB = '22222222-2222-4222-8222-222222222222';
   const talk = '33333333-3333-4333-8333-333333333333';
-  const runs = [
-    { conversation: runA, deadline: '2030-01-01T01:00:00.000Z', step: 'future-step', focus: null },
-    { conversation: runB, deadline: 'not-a-date', step: 'planning', focus: '' },
-  ];
+  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '',
+    yammy: { conversation: runA, deadline: '2030-01-01T01:00:00.000Z', step: 'future-step', focus: null as string | null } }];
   await open({
-    rooms: [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: runs[1], yammyRuns: runs }],
+    rooms,
     answers: {
       '/api/lobby/conversations?open=1': { conversations: [], last: null },
       '/api/rooms/sample/conversations?open=1': {
@@ -323,48 +303,47 @@ it('falls back to the conversation title or No focus, and omits unknown step and
       },
     },
   });
-  expect(button().textContent).toBe('Yammy: 2 working');
   await press(button());
-  const rows = [...dialog()!.querySelectorAll<HTMLButtonElement>('.yammy-runs button')];
-  expect(rows).toHaveLength(2);
-  expect(rows[0]!.querySelector('.yammy-run-focus')!.textContent).toBe('Untitled work');
-  expect(rows[0]!.querySelector('.menu-reason')).toBeNull();
-  expect(rows[1]!.querySelector('.yammy-run-focus')!.textContent).toBe('No focus');
-  expect(rows[1]!.querySelector('.menu-reason')!.textContent).toBe('Planning');
+  const row = () => dialog()!.querySelector<HTMLButtonElement>('.yammy-runs button')!;
+  expect(row().querySelector('.yammy-run-focus')!.textContent).toBe('Untitled work');
+  expect(row().querySelector('.menu-reason')).toBeNull();
+  rooms[0]!.yammy = { conversation: runB, deadline: 'not-a-date', step: 'planning', focus: '' };
+  await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
+  expect(row().querySelector('.yammy-run-focus')!.textContent).toBe('No focus');
+  expect(row().querySelector('.menu-reason')!.textContent).toBe('Planning');
+  rooms[0]!.yammy = { conversation: runA, deadline: 'not-a-date', step: 'planning', focus: '' };
+  await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
 
-  await press(rows[0]!);
+  await press(row());
   expect(dialog()).toBeNull();
   expect(app!.store.getState().places[roomView.stream]!.shown).toBe(runA);
 });
 
 it('keeps the form and rows steady while starting even when the new run appears in the room', async () => {
-  const first = { conversation: 'first', deadline: '2030-01-01T01:00:00.000Z', step: 'looking', focus: 'speed' };
-  const second = { conversation: 'second', deadline: '2030-01-01T02:00:00.000Z', step: 'looking', focus: 'theme' };
-  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: first, yammyRuns: [first] }];
+  const run = { conversation: 'first', deadline: '2030-01-01T01:00:00.000Z', step: 'looking', focus: 'speed' };
+  const rooms = [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: null as unknown }];
   await open({ rooms });
   await openSheet();
-  await type('theme');
   let answer!: (page: unknown) => void;
   app!.post.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve; }));
   await press(inDialog('Start'));
 
-  rooms[0]!.yammy = second;
-  rooms[0]!.yammyRuns = [first, second];
+  rooms[0]!.yammy = run;
   await app!.emit({ stream: 'lobby', kind: 'rooms', data: null });
-  expect(button().textContent).toBe('Yammy: 2 working');
-  expect(dialog()!.querySelectorAll('.yammy-runs button')).toHaveLength(1);
+  expect(button().textContent).toBe('Yammy: 1 working');
+  expect(dialog()!.querySelectorAll('.yammy-runs button')).toHaveLength(0);
   expect((inDialog('Starting…') as HTMLButtonElement).disabled).toBe(true);
 
   await act(async () => answer({}));
   expect(dialog()).toBeNull();
 });
 
-it('opens the sheet on dev and in a held room while a run works, leads to the run, and blocks starting with the reason', async () => {
+it('opens the sheet on dev and in a held room while a run works, leads to the run, with no inputs', async () => {
   const runId = '44444444-4444-4444-8444-444444444444';
   const talkId = '55555555-5555-4555-8555-555555555555';
   const run = { conversation: runId, deadline: '2030-01-01T01:00:00.000Z', step: 'planning', focus: 'speed' };
   await open({
-    rooms: [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: run, yammyRuns: [run] }],
+    rooms: [{ id: 'sample', name: 'Sample project', state: 'idle', status: '', yammy: run }],
     answers: {
       '/api/session': { paired: true, language: 'en', instance: 'dev' },
       '/api/lobby/conversations?open=1': { conversations: [], last: null },
@@ -396,18 +375,17 @@ it('opens the sheet on dev and in a held room while a run works, leads to the ru
   await app!.unmount();
   app = undefined;
 
-  // Held room: opens the sheet, rows lead on, and Start stays disabled with the held reason.
+  // Held room: opens the sheet and its rows lead on.
   await open({
     rooms: [{
       id: 'sample', name: 'Sample project', state: 'idle', status: '',
-      kit: { state: 'missing', installed: null, server: '1.0.0' }, yammy: run, yammyRuns: [run],
+      kit: { state: 'missing', installed: null, server: '1.0.0' }, yammy: run,
     }],
   });
   expect(button().getAttribute('aria-disabled')).toBeNull();
-  await openSheet();
-  await type('another focus');
-  expect(dialog()!.textContent).toContain('GUSTA is not installed in this project.');
-  expect((inDialog('Start') as HTMLButtonElement).disabled).toBe(true);
+  await press(button());
+  expect(dialog()!.querySelector('form')).toBeNull();
+  expect(dialog()!.querySelectorAll('.yammy-runs button')).toHaveLength(1);
 });
 
 it('starts none on the dev instance', async () => {

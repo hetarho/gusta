@@ -50,12 +50,25 @@ export function startRefusal(data: unknown) {
   return typeof reason === 'string' && Object.hasOwn(REFUSALS, reason) ? REFUSALS[reason as keyof typeof REFUSALS] : undefined;
 }
 
-/** The runs that work in the room. A server without `yammyRuns` names one at most, in `yammy`. */
-export const runsOf = (room: Room | undefined): YammyNow[] => room?.yammyRuns ?? (room?.yammy ? [room.yammy] : []);
+/** The run of the room with its proposals. A server without `proposals` has one, which works. */
+export function runOf(room: Room | undefined): Required<YammyNow> | undefined {
+  const run = room?.yammy;
+  if (!run) return undefined;
+  const { conversation, proposals = [{ conversation, number: 1, title: null, state: 'working' as const }] } = run;
+  return { ...run, focus: run.focus ?? null, proposals };
+}
 
-/** The run of the room that works in this conversation. */
-export const runIn = (room: Room | undefined, conversation: string | undefined) =>
-  runsOf(room).find((run) => run.conversation === conversation);
+export const runsOf = (room: Room | undefined): YammyNow[] => {
+  const run = runOf(room);
+  return run ? [run] : [];
+};
+
+/** The run of the room, for the conversation of its proposal that works. Between two proposals none does. */
+export function runIn(room: Room | undefined, conversation: string | undefined) {
+  const run = runOf(room);
+  return run && run.step !== 'next' && run.proposals.some((one) => one.state === 'working' && one.conversation === conversation)
+    ? run : undefined;
+}
 
 /** Whether the server starts a run for this message, in a conversation of its own: the turn of this one does not matter (WEB-28). */
 export const startsRun = (text: string): boolean => startsTypedRun(text.trim());

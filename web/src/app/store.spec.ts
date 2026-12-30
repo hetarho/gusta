@@ -3,10 +3,11 @@ import { expect, it, onTestFinished, vi } from 'vitest';
 import { createClientBuild } from './client-build';
 import { createStore, EXTERNAL_PAGE, isUnreadConversation, orderRooms, ownerView, pastConversations, pastNeedsOwner, shownConversation } from './store';
 import { conversationRoom, lastConversation, openTabs } from './places';
+import { runIn, runOf } from '../features/yammy/message';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame, Conversation } from '../chat/reduce';
 import { LIVE_VIEW } from '../api/live';
-import { HttpError, READ, type Room, type ServerEvent, type Transport } from '../api/transport';
+import { HttpError, READ, type Room, type ServerEvent, type Transport, type YammyNow, type YammyProposal } from '../api/transport';
 import { OUTBOX } from './outbox';
 
 const settled = () => new Promise((resolve) => setTimeout(resolve));
@@ -2108,10 +2109,9 @@ it('opens the Yammy sheet before the tabs are known in the open conversation, an
 
 it('opens the Yammy sheet on the development server as an empty entry with no setup, and only while a run works (WEB-28)', async () => {
   const run = { conversation: 'other', deadline: '2030-01-01T00:00:00.000Z', step: 'looking' };
-  const runs = [run];
   const page = await conversing({ answers: {
     '/api/session': () => ({ paired: true, instance: 'dev' }),
-    '/api/rooms': () => [{ id: 'one', name: 'One', state: 'working', status: '', yammy: runs.at(-1) ?? null, yammyRuns: runs }],
+    '/api/rooms': () => [{ id: 'one', name: 'One', state: 'working', status: '', yammy: run }],
   } });
   await page.open('room:one');
   await settled();
@@ -3538,4 +3538,137 @@ it('follows a move by its events and after a lost connection', async () => {
   connection('online');
   await settled();
   expect(store.getState().move?.state).toBe('starting');
+});
+
+const deadline = '2030-01-01T00:00:00.000Z';
+const proposal = (conversation: string, number: number, work: YammyProposal['state'] = 'working'): YammyProposal =>
+  ({ conversation, number, title: null, state: work });
+const yammyNow = (proposals: YammyProposal[], rest: Partial<YammyNow> = {}): YammyNow =>
+  ({ conversation: proposals.at(-1)?.conversation ?? '', deadline, step: 'sketching', proposals, ...rest });
+const ONE = { stream: 'room:one', id: 'one' };
+const STOP_ALL = '/api/rooms/one/yammy/stop';
+
+it('reads the run of a room with its proposals, and one that works from a server that tells none (WEB-64)', () => {
+  const room = (yammy: YammyNow | null) => ({ id: 'one', name: 'One', state: 'working', status: '', yammy }) as Room;
+  const older = { conversation: 'a', deadline, step: 'looking' };
+  expect(runOf(room(null))).toBeUndefined();
+  expect(runOf(room(older))!.proposals).toEqual([proposal('a', 1)]);
+  expect(runIn(room(older), 'a')).toBeDefined();
+  expect(runOf(room(yammyNow([])))!.proposals).toEqual([]);
+  const run = yammyNow([proposal('a', 1, 'waiting'), proposal('b', 2)]);
+  expect(runOf(room(run))!.proposals).toEqual(run.proposals);
+  expect(runIn(room(run), 'b')?.proposals).toEqual(run.proposals);
+  expect(runIn(room(run), 'a')).toBeUndefined();
+  expect(runIn(room({ ...run, step: 'next' }), 'b')).toBeUndefined();
+});
+
+/** A room with an ordinary conversation and the tab of a run's first proposal, `first`. */
+async function yammyRoom() {
+  let talk = '', first = '';
+  const room = { id: 'one', name: 'One', state: 'working', status: '', yammy: null as YammyNow | null };
+  const page = await conversing({ answers: { '/api/rooms': () => [{ ...room }] } }, (server) => {
+    talk = server.add('room:one', [['Q', 'A']]);
+    first = server.add('room:one');
+    server.change('room:one', first, { mark: 'yammy' });
+  });
+  await page.open('room:one');
+  return {
+    ...page, talk, first,
+    async tell(yammy: YammyNow | null) {
+      room.yammy = yammy;
+      page.server.tell('lobby', 'rooms', { id: 'one' });
+      await settled();
+    },
+  };
+}
+
+it('clears the Stop of a proposal when it ends, also when the next one has begun already', async () => {
+  const page = await yammyRoom();
+  const { first, store, state } = page;
+  await page.tell(yammyNow([proposal(first, 1)]));
+  store.showConversation('room:one', first);
+  await store.postFrame(ONE, { type: 'stopRun' });
+  const pressed = () => state().pressed[`room:one/${first}`];
+  await page.tell(yammyNow([proposal(first, 1)], { step: 'showcase' }));
+  expect(pressed()).toEqual(['stopRun']);
+  await page.tell(yammyNow([proposal(first, 1, 'stopped'), proposal(page.server.add('room:one'), 2)]));
+  expect(pressed()).toEqual([]);
+});
+
+it('shows Stop all at once, takes it back with a reason and clears it when the run ends', async () => {
+  const page = await yammyRoom();
+  const { first, store, state } = page;
+  const run = yammyNow([proposal(first, 1)]);
+  await page.tell(run);
+  page.hold((_method, path) => path === STOP_ALL);
+  const refused = store.stopYammyRun('one');
+  expect(state().yammyStopping).toEqual({ one: true });
+  expect(await store.stopYammyRun('one')).toBe(false);
+  expect(page.posts.filter(({ path }) => path === STOP_ALL)).toHaveLength(1);
+  page.held[0]!.settle(new HttpError(409, { error: 'Not now.' }));
+  expect(await refused).toBe(false);
+  await settled();
+  expect(state()).toMatchObject({ yammyStopping: {}, yammyStopErrors: { one: 'Not now.' } });
+  const silent = store.stopYammyRun('one');
+  expect(state().yammyStopErrors).toEqual({});
+  page.held[1]!.settle(new Error('No network'));
+  expect(await silent).toBe(false);
+  expect(state().yammyStopErrors).toEqual({ one: true });
+  // The reason goes with its run, also when another one has begun already.
+  await page.tell({ ...run, deadline: '2030-01-01T01:00:00.000Z' });
+  expect(state().yammyStopErrors).toEqual({});
+  page.release();
+  expect(await store.stopYammyRun('one')).toBe(true);
+  await page.tell({ ...run, deadline: '2030-01-01T01:00:00.000Z', step: 'next' });
+  expect(state().yammyStopping).toEqual({ one: true });
+  await page.tell(null);
+  expect(state().yammyStopping).toEqual({});
+});
+
+it('lets the press of Stop all go when the connection is lost', async () => {
+  const page = await yammyRoom();
+  await page.tell(yammyNow([proposal(page.first, 1)]));
+  page.hold((_method, path) => path === STOP_ALL);
+  const stopped = page.store.stopYammyRun('one');
+  page.server.connect('lost');
+  expect(page.state().yammyStopping).toEqual({});
+  page.held[0]!.settle(new Error('No network'));
+  expect(await stopped).toBe(false);
+  expect(page.state().yammyStopErrors).toEqual({});
+});
+
+it('leaves the owner where they write when the tab of the next proposal opens (WEB-64)', async () => {
+  const page = await yammyRoom();
+  const { first, server, store, state } = page;
+  await page.tell(yammyNow([proposal(first, 1)]));
+  store.showConversation('room:one', first);
+  store.editDraft('room:one', 'Half a sentence');
+  const second = server.add('room:one');
+  server.change('room:one', second, { mark: 'yammy' });
+  server.tell('room:one', 'conversations', server.record('room:one', second));
+  await page.tell(yammyNow([proposal(first, 1, 'waiting'), proposal(second, 2)]));
+  expect(page.tabs('room:one')).toEqual([page.talk, first, second]);
+  expect(page.shown('room:one')).toBe(first);
+  expect(state().drafts).toEqual({ [`room:one/${first}`]: 'Half a sentence' });
+});
+
+it('asks for no setup while a run works, and closes that empty sheet when the run ends', async () => {
+  const page = await yammyRoom();
+  const { first, store, state } = page;
+  const setups = () => page.posts.filter(({ body }) => body.type === 'setup');
+  const run = yammyNow([proposal(first, 1)]);
+  await page.tell(run);
+  await store.openYammy(ONE);
+  const key = `room:one/${page.shown('room:one')}`;
+  await page.tell({ ...run, step: 'next' });
+  expect(state().yammy).toEqual({ [key]: {} });
+  expect(setups()).toEqual([]);
+  await page.tell(null);
+  expect(state().yammy).toEqual({});
+  // A sheet that asked for its setup stays.
+  await store.openYammy(ONE);
+  await page.tell(run);
+  await page.tell(null);
+  expect(setups()).toHaveLength(1);
+  expect(state().yammy[key]?.pending).toBeDefined();
 });

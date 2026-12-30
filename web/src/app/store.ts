@@ -51,7 +51,7 @@ import { createModelChoices, type ModelChoice } from '../features/model/choice';
 import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
 import {
-  EXTERNAL_YAMMY, readYammySetup, runIn, runsOf, SETUP_WAIT_MS, startBody, startRefusal, startsRun, type YammyChoices, type YammySetup,
+  EXTERNAL_YAMMY, readYammySetup, runIn, runOf, SETUP_WAIT_MS, startBody, startRefusal, startsRun, type YammyChoices, type YammySetup,
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
@@ -152,6 +152,9 @@ export type State = {
   sheet: Sheet | null;
   /** By key. Only the shown conversation's is on the screen; a refused run's waits for its room. */
   yammy: Record<string, YammySheet>;
+  /** By project id, the Stop all that waits for the end of its run, and why one was taken back. `true` without the server's words. */
+  yammyStopping: Record<string, boolean>;
+  yammyStopErrors: Record<string, true | string>;
   /** The orchestrator's model by key, of the conversations this page showed. */
   modelChoices: Record<string, ModelChoice>;
   /** By project id, the install or update of its GUSTA as last read (WEB-46). */
@@ -418,7 +421,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {},
+    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -755,7 +758,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, modelChoices: {},
+      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -917,10 +920,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         const response = await transport.get<Room[] | { rooms: Room[] }>(routes.rooms.path);
         if (refresh.generation !== generation) return;
         if (!refresh.pending) {
-          const ran = state.rooms.flatMap((room) => runsOf(room).map(({ conversation }) => conversationKey(roomStream(room.id), conversation)));
+          const before = state.rooms;
           set({ rooms: roomList(response) });
-          // No frame tells the end of a Yammy run, so the room's state answers its Stop.
-          for (const key of ran) if (!yammyRunOf(key)) forgetPresses(key, (press) => press === 'stopRun');
+          takeYammyEnds(before);
           takeRoomResults();
           if (refresh.reconnected) void refreshRunStatus();
         }
@@ -929,6 +931,30 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (refresh.generation === generation && error instanceof HttpError && error.status === 401) unpair();
     } finally {
       if (roomRefresh === refresh) roomRefresh = undefined;
+    }
+  }
+
+  // No frame tells the end of a Yammy proposal or run, so the room's state answers its Stop.
+  function takeYammyEnds(before: Room[]) {
+    const runBy = (rooms: Room[], id: string) => runOf(rooms.find((room) => room.id === id));
+    // The press of one proposal ends with it, also when the next one has begun already.
+    for (const room of before) {
+      for (const { conversation, state: work } of runOf(room)?.proposals ?? []) {
+        const key = conversationKey(roomStream(room.id), conversation);
+        if (work === 'working' && !yammyRunOf(key)) forgetPresses(key, (press) => press === 'stopRun');
+      }
+    }
+    // A run is told from the next one by its time limit.
+    for (const id of new Set([...Object.keys(state.yammyStopping), ...Object.keys(state.yammyStopErrors)])) {
+      const run = runBy(state.rooms, id);
+      if (run && run.deadline === runBy(before, id)?.deadline) continue;
+      set({ yammyStopping: without(state.yammyStopping, id), yammyStopErrors: without(state.yammyStopErrors, id) });
+    }
+    // An empty sheet shows a run at work. Without one it would wait for a setup that nobody asked for.
+    for (const [key, { pending, info, error, choices }] of Object.entries(state.yammy)) {
+      if (pending !== undefined || info || error || choices) continue;
+      const { stream } = splitKey(key);
+      if (!runOf(state.rooms.find((room) => roomStream(room.id) === stream))) closeYammy(key, true);
     }
   }
 
@@ -996,7 +1022,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
             set({ theme: serverTheme, themePending: false });
           }
           // No press stays in progress: the conversation the server sends after reconnecting decides.
-          set({ pressed: {}, kitStarting: {} });
+          set({ pressed: {}, kitStarting: {}, yammyStopping: {} });
           for (const creation of creations.values()) creation.request = undefined;
           for (const [stream, id] of posting) {
             cancelSettlement(stream);
@@ -2829,9 +2855,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const open = state.yammy[stream];
     if (open?.hidden) return setYammy(stream, { ...open, hidden: false });
     if (open || !id) return;
-    // The development server starts no run. While one works, the empty sheet holds the way to it.
-    if (state.dev) {
-      if (runsOf(state.rooms.find((room) => room.id === id)).length) setYammy(stream, {});
+    // While a run works the sheet has no inputs: the empty one holds the way to it. The development server starts none.
+    const working = runOf(state.rooms.find((room) => room.id === id));
+    if (working || state.dev) {
+      if (working) setYammy(stream, {});
       return;
     }
     // The server shows an external session no setting, so its sheet asks for none.
@@ -2892,6 +2919,32 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const sheet = state.yammy[stream];
     if (sheet?.starting && !ended) setYammy(stream, { ...sheet, hidden: true });
     else set({ yammy: without(state.yammy, stream) });
+  }
+
+  /** Ends the whole run of a room. Resolves to whether the server took it. The press stays until the run has ended. */
+  async function stopYammyRun(id: string) {
+    if (!canPost() || state.yammyStopping[id]) return false;
+    const current = generation;
+    set({ yammyStopping: { ...state.yammyStopping, [id]: true }, yammyStopErrors: without(state.yammyStopErrors, id) });
+    try {
+      await transport.post(routes.stopYammy.path.replace(':id', encodeURIComponent(id)), {});
+      if (current !== generation) return false;
+      void refreshRooms();
+      return true;
+    } catch (error) {
+      if (current !== generation) return false;
+      if (error instanceof HttpError && error.status === 401) {
+        unpair();
+        return false;
+      }
+      // The end of the run, or a lost connection, can have taken the press back already.
+      if (state.yammyStopping[id]) {
+        const reason = error instanceof HttpError && refusalText(error) || true;
+        set({ yammyStopping: without(state.yammyStopping, id), yammyStopErrors: { ...state.yammyStopErrors, [id]: reason } });
+      }
+      if (error instanceof HttpError && error.status === 409) void refreshRooms();
+      return false;
+    }
   }
 
   function takeKit(project: string, change: KitChange) {
@@ -3635,6 +3688,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openYammy: (view: View) => openYammy(inConversation(view)),
     startYammy: (view: View, choices: YammyChoices, inChat: () => boolean) => startYammy(inConversation(view), choices, inChat),
     closeYammy: (stream: string) => closeYammy(keyOf(stream)),
+    stopYammyRun,
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadAccounts, accountActions,
     changeKit, installToolKit, dismissKitResult,
     loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,

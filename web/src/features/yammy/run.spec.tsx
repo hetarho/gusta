@@ -24,15 +24,11 @@ async function mount() {
   const talk = server.add(ROOM.stream, [['First', 'Done']]);
   const room = {
     id: 'sample', name: 'Sample project', state: 'idle', status: '',
-    yammy: null as YammyNow | null, yammyRuns: undefined as YammyNow[] | undefined,
+    yammy: null as YammyNow | null,
   };
   const tellRoom = (yammy: YammyNow | null) => {
     room.yammy = yammy;
     server.tell('lobby', 'rooms', { id: 'sample' });
-  };
-  const tellRuns = (runs: YammyNow[]) => {
-    room.yammyRuns = runs;
-    tellRoom(runs.at(-1) ?? null);
   };
   const add = () => {
     const id = server.add(ROOM.stream);
@@ -94,7 +90,7 @@ async function mount() {
       run = add();
       // Adding and marking tell nothing by themselves.
       server.tell(ROOM.stream, 'conversations', server.record(ROOM.stream, run));
-    }), tellRuns: (runs: YammyNow[]) => act(async () => tellRuns(runs)), say: (data: Parameters<typeof server.say>[2]) => act(async () => server.say(ROOM.stream, talk, data)), hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
+    }), say: (data: Parameters<typeof server.say>[2]) => act(async () => server.say(ROOM.stream, talk, data)), hold, talk, press, tellRoom, start: () => act(async () => { start(); }),
     run: () => run,
     shown: () => store.getState().places[ROOM.stream]!.shown,
     show: (id: string) => act(async () => store.showConversation(ROOM.stream, id)),
@@ -134,37 +130,34 @@ it('shows the conversation of the run with its band, and leads to it from every 
   expect(app.store.getState().pressed[`${ROOM.stream}/${app.run()}`] ?? []).toEqual([]);
 });
 
-it('gives each of two working runs its own band and Stop, and the end of one answers its Stop alone', async () => {
+it('moves the band to the next proposal of the run, and the end of one answers its Stop', async () => {
   const app = await mount();
   await app.add();
   const first = app.run();
   await app.add();
   const second = app.run();
-  const runs = [
-    { conversation: first, deadline: '2030-01-01T10:00:00.000Z', step: 'looking', focus: 'speed' },
-    { conversation: second, deadline: '2030-01-01T12:00:00.000Z', step: 'sketching', focus: null },
-  ];
-  const until = ({ deadline }: YammyNow) => `Until ${clockLabel('en', new Date(deadline))}`;
+  const deadline = '2030-01-01T10:00:00.000Z';
+  const tell = (conversation: string, state: 'working' | 'stopped') => act(async () => app.tellRoom({
+    conversation, deadline, step: 'looking',
+    proposals: [{ conversation: first, number: 1, title: null, state }, ...(conversation === second
+      ? [{ conversation: second, number: 2, title: null, state: 'working' as const }] : [])],
+  }));
   const stop = (conversation: string) => ['/api/rooms/sample/frame', { type: 'stopRun', conversation }];
   const pressed = (conversation: string) => app.store.getState().pressed[`${ROOM.stream}/${conversation}`] ?? [];
-  await app.tellRuns(runs);
+  await tell(first, 'working');
 
   await app.show(first);
-  expect(app.band()!.textContent).toContain(`${until(runs[0]!)} · Looking for a proposal`);
+  expect(app.band()!.textContent).toContain(`Until ${clockLabel('en', new Date(deadline))} · Looking for a proposal`);
   await app.press('Stop');
   expect(app.posts.at(-1)).toEqual(stop(first));
+
+  await tell(second, 'stopped');
+  expect(pressed(first)).toEqual([]);
+  expect(app.band()).toBeNull();
   await app.show(second);
-  expect(app.band()!.textContent).toContain(`${until(runs[1]!)} · Sketching`);
   expect(app.band()!.textContent).not.toContain('Stopping');
   await app.press('Stop');
   expect(app.posts.at(-1)).toEqual(stop(second));
-
-  await app.tellRuns([runs[1]!]);
-  expect(pressed(first)).toEqual([]);
-  expect(pressed(second)).toEqual(['stopRun']);
-  expect(app.band()!.textContent).toContain('Stopping');
-  await app.show(first);
-  expect(app.band()).toBeNull();
 });
 
 it.each([
