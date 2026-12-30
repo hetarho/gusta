@@ -32,14 +32,13 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| yammy-one-after-another | open@261230 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 102 | 102 | - | 0 |
-| WEB | 109 | 109 | - | 0 |
+| ARCH | 103 | 103 | - | 0 |
+| WEB | 110 | 110 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -58,6 +57,11 @@ gusta-registered: true
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
+| T913 | A Yammy run holds its proposals in order | ARCH | - | todo |
+| T914 | The server opens a conversation for each next proposal | ARCH WEB | T913 | todo |
+| T915 | The web client knows the proposals of a run and stops one or all | WEB | T914 | todo |
+| T916 | The band stops one proposal or the whole run, and the sheet lists the proposals | WEB | T915 | todo |
+| T917 | The guides and the site say that a run makes several proposals | ARCH WEB SITE | T914 T693 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -130,3 +134,4 @@ gusta-registered: true
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
 - gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
+- gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)

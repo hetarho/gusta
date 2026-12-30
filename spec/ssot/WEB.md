@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r109 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r110 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -328,14 +328,18 @@ gusta-first: [1, 2, 5]
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through project settings →=WEB-44, the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
-  - The text tells the planning agent what to look at. An empty text starts the run with no focus stated. While another run works the text is required →=ARCH-50, and the sheet says so.
-  - Confirming opens a new conversation for the run →=WEB-64 and shows it. The conversation the owner was in gets nothing, and its work does not dim the button.
-  - While runs work in the room, the button says how many and opens the same sheet.
-    - The sheet lists each working run first: its focus, or its conversation's title without one, its step and the time it has left. Pressing one closes the sheet and leads to its conversation.
-    - With one working run the inputs for another follow below it. ← the owner writes a different focus with the first one in sight
-    - With two there are no inputs. The sheet says that another can start once one of them ends.
-    - A held room →=WEB-46 dims the button only while no run works. The way to a working run is never closed.
-  - In a run's own conversation the band of that run →=ARCH-13 stands in the button's place, with the deadline, the current step and Stop as an ordinary button. The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
+  - The text tells the planning agent what to look at. An empty text starts the run with no focus stated. It holds for every proposal of the run.
+  - Confirming opens a new conversation for the first proposal →=WEB-64 and shows it. The conversation the owner was in gets nothing, and its work does not dim the button.
+  - While a run works in the room, the button says so and opens the same sheet with the run in place of the inputs:
+    - the time left of the whole run
+    - its proposals in the order made, each with its title, or its conversation's title without one, and its state: worked on with the step, waits for the owner, taken over or stopped. Pressing one closes the sheet and leads to its conversation.
+    - Stop all, which ends the run →=ARCH-50. The proposals that wait stay.
+  - A held room →=WEB-46 dims the button only while no run works. The way to a working run is never closed.
+  - In the conversation of the proposal that is worked on, a band →=ARCH-13 stands in the button's place, with the number of the proposal, the current step and the time left of the run.
+    - It has two ordinary buttons. Stop this proposal ends that one alone, and the run goes on with the next in a new conversation. Stop all ends the run. ← a proposal the owner does not want must not cost the time that is left
+    - The rest of the band opens the sheet.
+    - The line is always in sight, also while the text field has the focus or the phone's keyboard is open →~WEB-23. ← a line that returns only after a press elsewhere looks lost
+  - In every other conversation, those of ended proposals included, the button stands there.
   - Every paired device →=WEB-5 may start one, as it may send a message. No other right is added.
   - Typing `/gusta-yammy` in the room does what confirming the sheet does, with the project's settings and the rest of the line as the text. A request to show or choose a saved candidate stays a message of its conversation.
   - The lobby has no such button. ← the hyper orchestrator never works inside a project →=WEB-2
@@ -971,16 +975,16 @@ gusta-first: [1, 2, 5]
   - It points right on a row that opens a view or a sheet. It points down on a line that unfolds and up while that line is open.
   - No text sign stands for it anywhere in the client, the content signs of the theme's style sheet included.
   - A screen reader passes over it: the row or the button carries the name and whether it is open.
-- WEB-64 [o] A Yammy run →=ARCH-50 is held in a conversation of its own, whose tab has another colour until the owner first writes in it.
-  - The server opens a new conversation for each run and never uses an empty one that is open. Its tab →=WEB-39 opens when the run starts, on every paired device. Until the first message it says that Yammy is looking for something to propose.
-  - The tab stands last in the line. A tab opened by the interval does not come to the front, and nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
+- WEB-64 [o] Each proposal of a Yammy run →=ARCH-50 is held in a conversation of its own, whose tab has another colour until the owner first writes in it.
+  - The server opens a new conversation for each proposal and never uses an empty one that is open. Its tab →=WEB-39 opens when the proposal starts, on every paired device. Until the first message it says that Yammy is looking for something to propose.
+  - The tab stands last in the line. A tab opened by the interval or for a next proposal does not come to the front, and nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
   - The tab has a colour of its own from the theme and the word Yammy beside its title. The colour is never the only sign, and a screen reader reads the word.
   - It keeps both through the talk, the request and a closed or reopened tab. They leave on every device at the owner's first message there and do not return. Reading, scrolling and opening the sketch or the showcase do not end them.
   - The state of the conversation →=WEB-39 is shown on the tab as on any other: it works while the agents talk and needs an answer once the owner is asked.
   - The conversation shows the whole talk as it happens and keeps it as every other →=WEB-40. A message of the planning agent stands on the owner's side with a mark that names it as the planning agent's →=ARCH-51.
   - Sketches and showcases of the run stand in the room's Sketch and Showcase views →=WEB-53. The chat shows no screen of them: it says what was made and leads to the view.
   - The request to the owner is the coordinator's last message: a showcase was made, please check it. It carries a link to that topic in the Showcase view. For an improvement without a screen it names the branch and the measurement instead.
-  - The request counts as a question of the room for the notice →=WEB-4 and the notification →=WEB-34. It is the only notice of a complete run. The talk between the agents gives none, nor does a run that found nothing or one the owner stopped. Any other stopped run gives the one of a run that ends.
+  - The request counts as a question of the room for the notice →=WEB-4 and the notification →=WEB-34. It is the only notice of a complete proposal. The talk between the agents gives none, nor does a proposal that found nothing or one the owner stopped. Any other stopped proposal gives the one of a run that ends.
   - The input box is there all the time. The owner's message takes the conversation over →=ARCH-51.
   - An owner who picks in the Showcase view sends the pick as a message →=WEB-53, and that message is the first one.
   - Closing the tab before the request stops nothing →=WEB-39. Closing it after the request ends the wait →=ARCH-50, and the conversation stays among the past ones.
@@ -1049,7 +1053,7 @@ gusta-first: [1, 2, 5]
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
-- yammy: owner(Yammy now) → sheet(hours | scope | optional text) → confirm | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → owner(first message ⇒ ordinary tab)
+- yammy: owner(Yammy now) → sheet(hours | scope | optional text) → confirm | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 
 ## constraints
@@ -1071,6 +1075,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r110 261230 WEB-28✎ WEB-64✎ The sheet started a second run beside the first, and a run had one conversation and one Stop → a run opens a conversation for each proposal, and the band stops this proposal or the whole run.
 - r109 261230 constraints: the line that still forbade reading a project's files → the rule of WEB-17.
 - r108 261230 WEB-28✎ The button led to the one working run → it opens the sheet, which lists the working runs and starts a second one.
 - r107 261230 WEB-53✎ One line named how many topics wait and led to the next one, and the view began at the newest topic and the first option each time → the title opens a sheet of all waiting topics, and each view keeps what it showed while the room is open.
