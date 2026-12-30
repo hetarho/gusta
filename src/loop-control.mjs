@@ -10,6 +10,7 @@ import { SkillPackageError } from './errors.mjs'
 import { git } from './workspace.mjs'
 import { sections, tableRows, INBOX_LINE, TASK_ID } from './spec-format.mjs'
 import { readGraded } from './inbox-level.mjs'
+import { partsText } from './task-parts.mjs'
 
 // `body(project)` is what the accounts route of the always-on server takes. The server resolves the registered project identity.
 // A project session uses its project channel, where its token names the project (ARCH-18).
@@ -470,6 +471,7 @@ function openChecks(state, missingBatch = []) {
   for (const check of acceptance.values()) if (check.status !== 'pass') lines.push(check.stage === 'post-land'
     ? `post-land check ${check.id}: ${oneLine(check.scenario)} — ${ci.length ? ciLine(ci.at(-1)) : 'after the next land push'}` : `agent check ${check.id}: ${check.status} — ${oneLine(check.scenario)}${check.reason ? ` (${oneLine(check.reason)})` : ''}`)
   for (const entry of state.reviews ?? []) if (entry.parked || entry.verdict === 'not-run') lines.push(`review ${entry.task}: ${entry.verdict}${entry.parked ? ', parked' : ''}${entry.reason ? ` (${oneLine(entry.reason)})` : ''}`)
+  for (const entry of state.reviews ?? []) if (entry.lost?.length) lines.push(`review ${entry.task}: commits left out, no longer on the branch: ${partsText(entry.lost)}`)
   // The notes of a task's last checked close: an earlier one may tell of a failure that was repaired since.
   const noted = new Map((state.dispatches ?? []).filter((entry) => entry.checkGate).map((entry) => [entry.task, entry.checkGate.notes ?? []]))
   for (const [task, notes] of noted) for (const note of notes) lines.push(`task check ${task}: ${note}`)

@@ -62,7 +62,13 @@ test('the runner keeps an unassigned or incomplete skill intact and gives a task
     const review = await agentPrompt({ ...reviewer, ...pin })
     requiredReview(review)
     assert.match(review, /do NOT edit files, change Git, or update runtime/)
+    assert.doesNotMatch(review, /only the commits in ranges/)
   }
+  // A task in several parts: the reviewer reads each range, and what lies between is not the task's.
+  const ranges = [{ base: 'a'.repeat(40), head: 'b'.repeat(40) }, { base: 'c'.repeat(40), head: 'd'.repeat(40) }]
+  const parts = await agentPrompt({ ...reviewer, baseCommit: ranges[0].base, commit: ranges[1].head, ranges })
+  assert.match(parts, /only the commits in ranges.*Commits outside the ranges belong to others/)
+  assert.ok(parts.includes(JSON.stringify(ranges)))
 })
 
 test('worker instructions follow the delivered task and source completeness even when paged upstream', async t => {
