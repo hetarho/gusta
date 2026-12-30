@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | c79387f2 | srv2304254 | pair | 2026-12-30T13:40Z | 2026-12-30T13:41Z | - | gusta-chat-79387f2e | 955ea9c846a0 | 2bf3002039d13f489a2caf76 |
-| yamseq | srv2304254 | autopilot | 2026-12-30T13:47Z | 2026-12-30T13:47Z | T693 | gusta-session-start-yamseq-5ac59fb0 | 4a36e229363d | 23d2ad3e4d9a356039717808 |
+| yamseq | srv2304254 | autopilot | 2026-12-30T13:47Z | 2026-12-30T13:53Z | - | gusta-session-start-yamseq-5ac59fb0 | 4a36e229363d | 23d2ad3e4d9a356039717808 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -54,8 +54,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T918 | c79387f2 | gusta-chat-79387f2e | 955ea9c846a0 | 2026-12-30T13:41Z |
+| T693 | yamseq | gusta-session-start-yamseq-5ac59fb0 | 4a36e229363d | 2026-12-30T13:53Z |
 
 ## log
+- 261230 T693 done
 - 261230 inbox approve: decided T853 ARCH-8 선택: 끊긴 턴의 진행 폴더를 지우지 않고 이어진 턴이 그대로 넘겨받는다(이름에 대화 ID를 넣고 소유자·권한을 확인). 이미 도는 loop를 바꾸지 않아도 되기 때문이다. 대안: 대화별 기록을 따로 두고 읽기 — 도는 명령이 두 번째 위치를 알아야 해서 고르지 않았다. 영향: 소유자가 Stop
 - 261230 inbox reject: suggest ARCH-8 이번 태스크는 재시작 뒤 이어진 턴만 다룬다. 보통의 다음 턴은 새 폴더로 시작하므로 앞 턴의 loop 진행이 보이지 않는다. 하려면 ARCH-8의 '진행은 한 턴의 것' 규칙을 바꾸고, 지난 계획과 도는 작업을 나누고, 폴더를 지우는 시점을 새로 정해야 한다. 추천: 이번 수정을 써 본 뒤 따로 기획한다
 - 261230 inbox approve: decided ARCH-11 T862 질문은 버튼이 코드를 가리지 않게 하는 방법과 성공·실패 표시다. 고른 안은 오른쪽에 버튼 폭만큼 자리를 비우고, "복사됨"만 잠깐 코드 위에 겹치게 한 것이다. 실패하면 버튼은 그대로이고 따로 알리지 않는다. 다른 안은 코드 위에 버튼 줄을 따로 두기(블록마다 높아진다), 버튼을 코드 위에
@@ -75,4 +77,3 @@ gusta-kind: sessions
 - 261230 fix test/conversations: ended turns get their own times
 - 261230 ended the reservation of noolder at 2026-12-30T08:33Z
 - 261230 T911 done
-- 261230 ended the reservation of yamtwo at 2026-12-30T08:01Z
