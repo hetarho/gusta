@@ -203,7 +203,7 @@ gusta vibe ab run compare --all --prompt-dir approaches --share a:c:src/normaliz
 
 보정·튜닝·밸런스처럼 돌려 보고 정하는 일은 **explore 태스크**(`explore:2h` + `exit:` 완료 조건)로 만들어 단위 세션 하나가 시간 제한 안에 끝냅니다 — 기준을 못 맞추면 측정값을 기록하고 마감합니다.
 
-태스크 하나는 새 세션 하나에 넉넉히 들어가는 크기입니다: 관심사·모듈 경계 하나, 테스트를 뺀 touches 5개 이하, 단위 상한(기본 60분) 안, `vibe brief T### --json`의 `size.budget`(brief 40k자 기준)을 넘지 않게 — 넘으면 도메인·모듈별로 쪼갭니다. 기획할 때 gusta-create-task가 `gusta agents --json`(SETTINGS `agents`에 든 도구의 모델·에포트, 싼 순서)에서 그 태스크에 충분한 가장 싼 조합을 골라 인용줄에 `run:claude/sonnet@high`처럼 적어 둡니다 — 판단은 기획 때 문서에 남기고, 실행 때 모델을 즉흥으로 고르지 않습니다 — `vibe loop`·`work run`이 그 `run:`대로 단위를 배정합니다(못 쓰면 score가 가장 가까운 조합, [오래 맡기기](autopilot.md#오래-맡기기--vibe-loop)). 쓸 도구와 순서는 `/gusta init`이 정하고, 정하지 않았으면 loop는 `needs-init`으로 시작하지 않습니다.
+태스크 하나는 새 세션 하나에 넉넉히 들어가는 크기입니다: 관심사·모듈 경계 하나, 테스트를 뺀 touches 5개 이하, 단위 상한(기본 60분) 안, `vibe brief T### --json`의 `size.budget`(brief 40k자 기준)을 넘지 않게 — 넘으면 도메인·모듈별로 쪼갭니다. 기획할 때 gusta-create-task가 `gusta agents --json`(SETTINGS `agents`에 든 도구의 모델·에포트, 싼 순서)에서 그 태스크에 충분한 가장 싼 조합을 골라 인용줄에 `run:claude/sonnet@high`처럼 적어 둡니다 — 판단은 기획 때 문서에 남기고, 실행 때 모델을 즉흥으로 고르지 않습니다 — `run:`은 모델 계열과 에포트를 주고, `vibe loop`·`work run`의 도구는 [일의 종류와 남은 사용량의 점수](cli.md#일의-종류와-점수)가 고릅니다. 사용자가 지정한 도구는 그대로 씁니다([오래 맡기기](autopilot.md#오래-맡기기--vibe-loop)). 쓸 도구의 범위는 `/gusta init`이 SETTINGS [`agents` 정책](cli.md#agents-정책)에 정하며, 정하지 않아도 기본 정책으로 돕니다.
 
 **경량 경로**: SSOT·계약·저장 형식·결정이 바뀌지 않는 작은 버그/문구/스타일(3파일·추가+삭제 100줄 이하)은 시작 대화가 태스크 파일 없이 영향 검사·커밋 하나·fix log 한 줄(`vibe log`)로 처리합니다. 조건이 깨지면 시작 대화가 이어서 고치지 않고 기획과 구현을 `vibe loop` 단위에 맡깁니다.
 
