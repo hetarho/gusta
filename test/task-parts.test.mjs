@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { heldParts, joinParts, savedParts, unitParts } from '../src/task-parts.mjs'
+import { heldParts, joinParts, savedParts, settledParts, unitParts } from '../src/task-parts.mjs'
 
 const commit = async (root, file) => {
   await writeFile(path.join(root, file), `${file}\n`)
@@ -45,4 +45,10 @@ test('a part whose newest commits were rewritten is held up to there and joins w
   // Dropped without a replacement, and a part of which nothing is left.
   assert.deepEqual(await heldParts(root, [{ base: initial, head: second }], first), { held: [{ base: initial, head: first }], lost: [{ base: first, head: second }] })
   assert.deepEqual(await heldParts(root, [{ base: first, head: second }], initial), { held: [], lost: [{ base: first, head: second }] })
+  // What another device gets: the cut is made, a later unit joins what is left, and settling again changes nothing.
+  const settled = await settledParts(root, { T001: { parts: [{ base: initial, head: second }, ...made], decided: true } }, head)
+  assert.deepEqual(settled, { T001: { parts: [{ base: first, head: second }, { base: initial, head }], decided: true } })
+  assert.deepEqual(await settledParts(root, settled, head), settled)
+  const next = await commit(root, 'third.js')
+  assert.deepEqual(joinParts([...settled.T001.parts, { base: head, head: next }]), [{ base: first, head: second }, { base: initial, head: next }])
 })

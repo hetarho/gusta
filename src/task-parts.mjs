@@ -83,6 +83,18 @@ export async function heldParts(root, parts, tip) {
   return { held: joinParts(held), lost }
 }
 
+// The parts of a run record as another device needs them, for the branch at `tip`: it never gets the commits a
+// rewritten branch dropped, so it cannot tell which commits of such a part are left. Each part is cut there now.
+// The dropped ones go first, where no later part joins them.
+export async function settledParts(root, record, tip) {
+  const settled = {}
+  for (const [id, { parts, decided }] of savedParts(record)) {
+    const { held, lost } = await heldParts(root, parts, tip)
+    settled[id] = { parts: [...lost, ...held], decided }
+  }
+  return settled
+}
+
 // The files outside spec/ that the parts changed, with the sum of their lines: [{ file, lines }].
 export async function partFiles(root, parts) {
   const files = new Map()

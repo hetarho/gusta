@@ -1,5 +1,6 @@
 import { git, gitInput } from './workspace.mjs'
 import { runRemote } from './session-publish.mjs'
+import { settledParts } from './task-parts.mjs'
 import { heldSecrets, leakedCommits, refuseSecrets } from './secret-guard.mjs'
 
 // The remote copy of a loop session beside its work branch: what another device needs to go on from where
@@ -94,11 +95,13 @@ export async function publishLoopCopy(context, { tag, record, last = null }) {
 }
 
 // A loop session's whole work copy as one receipt: the branch's (publishSessionBranch's result), with what
-// became of the snapshots and the record beside it as `record` — sent only once the branch is there.
+// became of the snapshots and the record beside it as `record` — sent only once the branch is there, with the
+// parts of its tasks as that branch holds them.
 // Returns { receipt, copy }: copy is publishLoopCopy's result, the caller's next `last`.
 export async function withRecord(context, branch, { tag, record, last = null, publish = publishLoopCopy }) {
   if (!branch.pushed) return { receipt: branch, copy: last }
-  const copy = await Promise.resolve(publish(context, { tag, record, last })).catch((error) => ({ pushed: false, reason: 'push-failed', error: error.message }))
+  const send = async () => publish(context, { tag, record: record.taskParts ? { ...record, taskParts: await settledParts(context.root, record.taskParts, branch.head ?? 'HEAD') } : record, last })
+  const copy = await send().catch((error) => ({ pushed: false, reason: 'push-failed', error: error.message }))
   const said = copy.pushed ? { pushed: true, ref: recordRef(tag), snapshots: Object.keys(copy.refs ?? {}).length, ...(copy.withheld ? { withheld: copy.withheld } : {}) }
     : { pushed: false, reason: copy.reason, ...(copy.error ? { error: copy.error } : {}), ...(copy.next ? { next: copy.next } : {}) }
   return { receipt: { ...branch, record: said }, copy }

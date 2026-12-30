@@ -283,10 +283,24 @@ await vibeLoop(${JSON.stringify({ targetRoot: root, tag, provider: 'codex', maxU
   assert.equal((await record(remote, tag)).branch, branch)
 })
 
-for (const [way, send] of [
+// Another device with a fresh clone finishes T001 and reviews it: what the reviewer was given, and the clone.
+async function reviewElsewhere({ remote, temporary }, tag) {
+  const b = path.join(temporary, 'device-b'), jobs = []
+  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
+  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1, review: 'all' }, { ...base, execute: async (options, job) => {
+    if (job.role !== 'reviewer') return complete(options, job)
+    jobs.push({ first: (job.ranges?.[0] ?? { base: job.baseCommit }).base, files: (await Promise.all((job.ranges ?? [{ base: job.baseCommit, head: job.commit }]).map(({ base: from, head }) => git(b, 'diff', '--name-only', from, head, '--', '*.txt')))).join('\n').split('\n').sort() })
+    return { exitCode: 0, result: { verdict: 'approved', summary: 'read', findings: [] } }
+  } })
+  assert.equal(second.ok, true, JSON.stringify([second.reason, second.error, second.operationalErrors]))
+  return { jobs, clone: b, reviews: JSON.parse(await readFile(second.manifest, 'utf8')).reviews }
+}
+
+const resend = [
   ['session publish', (root, tag) => retrySessionPush({ targetRoot: root, tag })],
   ['recover-metadata', (root, tag) => vibeLoop({ targetRoot: root, tag, recoverMetadata: true })],
-]) test(`a copy sent by ${way} after a failed upload lets another device review every unit of the task`, async (t) => {
+]
+for (const [way, send] of resend) test(`a copy sent by ${way} after a failed upload lets another device review every unit of the task`, async (t) => {
   // Without a pushed landing the closing commit is the one the retry names.
   const { root, remote, temporary } = await project(t, 1, '- push: false\n'), tag = 'parts001'
   let start
@@ -301,15 +315,28 @@ for (const [way, send] of [
   // What the owner chose to run goes along on every way too.
   assert.deepEqual((({ kind, openTasks }) => [kind, openTasks])(portable({ tag, kind: 'code', openTasks: ['T001'] }, 'feature-work')), ['code', ['T001']])
 
-  const b = path.join(temporary, 'device-b'), jobs = []
-  await execute('git', ['clone', '-q', '-b', 'feature-work', remote, b]); await configure(b, temporary)
-  const second = await vibeLoop({ targetRoot: b, tag, provider: 'codex', maxUnits: 1, review: 'all' }, { ...base, execute: async (options, job) => {
-    if (job.role !== 'reviewer') return complete(options, job)
-    jobs.push({ first: (job.ranges?.[0] ?? { base: job.baseCommit }).base, files: (await Promise.all((job.ranges ?? [{ base: job.baseCommit, head: job.commit }]).map(({ base: from, head }) => git(b, 'diff', '--name-only', from, head, '--', '*.txt')))).join('\n').split('\n').sort() })
-    return { exitCode: 0, result: { verdict: 'approved', summary: 'read', findings: [] } }
-  } })
-  assert.equal(second.ok, true, JSON.stringify([second.reason, second.error, second.operationalErrors]))
+  const { jobs } = await reviewElsewhere({ remote, temporary }, tag)
   assert.deepEqual(jobs, [{ first: start, files: ['T001.txt', 'partial.txt'] }])
+})
+
+// The first unit's second commit is amended before any copy leaves: the remote never gets it.
+for (const [way, send] of [['the closing', null], ...resend]) test(`a copy sent by ${way} keeps the commits before an amended one in the review of another device`, async (t) => {
+  const { root, remote, temporary } = await project(t, 1, '- push: false\n'), tag = 'amend001'
+  const put = async (cwd, file) => { await writeFile(path.join(cwd, file), file); await git(cwd, 'add', '.'); await git(cwd, 'commit', '-qm', file); return git(cwd, 'rev-parse', 'HEAD') }
+  let start, kept, dropped
+  const first = await vibeLoop({ targetRoot: root, tag, provider: 'codex', maxUnits: 2, pushEachUnit: false }, { ...base, ...(send ? { publishCopy: async () => ({ pushed: false, reason: 'push-failed', error: 'remote unavailable' }) } : {}),
+    execute: async ({ targetRoot: cwd }) => {
+      if (!start) { start = await git(cwd, 'rev-parse', 'HEAD'); kept = await put(cwd, 'first.txt'); dropped = await put(cwd, 'second.txt') }
+      else await git(cwd, 'commit', '-q', '--amend', '-m', 'rewritten')
+      return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'continue', pushed: false, next: 'finish' } }
+    } })
+  const sent = send ? (await send(first.sessionWorkspace.root, tag)).sessionBranch : first.sessionBranch
+  assert.equal(sent.record?.pushed, true, JSON.stringify([first.reason, first.error, sent]))
+
+  const { jobs, clone, reviews } = await reviewElsewhere({ remote, temporary }, tag)
+  await assert.rejects(git(clone, 'cat-file', '-e', `${dropped}^{commit}`))
+  assert.deepEqual(jobs, [{ first: start, files: ['T001.txt', 'first.txt', 'second.txt'] }])
+  assert.deepEqual(reviews.map(({ lost }) => lost), [[{ base: kept, head: dropped }]])
 })
 
 test('prune removes a landed session\'s snapshots and record here and on the remote, never a -leak ref or one the inbox still names', async (t) => {

@@ -58,7 +58,7 @@ gusta-registered: true
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
 | T887 | A task without a review verdict holds the merge | ARCH | T886 | todo |
 | T888 | A run cut by a restart of the machine goes on | ARCH | T887 | todo |
-| T893 | Fix review findings of T892 | ARCH | - | todo |
+| T893 | Fix review findings of T892 | ARCH | - | doing@261230.revhold |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
