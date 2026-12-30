@@ -60,7 +60,6 @@ gusta-registered: true
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
 | T903 | The lobby reads project files to answer the owner | WEB ARCH | - | todo |
 | T904 | The title of a waiting topic opens a sheet of all of them, and each view keeps what it showed | WEB | - | todo |
-| T909 | Repair a check that failed before T904 | ARCH | - | todo |
 | T905 | The run file holds two working Yammy runs | ARCH | - | todo |
 | T906 | The server starts a second Yammy run and names every working one | ARCH WEB | T905 | todo |
 | T907 | The web client knows every working Yammy run of a room | WEB | T906 | todo |
