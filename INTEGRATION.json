@@ -2709,7 +2709,54 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "0e78509c-756b-4c8e-80c7-9b768c1e298f",
+    "owner": "sklink",
+    "ownerId": "5e66c2bc8f124e9b5fe4db82",
+    "via": "merge",
+    "land": "develop",
+    "base": "b59fec62a19064be78880ab3561d2a40f2dc2541",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "50526e9e9a16d6f6e0b4a4ae7356e3be33ae6560"
+    },
+    "at": "2026-12-30T16:17:28.194Z",
+    "deadline": "2026-12-30T17:17:21.046Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 105059
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T16:17:28.194Z",
+    "cohort": [
+      {
+        "id": "e66e8ab1dbb21b661ddc13ef",
+        "tag": "sklink",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-sklink-6aaa4f5d",
+        "head": "b0eab68b7d84b0178d52b55a2919b1ad4461129d",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "5e66c2bc8f124e9b5fe4db82",
+        "tag": "sklink",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-sklink-8a6526ee",
+        "head": "50526e9e9a16d6f6e0b4a4ae7356e3be33ae6560",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b5642f8d-97f2-42a4-92e4-bfd616bed1f8",
