@@ -927,7 +927,7 @@ gusta-first: [1, 3, 5]
   - P1 and P2 are such defects, at every product stage: wrong behaviour in ordinary use, a requirement of the task or of a decision that is not met, a security hole, or lost data. A project's ARCH can narrow or widen this for its stage, and that rule then counts →~ARCH-5.
     - P1 blocks a main function, opens a security hole or loses data. P2 is any other such defect. Both ask for a change.
   - Each P1 and P2 carries its evidence: a command with the output it gave and the output that was due, or the steps a user or a caller takes with the place in the code where they go wrong. Reading the code is enough for the second. ← a rule that asks for a run alone would drop true defects that a reader can prove
-  - A result with a P1 or P2 without evidence is refused, and the refusal says what is missing. In a `vibe loop` it counts as a review without a verdict →=ARCH-55, in a work group as a failed run of the reviewer. ← a finding turned into a note without a word could hide a true defect
+  - A result with a P1 or P2 without evidence is refused, and the refusal says what is missing. In a `vibe loop` it counts as a review without a verdict →~ARCH-55, in a work group as a failed run of the reviewer. ← a finding turned into a note without a word could hide a true defect
   - These are P3, a note that holds nothing: a case that needs several unlikely events at once, hardening, a missing test for behaviour that is shown to work, style, and a problem the base already had, unless the change makes it worse or newly reachable.
   - The review of a correction judges whether the findings are fixed and what the correction broke. What it sees elsewhere is a note, except a security hole or lost data. ← each new look at the whole change found new unlikely cases, up to six rounds on one task
   - A finding the host writes from a failed check needs no evidence of its own: the failed command is the evidence.
@@ -935,7 +935,7 @@ gusta-first: [1, 3, 5]
   - A bug that a cheap local check can show is shown failing before the change, and the same check passes after it. The result of the task names both. A run in which the host saw the check fail counts as the failing one. ← a test written after the fix can pass without ever having caught the bug
   - Where that would need an E2E run, a real service or a large fixture, no such check is made, and the result says how the repair was confirmed.
   - When a repair left the same check of the closing failing, or a review asked for changes again, the next repair gets the earlier ones and their results, the latest three at most. It first writes the assumption they share and tests it by an observation that would come out differently if it were false. ← repairs on one wrong assumption fail one after the other
-  - This changes no limit on the number of repairs →=ARCH-30 →=ARCH-41.
+  - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
 
 ## chg
 - r97 261230 ARCH-57+ ARCH-58+ The reviewer's instructions held work for any contract breach or gap in the checks → only for a likely and serious defect with its evidence, and a review of a correction looks at the correction. A repair had no order of steps → the bug is shown first where that is cheap, and a second repair tests the assumption of the first.
