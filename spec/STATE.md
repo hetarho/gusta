@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
-| ARCH | 97 | 97 | - | 0 |
+| ARCH | 98 | 98 | - | 0 |
 | WEB | 105 | 105 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -56,9 +56,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T693 | The other guides and FORMAT state the reviewer rule and the wait record | ARCH | T689 T691 | todo |
 | T857 | Repair a check that failed before T856 | ARCH | - | todo |
-| T894 | The skills hold work for shown defects and show a bug before its repair | ARCH | - | todo |
-| T895 | A finding that holds work carries its evidence | ARCH | T894 T888 T693 | todo |
-| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T895 | todo |
+| T894 | A bug is shown failing before its repair | ARCH | - | todo |
+| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -129,4 +128,4 @@ gusta-registered: true
 - gusta-implement-task T840 (the time left of the prompt cache beside the model: T840 first, then T841)
 - gusta-implement-task T869 (one score chooses the tool of every session: T869 first, then T870, then T871 and T872, then T873 and T874, T877 after T873, T875 after T870, T876 last)
 - gusta-implement-task T889 (before the release that the owner asked for; independent)
-- gusta-implement-task T894 (a review holds a task only for a shown defect: T894 first and independent, T895 after T888 and T693, T896 last)
+- gusta-implement-task T894 (a repair starts from the cause: T894 is independent, T896 after T888; neither rule was measured, so they start at the owner's go-ahead)
