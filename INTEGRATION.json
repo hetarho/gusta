@@ -2668,13 +2668,50 @@
       "branch": "gusta-session-start-yamseq-5ac59fb0",
       "head": "88d59f838bdc2cf26b8c8786ffe3d7a501ca9a50",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T14:39:16.704Z",
+      "status": "paused",
+      "at": "2026-12-30T14:39:18.493Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "b5642f8d-97f2-42a4-92e4-bfd616bed1f8",
+    "owner": "yamseq",
+    "ownerId": "23d2ad3e4d9a356039717808",
+    "via": "merge",
+    "land": "develop",
+    "base": "55620b5e32098efb65f3473340b14aaea2ac8840",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "88d59f838bdc2cf26b8c8786ffe3d7a501ca9a50"
+    },
+    "at": "2026-12-30T14:39:18.493Z",
+    "deadline": "2026-12-30T21:47:37.627Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2440690
+    },
+    "phase": "preparing",
+    "signal": "2026-12-30T14:39:18.493Z",
+    "cohort": [
+      {
+        "id": "23d2ad3e4d9a356039717808",
+        "tag": "yamseq",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-yamseq-5ac59fb0",
+        "head": "88d59f838bdc2cf26b8c8786ffe3d7a501ca9a50",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "4d17da9f-49a3-4da1-b5d6-56ddd37f92db",
