@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T01:58Z | T885 | gusta-session-start-revhold-704d7ef8 | d8aa1e151421 | eaf53e7727c2d48334b9db2b |
+| revhold | srv2304254 | autopilot | 2026-12-30T01:58Z | 2026-12-30T02:08Z | - | gusta-session-start-revhold-704d7ef8 | 97cef0ad70c8 | eaf53e7727c2d48334b9db2b |
 | relfix | srv2304254 | autopilot | 2026-12-30T02:07Z | 2026-12-30T02:07Z | T889 | gusta-session-start-relfix-1f1bc0ea | 087a3ec4c6cd | 4a23b0d298197658cfcd4eb8 |
 
 ## inbox
@@ -42,7 +42,13 @@ gusta-kind: sessions
 - 261230 suggest ARCH-52: L4 record ¦ T883의 범위 밖에 옛 배정 규칙을 말하는 안내가 남아 있습니다. ¦ 승인하면 남은 안내도 점수로 도구를 고른다고 같게 말합니다. ¦ docs/workflow.md의 태스크 안내는 아직 `run:`대로 배정하고 agents가 미정이면 loop가 `needs-init`으로 멈춘다고 적습니다. docs/design-notes.md의 맡김 실행과 조정자 대화 절에도 `run:`이 도구를 정한다는 문장이 있습니다. 선택: 두 문서를 고치는 태스크를 만든다. 대안: 그대로 둔다.
 - 261230 decided ARCH-52: L3 quality ¦ plan·write가 한 계열 위의 모델도 견주게 하면서 스펙이 정하지 않은 세부를 정했습니다. 어떤 모델이 도는지가 달라집니다. ¦ --provider로 도구만 고정한 기획·글 작업도 그 도구의 한 계열 위 모델을 점수로 견줍니다. 모델 없이 도구만 선호하면 두 계열 모두 1.1배를 받습니다. ¦ 질문: 도구만 이름을 적었을 때 계열도 고정할까. 선택: 모델을 적었을 때만 고정한다. 핀이나 선호가 있으면 결과의 source는 그 이름을 유지한다. 대안: 도구만 적어도 필요한 계열에 고정. 이유: ARCH-52는 이름을 적은 모델만 예외로 둔다.
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T885 | revhold | gusta-session-start-revhold-704d7ef8 | 97cef0ad70c8 | 2026-12-30T02:08Z |
+
 ## log
+- 261230 T885 done
 - 261230 수리 중: relfix 세션이 T889(설치되지 않은 도구로 옮겨 가지 않게)를 고친다. src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs를 고치는 중이다. 통과하면 develop에 올리고 바로 main으로 배포한다. T885~T888의 코드는 그 배포 뒤에 합쳐 주세요.
 - 261230 배포 보류: T874 리뷰에서 P1이 나왔다 — 자동 대화가 서버에 설치되지 않은 도구로 옮겨 갈 수 있다(src/web-rooms.mjs automaticTool). 고칠지 소유자에게 묻는 중이다. 수리는 src/web-rooms.mjs, src/agent-catalog.mjs, test/web-rooms.test.mjs만 고칠 예정이고 T885~T888의 touches와 겹치지 않는다. T885~T888의 코드는 배포가 끝난 뒤에 develop-next로 합쳐 주면 섞이지 않는다.
 - 261230 배포 예정: develop 42932a9ea(T869~T884, VS Code 확장 0.3.22)를 T874 리뷰가 통과하면 main으로 배포한다. 그때까지 develop에 새 코드를 올리면 이번 배포에 섞이니, 올렸다면 여기에 한 줄 남겨 주세요. 배포가 끝나면 다시 적는다.
@@ -62,4 +68,3 @@ gusta-kind: sessions
 - 261229 T871 done
 - 261229 T870 done
 - 261229 T869 done
-- 261229 gusta-create-task T869..T877: gap reading settled in ARCH r94 and the impl notes
