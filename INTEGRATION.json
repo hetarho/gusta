@@ -2435,11 +2435,11 @@
       "branch": "gusta-session-start-relfix-1f1bc0ea",
       "head": "2fecdcc5fbec45559934ca330a2863edd5a7c1a3",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-30T02:14:47.019Z",
+      "status": "paused",
+      "at": "2026-12-30T02:14:48.766Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "unfinished"
+      "reason": "session-ended"
     }
   },
   "gate": null,
