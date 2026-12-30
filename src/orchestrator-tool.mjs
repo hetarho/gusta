@@ -11,7 +11,7 @@ import { scoreRows } from './route-score.mjs'
 // Which tool and account a conversation runs on next (ARCH-52): the lobby, the rooms and the Chat of one tool.
 
 // The model of a tool that stands for its own setting: its largest one, of the models that setting counts with.
-const largestOf = tool => Object.keys(TIERS[tool]).filter(family => !modelGroup(tool, family))
+export const largestOf = tool => Object.keys(TIERS[tool]).filter(family => !modelGroup(tool, family))
   .reduce((best, family) => TIERS[tool][family] > TIERS[tool][best] ? family : best)
 
 // The accounts of a tool in a catalog that can run, whatever their limits. `signedOut`: the sign-ins that a turn refused.

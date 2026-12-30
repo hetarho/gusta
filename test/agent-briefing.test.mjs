@@ -35,7 +35,8 @@ const missing = (name) => tool(name, [account('default', false)], { installed: f
 const row = (name, account, usage, extra = {}) => ({ tool: name, label: account, state: 'fresh', usage, usageAt: iso(-MINUTE), usageResetAt: RESET, ...extra })
 const brief = ({ agents = 'claude,codex,agy', policy = resolvePolicy({ agents }), tools = [tool('claude'), tool('codex'), tool('agy')], rows = [], entries = [], record = {}, table = shipped,
   cwd = '/project', env = {} } = {}, renewal = { served: () => true }) =>
-  agentBriefing({ cwd, env }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries, usage: record }), table: async () => table, ...renewal })
+  agentBriefing({ cwd, env }, { now: () => NOW, catalog: async () => ({ policy, tools }), usage: async () => rows, limits: async () => ({ entries, usage: record }), table: async () => table, minPace: async () => 7, ...renewal })
+const NO_PACE = 'no pace, counts as 14.3% a day'
 const lineOf = (text, start) => text.split('\n').find((line) => line.startsWith(`- ${start}`))
 
 test('the briefing holds the policy, each allowed account with its figure, and each listed model with its dated entry or none', async () => {
@@ -54,13 +55,13 @@ test('the briefing holds the policy, each allowed account with its figure, and e
 
   const shown = briefingText(data)
   assert.ok(shown.includes(`\n## Policy of the owner (setting \`agents\`, quoted)\n> ${text}\n`))
-  assert.match(shown, /codex, claude in this order, and others first once 90% is used\. Excluded: claude\/spare\./)
-  assert.equal(lineOf(shown, 'claude/default'), `- claude/default: 40% used, resets ${label(LATER)}, read ${label(iso(-MINUTE))}`)
-  assert.equal(lineOf(shown, 'codex/default'), '- codex/default: usage unknown, read failed')
+  assert.ok(shown.includes('\nThe score chooses among the allowed tools codex, claude. Others go first once 90% is used; the order of the policy breaks a tie. Excluded: claude/spare.\n'))
+  assert.equal(lineOf(shown, 'claude/default'), `- claude/default: 40% used, resets ${label(LATER)}, read ${label(iso(-MINUTE))}. ${NO_PACE}`)
+  assert.equal(lineOf(shown, 'codex/default'), `- codex/default: usage unknown, read failed. ${NO_PACE}`)
   assert.equal(lineOf(shown, 'claude/opus'), `- claude/opus — good: ${opus.good}; weak: ${opus.weak}; fits: ${opus.fits} (entry of 2026-01-02)`)
   assert.equal(lineOf(shown, 'codex/gpt-6.2-astra'), '- codex/gpt-6.2-astra — no entry in the table')
   assert.equal(shown.split(shipped.date).length, 2)
-  assert.doesNotMatch(shown, /agy|gpt-5\.6-luna/)
+  assert.doesNotMatch(shown, /agy\/|gpt-5\.6-luna/)
 })
 
 test('what cannot run now names its reason and when it is back, and models with a window of their own have their own line', async () => {
@@ -76,9 +77,9 @@ test('what cannot run now names its reason and when it is back, and models with 
     ['default', { reason: 'not-logged-in', backAt: null }, []], ['default', { reason: 'usage-limit', backAt: RESET }, [[group.families, null]]]])
   assert.deepEqual(data.accounts.map(({ behind }) => behind), [{ reason: 'over-switch', backAt: RESET, othersFirst: true }, null, null, null, null, null])
   const shown = briefingText(data), read = label(iso(-MINUTE))
-  for (const [start, line] of [['claude/default', `after the others: past the switch at 90% until ${label(RESET)}. 95% used, resets ${label(RESET)}, read ${read}`],
-    ['claude/team, only its opus models', `not now: at its usage limit, back ${label(LATER)}`], ['claude/guess', `not now: at its rate limit, back about ${label(RESET)}. 50% used, resets ${label(RESET)}, read ${read}`],
-    ['codex/default', 'not now: not signed in'], ['agy/default, only its haiku, sonnet, opus, fable models', `20% used, resets ${label(LATER)}, read ${read}`]]) assert.equal(lineOf(shown, start), `- ${start}: ${line}`)
+  for (const [start, line] of [['claude/default', `after the others: past the switch at 90% until ${label(RESET)}. 95% used, resets ${label(RESET)}, read ${read}. ${NO_PACE}`],
+    ['claude/team, only its opus models', `not now: at its usage limit, back ${label(LATER)}`], ['claude/guess', `not now: at its rate limit, back about ${label(RESET)}. 50% used, resets ${label(RESET)}, read ${read}. ${NO_PACE}`],
+    ['codex/default', 'not now: not signed in'], ['agy/default, only its haiku, sonnet, opus, fable models', `20% used, resets ${label(LATER)}, read ${read}. ${NO_PACE}`]]) assert.equal(lineOf(shown, start), `- ${start}: ${line}`)
 
   // A limit of a group holds that group and not the account.
   const held = await brief({ rows: [row('agy', 'default', 10, { groups: [group] })], entries: [{ ...limit('agy', 'default'), families: group.families }] })
@@ -114,6 +115,54 @@ test('an account past the switch is behind the others, and still can run when no
   assert.doesNotMatch(briefingText(other.data), /not now: past|can run/)
 })
 
+// A stored figure with a window of a week, and one of five hours when given.
+const stored = (percent, left, fiveHour = null) => ({ percent, resetAt: iso(left), at: iso(-MINUTE), windows: [{ spanMs: 168 * HOUR, percent, resetAt: iso(left) },
+  ...(fiveHour === null ? [] : [{ spanMs: 5 * HOUR, percent: fiveHour, resetAt: RESET }])] })
+// Every kind ranks the same, but the ones given.
+const ranked = (own) => {
+  const scores = { 'fable@5.1': 70, 'astra@6.3': 100, 'sonnet@5.6': 80, 'terra@6.1': 90 }
+  return { ...shipped, ranking: { date: '2099-01-01', scores: Object.fromEntries(Object.keys(shipped.ranking.scores).map((kind) => [kind, own[kind] ?? scores])) } }
+}
+const KINDS = ['orchestrate', 'plan', 'write', 'code', 'screen', 'review', 'search']
+
+test('each account shows the usage left a day and why it drops out, and each kind the models in the order of their score', async () => {
+  const names = ['claude', 'codex', 'agy'], tools = [tool('claude', [account(), account('spare')]), tool('codex'), tool('agy')]
+  const record = { 'claude/default': stored(40, 50 * HOUR), 'claude/spare': stored(98, 100 * HOUR, 92), 'codex/default': stored(30, 168 * HOUR) }
+  const data = await brief({ tools, record, table: ranked({ plan: { 'terra@6.1': 90 } }) }), text = briefingText(data)
+
+  assert.deepEqual(data.accounts.map(({ tool: name, account: label, pace, drops }) => [name, label, pace === null ? null : Math.round(pace * 10) / 10, drops]), [
+    ['claude', 'default', 28.8, []], ['claude', 'spare', 0.5, ['low-pace', 'five-hour-full', 'nearly-empty']], ['codex', 'default', 10, []], ['agy', 'default', null, []]])
+  assert.match(lineOf(text, 'claude/default'), /\. 28\.8% left a day$/)
+  assert.match(lineOf(text, 'claude/spare'), /0\.5% left a day\. drops out: under 7% a day, five-hour window 90% used, under 3% of its longest window left$/)
+  assert.match(lineOf(text, 'agy/default'), new RegExp(`${NO_PACE.replace('.', '\\.')}$`))
+
+  // One line per kind in the order of WORK_KINDS. A model without a figure stands last, also with a higher total.
+  assert.deepEqual(Object.keys(data.rankings), KINDS)
+  assert.deepEqual(text.split('\n').filter((line) => KINDS.some((kind) => line.startsWith(`- ${kind}: `))), [
+    '- orchestrate: codex/astra 91.4, claude/fable 80.5, agy/carbon 70.4 (no figure)',
+    '- plan: codex/gpt-6.1-terra 82.3, claude/sonnet 103.5 (no figure), agy/claude-sonnet-5-6 90.6 (no figure)',
+    ...['write', 'code', 'screen', 'review', 'search'].map((kind) => `- ${kind}: claude/sonnet 92.0, codex/gpt-6.1-terra 82.3, agy/claude-sonnet-5-6 80.5`)])
+  assert.match(text, /\n## Score per kind \(balanced class; orchestrate: largest\)\nThe highest runs\. Left out: author, conversation tool, preferences\./)
+  const [first] = data.rankings.code
+  assert.deepEqual([first.tool, first.account, first.model, first.figure, Object.keys(first.parts)], ['claude', 'default', 'sonnet', 80, ['performance', 'room', 'independence', 'keeping', 'preference']])
+  assert.equal(data.rankings.orchestrate.at(-1).figure, null)
+
+  // What cannot run is not ranked, and when every account drops out the one with the most left a day runs.
+  const held = await brief({ tools, record, table: ranked({}), entries: [{ tool: 'claude', account: 'default', reason: 'usage-limit', resetAt: RESET }] })
+  assert.deepEqual(held.rankings.code.map(({ tool: name }) => name), ['codex', 'agy'])
+  const spent = await brief({ tools: names.slice(0, 2).map((name) => tool(name)), record: { 'claude/default': stored(98, 100 * HOUR), 'codex/default': stored(90, 100 * HOUR) }, table: ranked({}) })
+  assert.match(lineOf(briefingText(spent), 'code:'), /^- code: codex\/gpt-6\.1-terra \S+ \(every account dropped out, so this one runs\)$/)
+})
+
+test('a ranking that cannot be read is named in one line and the rest stays', async () => {
+  const rows = [row('claude', 'default', 40)], whole = briefingText(await brief({ rows }))
+  const data = await brief({ rows, table: { ...shipped, ranking: null } }), text = briefingText(data)
+  assert.equal(data.rankings, null)
+  const line = '\nThe ranking of the models cannot be read, so every model counts the same in the score.\n'
+  const from = whole.indexOf('\n## Score per kind'), to = whole.indexOf('\n## Strengths')
+  assert.equal(text, `${whole.slice(0, from)}${line}${whole.slice(to)}`)
+})
+
 test('older figures are read again without a model call, a failed read keeps the earlier one, and only the usage record is written', async (t) => {
   const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-briefing-'))
   t.after(async () => { delete SESSION_READS.agy; await rm(runtime, { recursive: true, force: true }) })
@@ -137,7 +186,7 @@ test('older figures are read again without a model call, a failed read keeps the
   await recordUsages(runtime, [{ tool: 'claude', percent: 33, resetAt: LATER, at: old }, { tool: 'codex', percent: 10, resetAt: RESET, at: old }])
   const data = await run()
   assert.deepEqual(data.accounts.map((entry) => [entry.tool, entry.state, entry.usage, entry.usageAt]), [['claude', 'failed', 33, old], ['codex', 'read', 64, iso(0)], ['agy', 'none', null, null]])
-  assert.equal(lineOf(briefingText(data), 'claude/default'), `- claude/default: 33% used, resets ${label(LATER)}, read failed, earlier figure kept, read ${label(old)} (10 min ago)`)
+  assert.equal(lineOf(briefingText(data), 'claude/default'), `- claude/default: 33% used, resets ${label(LATER)}, read failed, earlier figure kept, read ${label(old)} (10 min ago). ${NO_PACE}`)
   // Each command that ran is listed above: `claude -p /usage` is the tool's own command and calls no model.
   assert.deepEqual(calls.filter((line) => !(line in answers)).map((line) => line.split(' ').slice(0, 3).join(' ')), ['claude -p /usage'])
   assert.deepEqual(await readdir(runtime), [path.basename(limitsFile(runtime))])
@@ -227,7 +276,7 @@ const renewed = async (entries, lengths) => {
 
 test('a renewed table with longer texts still gives at most 6,000 characters, with every model and the credit', async () => {
   const rows = Object.keys(MODELS).map((name) => row(name, 'default', 40))
-  const long = briefingText(await brief({ rows, table: await renewed(shipped.entries, [90, 95, 94]) }))
+  const long = briefingText(await brief({ rows, table: await renewed(shipped.entries, [70, 75, 74]) }))
   assert.ok(long.length <= BRIEFING_LENGTH, `${long.length} characters`)
   // Two tools list the same model: its texts stand once, and nothing is cut.
   assert.equal(lineOf(long, 'agy/claude-opus-5-6'), '- agy/claude-opus-5-6 — as claude/opus')
@@ -252,7 +301,11 @@ test('with all models of the three tools the text stays within 6,000 characters 
   const rows = tools.flatMap(({ tool: name }) => names.map((label) => row(name, label, 100, { usageAt: iso(-5 * HOUR), usageResetAt: LATER, state: 'failed', groups: [{ families: ['haiku', 'sonnet', 'opus', 'fable'], usage: 100, usageAt: iso(-5 * HOUR), usageResetAt: LATER }] })))
   const data = await brief({ agents, tools, rows }), text = briefingText(data)
   assert.ok(text.length <= 6000, `${text.length} characters`)
-  assert.doesNotMatch(text, /…/)
+  // The advice is cut to fit, never a line of the scores.
+  assert.match(text, /are cut\. The whole ones: gusta agents strengths\n/)
+  const scores = text.split('\n').filter((line) => KINDS.some((kind) => line.startsWith(`- ${kind}: `)))
+  assert.equal(scores.length, KINDS.length)
+  for (const line of scores) assert.doesNotMatch(line, /…/)
   assert.equal(data.models.length, Object.values(MODELS).flat().length)
   assert.match(text, /\(5 h ago\)/)
   assert.match(text, /No interpretation of this text is saved/)
