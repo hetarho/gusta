@@ -2599,7 +2599,7 @@
       "host": "srv2304254",
       "pid": 2582160
     },
-    "phase": "waiting-agent",
+    "phase": "verified",
     "signal": "2026-12-30T06:19:51.706Z",
     "cohort": [
       {
@@ -2706,7 +2706,7 @@
           "완료 기준의 화면 관찰 범위"
         ],
         "stage": "integration",
-        "required": true,
+        "required": false,
         "owner": "host",
         "candidate": null,
         "duplicationReason": ""
@@ -2762,7 +2762,14 @@
     "version": {
       "skipped": "on-deploy"
     },
-    "ciCommands": []
+    "ciCommands": [],
+    "waived": [
+      {
+        "id": "T904-agent",
+        "reason": "waived-by-owner",
+        "at": "2026-12-30T06:52:09.309Z"
+      }
+    ]
   },
   "history": [
     {
