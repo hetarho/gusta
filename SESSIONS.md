@@ -51,20 +51,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | revhold | 2026-12-30T04:15Z | - | T901 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T886 | revhold | gusta-session-start-revhold-704d7ef8 | 8cd9e5e6f287 | 2026-12-30T02:24Z |
-| T892 | revhold | gusta-session-start-revhold-704d7ef8 | 2bfb178206ca | 2026-12-30T02:36Z |
-| T893 | revhold | gusta-session-start-revhold-704d7ef8 | 594546178e7e | 2026-12-30T02:43Z |
-| T887 | revhold | gusta-session-start-revhold-704d7ef8 | 740b328018b1 | 2026-12-30T03:05Z |
-| T897 | revhold | gusta-session-start-revhold-704d7ef8 | d7a66910f7c6 | 2026-12-30T03:20Z |
-| T898 | revhold | gusta-session-start-revhold-704d7ef8 | 457522160bd0 | 2026-12-30T03:25Z |
-| T888 | revhold | gusta-session-start-revhold-704d7ef8 | 3822b47f8fb5 | 2026-12-30T03:41Z |
-| T899 | revhold | gusta-session-start-revhold-704d7ef8 | b23194f20c0c | 2026-12-30T03:58Z |
-| T900 | revhold | gusta-session-start-revhold-704d7ef8 | ba785b7cf380 | 2026-12-30T04:10Z |
-| T901 | revhold | gusta-session-start-revhold-704d7ef8 | 533eb669fae8 | 2026-12-30T04:35Z |
-
 ## log
 - 261230 T888: T901이 남은 지적 P1·P2를 고쳤고 agy/gemini-4-neon 리뷰가 c0cda959c를 승인해 보류를 정리
 - 261230 T901 done
