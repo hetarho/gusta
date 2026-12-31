@@ -33,6 +33,7 @@ export const DEV_ROUTES = {
 export const DEV_SERVICES = {
   projects: 'prod owns project state and mutations',
   conversations: 'prod owns the open tabs and the history',
+  files: 'prod owns chat attachments and their storage',
   rooms: 'prod owns the room engines and history',
   notices: 'prod owns the notice writer',
   push: 'prod owns subscriptions and sends notifications',

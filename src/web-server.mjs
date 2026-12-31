@@ -90,12 +90,12 @@ async function resolveBind(bind, lookup, t) {
 // A `raw` route stands in for a client file: GET on one of CONTRACT.assets, open before pairing.
 // Its handler returns {type, body}, which is sent as it is.
 function addRoutes(table, list, own = false) {
-  for (const { method, path: pattern, local = false, project = false, raw = false, handler } of list) {
+  for (const { method, path: pattern, local = false, project = false, raw = false, stream = false, handler } of list) {
     const family = raw ? 'the client assets' : local ? '/local/' : project ? '/project/' : '/api/'
     const inside = raw ? method === 'GET' && !local && !project && ASSETS.has(pattern) : pattern.startsWith(family)
     if (!inside) throw new Error(`Route ${pattern} is outside ${family}`)
     if (table.some(route => route.method === method && route.pattern === pattern)) throw new Error(`Route ${method} ${pattern} is defined twice`)
-    table.push({ method, pattern, handler, own, raw, segments: pattern.split('/') })
+    table.push({ method, pattern, handler, own, raw, stream, segments: pattern.split('/') })
   }
 }
 
@@ -133,6 +133,29 @@ export async function readBody(req, limit = SERVER.maxBodyBytes) {
   if (!size) return undefined
   if (!/^application\/json\s*(?:;|$)/i.test(req.headers['content-type'] ?? '')) throw refuse(415, 'Send JSON.')
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw refuse(400, 'The body is not valid JSON.') }
+}
+
+const requestTimers = { set: setTimeout, clear: clearTimeout }
+
+// A listener-wide requestTimeout cannot distinguish JSON from a streaming upload. The control listener
+// gives ordinary requests the same body deadline and retains Node's header deadline.
+function bodyDeadline(req, res, ms, timers) {
+  if (!ms || req.complete) return () => {}
+  const timer = timers.set(() => {
+    clear()
+    if (req.complete || req.socket.destroyed) return
+    if (res.headersSent || res.destroyed) req.socket.destroy()
+    else send(res, 408, undefined, { connection: 'close' })
+  }, ms)
+  timer.unref?.()
+  const clear = () => {
+    timers.clear(timer)
+    req.off('end', clear).off('close', clear)
+    req.socket.off('close', clear)
+  }
+  req.once('end', clear).once('close', clear)
+  req.socket.once('close', clear)
+  return clear
 }
 
 export function send(res, status, body, headers = {}) {
@@ -208,7 +231,7 @@ export function startStream(req, res, query, { journal, clock }, { streams = que
 // Runs a route's handler. Only a refusal it chose reaches the caller.
 export async function runHandler(call, label, log) {
   try { return await call() } catch (error) {
-    if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
+    if (error?.statusCode === 507 || Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
     // The message can quote the request, so only the kind and the place are logged.
     const frames = String(error?.stack).split('\n').filter(line => /^\s+at /.test(line)).join('\n')
     log(`${label} failed: ${error?.name} ${error?.code ?? ''}\n${frames}\n`)
@@ -325,9 +348,11 @@ export async function createWebServer({ env = process.env, root, settings, insta
   let server
   let loopback
   let closing
+  let controlBodyMs = 0
   let interval // The interval of Yammy as a timer, where the talk of its runs is served.
 
   async function answer(req, res) {
+    const stopDeadline = bodyDeadline(req, res, controlBodyMs, deps.requestTimers ?? requestTimers)
     const { method, headers } = req
     const [pathname, search = ''] = req.url.split(/\?(.*)/s)
     if (!hosts.has(requestHost(headers.host))) throw refuse(403, 'This host name is not allowed. Add it to the web-hostnames setting.')
@@ -382,9 +407,14 @@ export async function createWebServer({ env = process.env, root, settings, insta
     const match = matches.find(({ route }) => route.method === method)
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
-    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }), ...(device && { device }) }
+    if (route.stream) stopDeadline()
+    const body = route.stream ? req : method === 'GET' ? undefined : await readBody(req)
+    const request = { params, query, body, ...(channel && { project }), ...(device && { device }) }
     const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
-    const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log)
+    const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log).catch(error => {
+      if (route.stream && !req.complete && !res.destroyed) res.setHeader('connection', 'close')
+      throw error
+    })
     if (result === undefined) send(res, 204)
     // The client frames an option only under these, so it shows no frame that the header refuses.
     else sendJSON(res, 200, route.pattern === CONTRACT.routes.roomExhibits.path ? { ...result, frames: frames() } : result)
@@ -469,6 +499,10 @@ export async function createWebServer({ env = process.env, root, settings, insta
       release()
     }
     server = createServer(handle)
+    if (routes.some(route => route.stream)) {
+      controlBodyMs = server.requestTimeout
+      server.requestTimeout = 0
+    }
     const portKey = instance === 'dev' ? 'host-dev-port' : 'web-port'
     const port = Number(settings[portKey])
     await listenOn(server, { host: bind, port }, portKey, t)

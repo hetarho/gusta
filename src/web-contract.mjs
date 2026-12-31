@@ -650,17 +650,17 @@ import { ENV } from './env-names.mjs'
  * @typedef {object} WebRequest
  * @property {{[name: string]: string}} params URL-decoded `:name` segments of the route path
  * @property {URLSearchParams} query
- * @property {any} body the parsed JSON body, undefined when the request has none
+ * @property {any} body the parsed JSON body, or the IncomingMessage for a stream route
  * @property {string} [project] the project id of the token, on a `/project/` route only
  * @property {string} [device] the paired device's id, on an `/api/` route of the control listener only
  *
  * @typedef {(request: WebRequest) => any} WebHandler
  *   Returns the JSON value of a 200 answer, or a promise of it. undefined answers 204 without a body.
- *   To refuse, throw an Error with an integer `statusCode` from 400 to 499 and optional `data`, an object:
+ *   To refuse, throw an Error with an integer `statusCode` from 400 to 499 or 507 and optional `data`, an object:
  *   `throw Object.assign(new Error('The room is working.'), { statusCode: 409, data: { state: 'working' } })`
  *   answers 409 with `{...data, error: message}`. Any other throw answers 500 with a fixed `{error}`
  *   that does not carry the thrown message.
- *   The server checks pairing, the local token, the host and the body size before it calls a handler.
+ *   The server checks pairing, the local token and the host before it calls a handler. Stream handlers own their body limit.
  *
  * @typedef {object} WebRoute
  * @property {'GET' | 'POST' | 'DELETE'} method a local route uses GET or POST, the two callLocal sends
@@ -668,6 +668,7 @@ import { ENV } from './env-names.mjs'
  * @property {boolean} [local] true for a `/local/` route
  * @property {boolean} [project] true for a `/project/` route, which only a project token opens.
  *   Its handler receives `request.project`.
+ * @property {boolean} [stream] true for an octet-stream upload. The handler receives the raw request as `body`.
  * @property {WebHandler} handler
  *
  * A service module exports `create(context)`, which returns its service object or a promise of it, and
@@ -713,6 +714,7 @@ export const INSTANCE_ENV = ENV.instance
 export const SERVICES = {
   projects: './web-projects.mjs',
   conversations: './web-conversations.mjs',
+  files: './web-files.mjs',
   rooms: './web-rooms.mjs',
   notices: './web-notices.mjs',
   push: './web-push-devices.mjs',
