@@ -32,6 +32,7 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
+| engineering-quality | ready@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -138,3 +139,4 @@ gusta-registered: true
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
+- gusta-create-ssot EVAL (ideation engineering-quality)

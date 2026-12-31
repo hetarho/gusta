@@ -324,22 +324,22 @@
       "sha256": "8b244d606f3f508b7713766c5f8cae5d116b8e07e2f493f731ca24e6f0058314"
     },
     ".agents/skills/gusta-yammy/agents/openai.yaml": {
-      "sha256": "cc6ea19c34f189b54064928d837790c465a93a2bd03e420bdf42af8982645424"
+      "sha256": "1260064942782f3669aa2914a5fc889703a1b2f84f5bd5b67550b73190128e59"
     },
     ".agents/skills/gusta-yammy/SKILL.md": {
-      "sha256": "79a1b4178a7942e66d9fa0a1247f601000e1d238855882198a8a1cc9d5df556e"
+      "sha256": "f6aa15aa6b18fb0ff6d8bd9aaf80798cd609a5713e51be5a621dd4cc1824c8c2"
     },
     ".agents/skills/gusta/agents/gusta.png": {
       "sha256": "8b244d606f3f508b7713766c5f8cae5d116b8e07e2f493f731ca24e6f0058314"
     },
     ".agents/skills/gusta/agents/openai.yaml": {
-      "sha256": "99e3339d471b1d2de6a142c867e33ef896efaa34b926952fbbd5eacb8b63b336"
+      "sha256": "8d4542aec2e71fabb419d74bbfb0b24d90e15fba409d3830fc918447b5647765"
     },
     ".agents/skills/gusta/references/taste.md": {
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".agents/skills/gusta/SKILL.md": {
-      "sha256": "b3198fa74c65ab2b6125792c4f5710472be00dd78075b33b70b6ad41c59e0f2f"
+      "sha256": "4fdcbfb9591da8f402a97356d5b79945b16f271eef6aa0c11f76d86d9e334732"
     },
     ".claude/skills/gusta-config/SKILL.md": {
       "sha256": "c5a978b3f213d6ebd5316e50a79ae98ba08608579ce1af16531bfbf5a32f9416"
@@ -585,13 +585,13 @@
       "sha256": "78d3ccdf46d99b727614d005dacafe6b31c9e8b93779e64c1b5e7d220f9e33de"
     },
     ".claude/skills/gusta-yammy/SKILL.md": {
-      "sha256": "50d600fd2dfdfd6586605f637f29111b7ba064b20708cfb7c82f3de82a6bc9c7"
+      "sha256": "4ea70349a14058fde6f5e314353d8b88c3bc8a2d32cf99ef95760b70b321ff80"
     },
     ".claude/skills/gusta/references/taste.md": {
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".claude/skills/gusta/SKILL.md": {
-      "sha256": "acf0a1cd728ef01c2214e6d7507d9fc15e6b7b899d3727296d9f6622c2d5883a"
+      "sha256": "1c0128bca402b0845ec843b795231c2c91292d9733b933ef8879b4da5bd47bfe"
     }
   }
 }
