@@ -57,7 +57,7 @@ gusta-registered: true
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
 | T923 | Phone Back closes one layer or returns to the room list | WEB ARCH | - | todo |
-| T924 | Keep the coordinator details of each answer | WEB ARCH | - | todo |
+| T924 | Keep the coordinator details of each answer | WEB ARCH | - | doing@261231.ansmodel |
 | T925 | Keep completed answer details across server restarts | WEB ARCH | T924 | todo |
 | T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | todo |
 

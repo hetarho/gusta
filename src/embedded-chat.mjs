@@ -28,7 +28,7 @@ import { translator } from './ui-language.mjs'
 // What a turn observes is still written to that record alone.
 // `onSession({ tool, id })` hears the native session of the conversation as its tool names it, without `id` when it is cleared.
 export function embeddedChat({ root, project = root, guarded, whole, orchestrator: provider, model, modelChoice, effortChoice = () => coordinatorEffort({ root: project, global: lobby }), modelCatalog,
-  account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, onCache, onSession, notify, inlinePreview, language, conversation }) {
+  account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, skill, instructions, env, progress = () => {}, onPlan, onModel, onReportedModel, onCache, onTurn, onSession, notify, inlinePreview, language, conversation }) {
   const options = { root, project, guarded, whole, provider, model, language, conversation, env: { ...env, GUSTA_ORCHESTRATOR: provider } }
   modelCatalog ??= () => launcher ? agentCatalog({ targetRoot: launcher.outside, env }, { limits: () => null }) : agentCatalog({ targetRoot: root, env })
   let current = { tool: provider, account }
@@ -111,7 +111,7 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
   const pick = selectRoute ?? (provider && !lobby ? fixedTool : null)
   const open = route => cliCoordinator({ ...options, provider: route.tool, account: route.account,
     model: !modelChoice && route.tool === provider ? model : undefined, env: { ...options.env, GUSTA_ORCHESTRATOR: route.tool },
-    access, skill, instructions, progress, onPlan, onModel, onCache, onSession: onSession && (id => onSession({ tool: route.tool, id })), notify, launcher, observe: (usage, failure) => observe(route, usage, failure) })
+    access, skill, instructions, progress, onPlan, onModel, onReportedModel, onCache, onSession: onSession && (id => onSession({ tool: route.tool, id })), notify, launcher, observe: (usage, failure) => observe(route, usage, failure) })
   let native = AGENT_TOOLS.includes(provider) ? open(current) : undefined
   let started = false
   async function coordinatorForTurn() {
@@ -120,7 +120,13 @@ export function embeddedChat({ root, project = root, guarded, whole, orchestrato
     const wanted = await Promise.resolve().then(effortChoice).catch(() => null)
     if (pick) await followRoute(models)
     if (modelChoice) native?.use(models?.[current.tool])
-    if (native) native.useEffort(await turnEffort(wanted, models))
+    if (native) {
+      const effort = await turnEffort(wanted, models)
+      native.useEffort(effort)
+      const tool = current.tool
+      const inherited = tool === 'claude' && !launcher ? env?.CLAUDE_CODE_EFFORT_LEVEL : undefined
+      onTurn?.({ tool, effort: effort ?? inherited, previousAnswered: () => native.previousAnswered })
+    }
     return native
   }
   let lists, warned

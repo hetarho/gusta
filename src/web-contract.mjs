@@ -192,12 +192,16 @@ import { ENV } from './env-names.mjs'
  * @property {string} [provider]
  * @property {string} [answer]
  * @property {'failed' | 'stopped' | 'cut'} [ended]
+ * @property {{tool?: string, model?: string, effort?: string}} [answerDetails] known facts for the completed answers only.
+ *   Also top-level on `answered` and `answer` frames for clients accepting `model`.
+ * @property {number} [completedAnswers] on an ended turn and its model-aware `answer` frame, how many retained texts
+ *   in order are finished, including a last finished text when nothing followed it.
  * @property {string} [written] of an ended turn: the answer text written until then. Its `answer` frame has it too.
  * @property {{messages: string[], authors?: ('owner' | 'planner' | 'server')[], text?: string, at?: string, told?: string[]}[]} [parts] of a turn whose session read more than one message
  *   or answered more than once: the messages it read together, then what it wrote after reading them, if anything, and
  *   `at`, when (ARCH-13). An answer that followed the end of background work has no message. While the turn works, the frame
- *   `answered` { text, at } tells each answer that ends before the turn does, and later `progress` frames have only the text after it. The last `text` of an ended turn is
- *   the one it was still writing. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
+ *   `answered` { text, at } tells each answer that ends before the turn does, and later `progress` frames have only the text after it. Text after the finished answers of an ended turn
+ *   is unfinished. `request`, `answer` and `written` stay joined. The `answer` frame of the turn has `parts` too. While the
  *   turn works, the `passed` frame with `read` has as `written` what was written since the read before it, and later
  *   `progress` frames have only the text after it. A saved turn of one message has them too when the server told a line while it
  *   worked: `told` has the lines told after the messages of the part, shown between them and `text` (WEB-48).

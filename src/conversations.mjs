@@ -6,7 +6,7 @@ import { stripVTControlCharacters } from 'node:util'
 import { framed, typedText } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
-import { SESSION_TAG } from './spec-format.mjs'
+import { EFFORTS, SESSION_TAG } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { yammyCommand } from './yammy-command.mjs'
 
@@ -31,6 +31,28 @@ const others = authors => authors.some(author => author !== OWNER)
 const WRITE_WAIT_MS = 20000
 // A provider without a coordinator today. Its saved turns stay readable; `context()` leaves them out.
 const RETIRED = 'openrouter'
+const providers = [...AGENT_TOOLS, RETIRED]
+// A reported ID or its display name (e.g. opus 5.6 [1m]). Each optional fact stands on its own.
+export const validAnswerModel = model => typeof model === 'string' && model.length <= 128 &&
+  !/^(?:sk-|(?:auto|automatic|default|unknown)$)/i.test(model) && /^[a-z0-9][\w.:-]*(?: \d+(?:\.\d+)*)?(?: ?\[[\w-]+\])?$/i.test(model)
+
+export function answerFacts(value) {
+  const { tool, model, effort } = value ?? {}
+  const details = {}
+  if (providers.includes(tool)) details.tool = tool
+  if (validAnswerModel(model)) details.model = model
+  if (EFFORTS.includes(effort)) details.effort = effort
+  return Object.keys(details).length ? { answerDetails: details } : {}
+}
+
+function answerFields({ answerDetails, ended, completedAnswers, parts, written }) {
+  const facts = answerFacts(answerDetails)
+  if (!ended) return facts
+  const count = parts?.filter(part => part.text).length ?? (written ? 1 : 0)
+  return Number.isSafeInteger(completedAnswers) && completedAnswers > 0 && completedAnswers <= count
+    ? { ...facts, completedAnswers } : {}
+}
+
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 // A tab stays: it indents code.
 const clean = text => framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ''))
@@ -41,7 +63,7 @@ const validText = text => typeof text === 'string' && text && clean(text) === te
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
 // The field `parts` of a turn whose session read more than one message, in the store and in the frames: [{ messages, text }],
 // the messages read together and what the session wrote after reading them, if anything (ARCH-13). The joined `request` and
-// `answer` stay beside it. The last text of an ended turn is the one it was still writing.
+// `answer` stay beside it. On an ended turn only completedAnswers texts are finished.
 // Each answer of a turn is a part too, with `at`, the time it was written. One that followed the end of background work has
 // no message.
 // A part with a message that is not the owner's has `authors`, one for each of its messages. Without it all are the owner's.
@@ -84,7 +106,7 @@ const withStarts = (at, later = []) => [at, ...later].every(validDate) ? { start
 const withMessage = message => typeof message === 'string' && uuid.test(message) ? { message } : {}
 const validTitle = title => typeof title === 'string' && title.length <= 80 && clean(title) === title
 const validTurn = turn => turn && typeof turn.id === 'string' && uuid.test(turn.id) && validText(turn.request) &&
-  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? [...AGENT_TOOLS, RETIRED].includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN]))) &&
+  !turn.request.trimStart().startsWith('/') && (turn.ended === undefined ? providers.includes(turn.provider) && validText(turn.answer) : ENDED.includes(turn.ended) && (turn[WRITTEN] === undefined || validText(turn[WRITTEN]))) &&
   (turn.parts === undefined || validParts(turn.parts))
 const validLine = turn => validTurn(turn) && (turn.at === undefined || validDate(turn.at)) && (turn.title === undefined || validTitle(turn.title)) &&
   (turn.starts === undefined || Array.isArray(turn.starts) && turn.starts.length > 0 && turn.starts.every(validDate))
@@ -169,7 +191,7 @@ const summary = (id, turns, limits) => ({
   provider: (answered(turns).at(-1) ?? replied(turns).at(-1))?.provider ?? null, count: turns.length, replies: recent(replied(turns), limits).length,
 })
 const validEntry = entry => entry && typeof entry.id === 'string' && validTitle(entry.title) && validDate(entry.at) &&
-  (entry.provider === null || [...AGENT_TOOLS, RETIRED].includes(entry.provider)) && Number.isSafeInteger(entry.count) && Number.isSafeInteger(entry.replies)
+  (entry.provider === null || providers.includes(entry.provider)) && Number.isSafeInteger(entry.count) && Number.isSafeInteger(entry.replies)
 const cursor = entry => entry.at + '~' + entry.id
 const newestFirst = (a, b) => cursor(a) < cursor(b) ? 1 : -1
 
@@ -435,13 +457,13 @@ export async function openConversation(root, requested, { limits: chosen, keepId
     }, { wait: WRITE_WAIT_MS }).catch(() => {})
   }
   // `at`: when the turn began.
-  async function append({ user, answer, provider, error, history, at, message }) {
+  async function append({ user, answer, provider, error, history, at, message, answerDetails }) {
     // history comes only from a successful model response. Never reconstruct
     // it from the rendered answer, which can also contain a local preview.
     const saved = stored(history && { ...history, parts: undefined })
     if (error || !validTurn(saved) || provider !== history.provider || typeof user !== 'string' ||
         typedText(clean(user)) !== history.request || typeof answer !== 'string' || !clean(answer).startsWith(history.shown ?? history.answer)) return
-    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...withMessage(message), ...withParts(history.parts, { request: shown(saved), text: history.answer }), ...withStarts(at, history.starts) }
+    const turn = { id: history.id, at: new Date().toISOString(), provider, request: saved.request, answer: history.answer, ...(saved.command ? { command: true } : {}), ...answerFacts(answerDetails), ...withMessage(message), ...withParts(history.parts, { request: shown(saved), text: history.answer }), ...withStarts(at, history.starts) }
     await update(turns => {
       const last = answered(turns).at(-1)?.id
       if (turns.some(entry => entry.id === turn.id)) return
@@ -454,10 +476,11 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   // Keeps the owner's message of a turn without a whole answer, and as `written` what was written of it. The caller
   // has checked that text and `parts` for secrets. `at` is when the turn began: the same turn reported twice is kept once.
   // The caller passes only a message that was accepted for sending. `starts`: when each part after the first began.
-  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts, message: id }) {
+  async function appendEnded({ request, at = new Date().toISOString(), ended, written, parts, starts, message: id, answerDetails, completedAnswers }) {
     const text = typeof written === 'string' ? clean(written) : ''
     const message = typeof request === 'string' ? typedText(clean(request)) : ''
     const turn = stored({ id: randomUUID(), at, request: message, ended, ...(text ? { [WRITTEN]: text } : {}), ...withMessage(id), ...withParts(parts, { request: message, text }), ...withStarts(at, starts) })
+    Object.assign(turn, answerFields({ ...turn, answerDetails, completedAnswers }))
     if (!ENDED.includes(ended) || !validLine(turn)) return
     await update(turns => turns.some(entry => entry.ended && entry.at === at && entry.request === turn.request) ? undefined : turn)
   }
@@ -514,7 +537,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       turns: turns.slice(start, end).map((turn, index) => ({
         id: turn.id, ...(turn.at ? { at: turn.at } : {}), ...withMessage(turn.message), request: shown(turn),
         ...(turn.ended ? { ended: turn.ended, ...(turn[WRITTEN] ? { [WRITTEN]: turn[WRITTEN] } : {}) } : { provider: turn.provider, answer: turn.answer }),
-        ...partsOf(turn, start + index), ...toldAt(start + index),
+        ...answerFields(turn), ...partsOf(turn, start + index), ...toldAt(start + index),
       })),
       next: start > 0 ? turns[start].id : null, ...newest,
     }

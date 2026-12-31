@@ -275,6 +275,7 @@ function writtenText(now = () => new Date().toISOString()) {
     // written next. A part that a result began can have no message: `start` is when it began. `at`: when its text was written.
     // `texts`: all that was written then, in order: [{ text, answer, replaced }]. `text` has no replaced one.
     get parts() { return grouped(written) },
+    get previousAnswered() { return Boolean(parts.at(-2)?.finished.some(piece => piece.answer)) },
     get answers() { return settled },
   }
 }
@@ -292,7 +293,7 @@ function writtenText(now = () => new Date().toISOString()) {
 // it can name the tool and its model.
 // `onCache` gets the lifetime of the prompt cache after each response of the running turn, null when it is not known (WEB-65).
 // `onSession(id)` hears the ID of the native session as soon as the tool names it, and nothing when it is cleared.
-export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onCache, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
+export function cliCoordinator({ root, project = root, guarded, provider, model, account, access = 'plan', skill, instructions, env, progress, conversation: saved, onPlan, onModel, onReportedModel, onCache, onSession, notify, language, observe, launcher, spawn: launch = spawn, identity: authorOf = identityEnvironment, user, now }) {
   const t = translator(language)
   // The service user has administrator rights, and a project session must never get them (ARCH-18).
   if (!launcher && readEnv(env, PROJECT_ENV.token) && (user ?? userInfo().username) === HOST_USERS.service) throw new SkillPackageError(`A project session does not start as ${HOST_USERS.service}.`)
@@ -577,10 +578,14 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
           if (event.type === 'system' && event.subtype === 'init') tell(session ?? event.session_id)
           if (event.type === 'system' && event.subtype === 'init' && typeof event.model === 'string') {
             reportedModels.add(event.model)
+            onReportedModel?.(event.model)
             if (!chosen) onModel?.(event.model)
           }
           // An error that Claude Code words itself is no response of the model.
-          if (event.type === 'assistant' && event.message && event.message.model !== '<synthetic>') responded(event.message.model, event.message.usage)
+          if (event.type === 'assistant' && event.message && event.message.model !== '<synthetic>') {
+            if (typeof event.message.model === 'string') onReportedModel?.(event.message.model)
+            responded(event.message.model, event.message.usage)
+          }
           // Only a turn that takes messages waits for background work with its input open.
           if (input === passing && event.type === 'system') {
             if (event.subtype === 'init') input.working()
@@ -679,6 +684,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     // All text of the turn in the order written, unchecked and with what an answer replaced: src/chat.mjs looks
     // for secrets in it as one text (WEB-25).
     get parts() { return written.parts },
+    get previousAnswered() { return written.previousAnswered },
     // The same parts with the finished answers alone, once the turn has its answer.
     get answers() { return written.answers },
     // The owner's choice for the next turns, or nothing for the tool's own setting. The native session goes on.
