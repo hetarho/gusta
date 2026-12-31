@@ -2742,6 +2742,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
+    },
+    "485c17d3b53f0a6393f4afde": {
+      "id": "485c17d3b53f0a6393f4afde",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "ymplace",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-ymplace-13eb5f11",
+      "head": "0dae3bc6639255d61bbcebdac821d2fee478cccd",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T00:35:09.378Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
