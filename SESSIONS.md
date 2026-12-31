@@ -85,6 +85,7 @@ gusta-kind: sessions
 | T972 | engpilot | gusta-session-start-engpilot-8879c509 | 021e25c13fcf | 2026-12-31T06:13Z |
 
 ## log
+- 261231 fix engineering-eval: confirm the model and effort of a live run from the session file of Claude and Codex
 - 261231 ended the reservation of engpilot at 2026-12-31T06:14Z
 - 261231 T972 done
 - 261231 T970 done
@@ -104,4 +105,3 @@ gusta-kind: sessions
 - 261231 gusta-create-ssot QUALITY start
 - 261231 sketch engineering-quality start
 - 261231 fix web-omakase: 이어받은 뒤에도 토의 무대가 남도록 기록에 첫 대화를 함께 보냄
-- 261231 ended the reservation of 50f9658e at 2026-12-31T04:59Z
