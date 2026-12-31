@@ -74,7 +74,7 @@ const ROUNDS = { ideas: 'stageIdeas', objections: 'stageObjections', vote: 'stag
 const END = 'end';
 
 /** The name of a participant, and its model where another one is of the same tool. An external session is told a number alone. */
-function namesOf(lang: Language, participants: OmakaseParticipant[]) {
+export function namesOf(lang: Language, participants: OmakaseParticipant[]) {
   return new Map(participants.map(({ id, number, tool, model }) => {
     const numbered = fill(t(lang, 'stageParticipant'), { n: number });
     if (!tool) return [id, { name: numbered, model: null, whole: numbered }];

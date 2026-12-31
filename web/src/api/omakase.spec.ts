@@ -44,3 +44,18 @@ it('keeps the text of a message that an event leaves out', () => {
 it('names the path of each answer', () => {
   expect(omakaseAnswerPath('a b', 'go-on')).toBe('/api/rooms/a%20b/omakase/go-on');
 });
+
+it('keeps only a complete handover with five pairs of single lines, on snapshots and events', () => {
+  const { asking } = fixture.records;
+  const pair = { line: '한 줄', detail: 'A <detail>.' };
+  const report = { what: pair, why: pair, value: pair, appeal: pair, audience: pair };
+  const read = (value: unknown) => readOmakaseRecord({ ...asking, ask: { ...asking.ask, report: value } })!;
+  const after = read(report);
+  expect(after.ask?.report).toEqual(report);
+  expect(mergeOmakaseRecord(read(null), after).ask?.report).toEqual(report);
+  for (const bad of [undefined, null, { line: 'one' }, { ...pair, line: '  ' }, { ...pair, detail: 1 }, { ...pair, detail: 'a\nb' }]) {
+    const ask = read({ ...report, appeal: bad }).ask;
+    expect(ask?.report).toBeUndefined();
+    expect(ask).toMatchObject(asking.ask);
+  }
+});

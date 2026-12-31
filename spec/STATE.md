@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T997 | Present the omakase handover on the discussion stage | ARCH WEB | T996 | todo |
+| T997 | Present the omakase handover on the discussion stage | ARCH WEB | T996 | doing@261231.omkrept |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

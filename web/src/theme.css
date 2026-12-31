@@ -1299,6 +1299,18 @@
   .chat-scroll.staged { @apply flex flex-col; }
   .chat-scroll.staged > .omakase-stage { flex: 1 0 auto; }
   .omakase-stage { @apply flex flex-col items-center gap-4 px-4 pt-6 pb-4 text-center; background: radial-gradient(ellipse 85% 26rem at 50% 9rem, var(--tone-yammy-fill), color-mix(in srgb, var(--tone-yammy-fill) 45%, var(--color-canvas)) 62%, var(--color-canvas)); }
+  .handover { overflow-wrap: anywhere; }
+  .handover > .chat-actions { @apply w-full max-w-sm justify-center; }
+  .handover-answer { @apply grid w-full content-center gap-3; min-height: 10rem; max-width: 34rem; }
+  .handover-answer strong { font-family: var(--font-sans); font-weight: 700; }
+  .handover-answer p { color: var(--tone-quiet); }
+  .handover-marks { @apply flex gap-2; }
+  .handover-marks i { @apply size-2 rounded-full; background: color-mix(in srgb, var(--tone-yammy) 30%, transparent); }
+  .handover-marks i[data-active] { @apply w-7; background: var(--tone-yammy); }
+  .handover-steps button { @apply flex-1 justify-center; }
+  .handover-steps button.primary, .omakase-request button.primary { background: var(--tone-yammy); color: var(--tone-yammy-fill); }
+  .handover-facts { @apply w-full space-y-3 text-left; max-width: var(--measure); }
+  .handover-facts ul { @apply list-disc pl-5; }
   .stage-seats { @apply m-0 flex w-full list-none items-end justify-center gap-2 p-0; }
   .stage-seat { @apply flex min-w-0 flex-col items-center type-secondary; flex: 0 1 7rem; color: var(--tone-quiet); overflow-wrap: anywhere; }
   .stage-seat i { @apply mb-3 grid size-12 place-items-center rounded-full border not-italic type-heading-1; border-color: var(--tone-yammy); background-color: var(--tone-yammy-fill); color: var(--tone-yammy); }

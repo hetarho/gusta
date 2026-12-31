@@ -62,7 +62,10 @@ export type OmakaseIdea = {
 export type OmakaseFeature = { id: string; title: string; want: string; state: OmakaseFeatureState; reason: string | null };
 export type OmakaseDecision = { id: string; at: string; about: string; choice: string; reason: string };
 export type OmakaseAdvice = { id: string; at: string; text: string; readAt: string | null };
+export const REPORT_KEYS = ['what', 'why', 'value', 'appeal', 'audience'] as const;
+export type OmakaseReport = Record<typeof REPORT_KEYS[number], { line: string; detail: string }>;
 export type OmakaseAsk = {
+  report?: OmakaseReport;
   deployed: boolean; reason: OmakaseEndReason | null; address: string | null; purpose: string; landed: string[];
   left: { title: string; reason: string }[]; missing: string[];
 };
@@ -160,10 +163,22 @@ function readIdea(data: unknown): OmakaseIdea | undefined {
   };
 }
 
+function readHandover(data: unknown): OmakaseReport | undefined {
+  const report = {} as OmakaseReport;
+  for (const key of REPORT_KEYS) {
+    const { line, detail } = fields(fields(data)[key]);
+    if (typeof line !== 'string' || typeof detail !== 'string' ||
+      [line, detail].some((word) => !word.trim() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(word.trim()))) return undefined;
+    report[key] = { line, detail };
+  }
+  return report;
+}
+
 function readAsk(data: unknown): OmakaseAsk | null {
   if (!data || typeof data !== 'object') return null;
   const { deployed, reason, address, purpose, landed, left, missing } = fields(data);
   return {
+    report: readHandover(fields(data).report),
     deployed: deployed === true, reason: endOf(reason) ?? null, address: orNull(address), purpose: text(purpose),
     landed: list(landed, word),
     left: list(left, (item) => {

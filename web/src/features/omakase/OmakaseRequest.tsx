@@ -5,27 +5,22 @@ import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
 import {
   OMAKASE_DEFAULT_HOURS, OMAKASE_HOURS, OMAKASE_TEXT_LENGTH, omakaseAnswerPath, readOmakaseRefusal,
-  type OmakaseAsk, type OmakaseBodies, type OmakaseDecision, type OmakaseEndReason, type OmakaseRoom,
+  type OmakaseAsk, type OmakaseBodies, type OmakaseDecision, type OmakaseRoom,
 } from '../../api/omakase';
 import { HttpError } from '../../api/transport';
 import type { createStore } from '../../app/store';
-import { OpenIcon } from '../../chat/icons';
 import { Chevron } from '../../components/Chevron';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
 import { Sheet } from '../accounts/Sheet';
 import { ConfirmSheet } from '../domain/ConfirmSheet';
 import { dayTimeLabel } from '../notices/day';
+import { Handover, ReportLine, RequestFacts } from './Handover';
 import { reasonOf } from './OmakaseLine';
 import { dayLabel, Period, refusalText, type OmakaseCalls } from './OmakaseStart';
-import { useOmakaseRecord } from './Stage';
+import { namesOf, useOmakaseRecord } from './Stage';
 
 type Choice = 'take' | 'more' | 'away';
-
-const ENDS = {
-  period: 'omakaseEndPeriod', error: 'omakaseEndError', foundation: 'omakaseEndFoundation', 'left-in-row': 'omakaseEndLeft',
-  'nothing-landed': 'omakaseEndNothing', 'no-idea': 'omakaseEndNoIdea', blocked: 'omakaseEndBlocked', publish: 'omakaseEndPublish',
-} as const satisfies Record<OmakaseEndReason, Key>;
 
 /** The words of a refused answer: the client's where they name a next step, else the server's own. */
 function refusedText(lang: Language, error: unknown) {
@@ -65,15 +60,6 @@ function DecisionsLine({ lang, decisions }: { lang: Language; decisions: Omakase
           <div className="chat-actions"><button type="button" onClick={close}>{t(lang, 'close')}</button></div>
         </Sheet>, document.body)}
     </>
-  );
-}
-
-function Part({ lang, title, children, none }: { lang: Language; title: string; children: ReactNode; none: boolean }) {
-  return (
-    <section aria-label={title}>
-      <p className="type-secondary font-semibold text-muted">{title}</p>
-      {none ? <p>{t(lang, 'omakaseNone')}</p> : <ul>{children}</ul>}
-    </section>
   );
 }
 
@@ -117,7 +103,8 @@ function MoreSheet({ lang, online, text, setText, send, close }: {
   );
 }
 
-function RequestCard({ lang, name, ask, online, external, text, setText, send }: {
+function RequestCard({ lang, name, ask, speaker, page, step, online, external, text, setText, send }: {
+  speaker: string; page: number; step: (page: number) => void;
   lang: Language; name: string; ask: OmakaseAsk; online: boolean; external: boolean; text: string; setText: (text: string) => void;
   send: <T extends Choice>(answer: T, body: OmakaseBodies[T]) => Promise<Answer>;
 }) {
@@ -125,8 +112,7 @@ function RequestCard({ lang, name, ask, online, external, text, setText, send }:
   const [taking, setTaking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pressed = useRef(false);
-  const { deployed, reason, address, purpose, landed, left, missing } = ask;
-  const href = deployed && address && /^https?:\/\//i.test(address) ? address : null;
+  const presentation = name && ask.report ? { lang, ask, name, report: ask.report } : null;
   const close = () => setOpen(null);
 
   async function take() {
@@ -141,33 +127,25 @@ function RequestCard({ lang, name, ask, online, external, text, setText, send }:
   }
 
   return (
-    <section className="chat-card omakase-request" aria-label={t(lang, 'omakaseRequest')}>
-      <p className="type-display">{t(lang, deployed ? 'omakaseDeployed' : 'omakaseNotDeployed')}</p>
-      {!deployed && reason && <p>{t(lang, ENDS[reason])}</p>}
-      {name && <strong>{name}</strong>}
-      {purpose && <p>{purpose}</p>}
-      {href && <div className="chat-actions">
-        <a className="open-link omakase-address" href={href} target="_blank" rel="noopener noreferrer"><span>{t(lang, 'omakaseOpen')}<small>{href}</small></span><OpenIcon /></a>
-      </div>}
-      <Part lang={lang} title={t(lang, 'omakaseLanded')} none={!landed.length}>{landed.map((title, index) => <li key={index}>{title}</li>)}</Part>
-      <Part lang={lang} title={t(lang, 'omakaseLeft')} none={!left.length}>
-        {left.map(({ title, reason: why }, index) => <li key={index}>{title}{why && <span className="text-muted"> · {why}</span>}</li>)}
-      </Part>
-      <Part lang={lang} title={t(lang, 'omakaseMissing')} none={!missing.length}>{missing.map((one, index) => <li key={index}>{one}</li>)}</Part>
-      {error !== null && <p className="error" role="alert">{error}</p>}
-      <div className="chat-actions">
-        <PendingButton lang={lang} pending={taking} type="button" className="primary" disabled={!online || taking} onClick={() => void take()}>{t(lang, 'omakaseTake')}</PendingButton>
-        {!external && <>
-          <button type="button" aria-haspopup="dialog" disabled={!online || taking} onClick={() => setOpen('more')}>{t(lang, 'omakaseMore')}</button>
-          <button type="button" aria-haspopup="dialog" disabled={!online || taking} onClick={() => setOpen('away')}>{t(lang, 'omakaseAway')}</button>
-        </>}
-      </div>
-      {external && <p className="type-secondary text-muted">{t(lang, 'omakaseTrustedOnly')}</p>}
-      {open && createPortal(open === 'more'
-        ? <MoreSheet lang={lang} online={online} text={text} setText={setText} send={(body) => send('more', body)} close={close} />
-        : <ConfirmSheet lang={lang} title={t(lang, 'omakaseAway')} question={t(lang, 'omakaseAwayQuestion')} action={t(lang, 'omakaseAway')}
-          online={online} confirm={() => send('away', { yes: true })} close={close} />, document.body)}
-    </section>
+    <>
+      {presentation && <Handover {...presentation} speaker={speaker} page={page} step={step} />}
+      <section className="chat-card omakase-request" aria-label={t(lang, 'omakaseRequest')}>
+        {presentation ? <ReportLine {...presentation} /> : <RequestFacts lang={lang} name={name} ask={ask} />}
+        {error !== null && <p className="error" role="alert">{error}</p>}
+        <div className="chat-actions">
+          <PendingButton lang={lang} pending={taking} type="button" className="primary" disabled={!online || taking} onClick={() => void take()}>{t(lang, 'omakaseTake')}</PendingButton>
+          {!external && <>
+            <button type="button" aria-haspopup="dialog" disabled={!online || taking} onClick={() => setOpen('more')}>{t(lang, 'omakaseMore')}</button>
+            <button type="button" aria-haspopup="dialog" disabled={!online || taking} onClick={() => setOpen('away')}>{t(lang, 'omakaseAway')}</button>
+          </>}
+        </div>
+        {external && <p className="type-secondary text-muted">{t(lang, 'omakaseTrustedOnly')}</p>}
+        {open && createPortal(open === 'more'
+          ? <MoreSheet lang={lang} online={online} text={text} setText={setText} send={(body) => send('more', body)} close={close} />
+          : <ConfirmSheet lang={lang} title={t(lang, 'omakaseAway')} question={t(lang, 'omakaseAwayQuestion')} action={t(lang, 'omakaseAway')}
+            online={online} confirm={() => send('away', { yes: true })} close={close} />, document.body)}
+      </section>
+    </>
   );
 }
 
@@ -177,7 +155,7 @@ const ANSWERED = { take: 'omakaseTookOver', more: 'omakaseLeftMore', away: 'omak
 export type OmakaseParts = {
   held: ReturnType<typeof useOmakaseRecord>;
   /** `waits`: the card still wants an answer. */
-  request?: { card: ReactNode; waits: boolean };
+  request?: { card: ReactNode; waits: boolean; page?: number };
   decisions?: ReactNode;
 };
 
@@ -195,6 +173,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
   const [marked, mark] = useState(Boolean(room));
   if (room && !marked) mark(true);
   const [answered, setAnswered] = useState<{ answer: Choice; cycle: number; hours?: number } | null>(null);
+  const [place, setPlace] = useState<{ cycle: number; page: number } | null>(null);
   const [text, setText] = useState('');
   const mounted = useRef(true);
   useEffect(() => {
@@ -228,14 +207,18 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     }
   }
 
+  const page = place?.cycle === record.cycle ? place.page : 0;
+  const speaker = record.orchestrator && namesOf(lang, record.participants).get(record.orchestrator)?.whole;
   const waits = record.state === 'asking' && Boolean(record.ask) && answered?.cycle !== record.cycle;
   // Another device can have taken over.
   const done = answered ?? (marked && record.state === 'taken' && record.ask ? { answer: 'take' as const, hours: undefined } : null);
   return {
     held,
     request: waits ? {
-      waits, card: <RequestCard key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
-        text={text} setText={setText} send={send} />,
+      waits, page: record.product.name && record.ask?.report ? page : undefined,
+      card: <RequestCard key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
+        speaker={speaker || t(lang, 'handoverSpeaker')} page={page}
+        step={(page) => setPlace({ cycle: record.cycle, page })} text={text} setText={setText} send={send} />,
     } : done ? {
       waits, card: <p className="chat-card omakase-request" role="status">
         {fill(t(lang, ANSWERED[done.answer]), { time: done.hours ? dayLabel(lang, done.hours) : '' })}</p>,

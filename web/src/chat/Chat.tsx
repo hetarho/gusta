@@ -49,12 +49,15 @@ const BELOW = 120;
  * Where the list stands to show what is newest: at its end, or at the first line of a last answer that is longer than the screen, so that it
  * is read from its beginning.
  */
-function newestPlace(list: HTMLElement, toEnd: boolean) {
-  const answer = toEnd ? null : list.querySelector<HTMLElement>('.message-list:last-child > .message:not(.owner-message):last-child');
+function newestPlace(list: HTMLElement, toEnd: boolean, presenting: boolean) {
+  // Read a long handover from its heading, keeping the card directly below it.
+  const handover = presenting ? list.querySelector<HTMLElement>(':scope > .handover') : null;
+  const answer = toEnd ? null : handover ?? list.querySelector<HTMLElement>('.message-list:last-child > .message:not(.owner-message):last-child');
   if (!answer) return list.scrollHeight;
   const covered = getComputedStyle(list);
   const [above, below] = [covered.scrollPaddingTop, covered.scrollPaddingBottom].map((value) => parseFloat(value) || 0);
-  if (answer.offsetHeight <= list.clientHeight - above - below) return list.scrollHeight;
+  const height = answer.offsetHeight + (handover?.nextElementSibling?.getBoundingClientRect().height ?? 0);
+  if (height <= list.clientHeight - above - below) return list.scrollHeight;
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
@@ -105,12 +108,13 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const discussedIn = omakase ? omakase.conversation : parts?.held.record?.conversation;
   const discussed = Boolean(room && view.id && discussedIn && discussedIn === splitKey(view.stream).id);
   const discussion = discussed ? parts?.held : undefined;
-  const staged = Boolean(discussion && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
+  const staged = Boolean(!parts?.request?.waits && discussion && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
     && (['discussing', 'planning'].includes(omakase.step) || (['resting', 'waiting'].includes(omakase.step) && !omakase.named)));
   // The stage is read from its top, so nothing goes to the end by itself while it stands.
   const onStage = useRef(staged);
   onStage.current = staged;
-  const drawn = useRef<{ first?: Message; height: number; above?: string }>(undefined);
+  const page = parts?.request?.page;
+  const drawn = useRef<{ page?: number; first?: Message; height: number; above?: string }>(undefined);
   // The conversation goes on behind the glass of the input box, so the list ends with as much room as that is high.
   function measureInput() {
     const box = input.current;
@@ -118,7 +122,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   }
   function showNewest(list: HTMLElement, news = false) {
     if (onStage.current) return;
-    const place = newestPlace(list, wantsEnd.current || (showsEnd.current && !news));
+    const place = newestPlace(list, wantsEnd.current || (showsEnd.current && !news), page !== undefined);
     showsEnd.current = place === list.scrollHeight;
     list.scrollTop = place;
     placed.current = list.scrollTop;
@@ -143,8 +147,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     const words = [conversation.messages.at(-1)?.text, conversation.partial];
     const news = words.some((text, at) => text !== shownFor.current[at]);
     shownFor.current = words;
+    const turned = page !== undefined && page !== before?.page;
+    if (turned && before?.page !== undefined) follow.current = true;
     if (follow.current) {
-      showNewest(list, news);
+      if (turned) wantsEnd.current = false;
+      showNewest(list, news || turned);
       // An answer read at its end while it is written is followed there, also once it is longer than the screen and when it is finished.
       if (conversation.partial && showsEnd.current) wantsEnd.current = true;
     }
@@ -153,7 +160,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       || (before.first !== first && before.first && conversation.messages.includes(before.first)))) {
       list.scrollTop += list.scrollHeight - before.height;
     }
-    drawn.current = { first, height: list.scrollHeight, above };
+    drawn.current = { page, first, height: list.scrollHeight, above };
     measureAway(list);
   });
   function onScroll(list: HTMLElement) {
