@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r112 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r113 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1024,6 +1024,12 @@ gusta-first: [1, 2, 5]
   - With no layer open, Back in a room, the lobby or any other screen with a Back button goes straight to the room list →~WEB-10, just like that button. Earlier screens and steps inside a Sketch or Showcase frame →~WEB-53 take no extra presses.
   - This works even when a notification opened the room →~WEB-34 and the browser will not let the page cancel a close request. On the uncovered room list the browser handles Back.
   - In browsers without `CloseWatcher` the client only keeps moves between screens from piling up in history. Steps inside a frame can still take presses.
+- WEB-67 [o] In the lobby and in rooms, each finished coordinator answer shows its provider (tool), model with version and effort in that order, in smaller, dimmer text at the bottom right of the answer.
+  - They share one line with the answer time →=WEB-36, within the answer even on a phone →=WEB-50. The contrast rule →=WEB-15 still holds.
+  - Each answer of a turn takes the values actually used for that turn →=WEB-38. Later choices and turns never change them. Showing them makes no extra model call.
+  - The server keeps these facts with the turn →=WEB-25. A live answer and its history agree after a refresh, reconnection or reopening a past conversation.
+  - Omit unknown values, including an unreadable tool default when no effort was applied. For older answers show only what the record establishes. With nothing known leave the time alone.
+  - Owner and planning agent messages, server lines and unfinished text carry none of these details. External sessions receive none →=WEB-32 →~WEB-65.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1091,6 +1097,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r113 261231 WEB-67+ Each coordinator answer identifies the tool, model and effort of its turn.
 - r112 261231 WEB-66+ Phone Back closes one layer, then returns directly to the room list from any screen.
 - r111 261230 WEB-6✎ WEB-53✎ A saved sketch without an open preview hung empty → the server opens it from the saved wireframes. A link to a new sketch or showcase was up to the coordinator → a line of the server after the answer. Past showcases at the foot of Showcase → none.
 - r110 261230 WEB-28✎ WEB-64✎ The sheet started a second run beside the first, and a run had one conversation and one Stop → a run opens a conversation for each proposal, and the band stops this proposal or the whole run.

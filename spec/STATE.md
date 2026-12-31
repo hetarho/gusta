@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 1 | 1 | - | 0 |
 | ARCH | 103 | 103 | - | 0 |
-| WEB | 112 | 112 | - | 0 |
+| WEB | 113 | 113 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,9 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
+| T924 | Keep the coordinator details of each answer | WEB ARCH | - | todo |
+| T925 | Keep completed answer details across server restarts | WEB ARCH | T924 | todo |
+| T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -129,3 +132,4 @@ gusta-registered: true
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
 - gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
+- gusta-implement-task T924
