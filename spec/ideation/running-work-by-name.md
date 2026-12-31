@@ -11,7 +11,9 @@ Core value: whatever an answer waits for can be found by the same name in the ro
 ## explored
 - [o] Show running work near Yammy now, above the input box ← the owner asked for it on 261231
 - [o] Show every run that works, with or without a lane ← repair2 was the tag of a session that held T894 and T896 without a lane, so lanes alone would have shown nothing
-- [?] Each run gets a short name in the owner's language when it starts, else the title of its task; answers use that name and the tag stands only in the detail
+- [?] The name of running work is the title of the conversation that started it, in answers and above the button; a press leads there; one row for each conversation; work of the shown conversation stays in its status pill (recommended on 261231)
+- [?] Work started outside a conversation is named by the title of its task
+- [x] Each run gets a new short name of its own ← the owner asked on 261231 for a better way; a new name is one more thing to learn
 
 ## shape
 - flow: work starts → its name or count appears near Yammy now → press → sheet with tasks, step, time and what follows → work ends → it leaves
@@ -28,4 +30,6 @@ Core value: whatever an answer waits for can be found by the same name in the ro
 - [o] ARCH: ARCH-53 (the name of a run in its reservation), ARCH-8 (answers use the name)
 
 ## open
-- Which of the two views is kept: a-count-chip (a chip beside the button with the number of runs, names in a sheet) or b-name-strip (a strip above the button with the name, step and bar of each run, recommended)?
+- Is c-conversation-title kept (one line above the button with the title of the conversation at work, the same title as a link in the answer)?
+- A loop does not record the conversation that started it (seen 261231 in its manifest); the folder of the turn carries the conversation ID, so it can be recorded at the start
+- Earlier views, if c is not kept: which of the two views is kept: a-count-chip (a chip beside the button with the number of runs, names in a sheet) or b-name-strip (a strip above the button with the name, step and bar of each run, recommended)?
