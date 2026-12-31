@@ -69,18 +69,8 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T976 | work | gusta-chat-prod | 2a95cfc08da5 | 2026-12-31T08:28Z |
-| T985 | work | gusta-chat-prod | 360ed6fb973c | 2026-12-31T08:56Z |
-| T980 | work | gusta-chat-prod | 0307aff7a550 | 2026-12-31T08:58Z |
-| T973 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
-| T974 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
-| T975 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
-| T988 | work | gusta-chat-prod | c4d21d4ee3d7 | 2026-12-31T09:48Z |
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
-| T977 | work | gusta-chat-prod | 506f1c7f99c0 | 2026-12-31T10:01Z |
-| T978 | work | gusta-chat-prod | 506f1c7f99c0 | 2026-12-31T10:01Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T989 | work | gusta-chat-prod | c1a1855c92ee | 2026-12-31T10:53Z |
 
 ## log
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:59Z
