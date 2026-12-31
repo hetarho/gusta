@@ -1,6 +1,6 @@
 interface:
   display_name: "Gusta"
-  short_description: "남은 작업 실행과 요구사항 기획"
+  short_description: "Plan new requirements and run the remaining tasks"
   icon_small: "./agents/gusta.png"
   icon_large: "./agents/gusta.png"
   brand_color: "#dabb80"

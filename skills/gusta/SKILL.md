@@ -1,8 +1,8 @@
 ---
 name: gusta
 description: >-
-  gusta 기획·구현 진입점. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다. 질문은 이 스킬 없이 답한다. Yammy 외 `gusta-*` 스킬은 직접 부르지 않고 이 스킬이 넘긴다.
-argument-hint: "[요청 또는 스킬 이름과 인자]"
+  gusta entry point for planning and building. If the instructions contain `auto-call: off`, use it only when the user's message contains gusta. Answer questions without this skill. Apart from Yammy, never call a `gusta-*` skill directly: this skill hands off to it.
+argument-hint: "[request | skill + args]"
 ---
 
 # gusta — 기획과 실행
