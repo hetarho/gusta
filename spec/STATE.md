@@ -57,7 +57,6 @@ gusta-registered: true
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
 | T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | todo |
-| T927 | Place the first Yammy proposal in the starting tab on the server | WEB ARCH | - | doing@261231.ymplace |
 | T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | todo |
 
 ## work
@@ -76,7 +75,6 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-implement-task T927
 - gusta-implement-task T926
 - gusta-implement-task T896
 - gusta-implement-task T894
