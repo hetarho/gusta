@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1005 | Write the omakase proposal and answer the owner about it | ARCH | T1004 | todo |
+| T1005 | Write the omakase proposal and answer the owner about it | ARCH | T1004 | doing@261231.omkappr |
 | T1006 | Take pictures of the pages of a running product | ARCH | - | todo |
 | T1007 | Let the omakase participants reshape the product after they have seen it | ARCH | T1005 T1006 | todo |
 | T1008 | Tell in the final report what became different from the approved proposal | ARCH | T1007 | todo |

@@ -16,7 +16,7 @@ const tool = (...models) => ({ installed: true, loggedIn: true, models: models.m
 const TOOLS = { claude: tool('opus'), codex: tool('gpt-sol'), agy: tool('neon') }
 const limit = (tool, resetAt = null) => Object.assign(new SkillPackageError('limit'), { failure: { kind: 'usage-limit', tool, resetAt } })
 const unreadable = () => Object.assign(new SkillPackageError('no JSON'), { format: true })
-const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], answers: [],
+const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', who: 'tea drinkers', instead: 'a watch', better: 'no guessing', without: ['sync'], vision: ['People forget their tea.'], answers: [],
   features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })), ...more })
 
 const ideaCase = { purpose: 'p', who: 'a cook timing tea', instead: 'a clock', better: 'hands free', why: 'w', needs: [] }
@@ -260,9 +260,84 @@ test('a plan of more than five features is refused and asked for once more, and 
   const settled = await p.next()
   assert.match(p.calls[0].prompt, /lacks a reason to switch.*change the plan/)
   assert.ok(p.calls[0].prompt.includes('note of codex') && !p.calls[0].prompt.includes('larger type'))
-  assert.deepEqual([settled.record.product, settled.record.features.length, settled.record.plan.answers.length, settled.next.step], [{ name: 'Tea Timer', purpose: 'Times tea' }, 3, 2, 'foundation'])
+  assert.deepEqual([settled.record.product, settled.record.features.length, settled.record.plan.answers.length, settled.next.step], [null, 0, 2, 'none'])
+  assert.deepEqual(settled.record.proposals[0].changes, [])
+  assert.equal((await p.run('approve', { version: '1' })).next.step, 'foundation')
   // The steps of the others are only named.
   assert.deepEqual([(await p.next()).did, p.calls.length], [null, 0])
+})
+
+async function propose(p) {
+  await toPlan(p)
+  for (const step of ['plan', 'plan-review', 'settle-plan']) assert.equal((await p.next()).did.step, step)
+}
+const proposal = (changes = {}) => {
+  const { answers, ...parts } = plan(3, changes)
+  return parts
+}
+
+test('one answer covers the initial batch, even long after planning, and only visible differences create a version', async (t) => {
+  const p = await project(t)
+  await propose(p)
+  p.clock.at += 100 * HOUR
+  for (const text of ['Why three?', 'Please simplify.']) await p.run('talk', { text })
+  const revised = proposal({ who: 'new audience', features: [{ title: 'F2', want: 'different' }, { title: 'F1', want: 'want' }], without: ['sync', 'alerts'] })
+  p.reply = async () => {
+    await p.run('talk', { text: 'One more question.' })
+    return { text: 'Two will do.', changed: true, plan: revised, changes: [{ text: 'invented' }] }
+  }
+  const { record, next } = await p.next()
+  assert.deepEqual(p.calls.map(({ role, timeoutMs }) => [role, timeoutMs]), [['omakase-answer', 15 * 60000]])
+  const { prompt } = p.calls[0]
+  for (const part of ['3 days begins with approval', 'Why three?', 'Please simplify.', 't1, t2', 'Answer the question asked', 'makes the product worse',
+    'breaks a limit', 'wins over the vote', 'No message', 'whole new', 'in Korean']) assert.ok(prompt.includes(part), part)
+  assert.deepEqual([record.talk.at(-1).answers, record.talk.at(-1).version, next.messages], [['t1', 't2'], 2, ['t3']])
+  const changes = record.proposals.at(-1).changes
+  assert.deepEqual(changes.map(({ part, kind }) => [part, kind]), [['who', 'changed'], ['features', 'changed'], ['features', 'changed'], ['features', 'gone'], ['without', 'new']])
+  assert.match(changes[0].text, /new audience.*tea drinkers/)
+  assert.match(changes[1].text, /F2.*different.*F2.*want/)
+  assert.match(changes[3].text, /F3/)
+  p.reply = () => ({ text: 'Same plan.', changed: true, plan: { ...revised, vision: ['Other wording.'] } })
+  const same = await p.next()
+  assert.match(p.calls[0].prompt, /"version":2.*new audience[^]*One more question[^]*Two will do/)
+  assert.deepEqual([same.record.proposals.length, same.record.talk.at(-1).version, same.next.step], [2, undefined, 'none'])
+  await p.run('talk', { text: 'Really?' })
+  p.reply = () => ({ text: 'Yes.', changed: false, plan: proposal() })
+  assert.equal((await p.next()).record.proposals.length, 2)
+})
+
+test('a limit passes the answer on and an incomplete revision gets one correction', async (t) => {
+  const p = await project(t)
+  await propose(p)
+  await p.run('talk', { text: 'Rename F2' })
+  p.reply = ({ tool, prompt }) => {
+    if (tool === 'claude') throw limit(tool)
+    const updated = proposal()
+    updated.features[1].title = 'Second'
+    if (!prompt.includes('was refused')) delete updated.without
+    return { text: 'Renamed.', changed: true, plan: updated }
+  }
+  const { record } = await p.next()
+  assert.deepEqual([asked(p), record.orchestrator, record.talk.at(-1).by], [['claude', 'codex', 'codex'], 'p2', 'p2'])
+  assert.equal(record.proposals[1].changes.length, 1)
+  assert.match(record.proposals[1].changes[0].text, /Second.*F2/)
+})
+
+test('every participant knows the rejected proposals and the owner’s words during ideas and voting', async (t) => {
+  const p = await project(t)
+  await propose(p)
+  await p.run('talk', { text: 'Too ordinary.' })
+  p.reply = () => ({ text: 'Understood.', changed: false, plan: null })
+  await p.next()
+  p.reply = () => undefined
+  await p.run('another', { text: 'Try a different audience.' })
+  for (const round of ROUND_ORDER) {
+    await p.next()
+    if (round === 1 || round === VOTE) {
+      assert.equal(p.calls.length, 3)
+      for (const { prompt } of p.calls) assert.match(prompt, /Tea Timer.*Too ordinary.*Understood.*Try a different audience/)
+    }
+  }
 })
 
 test('the seat of the orchestrator goes to the next route at a limit, also to another participant', async (t) => {
@@ -285,6 +360,7 @@ test('the review before the deployment reads the commit of the release branch, a
   const p = await project(t)
   await toPlan(p)
   for (let step = 0; step < 3; step++) await p.next()
+  await p.run('approve', { version: '1' })
   for (const state of ['working', 'landed']) await p.change('foundation', { state })
   for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
   p.reply = ({ tool }) => ({ findings: [{ text: `broken for ${tool}`, blocking: tool === 'agy' }] })
@@ -304,6 +380,10 @@ for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'En
     const next = async () => {
       const { did } = await p.next()
       steps.push(did.step)
+      if (did.step !== 'final-review') for (const { prompt } of p.calls) {
+        assert.match(prompt, /3 days begins with approval/)
+        assert.doesNotMatch(prompt, /hours are left/)
+      }
       assert.deepEqual([...new Set(tongues(p))], [tongue], did.step)
       return p.calls[0].prompt
     }
@@ -313,8 +393,11 @@ for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'En
       while (steps.at(-1) === 'message' && (await p.read()).state === 'discussing') await next()
       const prompt = await next()
       assert.equal(steps.at(-1), wanted)
-      if (wanted !== 'plan-review') assert.match(prompt, /`name`, `purpose`, the `title` and `want` of every feature and every `answer` in [\s\S]*Only `vision` is always in English/)
+      assert.match(prompt, /owner reads and approves.*before anything is built/)
+      if (wanted !== 'plan-review') assert.match(prompt, /`who`.*`instead`.*`better`[^]*`without`.*not be built[^]*Only `vision` is always in English/)
+      if (wanted !== 'plan') assert.match(prompt, /tea drinkers.*a watch.*no guessing.*sync/)
     }
+    await p.run('approve', { version: '1' })
     for (const state of ['working', 'landed']) await p.change('foundation', { state })
     for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
     await next()
@@ -365,7 +448,8 @@ const REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience']
 async function built(t, options) {
   const p = await project(t, options), usual = p.reply
   p.reply = ({ role }) => role === 'omakase-plan' ? plan(2, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) }) : undefined
-  while ((await p.read()).state !== 'building') await p.next()
+  await propose(p)
+  await p.run('approve', { version: '1' })
   for (const state of ['working', 'landed']) await p.change('foundation', { state })
   for (const [id, state, reason] of [['f1', 'landed'], ['f2', 'left', 'no way was found']]) for (const input of [{ state: 'working' }, { state, reason }]) assert.equal((await p.change('feature', { id, ...input })).ok, true)
   p.reply = options?.reply ?? (({ role }) => role === 'omakase-report' ? REPORT : usual())
@@ -473,11 +557,15 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.deepEqual(validateAgentResult('omakase-talk', talk), talk)
   assert.throws(() => validateAgentResult('omakase-talk', { ...talk, ideas: [{ ...talk.ideas[0], needs: ['luck'] }] }), /ideas/)
   assert.throws(() => validateAgentResult('omakase-plan', { ...plan(1), features: null }), /features/)
+  const answer = { text: 'Here.', changed: true, plan: proposal() }
+  assert.deepEqual(validateAgentResult('omakase-answer', answer), answer)
+  assert.equal(validateAgentResult('omakase-answer', { ...answer, changed: false }).plan, null)
+  assert.throws(() => validateAgentResult('omakase-answer', { ...answer, plan: proposal({ without: undefined }) }), /plan/)
   assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
   assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, more: 'x' }), REPORT)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
   const files = { schema: 's.json', result: 'r.json' }
-  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-review', 'omakase-report']) {
+  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-report']) {
     assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')
     for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, role, files, null), providerArguments(provider, 'planner', files, null))
     const claude = providerArguments('claude', role, files, null, { flags: ['--strict-mcp-config'], headlessMcp: 'inherit' })

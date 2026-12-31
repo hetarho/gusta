@@ -63,7 +63,7 @@ const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
 // The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs, src/omakase-report.mjs): a message of the
-// discussion, the plan, a review and the report at the handover.
+// discussion, the plan, an answer to the owner, a review and the report at the handover.
 // needs: what bars an idea.
 export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
 // Why the vote rejects an idea: the person would not miss it, or it cannot be finished in the time.
@@ -77,12 +77,15 @@ RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, 
 RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, ...IDEA_CASE })),
   withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), revisions: listOf(object({ idea: string, ...IDEA_CASE })),
   ranking: listOf(string), rejections: listOf(object({ idea: string, reason: { type: 'string', enum: IDEA_REJECTIONS } })) })
-RESULT_SCHEMAS['omakase-plan'] = object({ name: string, purpose: string, vision: listOf(string), features: listOf(object({ title: string, want: string })), answers: listOf(object({ finding: string, answer: string })) })
+const proposalParts = { name: string, purpose: string, who: string, instead: string, better: string, vision: listOf(string),
+  features: listOf(object({ title: string, want: string })), without: listOf(string) }
+RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, plan: { anyOf: [object(proposalParts), { type: 'null' }] } })
+RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
 const REPORT_PAIR = object({ line: string, detail: string })
 RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
-const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-review', 'omakase-report']
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-report']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
 const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]
@@ -92,6 +95,8 @@ const PROPOSAL = ['title', 'where', 'problem', 'evidence', 'change', 'preserves'
 
 // Whether a value has the form of a schema made with `object` and `listOf`.
 function fits(schema, value) {
+  if (schema.anyOf) return schema.anyOf.some((option) => fits(option, value))
+  if (schema.type === 'null') return value === null
   if (schema.type === 'array') return Array.isArray(value) && value.every((item) => fits(schema.items, item))
   if (schema.type === 'object') return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.entries(schema.properties).every(([key, own]) => fits(own, value[key]))
   return typeof value === schema.type && (!schema.enum || schema.enum.includes(value))
@@ -126,6 +131,7 @@ export function validateAgentResult(role, result) {
     return { action, text, pick: picked ? { kind, slug, option } : null, reason, ...(orchestrator ? { decisions: result.decisions } : {}) }
   }
   if (SEATS.includes(role)) {
+    if (role === 'omakase-answer' && result?.changed === false) result = { ...result, plan: null }
     const wrong = Object.entries(RESULT_SCHEMAS[role].properties).filter(([key, schema]) => !fits(schema, result?.[key])).map(([key]) => key)
     if (wrong.length) fail(`The answer lacks these fields or gives them another form than the schema: ${wrong.join(', ')}.`)
     return Object.fromEntries(Object.keys(RESULT_SCHEMAS[role].properties).map((key) => [key, result[key]]))
