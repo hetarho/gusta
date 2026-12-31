@@ -563,7 +563,8 @@ import { ENV } from './env-names.mjs'
  * the entry), `remote` (the latest record could not be read, so nothing changed), `level` (level 1 and `none` have no answer as a whole), and of an
  * undo `gone` (no such answer), `taken` (a planning took a request of it) and `undone`.
  *
- * @typedef {object} LiveState what a project hosts (WEB-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` is masked.
+ * @typedef {object} LiveState what a project hosts (WEB-48): `GET /api/rooms/:id/live`. It holds no saved value: each `subject` and `reason` has the
+ *   secret ones masked.
  * @property {boolean} hosting false on a server without the project user and on dev, with `reason`
  * @property {string} [reason]
  * @property {string} state one of CONTRACT.liveStates. `failed`: the last publishing failed, or the published version is not up.
@@ -576,7 +577,7 @@ import { ENV } from './env-names.mjs'
  * @property {{id: string, commit: string, subject: string, committedAt: string, publishedAt: string, published: boolean}[]} versions
  *   the kept ones, oldest first
  * @property {{version: string, commit: string, ok: boolean, reason: string | null, at: string} | null} lastBuild of the last publishing
- * @property {boolean} valuesNewer the saved values differ from the copy the published version runs with
+ * @property {boolean} valuesNewer the saved values differ from the copy the published version runs with. Their kinds do not count.
  * @property {number} neededEmpty the values the project names as needed that have no saved value. It refuses no publishing.
  * @property {boolean} keepsEnding the published version was left stopped after too many starts
  * @property {{step: string, commit: string | null} | null} publishing while a version is published or returned to. `step` is
@@ -588,28 +589,41 @@ import { ENV } from './env-names.mjs'
  * and answer the LiveState. Publishing answers once the build begins, and its end comes as an event. The others answer at
  * their end. A refusal is 409 when nothing was changed and 424 when the change failed.
  * `GET …/live/values` answers `{names, values}`: `values` is the LiveValue list, the ones the project named first in its
- * order, then the saved ones it does not name. `POST …/live/values` takes `{name, value}` and `DELETE …/live/values/:name` nothing,
- * and both answer `{names}` as they are then. `GET …/live/builds/:version` answers `{version, commit, ok, reason, at, output}`, and
- * `GET …/live/output` `{version, lines}` of the published version, `version` null without one. Both are masked.
+ * order, then the saved ones it does not name. `POST …/live/values` takes one of three bodies and answers `{names}` as
+ * they are then. `{name, value, open?}` saves a value, and without `open` its kind stays. `{name, open: false}` turns it
+ * secret, also one that is not saved. `{name, undo}` takes back the change a session made at `undo`, its `change.at`.
+ * A save of an open value and a turn to secret leave no `change`. 400 refuses `{name, open: true}` without a value and,
+ * of an open value, a name or a value that holds a credential. 409 refuses an undo when the value has changed since.
+ * `DELETE …/live/values/:name` takes nothing and answers `{names}` too. `GET …/live/builds/:version` answers
+ * `{version, commit, ok, reason, at, output}`, and `GET …/live/output` `{version, lines}` of the published version,
+ * `version` null without one. Both are masked.
  * `GET …/live/hosts` answers the HostsState. `POST …/live/hosts` takes `{host}` and answers it once the connection begins, and
  * `DELETE …/live/hosts/:host` answers it when the name is gone. A refusal is 409 with the reason.
  * `GET /project/live` answers a project session with the LiveState of its token's project, `hosts`, the owner's host
  * names, `valueNames`, the names of its saved values, and `values`, the LiveValue list.
- * `PUT /project/live/values` takes `{values: [{name, needed, about, form?, without?}]}`, the whole list of the values the
+ * `PUT /project/live/values` takes `{values: [{name, needed, open?, about, form?, without?}]}`, the whole list of values the
  * product needs, and answers `{values, neededEmpty}`. A newer list replaces the earlier one and no list changes a saved value.
- * 400 with the reason refuses a list and keeps the earlier one: more than LIVE.namedValues names, a text longer than
- * LIVE.namedTextChars, a name that is no environment variable name, a name twice, or no `about`. A changed list sends the
- * `live` event with the change `values`. No project route takes or answers a value.
+ * 400 with the reason refuses a list and keeps the earlier one: more than LIVE.namedValues
+ * names, a text longer than LIVE.namedTextChars, a name that is no environment variable name, a name twice, no `about`,
+ * or `open` on a name with a word of a credential. A changed list sends the `live` event with the change `values`.
+ * `POST /project/live/values` takes `{name, value}`, a session's change of an open value, and answers what the PUT
+ * answers. 400 refuses a secret name, a name without a saved value that the list does not mark open, and a name or a
+ * value that holds a credential. A change sends the `live` event `values`; the value that is saved already changes nothing.
+ * No project route takes or answers a secret value.
  *
  * `POST /project/runs` tells the end of a `vibe loop` run that a conversation started (ARCH-47). It takes `{run, conversation,
  * summary}`: the id of the run and the fields `finished`, `inbox`, `leftParked`, `checks` and `next` of finishedSummary
  * (src/loop-control.mjs). It answers nothing and posts one `done` notice for a run, whose data holds the id as `run`. 400 refuses
  * a body without these, and 404 a conversation that the token's project does not have.
  *
- * @typedef {object} LiveValue one environment value of a product, never with its value
+ * @typedef {object} LiveValue one environment value of a product, with its value only when it is open
  * @property {string} name
- * @property {boolean} saved whether the owner entered a value
+ * @property {boolean} saved whether a value is entered. An empty text counts.
  * @property {boolean} asked whether the project names it now. A saved one that left the list stays, with false.
+ * @property {boolean} open whether a session may read and set it. A secret one, false, has no `value` and no `change`.
+ * @property {string} [value] of an open saved one
+ * @property {{at: string, previous: string | null}} [change] of an open saved one that a session changed last: when,
+ *   in ISO 8601, and the value before, null when there was none
  * @property {boolean} [needed] of an asked one: false when the product runs without it
  * @property {string} [about] of an asked one: what it is, the project's own text, shown as plain text and masked
  * @property {string} [form] of an asked one: the form of a value, or empty

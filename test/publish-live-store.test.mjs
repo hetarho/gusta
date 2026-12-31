@@ -121,11 +121,14 @@ test('no exported function returns a value', () => {
     store.copyValues(PROJECT, 'v2'), store.copyFile(PROJECT, 'v2'), store.copyIsCurrent(PROJECT, 'v2'),
     store.mask(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
     store.setNeeds(PROJECT, [{ name: 'TOKEN', needed: true, about: 'The token' }]), store.needs(PROJECT),
-    store.dropCopy(PROJECT, 'v1'), store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
+    store.dropCopy(PROJECT, 'v1'), [...store.told(PROJECT)], store.setSecret(PROJECT, 'TOKEN'), store.undoValue(PROJECT, 'TOKEN', 'at'),
+    store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
   ]
+  assert.throws(() => store.setOpenValue(PROJECT, 'TOKEN', 'x', 0), error => !/S3CRET/.test(error.message))
   assert.doesNotMatch(JSON.stringify(returned), /S3CRET/)
   assert.deepEqual(Object.keys(store).sort(), [
-    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds', 'setValue', 'write',
+    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds',
+    'setOpenValue', 'setSecret', 'setValue', 'told', 'undoValue', 'write',
   ])
   assert.deepEqual(Object.keys(storeModule).sort(), ['LIVE', 'MASK', 'createLiveStore'])
   assert.equal(fs.files.size, 0)
@@ -298,6 +301,7 @@ test('keeping a version beyond LIVE.keep returns what dropped out, oldest first,
 
   assert.deepEqual(store.keep(PROJECT, version(6)), [version(2)])
   assert.equal(fs.files.has(store.copyFile(PROJECT, 'v2')), false)
+  assert.equal(fs.files.has(path.join(DIR, PROJECT, 'env', 'v2.open.json')), false)
   assert.equal(fs.files.has(store.copyFile(PROJECT, 'v3')), true)
 
   // The published one is the oldest now and stays when versions are kept without being published.
@@ -333,7 +337,7 @@ test("removing a project's record removes its values file and every copy", () =>
   assert.equal(store.read(PROJECT).published, null)
   assert.equal(store.mask(PROJECT, 'secret'), 'secret')
   assert.deepEqual(store.names(other), ['TOKEN'])
-  assert.equal(fs.files.size, 4)
+  assert.equal(fs.files.size, 7)
   store.remove(PROJECT)
 })
 
@@ -355,7 +359,7 @@ test('on a real disk the folder is under the state folder and the files are priv
   assert.deepEqual([path.join(folder, 'record.json'), path.join(folder, 'values.json'), copy].map(mode), [0o600, 0o600, 0o600])
   assert.deepEqual([folder, path.dirname(copy)].map(mode), [0o700, 0o700])
   assert.equal(nodeFs.readFileSync(copy, 'utf8'), 'TOKEN="secret \\"two\\""\n')
-  assert.deepEqual(nodeFs.readdirSync(folder).sort(), ['env', 'record.json', 'values.json'])
+  assert.deepEqual(nodeFs.readdirSync(folder).sort(), ['env', 'kinds.json', 'record.json', 'values.json'])
   assert.deepEqual(store.read(PROJECT), record())
   assert.equal(store.mask(PROJECT, 'it says secret "two"'), `it says ${MASK}`)
   assert.deepEqual(store.projects(), [PROJECT])
@@ -377,7 +381,7 @@ test('a version and the fields that change with it are kept in one write', () =>
   assert.deepEqual(store.read(PROJECT), { ...record(), ...changes, versions: [...record().versions, version(3)], published: 'v3' })
 })
 
-const named = (name, more = {}) => ({ name, needed: true, about: `What ${name} is`, form: '', without: '', ...more })
+const named = (name, more = {}) => ({ name, needed: true, open: false, about: `What ${name} is`, form: '', without: '', ...more })
 
 test("a project's list of named values is kept whole, replaced whole and read by a store created later", () => {
   const { fs, store } = setUp()
@@ -416,6 +420,7 @@ test('a list of named values that breaks a limit is refused with the reason and 
     [[named('A'), named('B'), named('A')], /A is named twice/],
     [[named('A', { about: '  ' })], /A needs about/],
     [[named('A', { needed: 'yes' })], /needed: true or false/],
+    [[named('A', { open: 'yes' })], /open: true or false/],
     [[named('A', { form: 3 })], /form of A must be text/],
     [[null], /letters, digits and _ only/],
     [{ A: named('A') }, /are a list/],
@@ -427,4 +432,109 @@ test('a list of named values that breaks a limit is refused with the reason and 
   // The limits themselves are taken.
   const most = many.slice(1).map(entry => ({ ...entry, about: long.slice(1), form: ` ${long.slice(1)} ` }))
   assert.equal(store.setNeeds(PROJECT, most).length, LIVE.namedValues)
+})
+
+const kindsFile = path.join(DIR, PROJECT, 'kinds.json'), valuesFile = path.join(DIR, PROJECT, 'values.json')
+const kindsOf = fs => JSON.parse(fs.files.get(kindsFile).text)
+const stored = fs => JSON.parse(fs.files.get(valuesFile).text)
+
+test('a value saved without a kind is secret, and a list that marks its name open leaves it secret', () => {
+  const { fs, store } = setUp()
+  fs.files.set(valuesFile, { text: '{"SITE_TITLE":"S3CRET-from-before"}\n', mode: 0o600 })
+  store.setNeeds(PROJECT, [named('SITE_TITLE', { open: true }), named('MOTTO', { open: true }), named('MODE', { open: true })])
+  assert.deepEqual([...store.told(PROJECT)], [['SITE_TITLE', { open: false }], ['MOTTO', { open: true }], ['MODE', { open: true }]])
+  assert.equal(store.mask(PROJECT, 'S3CRET-from-before'), MASK)
+  assert.throws(() => store.setOpenValue(PROJECT, 'SITE_TITLE', 'x', 0), { statusCode: 400, message: /SITE_TITLE is secret/ })
+  // The owner's save without a kind keeps it secret, and on an empty name that the list marks open it is open.
+  store.setValue(PROJECT, 'SITE_TITLE', 'S3CRET-anew')
+  store.setValue(PROJECT, 'MOTTO', 'shown')
+  store.setValue(PROJECT, 'UNLISTED', 'S3CRET-too')
+  assert.deepEqual([store.told(PROJECT).get('SITE_TITLE'), store.told(PROJECT).get('MOTTO'), store.told(PROJECT).get('UNLISTED')],
+    [{ open: false }, { open: true, value: 'shown' }, { open: false }])
+  assert.deepEqual(kindsOf(fs), { SITE_TITLE: { kind: 'secret' }, MOTTO: { kind: 'open' }, UNLISTED: { kind: 'secret' } })
+  // The file of the values keeps its form, which an older server reads.
+  assert.deepEqual(stored(fs), { SITE_TITLE: 'S3CRET-anew', MOTTO: 'shown', UNLISTED: 'S3CRET-too' })
+})
+
+test('a name with a word of a credential or a value that holds one is refused as open, and the value is never quoted', () => {
+  const { fs, store } = setUp()
+  const refused = (name, reason) => error => error.statusCode === 400 && error.message.includes(`${name} cannot be open`) && reason.test(error.message)
+  store.setNeeds(PROJECT, [named('PLAIN', { open: true })])
+  const names = ['API_KEY', 'api_keys', 'Token', 'CLIENT_SECRET', 'PASSWORD', 'DB_PASSWD', 'DB_PASS', 'PWD', 'GPG_PASSPHRASE', 'CREDENTIAL', 'AWS_CREDENTIALS',
+    'PRIVATE_PART', 'BASIC_AUTH', 'COOKIE_NAME', 'TLS_CERT', 'SIGNATURE', 'SALT', 'SENTRY_DSN', 'APIKEY', 'AUTHTOKEN', 'APPSECRET', 'DBPASSWORD', 'PUBLIC_KEY']
+  for (const name of names) {
+    for (const save of [() => store.setNeeds(PROJECT, [named('OK'), named(name, { open: true })]), () => store.setValue(PROJECT, name, 'plain', true),
+      () => store.setOpenValue(PROJECT, name, 'plain', 0)]) assert.throws(save, refused(name, /word of a credential/), name)
+  }
+  const values = ['https://someone@example.com', 'postgres://someone:word@db:5432/app', 'redis://:word@cache:6379', 'sk-abcdefghij0123456789ABCD',
+    'AKIAABCDEFGHIJKLMNOP', `ghp_${'0123456789'.repeat(4)}`, '-----BEGIN RSA PRIVATE KEY-----',
+    'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl', 'Bearer eyJhbGciOiJub25lIn0.eyJzdWIiOiIxIn0.']
+  for (const value of values) {
+    for (const save of [() => store.setValue(PROJECT, 'PLAIN', value, true), () => store.setValue(PROJECT, 'PLAIN', value), () => store.setOpenValue(PROJECT, 'PLAIN', value, 0)]) {
+      assert.throws(save, error => refused('PLAIN', /holds a credential/)(error) && !error.message.includes(value), value)
+    }
+  }
+  // Nothing changed: no value, no kind, and the list as before the refused ones.
+  assert.deepEqual([store.names(PROJECT), fs.files.has(kindsFile), store.needs(PROJECT)], [[], false, [named('PLAIN', { open: true })]])
+  for (const value of ['https://example.com/a@b', 'https://example.com?to=a@b.c', 'someone@example.com', 'mailto:someone@example.com', 'eyJ.two', '']) {
+    store.setValue(PROJECT, 'PLAIN', value, true)
+    assert.equal(store.told(PROJECT).get('PLAIN').value, value)
+  }
+  // As secret ones all of them are saved.
+  for (const value of values) store.setValue(PROJECT, 'API_KEY', value)
+  // A long run that could start a token at every place is read once.
+  store.setValue(PROJECT, 'PLAIN', 'eyJ'.repeat(100_000))
+})
+
+test('a server that stops between the two writes never shows a secret value as open', () => {
+  const { fs, store } = setUp()
+  const write = fs.writeFileSync
+  // The second file that is written from now on fails.
+  const stopping = work => {
+    let writes = 0
+    fs.writeFileSync = function (...asked) { if (++writes === 2) throw fail('ENOSPC'); return write.apply(this, asked) }
+    assert.throws(work, { code: 'ENOSPC' })
+    fs.writeFileSync = write
+  }
+  store.setValue(PROJECT, 'TITLE', 'S3CRET-old')
+  stopping(() => store.setValue(PROJECT, 'TITLE', 'Shop', true))
+  assert.deepEqual([stored(fs).TITLE, store.told(PROJECT).get('TITLE')], ['Shop', { open: false }])
+  store.setValue(PROJECT, 'TITLE', 'Shop', true)
+  stopping(() => store.setValue(PROJECT, 'TITLE', 'S3CRET-new', false))
+  assert.deepEqual([stored(fs).TITLE, store.told(PROJECT).get('TITLE')], ['Shop', { open: false }])
+})
+
+test('the mask leaves open values, and of a kept copy those that were open when it was taken', () => {
+  const { fs, store } = setUp()
+  const opened = path.join(DIR, PROJECT, 'env', 'v1.open.json')
+  store.setValue(PROJECT, 'TITLE', 'shown-title', true)
+  store.setValue(PROJECT, 'TOKEN', 'hidden-token')
+  assert.equal(store.mask(PROJECT, 'shown-title hidden-token'), `shown-title ${MASK}`)
+  store.copyValues(PROJECT, 'v1')
+  assert.deepEqual([JSON.parse(fs.files.get(opened).text), fs.files.get(opened).mode], [{ open: ['TITLE'] }, 0o600])
+  store.setValue(PROJECT, 'TITLE', 'next-title')
+  store.setValue(PROJECT, 'TOKEN', 'next-token')
+  assert.equal(store.mask(PROJECT, 'shown-title next-title hidden-token next-token'), `shown-title next-title ${MASK} ${MASK}`)
+  // A secret value with the same text masks an open one.
+  store.setValue(PROJECT, 'TOKEN', 'next-title')
+  assert.equal(store.mask(PROJECT, 'shown-title next-title'), `shown-title ${MASK}`)
+  // A copy from before the kinds has no list of open names beside it.
+  fs.files.delete(opened)
+  assert.equal(store.mask(PROJECT, 'shown-title'), MASK)
+  store.copyValues(PROJECT, 'v1')
+  store.dropCopy(PROJECT, 'v1')
+  assert.deepEqual([...fs.files.keys()].filter(file => file.includes(`${path.sep}env${path.sep}`)), [])
+})
+
+test('a damaged kinds file is never read as empty', () => {
+  const { fs, store } = setUp()
+  store.setValue(PROJECT, 'A', 'S3CRET-a')
+  for (const text of ['S3CRET {', '[]', '{"A":"open"}', '{"A":{"kind":"public"}}']) {
+    fs.files.set(kindsFile, { text, mode: 0o600 })
+    for (const call of [() => store.told(PROJECT), () => store.mask(PROJECT, 'text'), () => store.setValue(PROJECT, 'A', 'b'), () => store.setSecret(PROJECT, 'A'),
+      () => store.setOpenValue(PROJECT, 'B', 'b', 0), () => store.undoValue(PROJECT, 'A', 'at'), () => store.removeValue(PROJECT, 'A'), () => store.copyValues(PROJECT, 'v1')]) {
+      assert.throws(call, error => /kinds\.json is damaged/.test(error.message) && !/S3CRET/.test(error.message), text)
+    }
+  }
+  assert.deepEqual(stored(fs), { A: 'S3CRET-a' })
 })
