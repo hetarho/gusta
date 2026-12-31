@@ -68,6 +68,7 @@ gusta-kind: sessions
 | T925 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 6cf1496c9369 | 2026-12-31T00:32Z |
 
 ## log
+- 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r114 WEB-28✎ WEB-39✎ WEB-64✎ manual Yammy tab placement
 - 261231 gusta-update-ssot WEB start
@@ -87,4 +88,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot WEB start
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r112 WEB-66+ phone Back, no overlapping active tasks
-- 261231 gusta-update-ssot WEB start
