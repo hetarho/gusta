@@ -16,14 +16,14 @@ The card at the end of an omakase project →~WEB-70 lists features but does not
 - v1: the report at an end with and without a deployment / not: a report for projects that ended before
 
 ## views
-- [?] a-report-card: all five on the card, the features folded into one line
-- [?] b-stage-talk: one at a time in large type on the stage of the discussion, with the whole as text
+- -
 
 ## prototype
 - -
 
 ## domains
-- [o] WEB-70, ARCH-59: what the request to the owner says and who writes it
+- [o] WEB-70: the card carries the report beside the facts
+- [o] ARCH-59: the orchestrator writes the report at the end of the work
 
 ## open
-- Which of the two wireframes is built?
+- Which wireframe is built: a-report-card, all five answers on the card, or b-stage-talk, one at a time in large type on the stage?
