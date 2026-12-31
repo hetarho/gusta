@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1003 | Show the revision round and the rejected ideas on the omakase stage | WEB ARCH | T1001 | todo |
+| T1003 | Show the revision round and the rejected ideas on the omakase stage | WEB ARCH | T1001 | doing@261231.omkworth |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
