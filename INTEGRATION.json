@@ -2789,7 +2789,7 @@
       "head": "32c1db8412590285b8063128f31c5624c29c24c5",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-31T01:16:05.953Z",
+      "at": "2026-12-31T01:16:46.712Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
@@ -2847,7 +2847,7 @@
       "pid": 1879074
     },
     "phase": "failed",
-    "signal": "2026-12-31T01:16:05.953Z",
+    "signal": "2026-12-31T01:16:46.712Z",
     "cohort": [
       {
         "id": "e66e8ab1dbb21b661ddc13ef",
