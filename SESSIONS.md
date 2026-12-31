@@ -48,6 +48,7 @@ gusta-kind: sessions
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
 ## log
+- 261231 gusta-update-ssot WEB start
 - 261230 ended the reservation of sklink at 2026-12-30T16:17Z
 - 261230 T922 done
 - 261230 T921 done
@@ -67,4 +68,3 @@ gusta-kind: sessions
 - 261230 inbox reject: suggest ARCH-8 이번 태스크는 재시작 뒤 이어진 턴만 다룬다. 보통의 다음 턴은 새 폴더로 시작하므로 앞 턴의 loop 진행이 보이지 않는다. 하려면 ARCH-8의 '진행은 한 턴의 것' 규칙을 바꾸고, 지난 계획과 도는 작업을 나누고, 폴더를 지우는 시점을 새로 정해야 한다. 추천: 이번 수정을 써 본 뒤 따로 기획한다
 - 261230 inbox approve: decided ARCH-11 T862 질문은 버튼이 코드를 가리지 않게 하는 방법과 성공·실패 표시다. 고른 안은 오른쪽에 버튼 폭만큼 자리를 비우고, "복사됨"만 잠깐 코드 위에 겹치게 한 것이다. 실패하면 버튼은 그대로이고 따로 알리지 않는다. 다른 안은 코드 위에 버튼 줄을 따로 두기(블록마다 높아진다), 버튼을 코드 위에
 - 261230 inbox reject: suggest ARCH-51 T814에서 코드로 확인: Yammy 턴은 도중 입력을 받지 않고(src/tui-coordinator.mjs), 스킬이 정한 GUSTA_CONVERSATION이 채팅의 대화 id와 달라 메시지 도착만으로는 실행을 넘겨받지 못합니다. 실제 실행으로 재현하지는 않았습니다. 안내에는 응답을 먼저 중단하고 쓰라
-- 261230 inbox approve: decided ARCH-52 질문: 쓰던 도구를 어디에 기억하고 언제 지울까. 선택: (1) 대화별 도구를 서버의 conversation-tools.json에 저장한다. (2) 도구나 자동을 새로 고르면 지운다. (3) 점수가 같으면 쓰던 도구를 유지한다. (4) 방은 새 메시지마다 쓰던 도구의 로그인을 확인한다. (5) 모델을
