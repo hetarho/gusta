@@ -71,6 +71,7 @@ gusta-kind: sessions
 | T926 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | 2026-12-31T00:38Z |
 
 ## log
+- 261231 gusta-create-task WEB r114 T927 server placement then T928 client handoff
 - 261231 T927 T928 gaps: manual review and dry-run only. Unit prohibits subordinate agents. Confirmed source identity, draft timing, failure, external rights, tab order and response handling. T926 archived separately at 4f7866967266.
 - 261231 T926 done
 - 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
@@ -88,6 +89,5 @@ gusta-kind: sessions
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r112 WEB-66+ recovered phone Back and the two existing inbox decisions. No active task affected.
 - 261231 gusta-update-ssot WEB r112 WEB-66+ answer details, no affected active task
-- 261231 gusta-update-ssot WEB start
 - 261231 gusta-update-ssot WEB start
 - 261231 gusta-update-ssot WEB start
