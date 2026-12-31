@@ -68,6 +68,7 @@ gusta-registered: true
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
 | T980 | A decision that names a missing file is marked | ARCH | - | todo |
+| T985 | A free slot of a work group takes new work while a sibling runs | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
