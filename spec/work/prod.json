@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:53:31.194Z",
-  "sourceCommit": "add82ecf0aecb32058de75710650aff520751806",
+  "snapshotAt": "2026-12-31T10:53:46.477Z",
+  "sourceCommit": "c1a1855c92eea2947771e689a72b5e5ac207c155",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -27,7 +27,7 @@
       "T988",
       "T989"
     ],
-    "runner": {
+    "lastRun": {
       "id": "b3b88b95-69c7-405e-aab5-7871cbee19c5",
       "adapter": "builtin",
       "providers": {
@@ -50,42 +50,10 @@
         }
       ],
       "startedAt": "2026-12-31T10:44:38.254Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "1be7b8b2-441a-453b-9ab9-e8fddcbbd2fa",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        },
-        "reviewer": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      },
-      "workers": [
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      ],
-      "startedAt": "2026-12-31T10:40:47.363Z",
-      "stoppedAt": "2026-12-31T10:44:28.008Z",
-      "dispatched": 1,
-      "outcome": "interrupted",
-      "failures": [
-        {
-          "attempt": "6513c265-8584-4d30-aa74-3aad14c77b39",
-          "role": "worker",
-          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
-        }
-      ],
+      "stoppedAt": "2026-12-31T10:53:43.614Z",
+      "dispatched": 4,
+      "outcome": "completed",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -1456,6 +1424,9 @@
       "submittedBase": "add82ecf0aecb32058de75710650aff520751806",
       "submissionId": "2ec2a90f-73d1-4b3a-b30f-89634c53e424",
       "submittedAt": "2026-12-31T10:52:12.540Z",
+      "integratedCommit": "c1a1855c92eea2947771e689a72b5e5ac207c155",
+      "integratedAt": "2026-12-31T10:53:33.070Z",
+      "cleanedAt": "2026-12-31T10:53:41.333Z",
       "risk": null,
       "dispatch": {
         "id": "2c4ea668-ecb8-4a48-841a-9a8be75aa093",
@@ -1525,6 +1496,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T10:52:11.995Z",
           "finishedAt": "2026-12-31T10:52:12.234Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T10:53:31.815Z",
+          "finishedAt": "2026-12-31T10:53:32.346Z"
         }
       ]
     }
@@ -18349,6 +18327,108 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 3104,
+      "at": "2026-12-31T10:53:32.701Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "6513c265-8584-4d30-aa74-3aad14c77b39",
+      "taskId": "T989",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T10:53:31.815Z",
+            "finishedAt": "2026-12-31T10:53:32.346Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3105,
+      "at": "2026-12-31T10:53:33.070Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "6513c265-8584-4d30-aa74-3aad14c77b39",
+      "taskId": "T989",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c1a1855c92eea2947771e689a72b5e5ac207c155",
+        "integratedAt": "2026-12-31T10:53:33.070Z"
+      }
+    },
+    {
+      "sequence": 3106,
+      "at": "2026-12-31T10:53:40.632Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "6513c265-8584-4d30-aa74-3aad14c77b39",
+      "taskId": "T989",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 3107,
+      "at": "2026-12-31T10:53:41.333Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "6513c265-8584-4d30-aa74-3aad14c77b39",
+      "taskId": "T989",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T10:53:41.333Z"
+      }
+    },
+    {
+      "sequence": 3108,
+      "at": "2026-12-31T10:53:43.614Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "b3b88b95-69c7-405e-aab5-7871cbee19c5",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:44:38.254Z",
+          "stoppedAt": "2026-12-31T10:53:43.614Z",
+          "dispatched": 4,
+          "outcome": "completed",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
