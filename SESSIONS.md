@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:53Z | T952 | gusta-session-start-worktitl-547c9c0a | e91a74d455d9 | 9870f9e9c8edfb35fcf4c299 |
+| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:53Z | - | gusta-session-start-worktitl-547c9c0a | e91a74d455d9 | 9870f9e9c8edfb35fcf4c299 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -83,8 +83,10 @@ gusta-kind: sessions
 | T964 | guides01 | gusta-session-start-guides01-37eebeb9 | bf606cf53a7d | 2026-12-31T03:33Z |
 | T965 | guides01 | gusta-session-start-guides01-37eebeb9 | 4b93ae22bed4 | 2026-12-31T03:38Z |
 | T966 | guides01 | gusta-session-start-guides01-37eebeb9 | b745b5322533 | 2026-12-31T03:43Z |
+| T952 | worktitl | gusta-session-start-worktitl-547c9c0a | e91a74d455d9 | 2026-12-31T03:53Z |
 
 ## log
+- 261231 T952 done
 - 261231 fix docs: install guide intro, tool forms and links; ab-mode tokens row
 - 261231 ended the reservation of guides01 at 2026-12-31T03:44Z
 - 261231 T966 done
@@ -104,4 +106,3 @@ gusta-kind: sessions
 - 261231 T950 done
 - 261231 running-work-by-name: WEB-68 taken by omakase, this plan is WEB-71 (T950-T955)
 - 261231 ideation running-work-by-name converted: ARCH-8 WEB-28 WEB-68, T950-T955
-- 261231 ideation yammy-omakase converted: ARCH-59, WEB-68..70, T936..T949
