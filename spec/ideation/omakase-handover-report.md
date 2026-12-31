@@ -22,8 +22,8 @@ The card at the end of an omakase project →~WEB-70 lists features but does not
 - -
 
 ## domains
-- [o] WEB-70: the card carries the report beside the facts
-- [o] ARCH-59: the orchestrator writes the report at the end of the work
+- [o] WEB: at WEB-70 the card carries the report beside the facts
+- [o] ARCH: at ARCH-59 the orchestrator writes the report at the end of the work
 
 ## open
 - Which wireframe is built: a-report-card, all five answers on the card, or b-stage-talk, one at a time in large type on the stage?
