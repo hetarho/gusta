@@ -95,8 +95,11 @@ gusta-kind: sessions
 | T959 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
 | T962 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
 | T989 | work | gusta-chat-prod | c1a1855c92ee | 2026-12-31T10:53Z |
+| T960 | work | gusta-chat-63dd53c3 | 18bc986b2bb4 | 2026-12-31T10:59Z |
+| T961 | work | gusta-chat-63dd53c3 | 18bc986b2bb4 | 2026-12-31T10:59Z |
 
 ## log
+- 261231 T960 T961 integrated
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:55Z
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:53Z
 - 261231 T989 integrated
@@ -116,4 +119,3 @@ gusta-kind: sessions
 - 261231 T977 T978 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:55Z
 - 261231 T979 integrated
-- 261231 T988 integrated
