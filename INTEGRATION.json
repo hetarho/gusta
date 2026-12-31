@@ -3092,10 +3092,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-oval-08c05ab8",
-      "head": "d7df56995e41a42485246b4756cb0fa7e5df8fd0",
+      "head": "862e03e0c960fdc76e1faff398e3af162b7debc3",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-31T09:17:58.856Z",
+      "at": "2026-12-31T09:20:26.561Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "held-wait"
