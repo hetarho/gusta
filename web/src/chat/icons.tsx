@@ -8,12 +8,12 @@ function Icon({ children }: { children: ReactNode }) {
   );
 }
 
-export const PhotoIcon = () => (
-  <Icon>
-    <rect x="3" y="4" width="18" height="16" rx="3" />
-    <circle cx="8.5" cy="9.5" r="1.5" />
-    <path d="m4 18 5-5 3 3 4-4 5 5" />
-  </Icon>
+export const PaperclipIcon = () => (
+  <Icon><path d="m9 15 6.5-6.5a2 2 0 0 1 2.8 2.8l-8 8a4 4 0 0 1-5.6-5.6l8-8a5.5 5.5 0 0 1 7.8 7.8L13 21" /></Icon>
+);
+
+export const PageIcon = () => (
+  <Icon><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10Zm0 0v7h7M8 14h8m-8 3h5" /></Icon>
 );
 
 export const MicrophoneIcon = () => (

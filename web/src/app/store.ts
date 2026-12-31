@@ -3955,6 +3955,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
     removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
     removeAttachment: (stream: string, index: number) => removeAttachment(keyOf(stream), index),
+    listAttachedFiles: async (stream: string) => state.external ? [] : (await readFiles(transport, stream)).files,
     openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,

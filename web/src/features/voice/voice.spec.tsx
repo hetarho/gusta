@@ -343,7 +343,7 @@ it('keeps one mic icon beside Send and says what it does in one line above the f
   expect(toggle.textContent).toBe('');
   expect(toggle.getAttribute('aria-describedby')).toBeNull();
   const shows = (text: string, element: 'status' | 'button' | 'alert') => {
-    expect(tools()).toEqual(['Attach photos', 'Voice mode', 'Send']);
+    expect(tools()).toEqual(['Attach files', 'Voice mode', 'Send']);
     expect(app!.button('Voice mode')).toBe(toggle);
     expect(middle().children).toHaveLength(1);
     // It takes room only while it says something.

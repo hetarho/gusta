@@ -883,7 +883,7 @@ it('keeps the photo icon and the send button of the one input box in place in ev
       .toEqual(['BUTTON', 'TEXTAREA', 'BUTTON', 'BUTTON', 'BUTTON']);
     expect(app.host.querySelector('.voice-bar')).toBeNull();
 
-    const row = ['Attach photos', expect.stringContaining('Model'), 'Voice mode', 'Send'];
+    const row = ['Attach files', expect.stringContaining('Model'), 'Voice mode', 'Send'];
     const send = app.button('Send')!;
     expect(tools(app.host)).toEqual(row);
     expect(send.disabled).toBe(true);
