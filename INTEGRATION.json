@@ -3154,10 +3154,11 @@
       "branch": "gusta-chat-894b23e6-3",
       "head": "2bdd188a7f4426bc0df92029f57e6c32c55f4c21",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T13:01:07.941Z",
+      "status": "paused",
+      "at": "2026-12-31T13:01:09.864Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
