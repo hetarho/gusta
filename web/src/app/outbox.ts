@@ -1,12 +1,14 @@
 import { authorOf, type ChatFrame } from '../chat/reduce';
-import type { Attachment } from '../features/attach/image';
+import { isUploaded, type Attachment, type ReadyAttachment } from '../features/attach/file';
+import type { Attachment as Photo } from '../features/attach/image';
 
 export const OUTBOX = { settleMs: 10_000 };
 
 export type Outgoing = {
   id: number;
   text: string;
-  photos: Attachment[];
+  photos: Photo[];
+  attachments?: ReadyAttachment[];
   origin: 'draft' | 'option' | 'screen';
   state: 'queued' | 'posting' | 'taken' | 'unsure';
   draft?: string;
@@ -18,6 +20,10 @@ export function frameText(frame: ChatFrame) {
   if (frame.type === 'start') return frame.text.trim();
   if (frame.type === 'waiting' && !frame.withdrawn && !frame.delivered) return frame.text?.trim();
   if (frame.type === 'passed' && !frame.returned && !frame.read) return frame.text?.trim();
+}
+
+export function withFileLabels(text: string, attachments: ReadyAttachment[]) {
+  return [text, ...attachments.filter(isUploaded).map(({ label }) => label)].filter(Boolean).join('\n');
 }
 
 export function transcriptText(entry: Outgoing) {
@@ -42,6 +48,6 @@ export function returnDraft(entries: Outgoing[], text: string, photos: Attachmen
   const drafts = entries.filter(({ origin }) => origin === 'draft' || origin === 'screen');
   return {
     text: [...drafts.map((entry) => entry.draft ?? entry.text), text].filter(Boolean).join('\n'),
-    photos: [...drafts.flatMap((entry) => entry.photos), ...photos],
+    photos: [...drafts.flatMap((entry) => entry.attachments ?? entry.photos), ...photos],
   };
 }

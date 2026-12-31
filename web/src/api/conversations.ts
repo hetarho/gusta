@@ -64,8 +64,8 @@ export function splitKey(key: string): { stream: string; id?: string } {
   return at > 0 && (UUID.test(id) || TEMPORARY.test(id)) ? { stream: key.slice(0, at), id } : { stream: key };
 }
 
-type LobbyRoute = 'newLobbyConversation' | 'lobbyConversations' | 'lobbyConversation' | 'openLobbyConversation' | 'lobbyWaiting';
-type RoomRoute = 'newRoomConversation' | 'roomConversations' | 'roomConversation' | 'openRoomConversation' | 'roomWaiting';
+type LobbyRoute = 'newLobbyConversation' | 'lobbyConversations' | 'lobbyConversation' | 'openLobbyConversation' | 'lobbyWaiting' | 'lobbyFiles' | 'uploadLobbyFile' | 'removeLobbyFile';
+type RoomRoute = 'newRoomConversation' | 'roomConversations' | 'roomConversation' | 'openRoomConversation' | 'roomWaiting' | 'roomFiles' | 'uploadRoomFile' | 'removeRoomFile';
 const pathOf = (stream: string, lobby: LobbyRoute, room: RoomRoute) => stream === lobbyStream ? routes[lobby].path
   : routes[room].path.replace(':id', encodeURIComponent(stream.slice(roomPrefix.length)));
 
@@ -85,6 +85,13 @@ export const setOpenPath = (stream: string, id: string) =>
   pathOf(stream, 'openLobbyConversation', 'openRoomConversation').replace(':conversation', encodeURIComponent(id));
 export const waitingPath = (stream: string, id: string, waiting: string) => pathOf(stream, 'lobbyWaiting', 'roomWaiting')
   .replace(':conversation', encodeURIComponent(id)).replace(':waiting', encodeURIComponent(waiting));
+
+export const filesPath = (key: string) => pathOf(splitKey(key).stream, 'lobbyFiles', 'roomFiles');
+export const uploadFilePath = (key: string, name: string) =>
+  `${pathOf(splitKey(key).stream, 'uploadLobbyFile', 'uploadRoomFile')}?${new URLSearchParams({ name })}`;
+export const filePath = (key: string, id: string) =>
+  pathOf(splitKey(key).stream, 'removeLobbyFile', 'removeRoomFile').replace(':file', encodeURIComponent(id));
+
 
 const fields = (data: unknown) => (data && typeof data === 'object' ? data : {}) as Record<string, unknown>;
 const textOf = (value: unknown) => typeof value === 'string' ? value : '';

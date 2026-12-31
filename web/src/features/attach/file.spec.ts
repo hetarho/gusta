@@ -1,0 +1,200 @@
+// @vitest-environment node
+import { expect, it, onTestFinished, vi } from 'vitest';
+import { conversationKey } from '../../api/conversations';
+import { conversationServer } from '../../api/conversations.fake';
+import { HttpError, type Transport } from '../../api/transport';
+import { transcriptText } from '../../app/outbox';
+import { createStore } from '../../app/store';
+import { restoreFileLabels, type FileUploader } from './file';
+
+// Use the same formatter and parser exercised by the server's chat-files tests.
+const { labelOf, filesIn } = await import(new URL('../../../../src/chat-files.mjs', import.meta.url).href) as {
+  labelOf(file: { name: string; path: string }): string;
+  filesIn(text: string): { id: string; name: string; path: string }[];
+};
+const id = 'de000000-0000-4000-8000-000000000001';
+const name = '보고 (1).pdf';
+const path = `/files/${id}/${name}`;
+const label = labelOf({ name, path });
+const uploaded = { id, name, bytes: 3, label };
+const record = { id, name, bytes: 3, removed: false, removesAt: null };
+const photo = { mediaType: 'image/png', data: 'AAAA' };
+const pdf = new File(['pdf'], name);
+
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (reason: unknown) => void;
+  const promise = new Promise<T>((done, failed) => { resolve = done; reject = failed; });
+  return { promise, resolve, reject };
+}
+
+function tabStorage() {
+  const entries = new Map<string, string>();
+  return {
+    getItem: (key: string) => entries.get(key) ?? null,
+    setItem: (key: string, value: string) => { entries.set(key, value); },
+    removeItem: (key: string) => { entries.delete(key); },
+  };
+}
+
+function fixture() {
+  const stream = 'room:one';
+  const server = conversationServer(['lobby', stream]);
+  const first = server.add(stream, [['Earlier', 'Saved']]);
+  const second = server.add(stream, [['Another', 'Saved']]);
+  const key = conversationKey(stream, first);
+  const view = { stream: key, id: 'one' };
+  const storage = tabStorage();
+  const getFiles = vi.fn(() => ({ limits: { bytes: 3, count: 1 }, files: [record] }));
+  const del = vi.fn(async () => undefined);
+  const post = vi.fn((route: string, body: Record<string, unknown>): Promise<unknown> => Promise.resolve(server.post(route, body) ?? {}));
+  const prepare = vi.fn(async () => ({ image: photo }));
+  async function open(upload: FileUploader, external = false) {
+    const store = createStore({
+      get: (async (route: string) => {
+        if (route === '/api/session') return external ? { plane: 'external', state: 'active', projects: 'all' } : { paired: true };
+        if (route === '/api/rooms') return [{ id: 'one', name: 'One', state: 'idle', status: '' }];
+        if (route === '/api/rooms/one/files') return getFiles();
+        const result = server.get(route);
+        if (result === undefined) throw new HttpError(404, null);
+        return result;
+      }) as Transport['get'],
+      post: post as Transport['post'],
+      del: del as Transport['del'],
+      events: (_streams, after, onEvent, onState) => {
+        server.listen(onEvent, onState, after);
+        return () => {};
+      },
+    }, undefined, { upload, prepare, fileDraftStorage: storage });
+    onTestFinished(() => store.stop());
+    await store.start();
+    store.navigate({ stream, id: 'one' });
+    await store.openConversation(stream, first);
+    await vi.waitFor(() => expect(store.getState().histories[key]?.page).toBe('ready'));
+    return store;
+  }
+  return { open, stream, first, second, key, view, server, getFiles, del, post, prepare };
+}
+
+it('uploads a file with progress, waits to send, and reconciles the mixed message with the server text', async () => {
+  const f = fixture();
+  const done = deferred<typeof uploaded>();
+  const upload = vi.fn<FileUploader>((_route, _file, { progress }) => {
+    progress(0.5);
+    return done.promise;
+  });
+  const store = await f.open(upload);
+  store.editDraft(f.key, 'Read it');
+  const adding = store.addImages(f.key, [new File(['photo'], 'pic.png', { type: 'image/png' }), pdf]);
+  await vi.waitFor(() => expect(store.getState().draftAttachments[f.key]).toContainEqual(
+    expect.objectContaining({ name, status: 'uploading', progress: 0.5 }),
+  ));
+  expect(f.prepare).toHaveBeenCalledOnce();
+  expect(upload.mock.calls[0]?.[0]).toBe(`/api/rooms/one/files?${new URLSearchParams({ name })}`);
+  expect(await store.send(f.view)).toBe(false);
+  done.resolve(uploaded);
+  await adding;
+  const reply = deferred<unknown>();
+  f.post.mockImplementationOnce(async () => ({})).mockImplementationOnce(() => reply.promise);
+  const sending = store.send(f.view);
+  const wire = `Read it\n${label}`;
+  await vi.waitFor(() => expect(f.post).toHaveBeenLastCalledWith('/api/rooms/one/frame',
+    { conversation: f.first, type: 'send', text: wire, images: 1 }));
+  const frames = f.post.mock.calls.filter(([, body]) => body.type === 'attach');
+  expect(frames).toEqual([['/api/rooms/one/frame', { ...photo, type: 'attach', index: 0, conversation: f.first }]]);
+  const entry = store.getState().outbox[f.key][0];
+  expect(transcriptText(entry)).toBe(`${wire}\n[Image 1]`);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', text: `${wire}\n[Image 1]`, images: 1 });
+  expect(store.getState().outbox[f.key]).toBeUndefined();
+  reply.resolve({});
+  expect(await sending).toBe(true);
+  store.editDraft(f.key, 'Next');
+  expect(await store.postFrame(f.view, { type: 'withdraw', id: 'wait' })).toBe(true);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', withdrawn: true });
+  expect(store.getState().drafts[f.key]).toBe('Read it\nNext');
+  expect(store.getState().draftAttachments[f.key]).toEqual(expect.arrayContaining([uploaded, photo]));
+});
+
+it('leaves the draft alone on size, count and upload refusals and cancels or deletes the chosen row', async () => {
+  const f = fixture();
+  const pending = deferred<typeof uploaded>();
+  const upload = vi.fn<FileUploader>()
+    .mockResolvedValueOnce(uploaded)
+    .mockRejectedValueOnce(new HttpError(507, { reason: 'There is no room for this file.' }))
+    .mockImplementationOnce((_route, _file, { signal }) => {
+      signal.addEventListener('abort', () => pending.reject(signal.reason), { once: true });
+      return pending.promise;
+    });
+  const store = await f.open(upload);
+  store.editDraft(f.key, 'Keep this');
+  await store.addImages(f.key, [new File(['four'], 'large.zip'), pdf]);
+  expect(store.getState().messageErrors[f.key]).toMatch(/byte limit/);
+  expect(upload).toHaveBeenCalledOnce();
+  await store.addImages(f.key, [new File(['one'], 'other.zip')]);
+  expect(store.getState().messageErrors[f.key]).toMatch(/up to 1 file/);
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded]);
+  store.removeAttachment(f.key, 0);
+  expect(f.del).toHaveBeenCalledWith(`/api/rooms/one/files/${id}`);
+  await store.addImages(f.key, [pdf]);
+  expect(store.getState().messageErrors[f.key]).toBe('There is no room for this file.');
+  const adding = store.addImages(f.key, [pdf]);
+  await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(3));
+  store.removeAttachment(f.key, 0);
+  await adding;
+  expect(upload.mock.calls[2][2].signal.aborted).toBe(true);
+  expect(f.del).toHaveBeenCalledOnce();
+  expect(store.getState()).toMatchObject({ drafts: { [f.key]: 'Keep this' }, draftAttachments: { [f.key]: [] } });
+});
+
+it('keeps completed files through a tab change, a reload and a refused send', async () => {
+  const f = fixture();
+  const done = deferred<typeof uploaded>();
+  const upload = vi.fn<FileUploader>().mockResolvedValueOnce(uploaded).mockReturnValueOnce(done.promise);
+  const firstPage = await f.open(upload);
+  firstPage.editDraft(f.key, 'Keep it');
+  await firstPage.addImages(f.key, [pdf]);
+  expect(await firstPage.openConversation(f.stream, f.second)).toBe(true);
+  expect(firstPage.getState().draftAttachments[conversationKey(f.stream, f.second)]).toBeUndefined();
+  f.getFiles.mockImplementation(() => ({ limits: { bytes: 3, count: 2 }, files: [record] }));
+  const adding = firstPage.addImages(f.key, [new File(['zip'], 'upload.zip')]);
+  await vi.waitFor(() => expect(upload).toHaveBeenCalledTimes(2));
+  firstPage.stop();
+  const store = await f.open(upload);
+  expect(store.getState().drafts[f.key]).toBe('Keep it');
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded, expect.objectContaining({
+    name: 'upload.zip', status: 'interrupted', progress: 0,
+  })]);
+  expect(store.getState().messageErrors[f.key]).toMatch(/Pick the file again/);
+  f.post.mockRejectedValueOnce(new HttpError(409, { error: 'Send refused.' }));
+  expect(await store.send(f.view)).toBe(false);
+  expect(store.getState().drafts[f.key]).toBe('Keep it');
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded, expect.objectContaining({ status: 'interrupted' })]);
+  done.reject(new Error('The prior page closed'));
+  await adding;
+});
+
+it('restores known labels after another page sent the message and keeps unresolved labels as text', async () => {
+  const f = fixture();
+  const store = await f.open(vi.fn<FileUploader>());
+  const missingId = 'de000000-0000-4000-8000-000000000002';
+  const missing = labelOf({ name: 'unknown.txt', path: `/files/${missingId}/unknown.txt` });
+  const wire = `Please read\n${missing}\n${label}`;
+  expect(filesIn(wire).at(-1)).toEqual({ id, name, path });
+  expect(restoreFileLabels(`${label}\nand then text`, [record]).files).toEqual([]);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'other', text: wire });
+  expect(await store.postFrame(f.view, { type: 'withdraw', id: 'other' })).toBe(true);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'other', withdrawn: true });
+  expect(store.getState().drafts[f.key]).toBe(`Please read\n${missing}`);
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded]);
+});
+
+it('accepts photos alone in an external session without asking for file limits', async () => {
+  const f = fixture();
+  const upload = vi.fn<FileUploader>();
+  const store = await f.open(upload, true);
+  await store.addImages(f.key, [pdf, new File(['photo'], 'pic.png', { type: 'image/png' })]);
+  expect(store.getState().draftAttachments[f.key]).toEqual([photo]);
+  expect(store.getState().messageErrors[f.key]).toMatch(/photos only/);
+  expect(f.getFiles).not.toHaveBeenCalled();
+  expect(upload).not.toHaveBeenCalled();
+});

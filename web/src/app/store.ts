@@ -14,7 +14,7 @@ import {
   type External, type ExternalActions, type ExternalHost,
 } from '../api/external';
 import {
-  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath, closedPath,
+  conversationKey, conversationOfPage, isTemporary, newConversationPath, openTabsPath, pagePath, readWaitingMessage, waitingPath, pastPath, closedPath, uploadFilePath,
   readConversationList, readConversationPage, readConversationRecord, setOpenPath, splitKey, temporaryId, turnMessages,
   type ConversationList, type ConversationPage, type ConversationRecord, type FrameEvent, type Turn,
 } from '../api/conversations';
@@ -46,8 +46,13 @@ import {
   answeredOptions, emptyConversation, questionOpen, reduceConversation, type ChatFrame, type Conversation, type InputFrame, type SettingSuggestion,
 } from '../chat/reduce';
 import {
-  DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment, type ImageIssue, type ImagePreparer,
+  DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment as Photo, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
+import {
+  deleteFile, fileLabels, isPhoto, isReady, isUploaded, readDraftAttachments, readFiles, restoreFileLabels,
+  uploadFile, type Attachment, type FileUploader, type UploadRow,
+} from '../features/attach/file';
+
 import { createModelChoices, type ModelChoice } from '../features/model/choice';
 import { createPushControl, readPushState, type PushPort } from '../features/push/push';
 import { canSave, changedModels, changes, followUp, MESSAGE_LENGTH, openSheet, receiveSetup, type Sheet } from '../features/setup/sheet';
@@ -56,7 +61,7 @@ import {
 } from '../features/yammy/message';
 import { language, t, type Language } from '../i18n/strings';
 import { asTheme, readTheme, THEME_KEY, THEMES, type Theme } from '../api/theme';
-import { OUTBOX, frameText, matches, reconcile, returnDraft, transcriptText, type Outgoing } from './outbox';
+import { OUTBOX, frameText, matches, reconcile, returnDraft, withFileLabels, type Outgoing } from './outbox';
 import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
 } from './conversation-read';
@@ -148,7 +153,10 @@ export type State = {
   conversationErrors: Record<string, true | string>;
   notices: Notice[];
   unreadNotices: Notice[];
-  attachments: Record<string, Attachment[]>;
+  /** The photo projection used by the image controls. */
+  attachments: Record<string, Photo[]>;
+  /** By conversation, the ordered rows in its draft. */
+  draftAttachments: Record<string, Attachment[]>;
   /** Images of a conversation that are still being fitted. */
   preparing: Record<string, number>;
   imageIssues: Record<string, ImageIssue | undefined>;
@@ -403,9 +411,16 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
   return [...rooms].sort((a, b) => rank(a) - rank(b) || at(b).localeCompare(at(a)));
 }
 
+const FILE_DRAFTS_KEY = 'hyper:file-drafts';
+
+function tabStorage() {
+  try { return globalThis.sessionStorage; } catch { return undefined; }
+}
+
 export function createStore(transport: Transport, storage?: Pick<Storage, 'getItem' | 'setItem'>,
-  { prepare = prepareImage, clock = Date.now, page = globalThis.document, push, client }: {
-    prepare?: ImagePreparer; clock?: () => number;
+  { prepare = prepareImage, upload = uploadFile, fileDraftStorage = tabStorage(), clock = Date.now, page = globalThis.document, push, client }: {
+    prepare?: ImagePreparer; upload?: FileUploader; clock?: () => number;
+    fileDraftStorage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
     /** Absent in a browser that cannot show pushed notifications. */
     push?: PushPort;
     /** This client's build. Absent where none is compared. */
@@ -424,7 +439,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
-    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
+    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -500,6 +515,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   type Draft = ReturnType<typeof returnDraft>;
   const returned = new Map<string, { entry: Outgoing; restored: Draft; remaining: Draft }>();
   const imageQueues = new Map<string, Promise<void>>();
+  const uploads = new Map<string, AbortController>();
+  const uploadQueues = new Map<string, Promise<void>>();
+  let nextUpload = 0;
+  let hasFileDrafts = false;
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
   const publishLoads = new Map<string, symbol>();
@@ -522,7 +541,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let handsOver = false;
   let renewCheck = false;
   // The photos that were there when the device could not keep the handover.
-  let tooLarge: State['attachments'] | undefined;
+  let tooLarge: State['draftAttachments'] | undefined;
   // The reload was asked for. The page shows on until the new one comes, when it can hand over what is typed.
   let leaving = false;
   let lastRequest = 0;
@@ -616,9 +635,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     try { return storage?.getItem(UPGRADE_CLOSED_KEY) ?? ''; } catch { return ''; }
   }
 
-  function set(patch: Partial<State>) {
-    const changed = leaving && handsOver && (patch.drafts || patch.attachments || 'view' in patch);
-    state = { ...state, ...patch };
+  function set(patch: Partial<State>, saveDraft = true) {
+    const edited = patch.drafts || patch.draftAttachments || patch.heldDrafts;
+    const changed = leaving && handsOver && (saveDraft && edited || 'view' in patch);
+    const draftAttachments = patch.draftAttachments;
+    const attachments = draftAttachments && Object.fromEntries(Object.entries(draftAttachments)
+      .map(([key, rows]) => [key, rows.filter(isPhoto)]));
+    state = { ...state, ...patch, ...(attachments && { attachments }) };
+    if (edited && saveDraft && state.phase === 'home' && !state.external) keepFileDrafts();
     if (changed) client?.hand(handover());
     if (awaitedBuild !== undefined && !renewCheck) {
       renewCheck = true;
@@ -751,6 +775,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     disconnect();
     cursor = 0;
     resetOutbox();
+    stopUploads();
+    forgetFileDrafts();
     results.clear();
     noticeMarks = null;
     single = true;
@@ -761,7 +787,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
+      attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -1161,14 +1187,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (awaitedBuild === undefined || !client) return false;
     // Without a connection the browser would show its error page. After reconnecting the build is read again.
     if (state.phase === 'home' && state.connection !== 'online') return false;
-    if (isUnsettled() || tooLarge === state.attachments) return false;
+    if (isUnsettled() || tooLarge === state.draftAttachments) return false;
     const typed = handover();
-    const isTyped = Object.keys(typed.drafts).length > 0 || Object.keys(typed.attachments).length > 0;
+    const isTyped = Object.keys(typed.drafts).length > 0 || Object.keys(typed.attachments).length > 0
+      || Object.values(state.draftAttachments).some((rows) => rows.length) || Object.keys(state.heldDrafts).length > 0;
     // Before home, what an earlier reload handed over still waits there.
     if (!handsOver && (isTyped || client.handedOver())) return false;
+    if (handsOver && !keepFileDrafts()) return false;
     const early = state.phase !== 'home' && !isTyped;
     if (!client.renew(awaitedBuild, handsOver && !early ? typed : undefined)) {
-      tooLarge = state.attachments;
+      tooLarge = state.draftAttachments;
       return false;
     }
     awaitedBuild = undefined;
@@ -1185,35 +1213,81 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       || Boolean(state.sheet) || Boolean(state.view && state.yammy[shownKey(state, state.view.stream)]);
   }
 
+  function wholeDrafts() {
+    const keys = [...new Set([state.drafts, state.draftAttachments, state.heldDrafts].flatMap((record) => Object.keys(record)))];
+    return keys.map((key) => [key, joinDrafts(draftOf(key), state.heldDrafts[key])] as const);
+  }
+
   function handover(): Handover {
-    const keys = [...new Set([state.drafts, state.attachments, state.heldDrafts].flatMap((record) => Object.keys(record)))];
-    // The new page has one draft for each box: what was held stands behind the other, so that no command leads.
-    const whole = keys.map((key) => [key, joinDrafts(draftOf(key), state.heldDrafts[key])] as const);
+    // The build handover carries text and photos, including for clients with no file draft storage.
+    const whole = wholeDrafts();
     return {
       view: state.view,
       drafts: Object.fromEntries(whole.flatMap(([key, { text }]) => text ? [[key, text]] : [])),
-      attachments: Object.fromEntries(whole.flatMap(([key, { photos }]) => photos.length ? [[key, photos]] : [])),
+      attachments: Object.fromEntries(whole.flatMap(([key, { photos }]) => {
+        const images = photos.filter(isPhoto);
+        return images.length ? [[key, images]] : [];
+      })),
     };
+  }
+
+  function forgetFileDrafts() {
+    hasFileDrafts = false;
+    try { fileDraftStorage?.removeItem(FILE_DRAFTS_KEY); } catch { /* Storage may be unavailable. */ }
+  }
+
+  function keepFileDrafts() {
+    const drafts = wholeDrafts().filter(([, { photos }]) => photos.some((row) => !isPhoto(row)));
+    if (!drafts.length) {
+      if (hasFileDrafts) forgetFileDrafts();
+      return true;
+    }
+    try {
+      const text = JSON.stringify(drafts);
+      fileDraftStorage?.setItem(FILE_DRAFTS_KEY, text);
+      hasFileDrafts = true;
+      return fileDraftStorage?.getItem(FILE_DRAFTS_KEY) === text;
+    } catch { return false; }
+  }
+
+  function keptFileDrafts(): Map<string, Draft> {
+    try {
+      const stored: unknown = JSON.parse(fileDraftStorage?.getItem(FILE_DRAFTS_KEY) ?? 'null');
+      if (Array.isArray(stored)) {
+        hasFileDrafts = true;
+        return new Map(stored.flatMap((entry) => {
+          if (!Array.isArray(entry) || typeof entry[0] !== 'string' || typeof entry[1]?.text !== 'string') return [];
+          return [[entry[0], { text: entry[1].text, photos: readDraftAttachments(entry[1].photos) }]];
+        }));
+      }
+    } catch { /* A saved draft is optional. */ }
+    return new Map();
   }
 
   // What the page before the reload held. A place that is gone, or not in reach, takes nothing.
   function takeHandover(rooms: Room[]) {
+    if (state.external) return;
     const kept = client?.handedOver();
-    if (!kept) return;
+    const files = keptFileDrafts();
     client?.forget();
-    const inReach = (stream: string) => stream === lobbyStream ? !state.external || state.external.lobby
-      : rooms.some(({ id }) => roomStream(id) === stream);
-    for (const key of new Set([...Object.keys(kept.drafts), ...Object.keys(kept.attachments)])) {
+    const inReach = (stream: string) => stream === lobbyStream || rooms.some(({ id }) => roomStream(id) === stream);
+    const keys = new Set([...Object.keys(kept?.drafts ?? {}), ...Object.keys(kept?.attachments ?? {}), ...files.keys()]);
+    for (const key of keys) {
       const { stream, id } = splitKey(key);
       if (!inReach(stream)) continue;
       // A temporary id was the earlier page's own.
       const target = single ? stream : isTemporary(id) ? keyOf(stream) : keyOf(key);
-      const draft = draftOf(target);
-      set(draftPatch(target, {
-        text: [kept.drafts[key], draft.text].filter(Boolean).join('\n'), photos: [...kept.attachments[key] ?? [], ...draft.photos],
-      }));
+      const prior = files.get(key) ?? { text: kept?.drafts[key] ?? '', photos: kept?.attachments[key] ?? [] };
+      const interrupted = prior.photos.some((item) => 'status' in item && item.status === 'interrupted');
+      set({
+        ...draftPatch(target, joinDrafts(prior, draftOf(target))),
+        ...(interrupted && { messageErrors: { ...state.messageErrors,
+          [target]: state.lang === 'ko' ? '끝나지 않은 업로드가 있습니다. 파일을 다시 선택하세요.' : 'An upload was interrupted. Pick the file again.',
+        } }),
+      }, false);
     }
-    const view = kept.view as View | null;
+    keepFileDrafts();
+    const view = kept?.view as View | null;
     if (view && !state.view && (view.id === undefined || rooms.some(({ id }) => id === view.id))) navigate(view);
   }
 
@@ -1610,7 +1684,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   /** Input still in the box, including what a command is holding aside. */
-  const holdsInput = (key: string) => Boolean(state.drafts[key] || state.heldDrafts[key] || state.attachments[key]?.length
+  const holdsInput = (key: string) => Boolean(state.drafts[key] || state.heldDrafts[key] || state.draftAttachments[key]?.length
     || state.preparing[key]);
   const holdsWords = (key: string) => holdsInput(key) || Boolean(state.outbox[key]?.length || state.yammy[key]);
 
@@ -1672,7 +1746,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({
       drafts: one(state.drafts, (kept, added) => [kept, added].filter(Boolean).join('\n')),
       heldDrafts: one(state.heldDrafts, (kept, added) => kept ? joinDrafts(kept, added) : added),
-      attachments: one(state.attachments, (kept, added) => [...kept ?? [], ...added]),
+      draftAttachments: one(state.draftAttachments, (kept, added) => [...kept ?? [], ...added]),
       preparing: one(state.preparing, (kept, added) => (kept ?? 0) + added),
       imageIssues: one(state.imageIssues, (kept, added) => added ?? kept),
       messageErrors: one(state.messageErrors, (kept, added) => added || kept || false),
@@ -2247,7 +2321,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         // Once taken back its photos are nowhere else, so without them it goes on waiting.
         if (lacksPhotos(stream, frame.id)) await readPhotos(stream, frame.id);
         if (current !== generation) return false;
-        takeBackHere(stream, frame.id);
+        const restoring = takeBackHere(stream, frame.id, current);
+        if (restoring) await restoring;
+        if (current !== generation) return false;
       }
       await postTo(stream, frame);
       return current === generation;
@@ -2304,7 +2380,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!canPost() || (view.id && !room)) return true;
     // A message waits for the page of its conversation, which says whether it can be taken.
     if (isRead(view.stream) && isSendBlocked(conversation, room)) return true;
-    if (entry.photos.length > imageLimit(view.stream).count) return t(state.lang, 'sendImageCount');
+    if (entry.photos.filter(isPhoto).length > imageLimit(view.stream).count) return t(state.lang, 'sendImageCount');
     if (entry.text.length > MESSAGE_LENGTH) return t(state.lang, 'messageTooLong');
     const refusal = refusedToWait(conversation, room, entry.text);
     return refusal ? t(state.lang, refusal) : false;
@@ -2355,7 +2431,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   const draftOf = (stream: string): Draft => ({
-    text: state.drafts[stream] ?? '', photos: state.attachments[stream] ?? [],
+    text: state.drafts[stream] ?? '', photos: state.draftAttachments[stream] ?? [],
   });
 
   const joinDrafts = (first: Draft, second?: Draft): Draft => second
@@ -2367,7 +2443,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   });
 
   function draftPatch(stream: string, { text, photos }: Draft) {
-    return { drafts: { ...state.drafts, [stream]: text }, attachments: { ...state.attachments, [stream]: photos } };
+    return { drafts: { ...state.drafts, [stream]: text }, draftAttachments: { ...state.draftAttachments, [stream]: photos } };
   }
 
   function failMessages(stream: string, first: Outgoing, reason: string | boolean, late = false) {
@@ -2395,7 +2471,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // The photos stay with their message also when the conversation is read again.
   function withPhotos(conversation: Conversation): Conversation {
     if (!conversation.waiting?.some(({ id, photos }) => !photos && waitingPhotos.has(id))) return conversation;
-    return { ...conversation, waiting: conversation.waiting.map((message) => ({ ...message, ...waitingPhotos.get(message.id) })) };
+    return { ...conversation, waiting: conversation.waiting.map((message) => {
+      const draft = waitingPhotos.get(message.id);
+      return draft ? { ...message, text: withFileLabels(draft.text, draft.photos.filter(isReady)), photos: draft.photos.filter(isPhoto) } : message;
+    }) };
   }
 
   const waitingMessage = (key: string, id: string) => state.conversations[key]?.waiting?.find((entry) => entry.id === id);
@@ -2410,7 +2489,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // there only the labels behind the text tell.
   function photosOutOfReach(key: string, id: string) {
     const message = waitingMessage(key, id);
-    if (!message || message.photos) return false;
+    if (!message || message.photos?.length) return false;
     return message.images ? !splitKey(key).id : Boolean(state.external) && PHOTO_LABELS.test(message.text);
   }
 
@@ -2434,9 +2513,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     for (const { id } of state.conversations[key]?.waiting ?? []) if (lacksPhotos(key, id)) readPhotos(key, id).catch(() => {});
   }
 
-  function takeBackHere(stream: string, id: string) {
+  function takeBackHere(stream: string, id: string, current: number) {
+    const known = waitingPhotos.get(id);
+    if (known) {
+      takenBackHere.set(id, { ...known, stream });
+      // A waiting-message read can have supplied the photo bytes with the labels still in its text.
+      if (known.photos.some(isUploaded)) return;
+    }
     const message = waitingMessage(stream, id);
-    if (message?.photos) takenBackHere.set(id, { stream, text: message.text, photos: message.photos });
+    if (!message) return;
+    if (!known && message.photos?.length) takenBackHere.set(id, { stream, text: message.text, photos: message.photos });
+    if (state.external || !fileLabels(message.text).length) return;
+    return readFiles(transport, stream).then(({ files }) => {
+      if (current !== generation || !waitingMessage(stream, id)) return;
+      const restored = restoreFileLabels(message.text, files);
+      takenBackHere.set(id, { stream, text: restored.text, photos: [...message.photos ?? [], ...restored.files] });
+    });
   }
 
   // A message with photos that was taken back returns to the input box, ahead of what was typed since (WEB-35).
@@ -2505,8 +2597,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         if (post) post.repeats = false;
       }
     }
-    if (frame.type === 'waiting' && own?.photos.length && transcriptText(own) === frameText(frame)) {
-      waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: own.photos });
+    const attachments = own?.attachments ?? own?.photos;
+    if (frame.type === 'waiting' && own && attachments?.length && matches(own, frameText(frame))) {
+      waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: attachments });
     }
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: withPhotos(conversation) } };
     // The same text can have been sent again since it was returned. The frame then settles both.
@@ -2676,7 +2769,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     openByMessage(stream);
     return addToOutbox(view, message, message.origin === 'draft' ? {
-      ...releasePatch(stream),
+      ...releasePatch(stream, draftOf(stream).photos.filter((item) => 'status' in item)),
       imageIssues: { ...state.imageIssues, [stream]: undefined },
     } : {});
   }
@@ -2684,16 +2777,21 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   /** Resolves to whether the message was posted. */
   async function send(view: View) {
     const { stream } = view;
-    const { text: draft, photos } = draftOf(stream);
+    const { text: draft, photos: attachments } = draftOf(stream);
+    if (attachments.some((item) => 'status' in item && item.status === 'uploading')) return false;
+    const ready = attachments.filter(isReady);
+    const photos = ready.filter(isPhoto);
     const trimmed = draft.trim();
     // The first line of a message keeps its indent: it can be code.
     const text = trimmed.startsWith('/') ? trimmed : draft.trimEnd();
-    if ((!text && !photos.length) || state.preparing[stream] || !canPost()) return false;
-    if (photos.length && text.startsWith('/')) {
-      setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
+    if ((!text && !ready.length) || state.preparing[stream] || !canPost()) return false;
+    if (ready.length && text.startsWith('/')) {
+      if (photos.length) setImageIssue(stream, { kind: 'command', limit: imageLimit(stream) });
+      else fileIssue(stream, 'Send the files in a message without a command.', '명령 없이 메시지로 파일을 보내세요.');
       return false;
     }
-    return enqueue(view, { text, draft, photos, origin: 'draft' });
+    const files = ready.some(isUploaded) ? { attachments: ready } : {};
+    return enqueue(view, { text: withFileLabels(text, ready), draft, photos, ...files, origin: 'draft' });
   }
 
   async function choose(view: View, text: string) {
@@ -2716,7 +2814,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function editDraft(stream: string, text: string) {
-    if (!text && state.heldDrafts[stream]) return set(releasePatch(stream, state.attachments[stream]));
+    if (!text && state.heldDrafts[stream]) return set(releasePatch(stream, state.draftAttachments[stream]));
     set({ drafts: { ...state.drafts, [stream]: text } });
   }
 
@@ -2745,7 +2843,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ imageIssues: { ...state.imageIssues, [stream]: issue } });
   }
 
-  function addImages(from: string, files: readonly Blob[]) {
+  function prepareImages(from: string, files: readonly Blob[]) {
     if (!files.length || state.phase !== 'home') return Promise.resolve();
     const current = generation;
     const key = realKey(from);
@@ -2759,14 +2857,14 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const run = (imageQueues.get(key) ?? Promise.resolve()).then(async () => {
       for (const file of files) {
         const limit = imageLimit(pick.key);
-        const full = () => ((heldDraft()?.photos ?? state.attachments[pick.key])?.length ?? 0) >= limit.count;
+        const full = () => ((heldDraft()?.photos ?? state.draftAttachments[pick.key])?.filter(isPhoto).length ?? 0) >= limit.count;
         const result = full() ? undefined : await prepare(file, limit).catch(() => ({ refused: 'type' as const }));
         if (current !== generation) return;
         const stream = pick.key, held = heldDraft();
         if (result && 'refused' in result) setImageIssue(stream, { kind: result.refused, limit });
         else if (!result || full()) setImageIssue(stream, { kind: 'count', limit });
         else if (held) set({ heldDrafts: { ...state.heldDrafts, [stream]: { ...held, photos: [...held.photos, result.image] } } });
-        else set({ attachments: { ...state.attachments, [stream]: [...state.attachments[stream] ?? [], result.image] } });
+        else set({ draftAttachments: { ...state.draftAttachments, [stream]: [...state.draftAttachments[stream] ?? [], result.image] } });
         set({ preparing: { ...state.preparing, [stream]: (state.preparing[stream] ?? 1) - 1 } });
       }
     }).finally(() => picks.delete(pick));
@@ -2774,9 +2872,111 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return run;
   }
 
+  function stopUploads() {
+    for (const controller of uploads.values()) controller.abort();
+    uploads.clear();
+    uploadQueues.clear();
+  }
+
+  function fileIssue(key: string, en: string, ko: string) {
+    set({ messageErrors: { ...state.messageErrors, [key]: state.lang === 'ko' ? ko : en } });
+  }
+
+  function addFiles(key: string, files: readonly Blob[]) {
+    if (!files.length) return Promise.resolve();
+    if (state.external) {
+      fileIssue(key, 'An external session can attach photos only.', '외부 세션에서는 사진만 첨부할 수 있습니다.');
+      return Promise.resolve();
+    }
+    const place = splitKey(key).stream;
+    const current = generation;
+    const pending = files.map((blob) => {
+      const row: UploadRow = {
+        id: `upload-${++nextUpload}`, name: ('name' in blob && typeof blob.name === 'string' ? blob.name : 'file'),
+        bytes: blob.size, progress: 0, status: 'uploading',
+      };
+      const controller = new AbortController();
+      uploads.set(row.id, controller);
+      return { row, controller, blob };
+    });
+    set({ draftAttachments: { ...state.draftAttachments, [key]: [...draftOf(key).photos, ...pending.map(({ row }) => row)] } });
+    const run = (uploadQueues.get(place) ?? Promise.resolve()).then(async () => {
+      let limits: Awaited<ReturnType<typeof readFiles>>['limits'];
+      for (const { row, controller, blob } of pending) {
+        const stream = () => realKey(key);
+        const active = () => current === generation && !controller.signal.aborted;
+        const locate = () => {
+          const held = state.heldDrafts[stream()];
+          return held?.photos.some((item) => 'id' in item && item.id === row.id)
+            ? { draft: held, held: true } : { draft: draftOf(stream()), held: false };
+        };
+        const replace = (next?: Attachment, saveDraft = true) => {
+          if (!active()) return;
+          const target = stream(), { draft, held } = locate();
+          const photos = draft.photos.flatMap((item) => 'id' in item && item.id === row.id ? next ?? [] : item);
+          if (held) set({ heldDrafts: { ...state.heldDrafts, [target]: { ...draft, photos } } }, saveDraft);
+          else set({ draftAttachments: { ...state.draftAttachments, [target]: photos } }, saveDraft);
+        };
+        try {
+          if (!active()) continue;
+          limits ??= (await readFiles(transport, place)).limits;
+          if (!active()) continue;
+          if (!limits) throw new Error('File limits unavailable');
+          if (locate().draft.photos.filter(isUploaded).length >= limits.count) {
+            const files = limits.count === 1 ? 'file' : 'files';
+            fileIssue(stream(), `Attach up to ${limits.count} ${files} per message.`, `메시지에는 파일을 ${limits.count}개까지 첨부할 수 있습니다.`);
+          } else if (row.bytes > limits.bytes) {
+            fileIssue(stream(), `${row.name} exceeds the ${limits.bytes.toLocaleString('en')} byte limit.`,
+              `${row.name} 파일이 ${limits.bytes.toLocaleString('ko')}바이트 제한을 초과합니다.`);
+          } else {
+            const file = await upload(uploadFilePath(place, row.name), blob, {
+              signal: controller.signal,
+              progress: (progress) => replace({ ...row, progress }, false),
+            });
+            if (active()) replace(file);
+            else if (current === generation) void deleteFile(transport, place, file.id).catch(() => {});
+            continue;
+          }
+          replace();
+        } catch (error) {
+          if (!active()) continue;
+          if (error instanceof HttpError && error.status === 401) return unpair();
+          replace();
+          const detail = error instanceof HttpError ? (error.data as { reason?: unknown } | null)?.reason : undefined;
+          const reason = typeof detail === 'string' && detail.trim() || (error instanceof HttpError && refusalText(error));
+          if (reason) set({ messageErrors: { ...state.messageErrors, [stream()]: reason } });
+          else fileIssue(stream(), `Could not upload ${row.name}.`, `${row.name} 파일을 업로드하지 못했습니다.`);
+        } finally {
+          uploads.delete(row.id);
+        }
+      }
+    }).finally(() => { if (uploadQueues.get(place) === run) uploadQueues.delete(place); });
+    uploadQueues.set(place, run);
+    return run;
+  }
+
+  function addImages(key: string, files: readonly Blob[]) {
+    if (state.phase !== 'home') return Promise.resolve();
+    // The photo path also accepts unnamed blobs from callers that supply the image bytes directly.
+    const photo = (file: Blob) => file.type.startsWith('image/') || (!file.type && !('name' in file));
+    const images = files.filter(photo);
+    const other = files.filter((file) => !photo(file));
+    return Promise.all([prepareImages(key, images), addFiles(realKey(key), other)]).then(() => {});
+  }
+
+  function removeAttachment(stream: string, index: number) {
+    const rows = draftOf(stream).photos;
+    const row = rows[index];
+    if (!row) return;
+    if ('status' in row && row.status === 'uploading') uploads.get(row.id)?.abort();
+    set({ draftAttachments: { ...state.draftAttachments, [stream]: rows.filter((_, at) => at !== index) } });
+    if (isUploaded(row)) void deleteFile(transport, stream, row.id).catch(() => {});
+    if (isPhoto(row)) setImageIssue(stream);
+  }
+
   function removeImage(stream: string, index: number) {
-    set({ attachments: { ...state.attachments, [stream]: (state.attachments[stream] ?? []).filter((_, at) => at !== index) } });
-    setImageIssue(stream);
+    const image = state.attachments[stream]?.[index];
+    if (image) removeAttachment(stream, draftOf(stream).photos.indexOf(image));
   }
 
   function setLanguage(lang: Language) {
@@ -3754,6 +3954,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     editDraft: (stream: string, text: string) => editDraft(keyOf(stream), text),
     addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
     removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
+    removeAttachment: (stream: string, index: number) => removeAttachment(keyOf(stream), index),
     openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,
@@ -3780,6 +3981,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     prepareRoomConversation: (id: string, text: string) => newConversationWith(roomStream(id), text),
     stop() {
       generation++;
+      stopUploads();
       release();
       disconnect();
       resetOutbox();
