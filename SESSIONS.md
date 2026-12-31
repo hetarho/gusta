@@ -4,11 +4,6 @@ gusta-kind: sessions
 # SESSIONS
 > Running sessions, their claims, the inbox and the log. Written by the gusta CLI on its own branch; never merged into a code branch.
 
-## active
-| tag | host | mode | since | at | doing | branch | commit | session |
-|---|---|---|---|---|---|---|---|---|
-| omklang | srv2304254 | autopilot | 2026-12-31T12:51Z | 2026-12-31T13:19Z | - | gusta-session-start-omklang-51f75460 | 8afe9c434d8d | 76d44af717327077f67ccd73 |
-
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
 - 261229 decided ARCH-51: T803 기획 에이전트의 메시지와 소유자의 넘겨받기를 어떻게 처리할까 → (1) 기획 에이전트의 메시지는 기다리지 않고 부른 쪽에만 이유와 함께 거절한다(재시작 직전 포함, 실행 기록에 미전달로 남아 T805가 다시 보낸다). (2) 로비가 넘긴 요청도 소유자의 메시지로 보고 넘겨받는다. (3) 실행 기록을 읽지 못하면 그 프로젝트의 메시지를 모두 이유와 함께 거절한다. 대안: 대기 메시지로 두기, 로비 요청은 넘겨받지 않기, 읽지 못하면 실행이 없다고 보기. 이유: 대기로 두면 넘겨받은 뒤에 전달될 길이 생기고, 읽지 못한 실행은 계속 쓰고 있을 수 있다.
@@ -70,11 +65,6 @@ gusta-kind: sessions
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
-## reserved
-| tag | at | lanes | tasks |
-|---|---|---|---|
-| omklang | 2026-12-31T13:03Z | omakase-host | T990 T991 T992 T993 T994 |
-
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
@@ -88,6 +78,7 @@ gusta-kind: sessions
 | T994 | omklang | gusta-session-start-omklang-51f75460 | f48e63ed8423 | 2026-12-31T13:18Z |
 
 ## log
+- 261231 ended the reservation of omklang at 2026-12-31T13:19Z
 - 261231 T994 done
 - 261231 T993 done
 - 261231 T992 done
@@ -107,4 +98,3 @@ gusta-kind: sessions
 - 261231 T959 T962 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:44Z
 - 261231 gusta-update-ssot WEB-59: gusta:file-drafts listed
-- 261231 ended the reservation of fb183c37 at 2026-12-31T10:39Z (2)
