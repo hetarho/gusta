@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| EVAL | 1 | 0 | all | 0 |
+| EVAL | 2 | 2 | - | 0 |
 | ARCH | 108 | 108 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
@@ -75,6 +75,12 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
+| T967 | Freeze comparable engineering trials and their role assignments | EVAL | - | todo |
+| T968 | Pair owner constraints and code histories with hidden follow-up checks | EVAL | T967 | todo |
+| T969 | Measure a quick first judgement and the decision after expert advice | EVAL | T967 T968 | todo |
+| T970 | Carry only the trial result into a fresh follow-up session | EVAL | T967 T968 | todo |
+| T971 | Distinguish useful speed from missed risks and excessive referrals | EVAL | T967 T968 | todo |
+| T972 | Run a bounded engineering pilot and reproduce its comparison offline | EVAL | T967 T968 T969 T970 T971 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -92,7 +98,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
-- gusta-create-task EVAL (engineering quality and the speed of a conversation)
+- gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
