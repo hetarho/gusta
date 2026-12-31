@@ -76,8 +76,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T996 | omkrept | gusta-session-start-omkrept-5d943b9d | 9fc95dad7c0a | 2026-12-31T13:41Z |
-| T997 | omkrept | gusta-session-start-omkrept-5d943b9d | 1e60fdfe5be6 | 2026-12-31T13:48Z |
 
 ## log
 - 261231 ended the reservation of omkrept at 2026-12-31T13:51Z
