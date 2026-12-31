@@ -3246,10 +3246,11 @@
       "branch": "gusta-session-start-extmark-98ad0247",
       "head": "a28409018410a96641adf23c3c405d481d82beae",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T17:55:18.063Z",
+      "status": "withdrawn",
+      "at": "2026-12-31T17:55:19.905Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-closed"
     }
   },
   "gate": null,
