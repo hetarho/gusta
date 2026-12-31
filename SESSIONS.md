@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:22Z | T954 | gusta-session-start-worktitl-547c9c0a | 159e3c7374d2 | 9870f9e9c8edfb35fcf4c299 |
+| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:25Z | - | gusta-session-start-worktitl-547c9c0a | d91c9a89a3e9 | 9870f9e9c8edfb35fcf4c299 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T04:15Z | 2026-12-31T04:17Z | - | gusta-session-start-omakase-c3f156b2 | 9ff208634707 | - |
 
 ## inbox
@@ -89,8 +89,10 @@ gusta-kind: sessions
 | T952 | worktitl | gusta-session-start-worktitl-547c9c0a | c250f9ace547 | 2026-12-31T04:08Z |
 | T953 | worktitl | gusta-session-start-worktitl-547c9c0a | d31112ca9891 | 2026-12-31T04:16Z |
 | T955 | worktitl | gusta-session-start-worktitl-547c9c0a | 9a4b80de1568 | 2026-12-31T04:21Z |
+| T954 | worktitl | gusta-session-start-worktitl-547c9c0a | d91c9a89a3e9 | 2026-12-31T04:25Z |
 
 ## log
+- 261231 T954 done
 - 261231 T955 done
 - 261231 T953 done
 - 261231 ARCH r107..r108 implemented in 7cc54ab7f
@@ -110,4 +112,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
 - 261231 T940 integrated
 - 261231 T936 T937 T938 T939 integrated
-- 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
