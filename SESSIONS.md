@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exthold | srv2304254 | autopilot | 2026-12-31T17:58Z | 2026-12-31T18:11Z | - | gusta-session-start-exthold-adb0dbf4 | fc7a0f617fd3 | 5e7ba77539c986d5549638a9 |
 | omkworth | srv2304254 | autopilot | 2026-12-31T18:01Z | 2026-12-31T18:01Z | T1001 | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 6a223c658f2739112b4f836b |
 
 ## inbox
@@ -82,7 +81,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| exthold | 2026-12-31T17:58Z | extmark | T0999 T1000 |
 | omkworth | 2026-12-31T18:01Z | omkworth | T1001 T1002 T1003 |
 
 ## unlanded
@@ -94,6 +92,7 @@ gusta-kind: sessions
 | T1000 | exthold | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 2026-12-31T18:08Z |
 
 ## log
+- 261231 ended the reservation of exthold at 2026-12-31T18:11Z
 - 261231 T1000 done
 - 261231 T0999 done
 - 261231 sketch omakase-idea-worth: ARCH-59 r115, WEB-69 r125, T1001-T1003
@@ -113,4 +112,3 @@ gusta-kind: sessions
 - 261231 T996 done
 - 261231 gusta-create-task ARCH WEB T996 then T997. Both gap readings completed. The card and notice precede optional writing. No task beyond the two handover tasks.
 - 261231 gusta-create-task ARCH WEB start
-- 261231 ideation omakase-handover-report converted
