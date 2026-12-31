@@ -8,6 +8,8 @@ import { KitCard } from '../features/kit/KitCard';
 import { ConversationDefault } from '../features/defaults/DefaultCard';
 import { SettingCard } from '../features/setup/SettingCard';
 import { SettingSheet } from '../features/setup/SettingSheet';
+import { marksRoom } from '../api/rights';
+import { openTabs } from '../app/places';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
@@ -351,8 +353,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       }}>
         {/* What is always allowed is looked up at the top of the list and passes with it. Its warning rests beside the status. */}
         {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
-          marked={!external && rights.external}
-          online={state.connection === 'online'} withdraw={store.withdrawRights} />}
+          marked={!external && marksRoom(rights)} holding={external ? undefined : rights.holding}
+          order={openTabs(state, view.stream).map(({ id }) => id)}
+          online={state.connection === 'online'} withdraw={store.withdrawRights} endMark={() => store.endMark(view.id!)} />}
         {discussion && <Stage key={project} lang={lang} held={discussion} whole={staged} opened={() => { follow.current = false; }} />}
         {!staged && unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {!staged && unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}

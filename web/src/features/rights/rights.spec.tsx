@@ -16,7 +16,7 @@ const request = {
   at: '2026-01-01T00:00:00.000Z', state: 'waiting', answer: null, words: null, result: null,
 };
 
-let server: { requests: object[]; always?: string[]; external?: boolean };
+let server: { requests: object[]; always?: string[]; external?: boolean; commanded?: string[]; holding?: object[] };
 let app: Awaited<ReturnType<typeof open>>;
 
 // The harness answers no DELETE, so this spec mounts the client itself.
@@ -42,7 +42,7 @@ async function open({ failing = false, session = { paired: true, language: 'en' 
     if (found !== undefined) return found;
     throw new HttpError(404, null);
   });
-  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const post = vi.fn(async (path: string, body: unknown): Promise<unknown> => talks?.post(path, body as Record<string, unknown>) ?? {});
   const del = vi.fn(async (_path: string): Promise<unknown> => ({}));
   const store = createStore({
     get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
@@ -323,9 +323,98 @@ it('shows a finished card without answer buttons in an external session', async 
 
 it('shows the mark of a room an external session commanded and keeps the three answers', async () => {
   server.external = true;
+  server.always = ['containers'];
   app = await open();
   expect(mark()).toBe(markLine);
   expect([...app.cards()[0].querySelectorAll('button')].map((button) => button.textContent)).toEqual(actions);
+});
+
+it('shows neither warning nor sign while nothing is always allowed, and both once something is', async () => {
+  const stream = `room:${project}`;
+  const talks = conversationServer(['lobby', stream]);
+  const first = talks.add(stream, [['First', 'Done']]);
+  server = { requests: [], always: [], external: true, commanded: [first], holding: [{ id: first, title: 'First', state: 'idle' }] };
+  app = await open({ talks });
+  expect(mark()).toBeUndefined();
+  expect(app.host.querySelector('.tab-globe')).toBeNull();
+  server = { ...server, always: ['containers'] };
+  await app.emit({ project, external: true });
+  expect(mark()).toBeDefined();
+  expect(app.host.querySelectorAll('.tab-globe')).toHaveLength(1);
+  expect(app.host.querySelector('.conversation-tab')!.getAttribute('data-external')).toBe('true');
+});
+
+const holders = (talks: ReturnType<typeof conversationServer>, stream: string, states: string[]) => {
+  const ids = states.map((_state, at) => talks.add(stream, [[`Talk ${at}`, 'Done']]));
+  server = { requests: [], always: ['containers'], external: true, commanded: ids,
+    holding: ids.map((id, at) => ({ id, title: `Talk ${at}`, state: states[at] })) };
+  return ids;
+};
+const rowTexts = () => [...app.host.querySelectorAll('.toast-holders li')].map((row) => row.textContent);
+
+it('names the holding conversations in the warning and closes them with one press', async () => {
+  const stream = `room:${project}`;
+  const talks = conversationServer(['lobby', stream]);
+  holders(talks, stream, ['idle', 'stopped']);
+  app = await open({ talks });
+  // The capsule is shown at a press on the coin.
+  await act(async () => (app.host.querySelector('.toast-coin') as HTMLElement | null)?.click());
+  expect(rowTexts()).toEqual(['Talk 0Resting', 'Talk 1Resting']);
+  const end = app.host.querySelector<HTMLButtonElement>('.toast-end')!;
+  expect(end.textContent).toBe('Close 2 and start a new one');
+  expect(end.disabled).toBe(false);
+  await act(async () => { end.click(); await new Promise((done) => setTimeout(done, 20)); });
+  const paths = app.post.mock.calls.map(([path, body]) => `${path} ${JSON.stringify(body)}`);
+  const opened = paths.filter((entry) => entry.includes('"open":false'));
+  expect(opened).toHaveLength(2);
+  expect(paths.findIndex((entry) => entry.endsWith('/conversation {}'))).toBeGreaterThan(paths.indexOf(opened[1]));
+  server = { ...server, external: false, commanded: [], holding: [] };
+  await app.emit({ project, external: false });
+  expect(mark()).toBeUndefined();
+  expect(app.host.querySelector('.tab-globe')).toBeNull();
+});
+
+it('starts no conversation when a close fails and tells it in the warning', async () => {
+  const stream = `room:${project}`;
+  const talks = conversationServer(['lobby', stream]);
+  holders(talks, stream, ['idle', 'idle']);
+  app = await open({ talks });
+  await act(async () => (app.host.querySelector('.toast-coin') as HTMLElement | null)?.click());
+  app.post.mockRejectedValueOnce(new HttpError(500, null));
+  await act(async () => { app.host.querySelector<HTMLButtonElement>('.toast-end')!.click(); await new Promise((done) => setTimeout(done, 20)); });
+  expect(app.post.mock.calls.some(([path]) => String(path).endsWith('/conversation'))).toBe(false);
+  expect(app.host.querySelector('.toast-fail')!.textContent).toBe('Could not finish, so no new conversation was started. Press again.');
+  expect(app.host.querySelector('.toast-end')).not.toBeNull();
+});
+
+it('dims the button and says what has to happen first while one works or asks', async () => {
+  const stream = `room:${project}`;
+  const talks = conversationServer(['lobby', stream]);
+  holders(talks, stream, ['idle', 'working']);
+  app = await open({ talks });
+  await act(async () => (app.host.querySelector('.toast-coin') as HTMLElement | null)?.click());
+  const end = () => app.host.querySelector<HTMLButtonElement>('.toast-end')!;
+  expect(end().disabled).toBe(true);
+  expect(end().textContent).toBe('You can close them when the work ends');
+  expect(rowTexts()[1]).toBe('Talk 1Working');
+  server = { ...server, holding: [{ id: 'x', title: 'Talk 1', state: 'question' }] };
+  await app.emit({ project, external: true });
+  expect(end().textContent).toBe('You can close them once you answer');
+  expect(rowTexts()).toEqual(['Talk 1Needs an answer']);
+});
+
+it('keeps the earlier line without list or button when the server sends no holding', async () => {
+  server = { requests: [], always: ['containers'], external: true };
+  app = await open();
+  expect(mark()).toBe(markLine);
+  expect(app.host.querySelector('.toast-holders, .toast-end')).toBeNull();
+});
+
+it('shows an external session none of it', async () => {
+  server = { requests: [], always: ['containers'], external: true, commanded: ['a'], holding: [{ id: 'a', title: 'A', state: 'idle' }] };
+  app = await open({ session: externalSession });
+  expect(mark()).toBeUndefined();
+  expect(app.host.querySelector('.tab-globe, .toast-end')).toBeNull();
 });
 
 it('shows no line in a room without the mark', async () => {
@@ -335,7 +424,7 @@ it('shows no line in a room without the mark', async () => {
 });
 
 it('follows the rights events of the mark without a reload', async () => {
-  server = { requests: [], always: [], external: false };
+  server = { requests: [], always: ['containers'], external: false };
   app = await open();
   server = { ...server, external: true };
   await app.emit({ project, external: true });

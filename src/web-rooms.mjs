@@ -1598,21 +1598,32 @@ export function create(context) {
   const worksIn = async room => [...room.talks.values()].some(talk => busy(talk) || talk.begins || talk.going) || (await runsOf(room.project)).length > 0
     || Boolean(context.services.yammy?.writes(room.project.id).length || context.services.omakase?.writes(room.project.id).length)
 
-  // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
-  // something in it works.
-  async function endMark(room) {
-    const { id, root } = room.project, { rights } = context.services
-    if (!rights?.isExternal(id)) return
+  // Reads once what tells whether a commanded conversation keeps the mark of the room from ending now. The judgement it
+  // answers gives `{id, title, state}` of one that does, and null of one that does not. It does not wait, so the end of
+  // the mark and the list of who holds it are one look (WEB-33).
+  async function markHolder(room) {
+    const { id, root } = room.project
     const store = await (deps.openConversation ?? openConversation)(root), stored = new Set()
-    for (const conversation of rights.commanded(id)) if (await store.runs(conversation)) stored.add(conversation)
-    const { conversations: tabs } = await conversations.list(room.place, { open: true })
-    rights.endExternal(id, conversation => {
-      const talk = room.talks.get(conversation)
-      if (tabs.some(tab => tab.id === conversation) || proposing(id, conversation) || talk && (busy(talk) || !['idle', 'stopped'].includes(stateOf(room, talk)))) return false
-      if (talk?.session && !talk.session.engine) return false
+    for (const conversation of context.services.rights.commanded(id)) if (await store.runs(conversation)) stored.add(conversation)
+    const records = new Map((await conversations.list(room.place, { limit: Infinity })).conversations.map(record => [record.id, record]))
+    return conversation => {
+      const talk = room.talks.get(conversation), record = records.get(conversation)
+      const state = talk ? stateOf(room, talk) : record?.state ?? 'idle', rests = ['idle', 'stopped'].includes(state)
+      const holder = { id: conversation, title: record?.title ?? '', state }
       // A stored run works until its engine says that it ended. It stays stored until the coordinator has heard of it.
-      return !stored.has(conversation) || talk?.session?.run === 'ended'
-    })
+      if (talk && (busy(talk) || !rests) || proposing(id, conversation) || talk?.session && !talk.session.engine
+        || stored.has(conversation) && talk?.session?.run !== 'ended') return rests ? { ...holder, state: 'working' } : holder
+      // An open tab holds, unless a trusted device's new conversation takes its place.
+      return record?.open && !conversations.replaceable(room.place, conversation) ? holder : null
+    }
+  }
+
+  // A trusted device started a new conversation: the mark of the room ends unless a commanded one holds it.
+  async function endMark(room) {
+    const { id } = room.project, { rights } = context.services
+    if (!rights?.isExternal(id)) return
+    const holder = await markHolder(room)
+    rights.endExternal(id, conversation => !holder(conversation))
   }
 
   // `again`: the frame waited for the tools before and is still stored.
@@ -1908,6 +1919,13 @@ export function create(context) {
       const message = talk.session?.engine?.waits(waiting) ?? (entry && asSent(entry))
       if (!message) throw refuse(404, 'This message does not wait any more.')
       return message
+    },
+    // The commanded conversations that keep the mark of the room from ending now, in the order they were commanded.
+    async externalHolders(id) {
+      const { rights } = context.services
+      if (!rights?.isExternal(id)) return []
+      const holder = await markHolder(await roomOf(id))
+      return rights.commanded(id).map(holder).filter(Boolean)
     },
     // A new, empty conversation beside the others, or the open empty one (WEB-27). Its first message opens an engine.
     // One from an external session is marked. One from a trusted device can end the mark of the room, so it closes an

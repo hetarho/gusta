@@ -55,8 +55,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T0999 | Tell which conversations hold a room's external mark | WEB ARCH | - | todo |
-| T1000 | Name the holding conversations in the warning and close them with one press | WEB ARCH | T0999 | todo |
 | T1002 | Ask the omakase participants for a product somebody would miss | ARCH | T1001 | todo |
 | T1003 | Show the revision round and the rejected ideas on the omakase stage | WEB ARCH | T1001 | todo |
 
@@ -79,7 +77,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T0999 T1002 T1003
+- gusta-implement-task T1002 T1003
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)

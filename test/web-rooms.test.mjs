@@ -914,10 +914,10 @@ test('a start reads the GUSTA of every project, and one that was added later is 
   assert.deepEqual([listed().at(-1).id, engines.length], [projectId(added), 0])
   // Every client asks for the rights requests of a room it opens, an external one too. That reads the state again.
   context.services.rooms = again
-  const { handler } = rightsModule.routes(context, { list: async () => ({ requests: [] }) }).find(({ method, path }) => method === 'GET' && path === '/api/rooms/:id/rights')
+  const { handler } = rightsModule.routes(context, { list: () => ({ requests: [] }), commanded: () => [] }).find(({ method, path }) => method === 'GET' && path === '/api/rooms/:id/rights')
   await again.receive(id, { type: 'send', text: 'hi' })
   lockKit(root, '0.0.2')
-  assert.deepEqual(await handler({ params: { id } }), { requests: [] })
+  assert.deepEqual(await handler({ params: { id } }), { requests: [], commanded: [], holding: [] })
   await settled('older')
   // Once that read has told every client, a message into the turn that works is refused too.
   await assert.rejects(again.receive(id, { type: 'send', text: 'two' }), { statusCode: 409, message: /GUSTA 0\.0\.2 is older/ })
