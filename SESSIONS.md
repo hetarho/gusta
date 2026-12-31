@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkworth | srv2304254 | autopilot | 2026-12-31T18:01Z | 2026-12-31T18:01Z | T1001 | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 6a223c658f2739112b4f836b |
+| omkworth | srv2304254 | autopilot | 2026-12-31T18:01Z | 2026-12-31T18:29Z | - | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 6a223c658f2739112b4f836b |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -91,8 +91,10 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T0999 | exthold | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 2026-12-31T18:01Z |
 | T1000 | exthold | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 2026-12-31T18:08Z |
+| T1001 | omkworth | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 2026-12-31T18:29Z |
 
 ## log
+- 261231 T1001 done
 - 261231 fix web: external mark warning layout and two lines (review notes of T1000)
 - 261231 ended the reservation of exthold at 2026-12-31T18:11Z
 - 261231 T1000 done
@@ -112,4 +114,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of omkrept at 2026-12-31T13:51Z
 - 261231 T997 done
 - 261231 T996 done
-- 261231 gusta-create-task ARCH WEB T996 then T997. Both gap readings completed. The card and notice precede optional writing. No task beyond the two handover tasks.
