@@ -3195,7 +3195,76 @@
       "verificationCommands": []
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "c8caa278-6984-4a3b-a80b-32654738d3c5",
+    "owner": "chat-894b23e6",
+    "ownerId": "e80ebc5882d77e6c73f92389",
+    "via": "merge",
+    "land": "develop",
+    "base": "5ca1c57483aec516e01c298a3d6ff2350a160f9e",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "82cac6b4829fa1f4e203146a44bd31b1ad0154e0"
+    },
+    "at": "2026-12-31T13:33:24.782Z",
+    "deadline": "2026-12-31T14:33:17.001Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3494307
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T13:33:24.782Z",
+    "cohort": [
+      {
+        "id": "311d18dcfbb623f010e2104d",
+        "tag": "fb183c37",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-63dd53c3",
+        "head": "63c8280d4c20c7205fe7099f2410849f8c41c374",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "76d44af717327077f67ccd73",
+        "tag": "omklang",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omklang-51f75460",
+        "head": "8afe9c434d8d2f8d9469ca214d07875ceb24243b",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "5f41fd0d55e13acfc54bfb3d",
+        "tag": "eff990",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-894b23e6-3",
+        "head": "2bdd188a7f4426bc0df92029f57e6c32c55f4c21",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "e80ebc5882d77e6c73f92389",
+        "tag": "chat-894b23e6",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-894b23e6-3",
+        "head": "82cac6b4829fa1f4e203146a44bd31b1ad0154e0",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "191b9c49-77b2-4b0d-b0ca-1cfbe8c09c1a",
