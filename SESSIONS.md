@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | t929 | srv2304254 | autopilot | 2026-12-31T00:56Z | 2026-12-31T00:59Z | - | gusta-session-start-t929-1cdf8a67 | 8d53aae499eb | b6e6fd6ecc3516aba6a5b308 |
-| jread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | - | gusta-session-start-jread-9996e7f9 | 03ca65cefbad | fc560216b90f5ee015e405c2 |
+| jread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | T931 | gusta-session-start-jread-9996e7f9 | 03ca65cefbad | fc560216b90f5ee015e405c2 |
 | listread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | - | gusta-session-start-listread-86d56372 | 29c5481f173f | aacd3e08eb49d7d145bb2444 |
 
 ## inbox
