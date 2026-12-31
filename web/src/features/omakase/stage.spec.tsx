@@ -1,5 +1,5 @@
 // The stage of an omakase project's discussion in the Chat view of its room (WEB-69).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -266,7 +266,8 @@ it('shows the messages of the conversation where the server has no record', asyn
 });
 
 it('moves nothing with reduced motion', () => {
-  const theme = readFileSync(resolve('src/theme.css'), 'utf8').replace(/\/\*[^]*?\*\//g, '');
+  const path = existsSync(resolve('web/src/theme.css')) ? 'web/src/theme.css' : 'src/theme.css';
+  const theme = readFileSync(resolve(path), 'utf8').replace(/\/\*[^]*?\*\//g, '');
   const allowed = theme.replace(/@media \(prefers-reduced-motion: no-preference\) \{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '');
   const rules = (css: string) => css.match(/[^{}]*(?:\.stage-|\.omakase-stage)[^{}]*\{[^{}]*\}/g) ?? [];
   expect(rules(theme).filter((rule) => /transition|animation/.test(rule))).toHaveLength(2);
