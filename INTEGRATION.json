@@ -2969,10 +2969,11 @@
       "branch": "gusta-session-start-guides01-37eebeb9",
       "head": "63ee82c345dc7103ebeefb6d4de2e85a0f733078",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T03:44:46.486Z",
+      "status": "paused",
+      "at": "2026-12-31T03:44:48.236Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
