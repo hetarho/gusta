@@ -3548,6 +3548,176 @@ const yammyNow = (proposals: YammyProposal[], rest: Partial<YammyNow> = {}): Yam
 const ONE = { stream: 'room:one', id: 'one' };
 const STOP_ALL = '/api/rooms/one/yammy/stop';
 
+const startChoices = { hours: 2, level: 'ux', text: '  speed  ' };
+const roomTabs = '/api/rooms/one/conversations?open=1';
+
+async function startingRoom(kind: 'sole' | 'middle' | 'used' | 'external' = 'sole') {
+  const { stream } = ONE;
+  const answers: Record<string, () => unknown> = {};
+  let source = '';
+  const page = await conversing({ answers, external: kind === 'external', prepare: async () => ({ image: photo }) }, (server) => {
+    if (kind === 'middle') server.add(stream, [['Left', 'Answer']]);
+    source = server.add(stream, kind === 'used' ? [['Question', 'Answer']] : []);
+    if (kind === 'middle') server.add(stream, [['Right', 'Answer']]);
+  });
+  const { server, store, state } = page;
+  await page.open(stream);
+  store.showConversation(stream, source);
+  await settled();
+  const key = stream + '/' + source;
+  const original = page.tabs(stream);
+  const first = server.add(stream);
+  server.change(stream, first, { mark: 'yammy' });
+  const record = server.record(stream, first);
+  const reply = (replace: boolean, extra: string[] = []) => {
+    const order = replace ? original.map((id) => id === source ? first : id) : [...original, first];
+    answers[roomTabs] = () => ({ conversations: [...order, ...extra].map((id) => server.record(stream, id)) });
+    return { conversation: record, yammy: yammyNow([proposal(first, 1)]), ...(replace && { replaced: source }) };
+  };
+  return {
+    ...page, source, first, key, original, reply,
+    async sheet() {
+      await store.openYammy(ONE);
+      const request = state().yammy[key]?.pending;
+      if (request !== undefined) server.say(stream, source, { type: 'setup', request, result: { levels: ['ux'], yammyLevel: 'ux' } });
+    },
+  };
+}
+
+it.each(['button', '/gusta-yammy', '/gusta-yammy speed'])('replaces just the starting tab for %s (WEB-64)', async (start) => {
+  const button = start === 'button';
+  const page = await startingRoom(button ? 'sole' : 'middle');
+  const { store, state, server, source, first, original, key } = page;
+  const { stream } = ONE;
+  if (button) await page.sheet();
+  const seen: string[][] = [];
+  const unsubscribe = store.subscribe(() => seen.push(page.tabs(stream)));
+  page.hold((method) => method === 'POST');
+  const started = button ? store.startYammy(ONE, startChoices, () => true) : page.type(start, stream);
+  await settled();
+  expect(page.posts.at(-1)?.body).toEqual(button ? { ...startChoices, text: 'speed', replaceEmpty: source }
+    : { type: 'send', text: start, conversation: source, replaceEmpty: source });
+  const reply = page.reply(true);
+  if (start.endsWith('speed')) {
+    server.tell(stream, 'conversations', reply.conversation);
+    await settled();
+    expect(page.tabs(stream)).toContain(first);
+  }
+  vi.spyOn(server, 'post').mockReturnValueOnce(button ? reply : { yammy: reply.yammy, replaced: source });
+  page.release();
+  page.held[0]!.settle();
+  await started;
+  await settled();
+  unsubscribe();
+  const expected = original.map((id) => id === source ? first : id);
+  expect(seen.every((ids) => ids.join() === original.join() || ids.join() === expected.join())).toBe(true);
+  expect(page.tabs(stream)).toEqual(expected);
+  expect(page.shown(stream)).toBe(first);
+  expect(state().places[stream].records[first].mark).toBe('yammy');
+  expect(state().drafts[key] || '').toBe('');
+  expect(state().outbox).toEqual({});
+  expect(page.posts.some(({ body }) => body.open !== undefined)).toBe(false);
+});
+
+it.each(['used', 'draft', 'photo', 'external', 'unconfirmed'] as const)('keeps the source for a %s start (WEB-64)', async (kind) => {
+  const page = await startingRoom(kind === 'used' || kind === 'external' ? kind : 'sole');
+  const { store, server, key, first, source, state } = page;
+  const { stream } = ONE;
+  if (kind === 'draft') store.editDraft(stream, 'Keep');
+  if (kind === 'photo') await store.addImages(stream, [new Blob()]);
+  await page.sheet();
+  vi.spyOn(server, 'post').mockReturnValueOnce(page.reply(false));
+  await store.startYammy(ONE, startChoices, () => true);
+  await settled();
+  expect(page.posts.at(-1)?.body).toEqual({ ...startChoices, text: 'speed', ...(kind === 'unconfirmed' && { replaceEmpty: source }) });
+  expect(page.tabs(stream)).toEqual([source, first]);
+  expect(page.shown(stream)).toBe(first);
+  if (kind === 'draft') expect(state().drafts).toEqual({ [key]: 'Keep' });
+  if (kind === 'photo') expect(state().attachments).toEqual({ [key]: [photo] });
+  if (kind === 'used') expect(state().conversations[key].messages.map(({ text }) => text)).toEqual(['Question', 'Answer']);
+});
+
+it('sends the command alone and leaves the held draft in the ordinary chat', async () => {
+  const page = await startingRoom();
+  const { store, server, key, state } = page;
+  store.editDraft(ONE.stream, 'Keep');
+  store.quoteInDraft(ONE.stream, '/gusta-yammy', true);
+  vi.spyOn(server, 'post').mockReturnValueOnce({ yammy: page.reply(false).yammy });
+  expect(await store.send(ONE)).toBe(true);
+  expect(page.posts.at(-1)?.body).toEqual({ type: 'send', text: '/gusta-yammy', conversation: page.source });
+  expect(state().drafts).toEqual({ [key]: 'Keep' });
+  expect(page.shown(ONE.stream)).toBe(page.first);
+  expect(state().outbox).toEqual({});
+});
+
+it('leaves the tab and choices in place when the sheet start fails', async () => {
+  const page = await startingRoom();
+  await page.sheet();
+  page.hold((_, path) => path.endsWith('/yammy'));
+  const started = page.store.startYammy(ONE, startChoices, () => true);
+  page.held[0]!.settle(new Error('offline'));
+  await started;
+  expect(page.tabs(ONE.stream)).toEqual([page.source]);
+  expect(page.shown(ONE.stream)).toBe(page.source);
+  expect(page.state().yammy[page.key]).toMatchObject({ choices: startChoices, error: 'yammyNoAnswer' });
+  expect(page.state().outbox).toEqual({});
+});
+
+it('keeps a refused command ahead of new input in the same tab (WEB-35)', async () => {
+  const page = await startingRoom();
+  page.hold(isFrame);
+  const sent = page.type('/gusta-yammy', ONE.stream);
+  page.store.editDraft(ONE.stream, 'Later');
+  page.held[0]!.settle(new HttpError(409, { error: 'Busy' }));
+  expect(await sent).toBe(false);
+  expect(page.tabs(ONE.stream)).toEqual([page.source]);
+  expect(page.shown(ONE.stream)).toBe(page.source);
+  expect(page.state().drafts[page.key]).toBe('/gusta-yammy\nLater');
+  expect(page.state().outbox).toEqual({});
+  expect(page.state().messageErrors[page.key]).toBe('Busy');
+});
+
+it('sends a message written during a sheet start only to the new ordinary tab', async () => {
+  const page = await startingRoom();
+  const { store, server, first } = page;
+  await page.sheet();
+  page.hold((_, path) => path.endsWith('/yammy'));
+  const started = store.startYammy(ONE, startChoices, () => true);
+  store.closeYammy(ONE.stream);
+  const sent = page.type('Later', ONE.stream);
+  expect(page.sends()).toEqual([]);
+  const fresh = server.add(ONE.stream);
+  vi.spyOn(server, 'post').mockReturnValueOnce(page.reply(true, [fresh]))
+    .mockReturnValueOnce(server.record(ONE.stream, fresh));
+  page.held[0]!.settle();
+  await started;
+  expect(await sent).toBe(true);
+  expect(page.shown(ONE.stream)).toBe(first);
+  expect(page.sends()).toEqual([[fresh, 'Later']]);
+});
+
+it('keeps later input in an ordinary chat without leaving the tab selected during the start', async () => {
+  const page = await startingRoom('middle');
+  const { store, server, state, source, first, original } = page;
+  const { stream } = ONE;
+  page.hold(isFrame);
+  const sent = page.type('/gusta-yammy', stream);
+  store.editDraft(stream, 'Later');
+  store.showConversation(stream, original[0]);
+  const fresh = server.add(stream);
+  const reply = page.reply(true, [fresh]);
+  vi.spyOn(server, 'post').mockReturnValueOnce({ yammy: reply.yammy, replaced: source })
+    .mockReturnValueOnce(server.record(stream, fresh));
+  page.release();
+  page.held[0]!.settle();
+  expect(await sent).toBe(true);
+  await settled();
+  expect(page.shown(stream)).toBe(original[0]);
+  expect(page.tabs(stream)).toEqual([original[0], first, original[2], fresh]);
+  expect(state().drafts).toEqual({ [stream + '/' + fresh]: 'Later' });
+  expect(state().outbox).toEqual({});
+});
+
 it('reads the run of a room with its proposals, and one that works from a server that tells none (WEB-64)', () => {
   const room = (yammy: YammyNow | null) => ({ id: 'one', name: 'One', state: 'working', status: '', yammy }) as Room;
   const older = { conversation: 'a', deadline, step: 'looking' };
