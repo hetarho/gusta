@@ -23,7 +23,13 @@ function record(root, index, primary) {
   // A signal can skip exit handlers. Identify the interrupted test even without its reads.
   writeFileSync(output, JSON.stringify({ primary, interrupted: true }))
   const reads = new Map()
-  let complete = typeof Module.registerHooks === 'function', launched = 0
+  // All --require preloads run before --import, even those in child processes.
+  // Earlier imports in NODE_OPTIONS also run before the appended recorder.
+  const options = process.env.NODE_OPTIONS ?? ''
+  const earlyPreload = process.execArgv.some(arg => /^(-r|--require(?:=|$))/.test(arg))
+    || /(?:^|[\s"])(?:-r|--require\b)/.test(options)
+    || options.split('--import=' + import.meta.url)[0].includes('--import')
+  let complete = typeof Module.registerHooks === 'function' && !earlyPreload, launched = 0
   const local = (value, cwd = process.cwd()) => {
     if (value instanceof URL) value = fileURLToPath(value)
     if (Buffer.isBuffer(value)) value = value.toString()
@@ -133,7 +139,9 @@ function record(root, index, primary) {
   for (const name of ['writeFile', 'appendFile', 'createWriteStream', 'unlink', 'truncate', 'mkdir', 'mkdtemp',
     'rmdir', 'rm', 'chmod', 'chown', 'utimes']) watch(name, file => observe(file, 'write'))
   watch('rename', (from, to) => { observe(from, 'write'); observe(to, 'write') })
-  for (const name of ['copyFile', 'cp', 'link', 'symlink']) watch(name, (from, to) => {
+  for (const name of ['copyFile', 'cp', 'link', 'symlink']) watch(name, (from, to, options) => {
+    // Native recursive copies can bypass every per-file read hook.
+    if (name === 'cp' && options?.recursive && local(from)) complete = false
     observe(from, 'content')
     observe(to, 'write')
   })

@@ -208,3 +208,39 @@ test('changing a nested ESM package mapping invalidates only its reader', traced
   await put('items/package.json', manifest('second.mjs'))
   counts(await run(), 2, 1)
 })
+
+test('a require preload can read settings before the recorder starts', traced, async t => {
+  const { run, put } = await project(t, {
+    'setup.cjs': "global.settings = JSON.parse(require('node:fs').readFileSync('settings.json'))",
+    'settings.json': 'true',
+    'settings.test.mjs': 'if (!globalThis.settings) throw Error("changed settings")',
+  })
+  await put('plan.json', JSON.stringify(plan({ command: 'node --require ./setup.cjs --test {files}' })))
+  const first = await run()
+  await put('settings.json', 'false')
+  const changed = await run()
+  assert.equal(changed.ok, false)
+  counts(first, 1, 1, 1)
+  assert.equal(changed.testFiles.ran, 1)
+})
+
+test('recursive copies can read a changed descendant without public fs calls', traced, async t => {
+  const { run, put } = await project(t, {
+    'items/data': 'first',
+    'other.test.mjs': '',
+    'copy.test.mjs': `import fs from 'node:fs'
+      import { tmpdir } from 'node:os'
+      import { join } from 'node:path'
+      const dest = fs.mkdtempSync(join(tmpdir(), 'copy-'))
+      try {
+        fs.cpSync('items', dest, { recursive: true })
+        if (fs.readFileSync(join(dest, 'data'), 'utf8') !== 'first') throw Error('changed copy')
+      } finally { fs.rmSync(dest, { recursive: true }) }`,
+  })
+  const first = await run()
+  await put('items/data', 'second')
+  const changed = await run()
+  assert.equal(changed.ok, false)
+  counts(first, 2, 2, 1)
+  assert.deepEqual(changed.testFiles, { total: 2, ran: 1, reused: 1, untraceable: 1 })
+})

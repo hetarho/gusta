@@ -7,7 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
-const cacheVersion = 5
+const cacheVersion = 6
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
