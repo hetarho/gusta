@@ -82,7 +82,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 11 | 11 | 0 | 0 | 0 | 0 | 2026-12-31T10:32:33.175Z | [history](work/prod.json) |
+| prod | 5 | 12 | 11 | 1 | 0 | 0 | 1 | 2026-12-31T10:44:29.261Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957
