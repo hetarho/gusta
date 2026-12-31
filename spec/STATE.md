@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T994 | Send the current screen language when starting, continuing or switching Omakase | ARCH WEB | T992 | todo |
+| T994 | Send the current screen language when starting, continuing or switching Omakase | ARCH WEB | T992 | doing@261231.omklang |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

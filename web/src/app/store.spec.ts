@@ -7,6 +7,8 @@ import { runIn, runOf } from '../features/yammy/message';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import type { ChatFrame, Conversation } from '../chat/reduce';
 import { LIVE_VIEW } from '../api/live';
+import omakaseFixture from '../api/__fixtures__/omakase.json';
+import type { OmakaseState } from '../api/omakase';
 import { HttpError, READ, type Room, type ServerEvent, type Transport, type YammyNow, type YammyProposal } from '../api/transport';
 import { OUTBOX } from './outbox';
 
@@ -3841,4 +3843,124 @@ it('asks for no setup while a run works, and closes that empty sheet when the ru
   await page.tell(null);
   expect(setups()).toHaveLength(1);
   expect(state().yammy[key]?.pending).toBeDefined();
+});
+
+// Rooms of omakase projects in the given states, with each sent language held until the test answers it.
+async function omakaseRooms(states: Record<string, OmakaseState>, session: object = { paired: true, language: 'en' }) {
+  const roomOf = ([id, work]: [string, OmakaseState]) => ({
+    id, name: id, state: 'working', status: '', omakase: { ...omakaseFixture.rooms.discussing, state: work, step: work === 'discussing' ? 'waiting' : work },
+  });
+  const now = { states, session };
+  const sent: { room: string; body: unknown; answer: () => Promise<unknown>; fail: (error: unknown) => Promise<unknown> }[] = [];
+  let connect!: Parameters<Transport['events']>[3];
+  let emit!: Parameters<Transport['events']>[2];
+  const store = createStore({
+    get: async <T,>(path: string) => {
+      if (path === '/api/session') return now.session as T;
+      if (path === '/api/rooms') return [...Object.entries(now.states).map(roomOf), { id: 'plain', name: 'plain', state: 'idle', status: '' }] as T;
+      return [] as T;
+    },
+    post: (<T,>(path: string, body: unknown) => {
+      const room = /^\/api\/rooms\/([^/]+)\/omakase\/language$/.exec(path)?.[1];
+      if (!room) return Promise.resolve({} as T);
+      return new Promise<T>((resolve, reject) => {
+        sent.push({
+          room, body,
+          answer: () => { resolve({ changed: true } as T); return settled(); },
+          fail: (error) => { reject(error); return settled(); },
+        });
+      });
+    }) as Transport['post'],
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; connect = onState; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  return {
+    store, now, sent, connect: (state: Parameters<typeof connect>[0]) => connect(state),
+    list: () => sent.map(({ room, body }) => [room, (body as { language: string }).language]),
+    async move(next: Record<string, OmakaseState>) {
+      now.states = next;
+      emit({ id: 1, stream: 'lobby', kind: 'rooms', data: null });
+      await settled();
+    },
+  };
+}
+
+it('tells a changed language to omakase work outside its chat, and never at the start, on opening or unchanged', async () => {
+  const page = await omakaseRooms({
+    talk: 'discussing', plan: 'planning', build: 'building', check: 'checking', publish: 'publishing', rest: 'resting',
+    ask: 'asking', took: 'taken', gone: 'away',
+  });
+  page.store.navigate({ stream: 'room:talk', id: 'talk' });
+  await settled();
+  page.store.navigate(null);
+  page.store.setLanguage('en');
+  expect(page.list()).toEqual([]);
+  page.store.setLanguage('ko');
+  expect(page.list()).toEqual(['talk', 'plan', 'build', 'check', 'publish', 'rest'].map((room) => [room, 'ko']));
+});
+
+it('sends one language at a time to a room, and then only the latest choice', async () => {
+  const page = await omakaseRooms({ talk: 'resting' });
+  for (const lang of ['ko', 'en', 'ko', 'en'] as const) page.store.setLanguage(lang);
+  expect(page.list()).toEqual([['talk', 'ko']]);
+  await page.sent[0]!.answer();
+  expect(page.list()).toEqual([['talk', 'ko'], ['talk', 'en']]);
+  await page.sent[1]!.answer();
+  expect(page.sent).toHaveLength(2);
+});
+
+it('keeps the language of the device when omakase work was not told, and sends the next choice', async () => {
+  const page = await omakaseRooms({ talk: 'building' });
+  page.store.setLanguage('ko');
+  await page.sent[0]!.fail(new TypeError('Failed to fetch'));
+  expect(page.store.getState()).toMatchObject({ lang: 'ko', phase: 'home', connection: 'online' });
+  expect(page.sent).toHaveLength(1);
+  page.store.setLanguage('en');
+  await page.sent[1]!.fail(new HttpError(424, { reason: 'failed' }));
+  expect(page.store.getState()).toMatchObject({ lang: 'en', phase: 'home' });
+  page.store.setLanguage('ko');
+  expect(page.list().at(-1)).toEqual(['talk', 'ko']);
+});
+
+it('sends no choice of an offline time or from before it after reconnecting', async () => {
+  const page = await omakaseRooms({ talk: 'building' });
+  page.store.setLanguage('ko');
+  page.store.setLanguage('en');
+  page.connect('lost');
+  page.store.setLanguage('ko');
+  page.connect('online');
+  await page.sent[0]!.fail(new TypeError('Failed to fetch'));
+  await settled();
+  expect(page.sent).toHaveLength(1);
+  expect(page.store.getState().lang).toBe('ko');
+});
+
+it('drops a waiting choice once the work has ended or the session has', async () => {
+  const ended = await omakaseRooms({ talk: 'publishing' });
+  ended.store.setLanguage('ko');
+  ended.store.setLanguage('en');
+  await ended.move({ talk: 'asking' });
+  await ended.sent[0]!.answer();
+  expect(ended.sent).toHaveLength(1);
+
+  const left = await omakaseRooms({ talk: 'building' });
+  left.store.setLanguage('ko');
+  left.store.setLanguage('en');
+  await left.sent[0]!.fail(new HttpError(401, null));
+  expect(left.store.getState().phase).toBe('pair');
+  expect(left.sent).toHaveLength(1);
+});
+
+it.each([
+  ['an external session', { plane: 'external', state: 'active', minutes: 30, lobby: true, projects: 'all', language: 'en' }],
+  ['the dev instance', { paired: true, instance: 'dev', language: 'en' }],
+])('tells omakase work no language from %s', async (_name, session) => {
+  const page = await omakaseRooms({ talk: 'building' }, session);
+  expect(page.store.getState().phase).toBe('home');
+  page.store.setLanguage('ko');
+  await settled();
+  expect(page.store.getState().lang).toBe('ko');
+  expect(page.sent).toEqual([]);
 });

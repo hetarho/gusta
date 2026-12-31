@@ -91,7 +91,7 @@ function MoreSheet({ lang, online, text, setText, send, close }: {
     if (blocked) return;
     setBusy(true);
     setError(null);
-    const answer = await send({ hours, text: words });
+    const answer = await send({ hours, text: words, language: lang });
     if (answer.ok) return;
     setBusy(false);
     setError(answer.refusal);
