@@ -285,11 +285,15 @@ export function nextOmakase(record, at) {
 // ---- The report
 
 const isPlainLine = (value) => isText(value) && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value.trim())
-// The five pairs of a report and nothing else. null where one lacks its text or has more than one line.
+// Older reports have only the five pairs. For newer reports the differences and the sight of the product go together.
 export function completeReport(report) {
   const pairs = OMAKASE_REPORT.map((key) => [key, report?.[key]])
   if (!pairs.every(([, pair]) => isPlainLine(pair?.line) && isPlainLine(pair?.detail))) return null
-  return Object.fromEntries(pairs.map(([key, { line, detail }]) => [key, { line: line.trim(), detail: detail.trim() }]))
+  const complete = Object.fromEntries(pairs.map(([key, { line, detail }]) => [key, { line: line.trim(), detail: detail.trim() }]))
+  if (!Object.hasOwn(report, 'differences') && !Object.hasOwn(report, 'seen')) return complete
+  const { differences, seen } = report
+  if (typeof seen !== 'boolean' || !Array.isArray(differences) || !differences.every((entry) => isPlainLine(entry?.line) && isPlainLine(entry?.why))) return null
+  return { ...complete, differences: differences.map(({ line, why }) => ({ line: line.trim(), why: why.trim() })), seen }
 }
 
 // ---- Changes

@@ -87,7 +87,8 @@ RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string })
 RESULT_SCHEMAS['omakase-reshape'] = object({ features: listOf(object({ feature: string, title: string, want: string, revises: string, reason: string })), dropped: listOf(object({ feature: string, reason: string })), order: string,
   purpose: string, vision: listOf(string), without: listOf(string), concept: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })
 const REPORT_PAIR = object({ line: string, detail: string })
-RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR })
+RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR,
+  differences: listOf(object({ line: string, why: string, features: listOf(string) })) })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
 const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']

@@ -7,7 +7,7 @@ import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { executeAgentAdapter, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
-import { changeOmakase, readOmakase, REVISION, ROUND_ORDER, tally, VOTE } from '../src/omakase.mjs'
+import { changeOmakase, completeReport, readOmakase, REVISION, ROUND_ORDER, tally, VOTE } from '../src/omakase.mjs'
 import { recordLimit } from '../src/provider-limits.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
@@ -537,7 +537,9 @@ test('an older record without a language keeps the language of the display and g
 
 // ---- The report at the handover
 
-const REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
+const LEGACY_REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
+const REPORT = { ...LEGACY_REPORT, differences: [] }
+const UNSEEN_REPORT = { ...REPORT, seen: false }
 // A project whose plan of two features is settled: the first landed, the second was left out. `reply` then answers for the report.
 async function built(t, options) {
   const p = await project(t, options), usual = p.reply
@@ -545,31 +547,52 @@ async function built(t, options) {
   await propose(p)
   await p.run('approve', { version: '1' })
   for (const state of ['working', 'landed']) await p.change('foundation', { state })
-  await land(p, 'f1')
+  if (options?.reshape) {
+    for (const state of ['working', 'landed']) assert.equal((await p.change('feature', { id: 'f1', state })).ok, true)
+    assert.equal((await p.change('look', { id: 'l1', pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }] })).ok, true)
+    for (const { id } of (await p.read()).participants) {
+      assert.equal((await p.change('look-words', { id: 'l1', participant: id, line: 'line', text: 'text' })).ok, true)
+    }
+    const features = [{ feature: 'f2', title: 'F2', want: 'want' }, { title: 'F3', want: 'A short bell', reason: 'The timer needed an audible end' }]
+    assert.equal((await p.change('reshape', { id: 'l1', features, needs: [] })).ok, true)
+  } else {
+    await land(p, 'f1')
+  }
   for (const input of [{ state: 'working' }, { state: 'left', reason: 'no way was found' }]) assert.equal((await p.change('feature', { id: 'f2', ...input })).ok, true)
+  if (options?.reshape) {
+    for (const state of ['working', 'landed']) assert.equal((await p.change('feature', { id: 'f3', state })).ok, true)
+    await skipLook(p.change, 'l2')
+  }
   p.reply = options?.reply ?? (({ role }) => role === 'omakase-report' ? REPORT : usual())
   return p
 }
 const facts = async (p) => { const { report, ...end } = (await p.run('status')).record.end; return { report, end } }
 
 test('a deployed product gets one report in the recorded language, and a further cycle one of its own', async (t) => {
-  const p = await built(t, { saved: 'ko', display: 'en' })
+  const p = await built(t, { saved: 'ko', display: 'en', reshape: true })
+  const left = { line: 'F2 was left out.', why: 'No way was found.' }
+  const added = { line: 'F3 adds a short bell.', why: 'The timer needed an audible end.' }
+  const published = { ...REPORT, differences: [left, added], seen: true }
+  p.reply = ({ role }) => role === 'omakase-report' ? { ...REPORT, differences: [{ ...left, features: ['F2'] }, { ...added, features: ['F3'] }] } : undefined
   await p.next()
   assert.equal((await p.change('publish', { ok: true, commit: 'c' })).ok, true)
   const before = await facts(p)
   // The marker of the core is in no answer, and reading asks nobody.
   assert.deepEqual([before.report, 'reportDue' in before.end], [undefined, false])
   const { did, next, record } = await p.next(), [{ role, tool, prompt }] = p.calls
-  assert.deepEqual([did, next, p.calls.length, role, tool, record.end.report], [null, { state: 'asking', step: 'none' }, 1, 'omakase-report', 'claude', REPORT])
+  assert.deepEqual([did, next, p.calls.length, role, tool, record.end.report], [null, { state: 'asking', step: 'none' }, 1, 'omakase-report', 'claude', published])
   const part = (title) => prompt.split(`## ${title}`)[1].split('\n## ')[0]
   assert.match(part('The outcome'), /was deployed/)
-  assert.ok(part('What landed in this cycle').includes('"F1"') && !part('What landed in this cycle').includes('"F2"'))
+  assert.match(part('The outcome'), /was seen in this cycle/)
+  assert.deepEqual(rows(prompt, 'The version the owner approved in this cycle').map(({ version, plan }) => [version, plan.features.map(({ title }) => title)]), [[1, ['F1', 'F2']]])
+  assert.deepEqual(rows(prompt, 'What landed in this cycle').map(({ title }) => title), ['F1', 'F3'])
+  assert.deepEqual(rows(prompt, 'Decisions that reshaped this cycle').map(({ kind, title, reason }) => [kind, title, reason]), [['add', 'F3', 'The timer needed an audible end']])
   assert.match(part('What was planned for this cycle'), /"F2".*"left out".*no way was found/)
   assert.match(part('What does not work yet'), /note of codex[^]*note of agy|note of agy[^]*note of codex/)
   assert.match(prompt, /in Korean[^]*Invent no figure, no reaction/)
   assert.ok(prompt.includes('90 characters at most'))
   // From the file, as after a restart. It is never written again.
-  assert.deepEqual(await facts(p), { report: REPORT, end: before.end })
+  assert.deepEqual(await facts(p), { report: published, end: before.end })
   await p.next()
   assert.equal(p.calls.length, 0)
 
@@ -577,13 +600,15 @@ test('a deployed product gets one report in the recorded language, and a further
   await p.change('error', { detail: 'broken' })
   const second = { ...REPORT, what: { line: 'second', detail: 'second' } }
   p.reply = () => second
-  assert.deepEqual((await p.next()).record.end.report, second)
+  assert.deepEqual((await p.next()).record.end.report, { ...second, seen: false })
+  assert.match(p.calls[0].prompt, /was not seen in this cycle[^]*No proposal was approved in this cycle[^]*Decisions that reshaped this cycle\n- None\./)
   // It ended while the next plan was still open: the product is the settled one, and what landed before is told apart.
   assert.match(p.calls[0].prompt, /"Tea Timer"[^]*without a deployment, because the work stopped by an error[^]*What landed in this cycle\n- Nothing\.[^]*What had landed before\n- .*"F1"[^]*in English/)
 })
 
 test('a report that cannot be taken leaves the facts and is not asked for again', async (t) => {
   const PAIR = { line: 'x', detail: 'x' }
+  const difference = { line: 'x', why: 'x', features: ['F1'] }
   const cases = {
     failure: () => { throw new Error('killed') },
     unreadable: () => { throw unreadable() },
@@ -592,6 +617,12 @@ test('a report that cannot be taken leaves the facts and is not asked for again'
     lines: () => ({ ...REPORT, value: { ...PAIR, line: 'a\nb' } }),
     incomplete: () => ({ ...REPORT, audience: undefined }),
     secret: () => ({ ...REPORT, value: { ...PAIR, line: '-----BEGIN PRIVATE KEY-----' } }),
+    'missing differences': () => LEGACY_REPORT,
+    'unknown title': () => ({ ...REPORT, differences: [{ ...difference, features: ['F1', 'Unknown'] }] }),
+    'missing titles': () => ({ ...REPORT, differences: [{ line: 'x', why: 'x' }] }),
+    'overlong difference': () => ({ ...REPORT, differences: [{ ...difference, why: '😀'.repeat(91) }] }),
+    'multiline difference': () => ({ ...REPORT, differences: [{ ...difference, line: 'a\nb' }] }),
+    'secret in a difference': () => ({ ...REPORT, differences: [{ ...difference, why: '-----BEGIN PRIVATE KEY-----' }] }),
     // Last, because the limit is recorded and holds the account from then on.
     limit: () => { throw limit('claude', new Date(START + HOUR).toISOString()) },
   }
@@ -601,7 +632,7 @@ test('a report that cannot be taken leaves the facts and is not asked for again'
   // As many characters as fit, each counted once.
   const full = { ...REPORT, value: { line: '😀'.repeat(90), detail: 'x' } }
   p.reply = () => full
-  assert.deepEqual((await p.next()).record.end.report, full)
+  assert.deepEqual((await p.next()).record.end.report, { ...full, seen: false })
   for (const [name, reply] of Object.entries(cases)) await t.test(name, async () => {
     await writeFile(file, ended)
     p.reply = reply
@@ -611,6 +642,24 @@ test('a report that cannot be taken leaves the facts and is not asked for again'
     await p.next()
     assert.equal(p.calls.length, 0)
   })
+})
+
+test('a saved report keeps its legacy form and requires both fields of the new part', async (t) => {
+  assert.deepEqual(completeReport(LEGACY_REPORT), LEGACY_REPORT)
+  assert.deepEqual(completeReport(UNSEEN_REPORT), UNSEEN_REPORT)
+  for (const extra of [{ seen: false }, { differences: [] }, { seen: 'false', differences: [] }, { seen: false, differences: null },
+    { seen: true, differences: [{ line: 'x', why: ' ' }] }, { seen: true, differences: [{ line: 'x' }] }]) {
+    assert.equal(completeReport({ ...LEGACY_REPORT, ...extra }), null)
+  }
+  const p = await built(t), file = path.join(p.runtime, 'omakase.json')
+  await p.change('error', {})
+  const { record: { id, cycle, end } } = await p.change('begin-report')
+  assert.equal((await p.change('report', { id, cycle, end, report: LEGACY_REPORT })).ok, true)
+  const stored = await readFile(file, 'utf8')
+  assert.deepEqual((await facts(p)).report, LEGACY_REPORT)
+  assert.deepEqual((await p.next()).record.end.report, LEGACY_REPORT)
+  assert.equal(p.calls.length, 0)
+  assert.equal(await readFile(file, 'utf8'), stored)
 })
 
 test('an answer of the owner or the end of the period while the report is written drops it', async (t) => {
@@ -633,7 +682,7 @@ test('where the tool of the orchestrator cannot be kept to reading another one w
   bars = true
   await p.change('error', {})
   const { record } = await p.next()
-  assert.deepEqual([p.calls.map(({ tool }) => tool), record.end.report, record.orchestrator, record.participants.every(({ out }) => !out)], [['codex'], REPORT, 'p1', true])
+  assert.deepEqual([p.calls.map(({ tool }) => tool), record.end.report, record.orchestrator, record.participants.every(({ out }) => !out)], [['codex'], UNSEEN_REPORT, 'p1', true])
 })
 
 test('an answer that cannot be read is asked for once more in a review and never for the report', async (t) => {
@@ -657,7 +706,9 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.equal(validateAgentResult('omakase-answer', { ...answer, changed: false }).plan, null)
   assert.throws(() => validateAgentResult('omakase-answer', { ...answer, plan: proposal({ without: undefined }) }), /plan/)
   assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
-  assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, more: 'x' }), REPORT)
+  assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, seen: true }), REPORT)
+  assert.throws(() => validateAgentResult('omakase-report', LEGACY_REPORT), /differences/)
+  assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, differences: [{ line: 'x', why: 'x', features: [1] }] }), /differences/)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
   assert.throws(() => validateAgentResult('omakase-look', { line: 'x' }), /text/)
   assert.throws(() => validateAgentResult('omakase-reshape', { features: [], needs: ['luck'] }), /needs/)
