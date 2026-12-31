@@ -38,6 +38,7 @@ import { lastTaskRuns, recordedCheck } from './vibe-check.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { compareTaskChecks } from './task-check-compare.mjs'
 import { failureText, oneSpaced } from './repair-task.mjs'
+import { earlierReviews, repairHistory } from './repair-history.mjs'
 import { endReservation, holdText, openReservation, unitHold } from './work-reservation.mjs'
 import { HOLD_WAIT } from './task-holds.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
@@ -596,11 +597,12 @@ async function runGroup(options, deps, taken) {
     lastActivity = Date.now()
     // Resuming after an answered decision is progress, not a retry; decisions have their own limit.
     if (!answered) counts.set(key, (counts.get(key) ?? 0) + 1)
+    const earlierRepairs = role === 'worker' ? repairHistory(earlierReviews(current)) : []
     const payload = { schemaVersion: 1, dispatchId: id, role, slot, provider, model: route?.model ?? adapter.model ?? null, route, group: group.id, attempt: attempt.id,
       taskId: attempt.taskId, tasks: attempt.tasks ?? [attempt.taskId], lane: attempt.lane ?? null, workspace: job.workspace, groupBranch: group.branch,
       cliCommand: [process.execPath, fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))],
       boardCommand: ['work', 'board', '--work', group.id, '--json'],
-      verify, taskVerify, review: review ?? null, correction: attempt.correction ?? null, ...(role === 'worker' && current.agentChecks?.length ? { recordedAgentChecks: current.agentChecks } : {}),
+      verify, taskVerify, review: review ?? null, correction: attempt.correction ?? null, ...(earlierRepairs.length ? { earlierRepairs } : {}), ...(role === 'worker' && current.agentChecks?.length ? { recordedAgentChecks: current.agentChecks } : {}),
       mode: autopilot ? 'autopilot' : 'pair', resume, directive, sessionFile: job.sessionFile, allowTools: role === 'worker' ? liveGroup.allowTools ?? [] : [], ...(role === 'worker' ? { permissionMode: mode } : {}), headlessMcp: mcp,
       ...(measurementRun ? { usageMeasurement: measurementRun } : {}), ...(observeLog ? { observe: observeLog } : {}),
       brief, ...(handoffs.length ? { handoffs } : {}), risk: role === 'reviewer' ? current.risk ?? null : null,

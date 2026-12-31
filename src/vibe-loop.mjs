@@ -13,9 +13,10 @@ import { inboxEntries, heldEntries, ClaimError, REFRESH_MINUTES, STALE_MINUTES, 
 import { vibePrune, closeLandedGroup } from './prune.mjs'
 import { readVerification, vibeBrief } from './vibe-brief.mjs'
 import { adapterInput, COMMAND_ADAPTER_ENV } from './adapter-input.mjs'
-import { runVibeCheck, lastTaskRuns, recordedCheck } from './vibe-check.mjs'
+import { runVibeCheck, lastTaskRuns, recordedCheck, failedTestName } from './vibe-check.mjs'
 import { compareTaskChecks } from './task-check-compare.mjs'
 import { failureText, oneSpaced, writeRepairTask } from './repair-task.mjs'
+import { askedFindings, repairHistory, sameFailure, taskOutcome } from './repair-history.mjs'
 import { fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeCIWait, interruptibleSleep } from './vibe-ci.mjs'
 import { git, gitInput, gitOperation, inspectWorkspace } from './workspace.mjs'
@@ -828,6 +829,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A closing that ended (again) is over: a new run closes afresh.
   let gateRepair = previous?.gate?.repair?.again ? null : previous?.gate?.repair ?? null
   let repairTask = openRepair(gateRepair) && inScope(gateRepair.task) ? gateRepair.task : null, failedGate = null, gateFailures = 0, gateAttempts = 0, verifiedCommit = null
+  // gateRepairs: per gate repair of this tag { task, checks }, the failed checks it was made for. It stays after a landing:
+  // a later repair of the same failure gets the earlier ones (ARCH-58).
+  const gateRepairs = (Array.isArray(previous?.gateRepairs) ? previous.gateRepairs : []).filter((entry) => TASK_ID.test(entry?.task ?? '') && Array.isArray(entry.checks))
   // One spec-close repair per task survives a restart of the same helper run.
   const specRepairs = new Map(Object.entries(previous?.specRepairs ?? {}).filter(([id, count]) => TASK_ID.test(id) && Number.isSafeInteger(count) && count > 0))
   const specRejected = new Map(Object.entries(previous?.specRejected ?? {}).filter(([id, violations]) => TASK_ID.test(id) && Array.isArray(violations) && violations.every((value) => typeof value === 'string')))
@@ -846,6 +850,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // rounds so far, the route of its last unit, each try's reason and route, and whether the owner's line is written.
   const openReviews = new Map(Object.entries(previous?.openReviews ?? {}).filter(([id, open]) => TASK_ID.test(id) && TASK_ID.test(open?.origin ?? ''))
     .map(([id, open]) => [id, { origin: open.origin, rounds: open.rounds ?? null, worker: open.worker ?? null, tries: Array.isArray(open.tries) ? open.tries : [], lined: Boolean(open.lined) }]))
+  // reviewFixes: per original task the fix tasks that reviews made for it, oldest first. They do not count as rounds.
+  const reviewFixes = new Map(Object.entries(previous?.reviewFixes ?? {}).filter(([id, fixes]) => TASK_ID.test(id) && Array.isArray(fixes) && fixes.every((fix) => TASK_ID.test(fix))))
   // What a unit left on its task, whatever its outcome. standIn: where a task without parts started, as its check gate knows.
   const recordParts = async (id, before, { head, inbox }, standIn = null) => {
     const known = taskParts.get(id), from = known?.parts.length ? before.head : standIn ?? before.head
@@ -1008,7 +1014,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     // rerun: what goes on with this run when the host vanishes, and until when a unit can start.
     ...(closing ? { endedAt: new Date(closedAt).toISOString() } : { rerun: { command: rerunLine(), until: new Date(deps.now() + unitRoom(deps.now())).toISOString() } }), ...(openUnit && (!closing || openUnit.cut) ? { openUnit } : {}), ...(cutClose ? { cutClose } : {}),
-    ...(prefer || kind ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), taskParts: Object.fromEntries(taskParts), ...(openReviews.size ? { openReviews: Object.fromEntries(openReviews) } : {}), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
+    ...(prefer || kind ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), taskParts: Object.fromEntries(taskParts), ...(openReviews.size ? { openReviews: Object.fromEntries(openReviews) } : {}), ...(reviewFixes.size ? { reviewFixes: Object.fromEntries(reviewFixes) } : {}), ...(gateRepairs.length ? { gateRepairs } : {}), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
@@ -1157,6 +1163,19 @@ export async function vibeLoop(options = {}, injected = {}) {
   }
   const fixChecks = 'Use logs for E2E failures. Run only the named failing non-E2E tests on HEAD. The host verifies the repair.'
   const fixCI = `${fixChecks} Only the owner can reproduce CI E2E with vibe check --heavy at production.`
+  // The repair of failed gate checks, { command, id, log, failedTests, tail }, with the earlier repairs of the same failure.
+  const queueGateRepair = async (goal, checks) => {
+    const failed = checks.map(({ command, id, failedTests }) => ({ command, ...(id ? { id } : {}), tests: (failedTests ?? []).map(failedTestName).filter(Boolean) }))
+    const earlier = gateRepairs.filter((entry) => entry.checks.some((one) => failed.some((other) => sameFailure(one, other))))
+    const history = repairHistory(await Promise.all(earlier.map(async ({ task, checks: made }) => {
+      const file = await taskText(task)
+      return { id: task, asked: failureText(made.flatMap(({ command, tests }) => tests.length ? tests.map((test) => ({ command, test })) : [{ command }])), outcome: file?.archived ? taskOutcome(file.text) : null }
+    })))
+    const task = await queueRepair('fix-gate', 'Fix final gate failure', goal,
+      [...checks.flatMap(({ command, log, failedTests, tail }) => [`Command: ${command}`, `Log: ${log ?? '-'}`, `Failed tests: ${JSON.stringify(failedTests ?? [])}`, `Tail: ${JSON.stringify(tail ?? [])}`]), ...history])
+    gateRepairs.push({ task, checks: failed })
+    return task
+  }
   // The closing ends without a landing: the gate is free, and what a repair left on this branch alone merges.
   const closingOver = async (why) => {
     if (!integrationState.ended) integrationState = await endClosing(context, integrationState, why)
@@ -1178,8 +1197,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       // The task must build on the whole candidate (peer commits and any version bump).
       // Refuse to replace a diverged session or edit a different participant's history.
       await git(root, ['merge', '--ff-only', '--quiet', gate.candidate])
-      const task = await queueRepair('fix-gate', 'Fix final gate failure', `Repair the failed checks on ${gate.candidate} without changing the agreed behavior. ${fixChecks}`,
-        checks.flatMap(({ command, log, failedTests, tail }) => [`Command: ${command}`, `Log: ${log ?? '-'}`, `Failed tests: ${JSON.stringify(failedTests ?? [])}`, `Tail: ${JSON.stringify(tail ?? [])}`]))
+      const task = await queueGateRepair(`Repair the failed checks on ${gate.candidate} without changing the agreed behavior. ${fixChecks}`, checks)
       gateRepair = { task, token: gate.token, candidate: gate.candidate }
       integrationState.nextAction = `The host queued ${task} for a fresh unit. Follow continuation to resume within the original deadline.`
     }
@@ -1221,8 +1239,10 @@ export async function vibeLoop(options = {}, injected = {}) {
       await missing.settle(open.origin, `${open.origin} is ${to(open.origin)} now`).catch((caught) => event('inbox-error', { error: caught.message }))
       Object.assign(open, { origin: to(open.origin), lined: false })
     }
-    for (const map of [goals, reviewOrigin, reviewRounds, ladder, stalled, specRepairs, specRejected, checkGates, taskParts, openReviews]) rekey(map)
+    for (const map of [goals, reviewOrigin, reviewRounds, ladder, stalled, specRepairs, specRejected, checkGates, taskParts, openReviews, reviewFixes]) rekey(map)
     for (const [id, origin] of reviewOrigin) reviewOrigin.set(id, to(origin))
+    for (const [origin, fixes] of reviewFixes) reviewFixes.set(origin, fixes.map(to))
+    for (const entry of gateRepairs) entry.task = to(entry.task)
     priorityTask = to(priorityTask); repairTask = to(repairTask)
     if (recovery?.taskId) recovery = { ...recovery, taskId: to(recovery.taskId) }
     if (gateRepair?.task) gateRepair = { ...gateRepair, task: to(gateRepair.task) }
@@ -1304,7 +1324,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       return true
     }
     if (parts.length && options.review === 'risky' && !reasons.length) { reviews.push({ ...record, verdict: 'skipped' }); return settle(`${taskId}: no risk that needs a review`) }
-    const rounds = reviewRounds.get(origin) ?? (await reviewRepairs()).filter(([, of]) => of === origin).length
+    const repairs = (await reviewRepairs()).filter(([, of]) => of === origin).map(([id]) => id)
+    const rounds = reviewRounds.get(origin) ?? repairs.length
     if (!openReviews.has(taskId)) openReviews.set(taskId, { origin, rounds, worker, tries: [], lined: false })
     // On record before the review starts: a host that vanishes in it leaves the task known as not reviewed.
     await save()
@@ -1366,9 +1387,16 @@ export async function vibeLoop(options = {}, injected = {}) {
       } else {
         const notes = [`Review of ${taskId} (${partsText(parts)}, ${route}): ${String(receipt.result.summary).replace(/\s+/g, ' ').slice(0, 300)}`,
           ...blocking.map((finding) => `${finding.priority} ${finding.where}: ${String(finding.message).replace(/\s+/g, ' ')}`)]
+        // The files name also the fix tasks that another device made.
+        const fixes = [...new Set([...(reviewFixes.get(origin) ?? []), ...repairs])]
+        notes.push(...repairHistory(await Promise.all(fixes.map(async (id) => {
+          const file = await taskText(id)
+          return { id, asked: askedFindings(file?.text ?? '') || `the review findings of ${origin}`, outcome: file?.archived ? taskOutcome(file.text) : null }
+        }))))
         entry.fix = await queueRepair(reviewRepair(origin), `Fix review findings of ${taskId}`, `Fix the P1/P2 review findings of ${taskId}'s commits ${partsText(parts)}; keep its accepted behavior.`, notes,
           { gate: false, ...await planOf(taskId), acceptance: 'Each P1/P2 finding in impl notes is fixed with a regression test where appropriate, or answered with evidence in result.' })
         reviewOrigin.set(entry.fix, origin)
+        reviewFixes.set(origin, [...fixes, entry.fix])
       }
     }
     reviews.push(entry)
@@ -1502,13 +1530,18 @@ export async function vibeLoop(options = {}, injected = {}) {
     }
     return record
   }
-  // The fields of a task's quote line (open or archived), or null.
-  const quoteOf = async (id) => {
+  // The file of a task, open or archived, as { text, archived }, or null.
+  const taskText = async (id) => {
     for (const folder of ['spec/tasks', 'spec/tasks/done']) {
       const name = (await readdir(path.join(root, folder)).catch(() => [])).find((entry) => entry.startsWith(`${id}.`) && entry.endsWith('.md'))
-      if (name) return quoteFields(quoteLine(await readFile(path.join(root, folder, name), 'utf8')) ?? '')
+      if (name) return { text: await readFile(path.join(root, folder, name), 'utf8'), archived: folder.endsWith('done') }
     }
     return null
+  }
+  // The fields of a task's quote line (open or archived), or null.
+  const quoteOf = async (id) => {
+    const file = await taskText(id)
+    return file && quoteFields(quoteLine(file.text) ?? '')
   }
   // A task file's declared touches, [] when it declares none.
   const touchesOf = async (id) => String((await quoteOf(id))?.get('touches') ?? '').split(/\s+/).filter((entry) => entry && entry !== '-')
@@ -2285,8 +2318,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (current) {
         if (planned) current.inputIdentity = candidateInputs
         failedGate = current; gateFailures++
-        await queueRepair('fix-gate', 'Fix final gate failure', `Repair the final gate failures on ${head} and preserve existing contracts. ${fixChecks}`,
-          round.filter(({ checked }) => !checked.ok).flatMap(({ command, checked }) => [`Command: ${command}`, `Log: ${checked.log ?? '-'}`, `Failed tests: ${JSON.stringify(checked.failedTests ?? [])}`, `Tail: ${JSON.stringify(checked.tail ?? [])}`]))
+        await queueGateRepair(`Repair the final gate failures on ${head} and preserve existing contracts. ${fixChecks}`,
+          round.filter(({ checked }) => !checked.ok).map(({ command, id, checked }) => ({ ...checked, command, id })))
         if (closing) throw new SkillPackageError(`묶음 검증 실패: ${current.command}`, [current.log ?? ''])
         return false
       }

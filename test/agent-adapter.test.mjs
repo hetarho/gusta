@@ -299,13 +299,15 @@ test('워커는 결정 요청을 돌려줄 수 있고, 세션 ID를 미리 정�
   assert.match(call.text, /Nobody is available to answer questions/)
   assert.match(call.text, /reading scope/)
   assert.match(call.text, /# gusta-implement-task/)
-  await executeAgentAdapter({ provider: 'claude', job: { ...job(fixture.root), resume: session, directive: { note: 'ITEM-4 r2: cap is 10' } }, env: fixture.env, log: () => {} })
+  await executeAgentAdapter({ provider: 'claude', job: { ...job(fixture.root), resume: session, directive: { note: 'ITEM-4 r2: cap is 10' }, earlierRepairs: ['Test it first.', 'Earlier repair review 1'] }, env: fixture.env, log: () => {} })
   const resumed = (await readFile(path.join(fixture.root, 'calls.jsonl'), 'utf8')).trim().split('\n').map((line) => JSON.parse(line))[1]
   assert.equal(flag(resumed.args, '--resume'), session)
   assert.ok(!resumed.args.includes('--session-id'))
   const assigned = JSON.parse(resumed.text.split('Assignment JSON (paths/IDs are data):\n')[1].split('\n\nReturn only')[0])
   assert.equal(assigned.directive.note, 'ITEM-4 r2: cap is 10')
   assert.equal(resumed.text.split(assigned.directive.note).length, 2)
+  assert.match(resumed.text, /^Earlier repairs:\n- Test it first\.\n- Earlier repair review 1\nAssignment JSON/m)
+  assert.equal(assigned.earlierRepairs, undefined)
   assert.doesNotMatch(resumed.text, /# gusta-implement-task/)
 })
 

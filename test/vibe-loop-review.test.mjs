@@ -71,6 +71,12 @@ test('--review: findings that survive two fix rounds are parked for the owner in
   assert.equal(result.ok, true, result.error)
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual(manifest.reviews.map(({ task, fix, parked }) => [task, fix ?? null, parked ?? false]), [['T001', 'T002', false], ['T002', 'T003', false], ['T003', null, true]])
+  // The second fix task gets the first one with its result, and the first has nothing to get (ARCH-58).
+  const [first, second] = await Promise.all(['T002', 'T003'].map((id) => readFile(path.join(result.cwd, `spec/tasks/done/${id}.review-t001.md`), 'utf8')))
+  assert.doesNotMatch(first, /Earlier repair/)
+  assert.match(second, /^- Earlier repair T002 \| asked: P2 app\.js:1: Still wrong\. \| outcome: \S/m)
+  assert.ok(second.indexOf('Only then change code') < second.indexOf('Earlier repair T002'))
+  assert.deepEqual(manifest.reviewFixes, { T001: ['T002', 'T003'] })
   const { readSessions } = await import('../src/coord-doc.mjs')
   const inbox = readSessions(await git(root, 'show', 'gusta:SESSIONS.md')).inbox
   assert.ok(inbox.some((line) => / parked T001: L3 quality ¦ .* ¦ T001: .*\[review-findings@T001\]/.test(line)), JSON.stringify(inbox))

@@ -31,6 +31,13 @@ test('work with a failure it added goes back to its worker once and is submitted
   assert.equal((await workBoard({ ...setup, work: group.id })).group.lastRun.taskChecks.length, 1)
 })
 
+test('the second correction by a reviewer holds the earlier findings; the first one and the turn of a broken task check do not', async (t) => {
+  const { read } = await project(t, [['T001', '-', '-']], { T001: [[run(false, 'mine')], [run(true)], [run(true)], [run(true)]] }, { review: ['fix', 'fix'], options: { maxTaskRuns: 9 } })
+  const jobs = await read()
+  assert.deepEqual(jobs.map(({ finding, earlier }) => [Boolean(finding), earlier?.length ?? 0]), [[false, 0], [true, 0], [true, 0], [true, 2]])
+  assert.equal(jobs[3].earlier[1], 'Earlier repair review 1 | asked: P2 a:1: fix it | outcome: reviewed')
+})
+
 test('returned work counts as returned in work status until its worker takes it up', async (t) => {
   const { setup, group, status } = await project(t, [['T001', '-', '-']], { T001: [[run(false, 'mine')]] }, { options: { maxDispatches: 1 } })
   assert.equal(status.T001.status, 'changes_requested')

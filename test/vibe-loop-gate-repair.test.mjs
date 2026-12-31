@@ -122,6 +122,24 @@ test('repairs go on as long as each one leaves fewer failed checks', async (t) =
   assert.equal(await shows('delivery:c.txt'), 'good')
 })
 
+test('a gate repair names the earlier one that left the same check failing, also in a later run, and a repair of another check does not', async (t) => {
+  const { work, edit, options, deps, rerun } = await closing(t, ['a', 'b', 'c'])
+  const notes = async (run, id) => (await readFile(path.join(run.cwd, `spec/tasks/${id}.fix-gate.md`), 'utf8')).split('\n').filter((line) => line.startsWith('- Earlier repair T'))
+  // T002 repairs a and c and breaks b, T003 leaves b failing, and T004 repairs it.
+  work.T001 = edit({ a: 'bad', c: 'bad' }); work.T002 = edit({ a: 'good', c: 'good', b: 'bad' }); work.T004 = edit({ b: 'good' })
+  const first = await vibeLoop(options, deps)
+  assert.deepEqual(await notes(first, 'T002'), [])
+  const second = await rerun(first)
+  assert.deepEqual([second.gate.pendingRepairTasks, await notes(second, 'T003')], [['T003'], []], JSON.stringify([second.error, second.continuation]))
+  const third = await rerun(second), told = await notes(third, 'T004')
+  assert.equal(told.length, 1)
+  assert.match(told[0], /^- Earlier repair T003 \| asked: `node .*'b\.txt'.* \| outcome: \S/)
+  // The list outlives the landing.
+  const last = await rerun(third)
+  assert.equal(last.integration.ok, true, JSON.stringify([last.error, last.continuation]))
+  assert.deepEqual(JSON.parse(await readFile(last.manifest, 'utf8')).gateRepairs.map(({ task, checks }) => [task, checks.map(({ id }) => id)]), [['T002', ['a', 'c']], ['T003', ['b']], ['T004', ['b']]])
+})
+
 test('two repairs without progress end the closing: the gate is free, land has not moved, and the summary names the check and its log', async (t) => {
   const { root, units, work, edit, options, deps, rerun, shows, record } = await closing(t, ['a'])
   work.T001 = edit({ a: 'bad' })

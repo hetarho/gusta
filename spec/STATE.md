@@ -56,7 +56,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
-| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
+| T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | doing@261231.repair2 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

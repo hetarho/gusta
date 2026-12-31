@@ -23,7 +23,7 @@ export async function project(t, specs, turns, { compare = answers.added, review
   await writeFile(adapter, `import fs from 'node:fs'; import {execFileSync, spawnSync} from 'node:child_process';
 let input=''; for await(const chunk of process.stdin) input+=chunk;
 const job=JSON.parse(input), before=fs.readFileSync(${JSON.stringify(jobs)},'utf8').split('\\n').filter(Boolean).map(line=>JSON.parse(line)).filter(entry=>entry.role===job.role&&entry.taskId===job.taskId).length;
-fs.appendFileSync(${JSON.stringify(jobs)}, JSON.stringify({role:job.role,taskId:job.taskId,attempt:job.attempt,workspace:job.workspace,log:process.env.GUSTA_CHECK_LOG,finding:job.correction?.findings[0].message})+'\\n');
+fs.appendFileSync(${JSON.stringify(jobs)}, JSON.stringify({role:job.role,taskId:job.taskId,attempt:job.attempt,workspace:job.workspace,log:process.env.GUSTA_CHECK_LOG,finding:job.correction?.findings[0].message,earlier:job.earlierRepairs})+'\\n');
 if(job.role==='worker') {
  const file='spec/tasks/'+fs.readdirSync('spec/tasks').find(name=>name.startsWith(job.taskId+'.'));
  const text=fs.readFileSync(file,'utf8');
