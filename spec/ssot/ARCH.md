@@ -1056,13 +1056,13 @@ gusta-first: [1, 3, 5]
   - Reviewers, scouts and gap readers start as in `auto`. The checks, the review, the permissions, the parked decisions and the report are the same in every mode. ← a mode trades time for usage, never for safety
   - The mode names no model and no price. The table says classes, and the catalog of each tool fills them.
   - The result of a route names the mode when it is not `auto`.
-- ARCH-66 [o] A decision that names a file that is not in the project is marked where a session reads it. ← measured 261231: with one stale decision a session failed 9 of 10 changes that it made more often without any document, and a general warning in its instructions did not repair that
-  - The brief adds one line under such a decision: the path is missing, the decision may be out of date, and the request and the code hold where they contradict it.
-  - `gusta lint` gives a warning for it. A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
-  - A path that the decision or its task is about to create gives no mark: a task that lists it under `touches:`, or a decision that no task has carried out yet.
+- ARCH-66 [o] `gusta lint` warns of a decision that names a file that is not in the project. ← measured 261231 over five changes: with one stale decision 1 of 14 trials passed, and without any document 9 of 15
+  - The warning asks the planner to repair or remove the decision before a session gets it. No mark is added for the session that implements. ← measured 261231: under a general warning 5 of 20 trials passed and under a mark at the decision 3 of 20, so a session follows a wrong decision also when it is told of it
+  - A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
+  - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
-- r110 261231 ARCH-65+ ARCH-66+ One start level per difficulty → a work mode moves it for speed or for usage. A decision that named a file long gone read as valid → marked in the brief and in lint.
+- r110 261231 ARCH-65+ ARCH-66+ One start level per difficulty → a work mode moves it for speed or for usage. A decision that named a file long gone read as valid → lint warns of it.
 - r109 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
