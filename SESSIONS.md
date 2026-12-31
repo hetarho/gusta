@@ -79,6 +79,7 @@ gusta-kind: sessions
 | T995 | eff990 | gusta-chat-894b23e6-3 | c448ac45025b | 2026-12-31T13:00Z |
 
 ## log
+- 261231 gusta-create-task ARCH r112 WEB r121 T990 T991 T992 T993 T994. All five gap readings resolved.
 - 261231 T995 done
 - 261231 gusta-create-task ARCH WEB start
 - 261231 gusta-update-ssot ARCH-59 WEB-68 and WEB-34 notification exception. No active tasks affected.
@@ -98,4 +99,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:32Z
 - 261231 T986 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:20Z
-- 261231 ended the reservation of fb183c37 at 2026-12-31T10:14Z
