@@ -931,3 +931,30 @@ four-at-once,S3-S6,gusta-new,gpt-6.3-astra,medium,0,0,252.6,1577391,,,,landed=2/
 four-at-once,S3-S6,gusta-fix,gpt-6.3-astra,medium,0,1,318.1,1935774,,,,landed=4/4 sessions=6
 four-at-once,S3-S6,gusta-final,gpt-6.3-astra,medium,0,1,191.5,1528785,,,,landed=4/4 sessions=5
 four-at-once,S3-S6,gusta-final,gpt-6.3-astra,medium,1,1,266.4,1735230,,,,landed=4/4 sessions=5
+mode-hard,K1,gusta-economy,gpt-6.1-terra,medium,1,1,146.1,350010,333966,5887,,sessions=1
+mode-hard,K1,gusta-speed,gpt-6.3-astra,medium,1,1,178.5,377645,352908,6768,,sessions=1
+mode-hard,K2,gusta-speed,gpt-6.3-astra,medium,1,1,115.5,273926,243951,4052,,sessions=1
+mode-hard,K2,gusta-auto,gpt-6.3-astra,high,1,1,237.8,930941,878095,9400,,sessions=1
+mode-hard,K2,gusta-economy,gpt-6.1-terra,medium,1,1,123.0,337113,321549,5112,,sessions=1
+mode-hard,K1,gusta-auto,gpt-6.3-astra,high,1,1,447.5,1319709,1250089,18684,,sessions=1
+mode-hard,K3,gusta-speed,gpt-6.3-astra,medium,1,1,96.2,160598,139413,3161,,sessions=1
+mode-hard,K3,gusta-auto,gpt-6.3-astra,high,1,1,164.9,492038,454859,6029,,sessions=1
+mode-hard,K3,gusta-economy,gpt-6.1-terra,medium,1,1,122.1,357553,338057,4735,,sessions=1
+mode-hard,K1,gusta-speed,gpt-6.3-astra,medium,2,1,174.2,512940,474049,6737,,sessions=1
+mode-hard,K1,gusta-economy,gpt-6.1-terra,medium,2,1,200.1,636525,584196,7873,,sessions=2
+mode-hard,K2,gusta-speed,gpt-6.3-astra,medium,2,1,116.0,283011,252493,4191,,sessions=1
+mode-hard,K1,gusta-auto,gpt-6.3-astra,high,2,1,443.6,1441797,1376012,18980,,sessions=1
+mode-hard,K2,gusta-auto,gpt-6.3-astra,high,2,1,276.6,905059,850635,11336,,sessions=1
+mode-hard,K2,gusta-economy,gpt-6.1-terra,medium,2,1,124.4,391608,366664,5091,,sessions=1
+mode-hard,K3,gusta-speed,gpt-6.3-astra,medium,2,1,105.1,271200,245269,3473,,sessions=1
+mode-hard,K3,gusta-economy,gpt-6.1-terra,medium,2,1,122.4,286052,273527,4797,,sessions=1
+mode-hard,K3,gusta-auto,gpt-6.3-astra,high,2,1,235.6,516478,474925,9385,,sessions=1
+mode-hard,K1,gusta-speed,gpt-6.3-astra,medium,3,1,175.1,446209,409120,6499,,sessions=1
+mode-hard,K1,gusta-economy,gpt-6.1-terra,medium,3,1,137.8,318833,291479,5813,,sessions=1
+mode-hard,K2,gusta-speed,gpt-6.3-astra,medium,3,1,109.4,311732,281438,3858,,sessions=1
+mode-hard,K1,gusta-auto,gpt-6.3-astra,high,3,1,350.2,1220588,1160710,14418,,sessions=1
+mode-hard,K2,gusta-economy,gpt-6.1-terra,medium,3,1,120.5,344271,328802,4545,,sessions=1
+mode-hard,K2,gusta-auto,gpt-6.3-astra,high,3,1,257.4,1166146,1116008,10300,,sessions=1
+mode-hard,K3,gusta-auto,gpt-6.3-astra,high,3,1,196.3,682931,643809,7557,,sessions=1
+mode-hard,K3,gusta-speed,gpt-6.3-astra,medium,3,1,100.7,284754,257781,3390,,sessions=1
+mode-hard,K3,gusta-economy,gpt-6.1-terra,medium,3,1,118.6,278616,264269,4935,,sessions=1
