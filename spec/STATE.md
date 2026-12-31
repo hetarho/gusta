@@ -59,7 +59,6 @@ gusta-registered: true
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
 | T927 | Place the first Yammy proposal in the starting tab on the server | WEB ARCH | - | todo |
 | T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | todo |
-| T929 | Session integration commands answer with a short receipt | ARCH | - | doing@261231.t929 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -134,4 +133,3 @@ gusta-registered: true
 - gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
 - gusta-implement-task T927
-- gusta-implement-task T929
