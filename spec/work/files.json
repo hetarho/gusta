@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:14:29.253Z",
-  "sourceCommit": "ca9cb52a979ecf2ba81a60c53376f0d7ffb33024",
+  "snapshotAt": "2026-12-31T10:35:50.741Z",
+  "sourceCommit": "1293c96b363703da82507a2d03d36670452c13bb",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -23,7 +23,7 @@
       "T981"
     ],
     "lastRun": {
-      "id": "f09d4ee9-7733-4afc-a640-f783f48ac43c",
+      "id": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,29 +44,18 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T09:37:25.423Z",
-      "stoppedAt": "2026-12-31T10:14:28.419Z",
-      "dispatched": 18,
-      "outcome": "interrupted",
+      "startedAt": "2026-12-31T10:14:43.176Z",
+      "stoppedAt": "2026-12-31T10:35:49.053Z",
+      "dispatched": 14,
+      "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && ./web/node_modules/.bin/tsc -p web/tsconfig.json --noEmit && npm --prefix web test -- src/features/attach/file.spec.ts src/features/attach/attach.spec.tsx src/app/store.spec.ts src/app/outbox.spec.ts src/api/conversations.spec.ts` (the workspace of the earlier commit does not have the command)"
-        },
-        {
-          "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && ./web/node_modules/.bin/tsc -p web/tsconfig.json --noEmit && npm --prefix web test -- src/features/attach/file.spec.ts src/features/attach/attach.spec.tsx src/app/store.spec.ts src/app/outbox.spec.ts src/api/conversations.spec.ts` (the workspace of the earlier commit does not have the command)"
-        },
-        {
           "attempt": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
-          "error": "worker retry limit"
+          "error": "review retry limit"
         },
         {
           "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
-          "role": "worker",
-          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+          "error": "review retry limit"
         }
       ],
       "autopilot": true,
@@ -438,30 +427,32 @@
         "T962"
       ],
       "lane": "chat-files-message",
-      "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+      "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
       "contributors": [
-        "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1"
+        "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+        "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1"
       ],
       "status": "blocked",
-      "reason": "worker retry limit; inspect review findings",
+      "reason": "review retry limit; inspect submission",
       "createdAt": "2026-12-31T09:40:05.576Z",
       "startCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
-      "submittedBase": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
-      "submissionId": "69204571-0eb9-41ea-877e-7964c5419f78",
-      "submittedAt": "2026-12-31T10:08:36.656Z",
+      "verifiedCommit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+      "submittedBase": "1293c96b363703da82507a2d03d36670452c13bb",
+      "submissionId": "e3f72b46-088e-4fa5-a797-e8298f99fb05",
+      "submittedAt": "2026-12-31T10:33:12.874Z",
       "risk": null,
       "dispatch": {
-        "id": "1a7fe1a8-c180-49e1-9775-778c2ce0a647",
-        "runner": "f09d4ee9-7733-4afc-a640-f783f48ac43c",
-        "role": "reviewer",
+        "id": "c8395772-5870-4613-bf7e-b9d83363b92a",
+        "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+        "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:08:40.229Z",
-        "finishedAt": "2026-12-31T10:11:06.610Z",
+        "startedAt": "2026-12-31T10:31:39.976Z",
+        "finishedAt": "2026-12-31T10:33:12.984Z",
         "error": null,
-        "summary": "제출 커밋 `fd6da002`에서 도구 전환 시 첨부 규칙이 빠지고, 중단되거나 재시작 대기 중인 메시지의 첨부 처리에 문제가 남아 있습니다. 작업자의 영향 검사 41건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다."
+        "summary": "첨부 없는 인계가 방에서 처리된 뒤에도 409를 반환하던 회귀를 수정했습니다. 텍스트 인계는 방의 시작 프레임에서 수락되고, 파일을 복사한 인계는 입력 검사와 사본 연결이 끝난 뒤 수락됩니다. Spec lint와 영향 검사 24건이 통과했습니다. 빌드, 통합 검사, 전체 스위트, 실제 두 계정 검증은 공동 최종 관문에 넘겼습니다."
       },
       "reviewHistory": [
         {
@@ -566,6 +557,80 @@
           "finishedAt": "2026-12-31T10:11:06.506Z",
           "invalidatedAt": "2026-12-31T10:11:07.538Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-turns.mjs:254",
+              "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+            }
+          ],
+          "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+          "createdAt": "2026-12-31T10:17:23.733Z",
+          "finishedAt": "2026-12-31T10:20:53.081Z",
+          "invalidatedAt": "2026-12-31T10:20:54.040Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-turns.mjs:245",
+              "message": "T959. 파일이 있는 대기 메시지와 일반 후속 메시지가 한 턴으로 시작된 뒤 서버가 재시작하면, 저널은 합쳐진 시작 텍스트를 메시지 하나로 복원합니다. `filesIn`은 끝에 붙은 파일 라벨만 읽으므로 일반 텍스트나 `[Image 1]`이 파일 라벨 뒤에 있으면 첨부를 놓칩니다. 같은 세션으로 재개할 때와 새 세션에서 이어 갈 때 모두 규칙이 빠지는 것을 확인했습니다. 메시지를 합치거나 사진 라벨을 붙이기 전에 확인한 첨부 여부를 재시작까지 보존하고, 원래 메시지 배열을 직접 넘기는 대신 실제 시작 프레임을 저널에서 복원해 규칙이 한 번 전달되는지 검증하세요."
+            }
+          ],
+          "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+          "createdAt": "2026-12-31T10:23:30.451Z",
+          "finishedAt": "2026-12-31T10:25:29.424Z",
+          "invalidatedAt": "2026-12-31T10:25:30.331Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "0b9ce344-524c-4b2c-82c7-1949c8fa78cc",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-rooms.mjs:1899",
+              "message": "T962. 첨부 없는 `handover('run')`도 이제 `onAccepted`를 기다립니다. 기존 서버 테스트의 대역 엔진은 `start`와 성공 `answer`를 보내지만 이 콜백은 호출하지 않습니다. 제출 코드의 수락 경로를 격리해 확인한 결과, 메시지가 처리된 뒤에도 인계는 거절로 판정되어 `test/web-e2e.test.mjs:183`의 성공 검증이 실패합니다. 첨부 없는 인계의 기존 수락 경로를 보존하거나, 확인 절차를 모든 인계에 적용하려는 의도라면 대역 엔진이 실제 엔진과 같은 수락 시점에 콜백을 호출하도록 맞추세요."
+            }
+          ],
+          "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+          "createdAt": "2026-12-31T10:28:27.715Z",
+          "finishedAt": "2026-12-31T10:31:38.656Z",
+          "invalidatedAt": "2026-12-31T10:31:39.506Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "ecaa4138-5a48-45d2-83a3-378807c17a39",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "e3f72b46-088e-4fa5-a797-e8298f99fb05",
+          "createdAt": "2026-12-31T10:34:31.263Z",
+          "invalidatedAt": "2026-12-31T10:34:31.900Z",
+          "invalidationReason": "review retry limit"
         }
       ],
       "steps": [
@@ -583,13 +648,13 @@
         },
         {
           "taskId": "T962",
-          "commit": "fd6da0022b99f949d86efa0c540b5f110ad52824",
-          "at": "2026-12-31T10:08:36.606Z",
+          "commit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+          "at": "2026-12-31T10:33:12.801Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T10:08:36.130Z",
-              "finishedAt": "2026-12-31T10:08:36.342Z"
+              "startedAt": "2026-12-31T10:33:12.206Z",
+              "finishedAt": "2026-12-31T10:33:12.499Z"
             }
           ]
         }
@@ -597,8 +662,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T10:08:36.130Z",
-          "finishedAt": "2026-12-31T10:08:36.342Z"
+          "startedAt": "2026-12-31T10:33:12.206Z",
+          "finishedAt": "2026-12-31T10:33:12.499Z"
         }
       ]
     },
@@ -611,31 +676,34 @@
         "T961"
       ],
       "lane": "chat-files-rows",
-      "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+      "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
       "contributors": [
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
-        "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1"
+        "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+        "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+        "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1"
       ],
       "status": "blocked",
-      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "reason": "review retry limit; inspect submission",
       "createdAt": "2026-12-31T09:40:10.341Z",
       "startCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
-      "submittedBase": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
-      "submissionId": "b94a10c1-0f34-4912-b64f-b87ee6beb135",
-      "submittedAt": "2026-12-31T10:08:38.595Z",
+      "verifiedCommit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+      "submittedBase": "1293c96b363703da82507a2d03d36670452c13bb",
+      "submissionId": "8be14d53-28e1-4b5c-bc91-04803f4d5e9c",
+      "submittedAt": "2026-12-31T10:35:40.312Z",
       "risk": null,
       "dispatch": {
-        "id": "a2727702-9a4d-4c1b-b9bd-4480d871b97a",
-        "runner": "f09d4ee9-7733-4afc-a640-f783f48ac43c",
+        "id": "43d43f29-05c3-4c60-90f9-41fe103b8bf7",
+        "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:13:59.020Z",
-        "finishedAt": "2026-12-31T10:14:23.885Z",
-        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
-        "summary": null
+        "startedAt": "2026-12-31T10:34:30.464Z",
+        "finishedAt": "2026-12-31T10:35:40.552Z",
+        "error": null,
+        "summary": "TIFF 스캔은 여러 페이지를 보존하도록 원본 파일로 업로드합니다. 텍스트와 SVG가 함께 복사된 경우 기본 텍스트 붙여넣기를 유지하고, SVG만 붙여넣으면 원본을 첨부합니다. 수정 전 두 문제를 재현했고, 수정 후 영향 테스트 30개와 TypeScript 검사, spec lint가 통과했습니다. 빌드, 통합, 전체 검사는 공동 최종 관문에 맡겼습니다."
       },
       "reviewHistory": [
         {
@@ -709,6 +777,100 @@
           "finishedAt": "2026-12-31T10:13:57.371Z",
           "invalidatedAt": "2026-12-31T10:13:58.510Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:2542",
+              "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:3011",
+              "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+            }
+          ],
+          "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+          "createdAt": "2026-12-31T10:20:55.218Z",
+          "finishedAt": "2026-12-31T10:23:24.215Z",
+          "invalidatedAt": "2026-12-31T10:23:25.236Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/features/attach/file.ts:13",
+              "message": "T960. 페어링 기기에서 `image/vnd.adobe.photoshop`으로 표시되는 PSD를 선택하면 사진 처리로 보내고 원본 업로더를 호출하지 않습니다. 사진 변환에 실패하면 첨부가 거절되고, 변환에 성공해도 원본 편집 파일은 전달되지 않습니다. 기존 사진 처리와 외부 세션 제한을 유지하면서 PSD 같은 편집용 파일은 원본 그대로 업로드하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:1246",
+              "message": "T960. 파일 하나와 이미지 한도에 가까운 사진 네 장을 같은 초안에 둔 채 호환 빌드로 전환하면, 같은 사진을 파일 초안과 빌드 인계 데이터에 각각 저장합니다. 5 MiB 저장 한도에서는 사진만 약 5.4 MiB가 되어 자동 새로고침이 멈춥니다. 여러 탭의 초안 저장 자체가 한도를 넘으면 수동 새로고침에서도 마지막 편집분이 조용히 사라질 수 있습니다. 사진을 한 번만 저장하고, 저장 한도에 걸렸을 때 초안이 보존되지 않았음을 알려 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/theme.css:506",
+              "message": "T961. 휴대폰에서 파일 여러 개를 첨부하고 키보드를 열면 각 행이 44 CSS px 이상의 높이를 차지하는데, 첨부 목록에 높이 제한이나 자체 스크롤이 없습니다. 목록이 남은 화면을 채우면 최신 메시지가 가려져 WEB-23의 표시 조건을 어깁니다. 첨부 목록만 스크롤할 수 있게 높이를 제한해 입력란, 보내기 버튼, 최신 메시지가 보이도록 하세요."
+            }
+          ],
+          "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+          "createdAt": "2026-12-31T10:25:31.526Z",
+          "finishedAt": "2026-12-31T10:28:25.219Z",
+          "invalidatedAt": "2026-12-31T10:28:26.247Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "3dd9ef5a-7bb2-4c28-9309-13bae29e59b2",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/features/attach/file.ts:17",
+              "message": "T960. 여러 페이지를 담은 TIFF 스캔 문서가 `image/tiff`로 들어오면 원본 업로더를 거치지 않습니다. 사진 변환에 성공하면 한 장의 JPEG만 전달되고, 디코딩에 실패하면 첨부가 거절됩니다. TIFF 문서를 페어링된 기기에서 원본 그대로 첨부할 수 있게 하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/chat/Composer.tsx:50",
+              "message": "T961. 클립보드에 일반 텍스트와 그 내용을 그린 SVG가 함께 있으면 기본 붙여넣기를 취소하고 SVG만 첨부합니다. 외부 세션에서는 SVG도 거절되어 텍스트가 입력되지 않습니다. 클립보드에 텍스트와 이미지 표현만 있을 때는 텍스트 붙여넣기를 유지하고, SVG 파일만 붙여넣으면 원본 첨부 경로를 사용하세요."
+            }
+          ],
+          "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+          "createdAt": "2026-12-31T10:31:40.591Z",
+          "finishedAt": "2026-12-31T10:34:29.007Z",
+          "invalidatedAt": "2026-12-31T10:34:29.984Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "9a750a6c-4157-4f72-aca9-926f0fd9d0ec",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "8be14d53-28e1-4b5c-bc91-04803f4d5e9c",
+          "createdAt": "2026-12-31T10:35:43.421Z",
+          "invalidatedAt": "2026-12-31T10:35:45.067Z",
+          "invalidationReason": "review retry limit"
         }
       ],
       "steps": [
@@ -726,13 +888,13 @@
         },
         {
           "taskId": "T961",
-          "commit": "b72929dcc8713144a09c943e426ff27e3700f422",
-          "at": "2026-12-31T10:08:38.535Z",
+          "commit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+          "at": "2026-12-31T10:35:40.138Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T10:08:37.958Z",
-              "finishedAt": "2026-12-31T10:08:38.189Z"
+              "startedAt": "2026-12-31T10:35:38.781Z",
+              "finishedAt": "2026-12-31T10:35:39.355Z"
             }
           ]
         }
@@ -740,8 +902,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T10:08:37.958Z",
-          "finishedAt": "2026-12-31T10:08:38.189Z"
+          "startedAt": "2026-12-31T10:35:38.781Z",
+          "finishedAt": "2026-12-31T10:35:39.355Z"
         }
       ]
     },
@@ -8248,6 +8410,3964 @@
               "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
               "role": "worker",
               "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2802,
+      "at": "2026-12-31T10:14:41.910Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2803,
+      "at": "2026-12-31T10:14:42.196Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2804,
+      "at": "2026-12-31T10:14:45.611Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:14:43.176Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2805,
+      "at": "2026-12-31T10:14:46.308Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2806,
+      "at": "2026-12-31T10:14:50.816Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0092ca84-526b-4abd-a753-377ba2de53d4",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:14:50.816Z"
+        }
+      }
+    },
+    {
+      "sequence": 2807,
+      "at": "2026-12-31T10:14:50.960Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0092ca84-526b-4abd-a753-377ba2de53d4",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:14:50.816Z"
+        }
+      }
+    },
+    {
+      "sequence": 2808,
+      "at": "2026-12-31T10:14:51.053Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 2809,
+      "at": "2026-12-31T10:14:54.065Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4b0e1fd7-bb17-40dc-a182-08b2c042ef08",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:14:54.065Z"
+        }
+      }
+    },
+    {
+      "sequence": 2810,
+      "at": "2026-12-31T10:14:54.208Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4b0e1fd7-bb17-40dc-a182-08b2c042ef08",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:14:54.065Z"
+        }
+      }
+    },
+    {
+      "sequence": 2816,
+      "at": "2026-12-31T10:17:21.314Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2817,
+      "at": "2026-12-31T10:17:21.736Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2818,
+      "at": "2026-12-31T10:17:21.942Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2819,
+      "at": "2026-12-31T10:17:22.931Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "1293c96b363703da82507a2d03d36670452c13bb",
+        "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+        "submittedAt": "2026-12-31T10:17:22.931Z",
+        "steps": [
+          {
+            "taskId": "T959",
+            "commit": "d53fb6bcd618c27f5b97a9df67f51bbd6184a609",
+            "at": "2026-12-31T09:45:05.290Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:45:04.831Z",
+                "finishedAt": "2026-12-31T09:45:05.046Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T962",
+            "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+            "at": "2026-12-31T10:17:22.871Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:17:22.273Z",
+                "finishedAt": "2026-12-31T10:17:22.560Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:17:22.273Z",
+            "finishedAt": "2026-12-31T10:17:22.560Z"
+          }
+        ],
+        "verifiedCommit": "423b97f2c219bd01f05919b1939c4ef2e81d4950"
+      }
+    },
+    {
+      "sequence": 2820,
+      "at": "2026-12-31T10:17:23.020Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "0092ca84-526b-4abd-a753-377ba2de53d4",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:14:50.816Z",
+          "finishedAt": "2026-12-31T10:17:23.020Z",
+          "error": null,
+          "summary": "T959의 도구 전환 경로를 수정했습니다. 방은 대기 메시지를 합치기 전에 첨부를 감지하고, 새 도구에 원래 라벨과 첨부 규칙 한 문단을 전달합니다. 회귀 검사에서 수정 전 규칙이 누락됐고, 수정 후 프롬프트에 정확히 한 번 포함되면서 화면과 저장 기록의 라벨이 유지되는 것을 확인했습니다. 영향 검사 24개와 명세 린트가 통과했습니다. 나머지 두 건은 조정자가 수용한 한계로 T962에 기록했습니다. 커밋과 제출은 호스트에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 2821,
+      "at": "2026-12-31T10:17:23.733Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+          "createdAt": "2026-12-31T10:17:23.733Z"
+        }
+      }
+    },
+    {
+      "sequence": 2822,
+      "at": "2026-12-31T10:17:24.597Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "753db7ba-e84f-46f9-abdb-fbc1f5e64ec1",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:17:24.597Z"
+        }
+      }
+    },
+    {
+      "sequence": 2823,
+      "at": "2026-12-31T10:17:24.732Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "753db7ba-e84f-46f9-abdb-fbc1f5e64ec1",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:17:24.597Z"
+        }
+      }
+    },
+    {
+      "sequence": 2832,
+      "at": "2026-12-31T10:18:06.161Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2833,
+      "at": "2026-12-31T10:18:06.700Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2834,
+      "at": "2026-12-31T10:18:06.871Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2835,
+      "at": "2026-12-31T10:18:07.928Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "1293c96b363703da82507a2d03d36670452c13bb",
+        "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+        "submittedAt": "2026-12-31T10:18:07.928Z",
+        "steps": [
+          {
+            "taskId": "T960",
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "at": "2026-12-31T10:00:57.991Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:00:57.353Z",
+                "finishedAt": "2026-12-31T10:00:57.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T961",
+            "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+            "at": "2026-12-31T10:18:07.859Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:18:07.262Z",
+                "finishedAt": "2026-12-31T10:18:07.541Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:18:07.262Z",
+            "finishedAt": "2026-12-31T10:18:07.541Z"
+          }
+        ],
+        "verifiedCommit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1"
+      }
+    },
+    {
+      "sequence": 2836,
+      "at": "2026-12-31T10:18:08.026Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "4b0e1fd7-bb17-40dc-a182-08b2c042ef08",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:14:54.065Z",
+          "finishedAt": "2026-12-31T10:18:08.026Z",
+          "error": null,
+          "summary": "전송 직전에 서버의 파일 개수 한도를 다시 확인합니다. 한도를 넘으면 초안의 글과 파일을 그대로 두고 이유를 표시합니다. 다른 기기에서 보낸 메시지가 열린 대화에 수락되면 파일 보존 정보를 갱신합니다. 빌드 이름 검사에 새 접미사를 반영하고 번들 정의와 build.json의 이름이 일치하는지 확인했습니다. 수정 전 세 실패를 재현했고, 같은 태스크 검사로 수정 후 테스트 128개와 타입 검사, spec lint를 통과했습니다. 대기 요청의 합계가 24,000자를 넘을 때의 초안 유실은 합의된 한계로 기록했습니다. 서버와의 통합 검증, 전체 테스트, 빌드는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2850,
+      "at": "2026-12-31T10:20:53.081Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-turns.mjs:254",
+              "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+            }
+          ],
+          "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+          "createdAt": "2026-12-31T10:17:23.733Z",
+          "finishedAt": "2026-12-31T10:20:53.081Z"
+        }
+      }
+    },
+    {
+      "sequence": 2851,
+      "at": "2026-12-31T10:20:53.189Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "753db7ba-e84f-46f9-abdb-fbc1f5e64ec1",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:17:24.597Z",
+          "finishedAt": "2026-12-31T10:20:53.189Z",
+          "error": null,
+          "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2852,
+      "at": "2026-12-31T10:20:54.040Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "dd2eeb9e-c90b-4f14-aed2-bedda446a716",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `7af9d7d07`에서 로비 인계, 거절된 메시지의 파일 처리, 첨부 개수 제한, 오마카세 조언 경로에 수정이 필요합니다. 작업자의 영향 테스트 통과 기록을 확인했습니다. 실제 두 계정 환경은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:57",
+                "message": "T962. 로비에서 첨부가 있는 대기 메시지 뒤에 설명을 추가하면 두 메시지가 합쳐집니다. 로비가 그 내용을 그대로 인계할 때 `filesIn`은 요청 끝의 연속된 라벨만 읽으므로 앞 메시지의 파일은 복사되지 않습니다. 인계는 성공으로 표시되지만 프로젝트 세션에는 읽을 수 없는 로비 경로가 전달됩니다. 인계 본문의 정규 라벨 줄을 모두 찾고, 복사본 라벨을 수신 메시지 끝에 배치해 방에서 파일 규칙을 받고 사본을 대화에 연결할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부한 새 메시지의 본문이 비밀값 검사에서 거절되어도 `editor-chat`은 검사 전에 `start`를 보냅니다. 방과 로비는 이 프레임을 수락으로 처리해 파일을 대화에 연결하고 기존 파일의 보존 기간까지 갱신합니다. 실제 입력 검사를 통과해 수락된 경우에만 파일 상태를 갱신하고, 실제 엔진이 거절한 메시지의 첨부가 초안으로 남는지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-lobby.mjs:181",
+                "message": "T962. 페어링된 클라이언트가 같은 저장소에 올린 파일 11개의 라벨을 한 번에 보내면 로비와 방 모두 메시지를 받아 전부 연결합니다. 10개 제한은 인계에서만 적용됩니다. 일반 전송과 대기 저장 양쪽에서 `FILE_LIMITS.count`를 적용해 초과 메시지를 이유와 함께 거절하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1409",
+                "message": "T959/T962. 진행 중인 오마카세 방에서 첨부를 보내면 파일은 대화에 연결되지만 메시지는 일반 채팅 엔진을 거치지 않고 조언으로 전달됩니다. `src/omakase-talk.mjs:33`의 프롬프트에는 라벨만 들어가므로 오케스트레이터가 첨부 내용의 권한 범위와 압축 해제 제한을 받지 못합니다. 첨부 조언을 전달할 때 같은 규칙을 프롬프트에 한 번 추가하고, 저장된 조언에는 원래 내용만 남기세요."
+              }
+            ],
+            "commit": "7af9d7d07bd3a0790f8ef3f5ca80db5602c8a274",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "813a0283-64ca-474d-8c88-0228c56f2c19",
+            "createdAt": "2026-12-31T09:51:50.378Z",
+            "finishedAt": "2026-12-31T09:55:27.733Z",
+            "invalidatedAt": "2026-12-31T09:55:28.819Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9ecb7498-43f3-40fa-8fd7-7b2656335081",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `e4ab1bf42`에는 메시지 수락과 첨부 보존, 로비 인계의 성공 판정에 수정이 필요합니다. 작업자의 보정 검사 30건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:316",
+                "message": "T962. 비밀값 검사를 통과한 메시지가 사용량 한도로 조정자 선택에 실패하면, `editor-chat`은 그 요청을 실패한 턴으로 저장합니다. `onAccepted`는 조정자 선택 뒤에 있어 첨부는 초안으로 남고 기존 파일의 보존 기간도 갱신되지 않습니다. 대화에 저장되는 실패한 턴도 첨부를 연결하고 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부를 복사한 인계 요청을 프로젝트의 비밀값 검사가 거절해도 `rooms.send`는 검사 전에 나온 `start` 프레임을 성공으로 처리합니다. 로비는 인계가 완료됐다고 알리고 프로젝트에 초안 사본을 남깁니다. 인계 응답은 실제 메시지 수락을 기준으로 결정하고, 거절 시 사유를 반환해 사본을 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:37",
+                "message": "T962. 프로젝트 저장소가 할당량에 가까울 때, 마지막 목록 조회 뒤 대화가 열리거나 첨부가 연결되기 전에 다른 업로드가 사본을 밀어낼 수 있습니다. 그러면 프로젝트 세션은 읽을 수 없는 경로를 받고 로비는 성공을 알립니다. 사본을 대화에 연결할 때까지 할당량 정리에서 보호하고, 사본을 확보할 수 없으면 전송 전에 이유와 함께 실패 처리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1396",
+                "message": "T962. 첨부가 있는 오마카세 대화에 이후 계획 에이전트의 메시지가 `rooms.write`를 통해 저장되면 첨부의 보존 기간이 갱신되지 않습니다. 새 외부 작성 턴을 저장한 뒤에는 대화에 이미 연결된 파일의 기간을 갱신하세요."
+              }
+            ],
+            "commit": "e4ab1bf4224674cf48779b1c5febad98273d49cd",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "5492423d-fd39-4304-976b-8e7d7acb34ad",
+            "createdAt": "2026-12-31T10:00:36.143Z",
+            "finishedAt": "2026-12-31T10:03:17.637Z",
+            "invalidatedAt": "2026-12-31T10:03:18.774Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "4719322f-563f-4bf2-911f-17f16c32a328",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `fd6da002`에서 도구 전환 시 첨부 규칙이 빠지고, 중단되거나 재시작 대기 중인 메시지의 첨부 처리에 문제가 남아 있습니다. 작업자의 영향 검사 41건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:724",
+                "message": "T959. 응답 중 첨부 메시지와 그 뒤에 일반 텍스트 메시지를 대기시킨 다음 조정자 도구를 바꾸면, `carryWaiting`이 두 메시지를 한 문자열로 합쳐 새 엔진에 보냅니다. `filesIn`은 문자열 끝의 라벨만 읽으므로 새 세션에 첨부 규칙이 전달되지 않습니다. 합치기 전에 각 메시지에서 첨부를 감지하고, 규칙을 한 번 전달하면서 원래 라벨을 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:315",
+                "message": "T962. 첨부 메시지를 보낸 직후 비밀값 검사가 끝나기 전에 중단하면, 검사에 통과한 요청이 중단된 턴으로 저장되지만 `onAccepted`는 실행되지 않습니다. 격리 검사에서 요청이 저장 대상으로 남고 콜백 호출이 0회인 것을 확인했습니다. 대화에 저장되는 중단 턴에도 첨부를 연결하고 기존 파일의 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:515",
+                "message": "T962. 서버가 재시작을 준비하는 동안 첨부 인계가 방에 도착하면 엔진은 메시지를 대기열에 넣고, 사본 연결을 수행하는 비동기 `onAccepted`가 끝나기 전에 반환합니다. 방은 인계를 실패로 응답하고 사본 정리를 시작할 수 있지만 대기 메시지는 남으므로, 로비가 실패를 알린 요청이 나중에 전달되거나 읽을 수 없는 라벨이 남을 수 있습니다. 사본 연결을 마친 뒤 대기 메시지를 수락하고, 연결에 실패하면 메시지를 대기열에 남기지 마세요."
+              }
+            ],
+            "commit": "fd6da0022b99f949d86efa0c540b5f110ad52824",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "69204571-0eb9-41ea-877e-7964c5419f78",
+            "createdAt": "2026-12-31T10:08:39.507Z",
+            "finishedAt": "2026-12-31T10:11:06.506Z",
+            "invalidatedAt": "2026-12-31T10:11:07.538Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:254",
+                "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+              }
+            ],
+            "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+            "createdAt": "2026-12-31T10:17:23.733Z",
+            "finishedAt": "2026-12-31T10:20:53.081Z",
+            "invalidatedAt": "2026-12-31T10:20:54.040Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2853,
+      "at": "2026-12-31T10:20:54.526Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "783bf057-0518-4032-bc0b-da0170487fa2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:20:54.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 2854,
+      "at": "2026-12-31T10:20:54.667Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "783bf057-0518-4032-bc0b-da0170487fa2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:20:54.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 2855,
+      "at": "2026-12-31T10:20:55.218Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+          "createdAt": "2026-12-31T10:20:55.218Z"
+        }
+      }
+    },
+    {
+      "sequence": 2856,
+      "at": "2026-12-31T10:20:56.161Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c2bc5292-ca0a-4942-8716-e51f2531c142",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:20:56.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 2857,
+      "at": "2026-12-31T10:20:56.268Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c2bc5292-ca0a-4942-8716-e51f2531c142",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:20:56.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 2866,
+      "at": "2026-12-31T10:23:24.215Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:2542",
+              "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:3011",
+              "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+            }
+          ],
+          "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+          "createdAt": "2026-12-31T10:20:55.218Z",
+          "finishedAt": "2026-12-31T10:23:24.215Z"
+        }
+      }
+    },
+    {
+      "sequence": 2867,
+      "at": "2026-12-31T10:23:24.323Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "c2bc5292-ca0a-4942-8716-e51f2531c142",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:20:56.161Z",
+          "finishedAt": "2026-12-31T10:23:24.323Z",
+          "error": null,
+          "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2868,
+      "at": "2026-12-31T10:23:25.236Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4704b7eb-9896-4554-adc4-707c8e961060",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0c22b12e`에서 거절된 첨부 메시지의 복원, 이전 버전으로 전환할 때의 초안 보존, 합쳐진 메시지의 파일 표시, 음성 전송 후 보존 기간 갱신에 수정이 필요합니다. 작업자의 영향 테스트와 타입 검사 통과 기록, 제출 커밋의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2601",
+                "message": "T960. 대기 중인 첨부 메시지가 기획 에이전트 인계 실패로 거절되면 엔진은 `waiting` 직후 `withdrawn: true, refused: true`를 보냅니다. 첫 이벤트가 보낼 목록에서 메시지를 지우고, 두 번째 이벤트는 사용자가 직접 회수할 때만 채워지는 `takenBackHere`를 조회합니다. 서버가 거절한 경우에도 원래 글과 첨부를 입력란에 돌려놓고 거절 사유를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1181",
+                "message": "T960. 파일을 올린 초안이 열린 상태에서 서버를 파일 초안 복원 기능이 없는 이전 빌드로 되돌리면, 이전 빌드에도 식별자가 있다는 이유로 페이지가 즉시 다시 로드됩니다. 이전 클라이언트는 기존 인계 데이터의 글과 사진만 복원하므로 파일 행이 사라집니다. WEB-47에 따라 대상 빌드가 파일 초안을 복원할 수 없으면 파일을 보내거나 제거할 때까지 자동 새로고침을 미루세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/Attachments.tsx:10",
+                "message": "T961. 응답 중에 파일 첨부 메시지를 보낸 뒤 일반 텍스트를 보내고 두 메시지가 함께 대기하면, 엔진은 다음 턴에서 둘을 빈 줄로 이어 붙입니다. `splitFileText`는 전체 텍스트 끝에 붙은 라벨만 읽으므로 첫 메시지의 파일 행이 사라지고 저장 경로가 본문에 드러납니다. 합쳐진 메시지에서도 각 첨부 라벨을 행으로 표시하고 일반 본문은 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:271",
+                "message": "T961. 파일이 표시된 대화에서 음성으로 첨부 없는 후속 메시지를 보내면 서버가 보존 기간을 갱신해도 화면은 이전 날짜를 표시합니다. 음성 전송은 파일 목록을 갱신하는 콜백을 거치지 않고, 파일 ID도 그대로입니다. 전송 방식과 관계없이 메시지가 수락되면 해당 대화의 파일 목록을 갱신하세요."
+              }
+            ],
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "0e528711-bcd3-4eee-989e-e9ef1512d5c8",
+            "createdAt": "2026-12-31T10:03:24.756Z",
+            "finishedAt": "2026-12-31T10:06:07.002Z",
+            "invalidatedAt": "2026-12-31T10:06:07.872Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bce24b86-4c32-4ab1-8d11-afe855233bed",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `b72929dcc`를 기준 커밋 `0adb42b62`와 비교했습니다. 첨부 메시지가 거절될 때 초안을 복원하는 경로, 파일 개수 제한, 다른 기기에서 보낸 뒤의 보존 기간 표시, 빌드 이름 검증에 수정이 필요합니다. 작업자가 기록한 영향 테스트 396건과 타입 검사 통과, 제출 커밋의 lint 기록을 확인했습니다. 빌드 이름은 직접 계산해 기존 테스트의 정규식과 불일치함을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2629",
+                "message": "T960. 작업 중인 세션에 아직 읽지 않은 20,000자 메시지가 있을 때 파일 라벨을 포함한 5,000자 후속 메시지를 보내면, 브라우저의 대기 목록 검사에서는 통과하지만 엔진은 합계 제한으로 거절하고 `notice`만 보냅니다. 이 경로에는 `withdrawn` 프레임이 없어 원래 글과 파일이 입력란으로 돌아오지 않습니다. 거절 통지를 해당 전송과 연결해 글과 첨부를 복원하고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2805",
+                "message": "T960. 파일 10개가 있는 대기 메시지를 회수하기 전에 새 초안에 파일 하나를 올리면, 회수 후 초안에 파일 11개가 생깁니다. 개수 제한은 업로드할 때만 확인되므로 이 상태로 전송할 수 있습니다. 전송 직전에 서버가 알려 준 개수 제한을 확인하고, 한도를 넘으면 글과 파일을 그대로 두고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:209",
+                "message": "T961. 파일이 표시된 대화를 한 기기에서 열어 둔 채 다른 페어링 기기에서 같은 대화에 텍스트 메시지를 보내면, 서버가 보존 기간을 갱신해도 열린 화면은 이전 날짜를 표시합니다. 파일 ID가 그대로이고 갱신 신호는 이 페이지가 보낸 메시지에서만 증가합니다. 대화에서 수락된 새 메시지를 관찰하면 보낸 기기와 관계없이 파일 목록을 다시 읽으세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/build-name.spec.ts:12",
+                "message": "T960. `buildName()`이 ` file-drafts-v1`을 붙이지만 기존 테스트는 12자리 해시로 문자열이 끝나야 통과합니다. 제출 커밋에서 계산한 실제 빌드 이름이 이 검사에 실패합니다. 테스트가 새 형식과 번들 및 `build.json`의 이름 일치를 검증하도록 수정하고 이 테스트를 실행하세요."
+              }
+            ],
+            "commit": "b72929dcc8713144a09c943e426ff27e3700f422",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "b94a10c1-0f34-4912-b64f-b87ee6beb135",
+            "createdAt": "2026-12-31T10:11:08.200Z",
+            "finishedAt": "2026-12-31T10:13:57.371Z",
+            "invalidatedAt": "2026-12-31T10:13:58.510Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2542",
+                "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:3011",
+                "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+              }
+            ],
+            "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+            "createdAt": "2026-12-31T10:20:55.218Z",
+            "finishedAt": "2026-12-31T10:23:24.215Z",
+            "invalidatedAt": "2026-12-31T10:23:25.236Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2869,
+      "at": "2026-12-31T10:23:25.731Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f3374af5-c44d-4e2e-ab74-1ccc244ccf39",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:23:25.731Z"
+        }
+      }
+    },
+    {
+      "sequence": 2870,
+      "at": "2026-12-31T10:23:25.999Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f3374af5-c44d-4e2e-ab74-1ccc244ccf39",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:23:25.731Z"
+        }
+      }
+    },
+    {
+      "sequence": 2871,
+      "at": "2026-12-31T10:23:27.714Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2872,
+      "at": "2026-12-31T10:23:28.247Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2873,
+      "at": "2026-12-31T10:23:28.429Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2874,
+      "at": "2026-12-31T10:23:29.550Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+        "submittedAt": "2026-12-31T10:23:29.550Z",
+        "steps": [
+          {
+            "taskId": "T959",
+            "commit": "d53fb6bcd618c27f5b97a9df67f51bbd6184a609",
+            "at": "2026-12-31T09:45:05.290Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:45:04.831Z",
+                "finishedAt": "2026-12-31T09:45:05.046Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T962",
+            "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+            "at": "2026-12-31T10:23:29.465Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:23:28.816Z",
+                "finishedAt": "2026-12-31T10:23:29.135Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:23:28.816Z",
+            "finishedAt": "2026-12-31T10:23:29.135Z"
+          }
+        ],
+        "verifiedCommit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750"
+      }
+    },
+    {
+      "sequence": 2875,
+      "at": "2026-12-31T10:23:29.678Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "783bf057-0518-4032-bc0b-da0170487fa2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:20:54.526Z",
+          "finishedAt": "2026-12-31T10:23:29.678Z",
+          "error": null,
+          "summary": "T959의 재시작 복구 경로를 수정했습니다. 기존 세션 재개, 재개 거절 후 새 세션, 도구 전환에서 첨부 규칙이 빠지는 문제를 재현했습니다. 이제 각 시도에 규칙이 한 번 전달되고, 대화 화면과 저장 기록에는 원래 메시지와 파일 라벨이 유지됩니다. 리뷰에서 지목한 src/web-turns.mjs를 수정했고, 태스크 검사에서 spec lint와 영향 검사 24건이 통과했습니다. 빌드, 통합 검사, 전체 스위트, 실제 두 계정 검증은 공동 최종 관문에 넘겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2876,
+      "at": "2026-12-31T10:23:30.451Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+          "createdAt": "2026-12-31T10:23:30.451Z"
+        }
+      }
+    },
+    {
+      "sequence": 2877,
+      "at": "2026-12-31T10:23:31.213Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "40f815a6-ac5f-4c3d-a2e9-f348a4125043",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:23:31.213Z"
+        }
+      }
+    },
+    {
+      "sequence": 2878,
+      "at": "2026-12-31T10:23:31.318Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "40f815a6-ac5f-4c3d-a2e9-f348a4125043",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:23:31.213Z"
+        }
+      }
+    },
+    {
+      "sequence": 2884,
+      "at": "2026-12-31T10:25:01.547Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2885,
+      "at": "2026-12-31T10:25:02.155Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2886,
+      "at": "2026-12-31T10:25:02.372Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2887,
+      "at": "2026-12-31T10:25:03.477Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+        "submittedAt": "2026-12-31T10:25:03.477Z",
+        "steps": [
+          {
+            "taskId": "T960",
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "at": "2026-12-31T10:00:57.991Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:00:57.353Z",
+                "finishedAt": "2026-12-31T10:00:57.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T961",
+            "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+            "at": "2026-12-31T10:25:03.394Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:25:02.743Z",
+                "finishedAt": "2026-12-31T10:25:03.030Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:25:02.743Z",
+            "finishedAt": "2026-12-31T10:25:03.030Z"
+          }
+        ],
+        "verifiedCommit": "0ee626c21484c291c6103511c5961ea48fd81867"
+      }
+    },
+    {
+      "sequence": 2888,
+      "at": "2026-12-31T10:25:03.604Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "f3374af5-c44d-4e2e-ab74-1ccc244ccf39",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:23:25.731Z",
+          "finishedAt": "2026-12-31T10:25:03.604Z",
+          "error": null,
+          "summary": "외부 세션에서 파일이 첨부된 대기 메시지를 회수하면 메시지를 대기열에 유지하고 페어링된 기기에서 회수하라고 안내합니다. SVG는 원본 파일로 업로드하며 래스터 사진은 기존 방식으로 처리합니다. 수정 전 두 문제를 재현했고, 수정 후 같은 태스크 검사에서 테스트 312개, TypeScript 검사, spec lint가 통과했습니다. 전체 테스트, 통합, 빌드는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2889,
+      "at": "2026-12-31T10:25:29.424Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-turns.mjs:245",
+              "message": "T959. 파일이 있는 대기 메시지와 일반 후속 메시지가 한 턴으로 시작된 뒤 서버가 재시작하면, 저널은 합쳐진 시작 텍스트를 메시지 하나로 복원합니다. `filesIn`은 끝에 붙은 파일 라벨만 읽으므로 일반 텍스트나 `[Image 1]`이 파일 라벨 뒤에 있으면 첨부를 놓칩니다. 같은 세션으로 재개할 때와 새 세션에서 이어 갈 때 모두 규칙이 빠지는 것을 확인했습니다. 메시지를 합치거나 사진 라벨을 붙이기 전에 확인한 첨부 여부를 재시작까지 보존하고, 원래 메시지 배열을 직접 넘기는 대신 실제 시작 프레임을 저널에서 복원해 규칙이 한 번 전달되는지 검증하세요."
+            }
+          ],
+          "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+          "createdAt": "2026-12-31T10:23:30.451Z",
+          "finishedAt": "2026-12-31T10:25:29.424Z"
+        }
+      }
+    },
+    {
+      "sequence": 2890,
+      "at": "2026-12-31T10:25:29.528Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "40f815a6-ac5f-4c3d-a2e9-f348a4125043",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:23:31.213Z",
+          "finishedAt": "2026-12-31T10:25:29.528Z",
+          "error": null,
+          "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2891,
+      "at": "2026-12-31T10:25:30.331Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "dd2eeb9e-c90b-4f14-aed2-bedda446a716",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `7af9d7d07`에서 로비 인계, 거절된 메시지의 파일 처리, 첨부 개수 제한, 오마카세 조언 경로에 수정이 필요합니다. 작업자의 영향 테스트 통과 기록을 확인했습니다. 실제 두 계정 환경은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:57",
+                "message": "T962. 로비에서 첨부가 있는 대기 메시지 뒤에 설명을 추가하면 두 메시지가 합쳐집니다. 로비가 그 내용을 그대로 인계할 때 `filesIn`은 요청 끝의 연속된 라벨만 읽으므로 앞 메시지의 파일은 복사되지 않습니다. 인계는 성공으로 표시되지만 프로젝트 세션에는 읽을 수 없는 로비 경로가 전달됩니다. 인계 본문의 정규 라벨 줄을 모두 찾고, 복사본 라벨을 수신 메시지 끝에 배치해 방에서 파일 규칙을 받고 사본을 대화에 연결할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부한 새 메시지의 본문이 비밀값 검사에서 거절되어도 `editor-chat`은 검사 전에 `start`를 보냅니다. 방과 로비는 이 프레임을 수락으로 처리해 파일을 대화에 연결하고 기존 파일의 보존 기간까지 갱신합니다. 실제 입력 검사를 통과해 수락된 경우에만 파일 상태를 갱신하고, 실제 엔진이 거절한 메시지의 첨부가 초안으로 남는지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-lobby.mjs:181",
+                "message": "T962. 페어링된 클라이언트가 같은 저장소에 올린 파일 11개의 라벨을 한 번에 보내면 로비와 방 모두 메시지를 받아 전부 연결합니다. 10개 제한은 인계에서만 적용됩니다. 일반 전송과 대기 저장 양쪽에서 `FILE_LIMITS.count`를 적용해 초과 메시지를 이유와 함께 거절하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1409",
+                "message": "T959/T962. 진행 중인 오마카세 방에서 첨부를 보내면 파일은 대화에 연결되지만 메시지는 일반 채팅 엔진을 거치지 않고 조언으로 전달됩니다. `src/omakase-talk.mjs:33`의 프롬프트에는 라벨만 들어가므로 오케스트레이터가 첨부 내용의 권한 범위와 압축 해제 제한을 받지 못합니다. 첨부 조언을 전달할 때 같은 규칙을 프롬프트에 한 번 추가하고, 저장된 조언에는 원래 내용만 남기세요."
+              }
+            ],
+            "commit": "7af9d7d07bd3a0790f8ef3f5ca80db5602c8a274",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "813a0283-64ca-474d-8c88-0228c56f2c19",
+            "createdAt": "2026-12-31T09:51:50.378Z",
+            "finishedAt": "2026-12-31T09:55:27.733Z",
+            "invalidatedAt": "2026-12-31T09:55:28.819Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9ecb7498-43f3-40fa-8fd7-7b2656335081",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `e4ab1bf42`에는 메시지 수락과 첨부 보존, 로비 인계의 성공 판정에 수정이 필요합니다. 작업자의 보정 검사 30건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:316",
+                "message": "T962. 비밀값 검사를 통과한 메시지가 사용량 한도로 조정자 선택에 실패하면, `editor-chat`은 그 요청을 실패한 턴으로 저장합니다. `onAccepted`는 조정자 선택 뒤에 있어 첨부는 초안으로 남고 기존 파일의 보존 기간도 갱신되지 않습니다. 대화에 저장되는 실패한 턴도 첨부를 연결하고 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부를 복사한 인계 요청을 프로젝트의 비밀값 검사가 거절해도 `rooms.send`는 검사 전에 나온 `start` 프레임을 성공으로 처리합니다. 로비는 인계가 완료됐다고 알리고 프로젝트에 초안 사본을 남깁니다. 인계 응답은 실제 메시지 수락을 기준으로 결정하고, 거절 시 사유를 반환해 사본을 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:37",
+                "message": "T962. 프로젝트 저장소가 할당량에 가까울 때, 마지막 목록 조회 뒤 대화가 열리거나 첨부가 연결되기 전에 다른 업로드가 사본을 밀어낼 수 있습니다. 그러면 프로젝트 세션은 읽을 수 없는 경로를 받고 로비는 성공을 알립니다. 사본을 대화에 연결할 때까지 할당량 정리에서 보호하고, 사본을 확보할 수 없으면 전송 전에 이유와 함께 실패 처리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1396",
+                "message": "T962. 첨부가 있는 오마카세 대화에 이후 계획 에이전트의 메시지가 `rooms.write`를 통해 저장되면 첨부의 보존 기간이 갱신되지 않습니다. 새 외부 작성 턴을 저장한 뒤에는 대화에 이미 연결된 파일의 기간을 갱신하세요."
+              }
+            ],
+            "commit": "e4ab1bf4224674cf48779b1c5febad98273d49cd",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "5492423d-fd39-4304-976b-8e7d7acb34ad",
+            "createdAt": "2026-12-31T10:00:36.143Z",
+            "finishedAt": "2026-12-31T10:03:17.637Z",
+            "invalidatedAt": "2026-12-31T10:03:18.774Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "4719322f-563f-4bf2-911f-17f16c32a328",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `fd6da002`에서 도구 전환 시 첨부 규칙이 빠지고, 중단되거나 재시작 대기 중인 메시지의 첨부 처리에 문제가 남아 있습니다. 작업자의 영향 검사 41건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:724",
+                "message": "T959. 응답 중 첨부 메시지와 그 뒤에 일반 텍스트 메시지를 대기시킨 다음 조정자 도구를 바꾸면, `carryWaiting`이 두 메시지를 한 문자열로 합쳐 새 엔진에 보냅니다. `filesIn`은 문자열 끝의 라벨만 읽으므로 새 세션에 첨부 규칙이 전달되지 않습니다. 합치기 전에 각 메시지에서 첨부를 감지하고, 규칙을 한 번 전달하면서 원래 라벨을 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:315",
+                "message": "T962. 첨부 메시지를 보낸 직후 비밀값 검사가 끝나기 전에 중단하면, 검사에 통과한 요청이 중단된 턴으로 저장되지만 `onAccepted`는 실행되지 않습니다. 격리 검사에서 요청이 저장 대상으로 남고 콜백 호출이 0회인 것을 확인했습니다. 대화에 저장되는 중단 턴에도 첨부를 연결하고 기존 파일의 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:515",
+                "message": "T962. 서버가 재시작을 준비하는 동안 첨부 인계가 방에 도착하면 엔진은 메시지를 대기열에 넣고, 사본 연결을 수행하는 비동기 `onAccepted`가 끝나기 전에 반환합니다. 방은 인계를 실패로 응답하고 사본 정리를 시작할 수 있지만 대기 메시지는 남으므로, 로비가 실패를 알린 요청이 나중에 전달되거나 읽을 수 없는 라벨이 남을 수 있습니다. 사본 연결을 마친 뒤 대기 메시지를 수락하고, 연결에 실패하면 메시지를 대기열에 남기지 마세요."
+              }
+            ],
+            "commit": "fd6da0022b99f949d86efa0c540b5f110ad52824",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "69204571-0eb9-41ea-877e-7964c5419f78",
+            "createdAt": "2026-12-31T10:08:39.507Z",
+            "finishedAt": "2026-12-31T10:11:06.506Z",
+            "invalidatedAt": "2026-12-31T10:11:07.538Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:254",
+                "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+              }
+            ],
+            "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+            "createdAt": "2026-12-31T10:17:23.733Z",
+            "finishedAt": "2026-12-31T10:20:53.081Z",
+            "invalidatedAt": "2026-12-31T10:20:54.040Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:245",
+                "message": "T959. 파일이 있는 대기 메시지와 일반 후속 메시지가 한 턴으로 시작된 뒤 서버가 재시작하면, 저널은 합쳐진 시작 텍스트를 메시지 하나로 복원합니다. `filesIn`은 끝에 붙은 파일 라벨만 읽으므로 일반 텍스트나 `[Image 1]`이 파일 라벨 뒤에 있으면 첨부를 놓칩니다. 같은 세션으로 재개할 때와 새 세션에서 이어 갈 때 모두 규칙이 빠지는 것을 확인했습니다. 메시지를 합치거나 사진 라벨을 붙이기 전에 확인한 첨부 여부를 재시작까지 보존하고, 원래 메시지 배열을 직접 넘기는 대신 실제 시작 프레임을 저널에서 복원해 규칙이 한 번 전달되는지 검증하세요."
+              }
+            ],
+            "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+            "createdAt": "2026-12-31T10:23:30.451Z",
+            "finishedAt": "2026-12-31T10:25:29.424Z",
+            "invalidatedAt": "2026-12-31T10:25:30.331Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2892,
+      "at": "2026-12-31T10:25:30.805Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a39fc66f-7d37-4bf9-b64d-139877bf033b",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:25:30.805Z"
+        }
+      }
+    },
+    {
+      "sequence": 2893,
+      "at": "2026-12-31T10:25:30.935Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a39fc66f-7d37-4bf9-b64d-139877bf033b",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:25:30.805Z"
+        }
+      }
+    },
+    {
+      "sequence": 2894,
+      "at": "2026-12-31T10:25:31.526Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+          "createdAt": "2026-12-31T10:25:31.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 2895,
+      "at": "2026-12-31T10:25:32.275Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "aecd68a0-508e-478e-bce0-9c597a7073ba",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:25:32.275Z"
+        }
+      }
+    },
+    {
+      "sequence": 2896,
+      "at": "2026-12-31T10:25:32.405Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "aecd68a0-508e-478e-bce0-9c597a7073ba",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:25:32.275Z"
+        }
+      }
+    },
+    {
+      "sequence": 2905,
+      "at": "2026-12-31T10:28:06.594Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2906,
+      "at": "2026-12-31T10:28:07.113Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2907,
+      "at": "2026-12-31T10:28:07.341Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2908,
+      "at": "2026-12-31T10:28:08.351Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+        "submittedAt": "2026-12-31T10:28:08.351Z",
+        "steps": [
+          {
+            "taskId": "T959",
+            "commit": "d53fb6bcd618c27f5b97a9df67f51bbd6184a609",
+            "at": "2026-12-31T09:45:05.290Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:45:04.831Z",
+                "finishedAt": "2026-12-31T09:45:05.046Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T962",
+            "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+            "at": "2026-12-31T10:28:08.280Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:28:07.692Z",
+                "finishedAt": "2026-12-31T10:28:07.975Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:28:07.692Z",
+            "finishedAt": "2026-12-31T10:28:07.975Z"
+          }
+        ],
+        "verifiedCommit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b"
+      }
+    },
+    {
+      "sequence": 2909,
+      "at": "2026-12-31T10:28:08.474Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "a39fc66f-7d37-4bf9-b64d-139877bf033b",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:25:30.805Z",
+          "finishedAt": "2026-12-31T10:28:08.474Z",
+          "error": null,
+          "summary": "T959의 시작 프레임에 첨부 여부를 기록하고 재시작 복구에 사용하도록 수정했습니다. 실제 저널을 다시 열어, 합쳐진 대기 메시지와 사진을 함께 보낸 메시지 모두 기존 세션과 새 세션에 첨부 규칙을 한 번씩 전달하고 파일 라벨을 유지하는 것을 확인했습니다. Spec lint와 영향 검사 45건이 통과했습니다. 첨부 정보가 없는 이전 저널은 메시지 끝의 파일 라벨을 사용합니다. 빌드, 통합 검사, 전체 스위트, 실제 두 계정 검증은 공동 최종 관문에 넘겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2910,
+      "at": "2026-12-31T10:28:25.219Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/features/attach/file.ts:13",
+              "message": "T960. 페어링 기기에서 `image/vnd.adobe.photoshop`으로 표시되는 PSD를 선택하면 사진 처리로 보내고 원본 업로더를 호출하지 않습니다. 사진 변환에 실패하면 첨부가 거절되고, 변환에 성공해도 원본 편집 파일은 전달되지 않습니다. 기존 사진 처리와 외부 세션 제한을 유지하면서 PSD 같은 편집용 파일은 원본 그대로 업로드하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/app/store.ts:1246",
+              "message": "T960. 파일 하나와 이미지 한도에 가까운 사진 네 장을 같은 초안에 둔 채 호환 빌드로 전환하면, 같은 사진을 파일 초안과 빌드 인계 데이터에 각각 저장합니다. 5 MiB 저장 한도에서는 사진만 약 5.4 MiB가 되어 자동 새로고침이 멈춥니다. 여러 탭의 초안 저장 자체가 한도를 넘으면 수동 새로고침에서도 마지막 편집분이 조용히 사라질 수 있습니다. 사진을 한 번만 저장하고, 저장 한도에 걸렸을 때 초안이 보존되지 않았음을 알려 주세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/theme.css:506",
+              "message": "T961. 휴대폰에서 파일 여러 개를 첨부하고 키보드를 열면 각 행이 44 CSS px 이상의 높이를 차지하는데, 첨부 목록에 높이 제한이나 자체 스크롤이 없습니다. 목록이 남은 화면을 채우면 최신 메시지가 가려져 WEB-23의 표시 조건을 어깁니다. 첨부 목록만 스크롤할 수 있게 높이를 제한해 입력란, 보내기 버튼, 최신 메시지가 보이도록 하세요."
+            }
+          ],
+          "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+          "createdAt": "2026-12-31T10:25:31.526Z",
+          "finishedAt": "2026-12-31T10:28:25.219Z"
+        }
+      }
+    },
+    {
+      "sequence": 2911,
+      "at": "2026-12-31T10:28:25.330Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "aecd68a0-508e-478e-bce0-9c597a7073ba",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:25:32.275Z",
+          "finishedAt": "2026-12-31T10:28:25.330Z",
+          "error": null,
+          "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2912,
+      "at": "2026-12-31T10:28:26.247Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4704b7eb-9896-4554-adc4-707c8e961060",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0c22b12e`에서 거절된 첨부 메시지의 복원, 이전 버전으로 전환할 때의 초안 보존, 합쳐진 메시지의 파일 표시, 음성 전송 후 보존 기간 갱신에 수정이 필요합니다. 작업자의 영향 테스트와 타입 검사 통과 기록, 제출 커밋의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2601",
+                "message": "T960. 대기 중인 첨부 메시지가 기획 에이전트 인계 실패로 거절되면 엔진은 `waiting` 직후 `withdrawn: true, refused: true`를 보냅니다. 첫 이벤트가 보낼 목록에서 메시지를 지우고, 두 번째 이벤트는 사용자가 직접 회수할 때만 채워지는 `takenBackHere`를 조회합니다. 서버가 거절한 경우에도 원래 글과 첨부를 입력란에 돌려놓고 거절 사유를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1181",
+                "message": "T960. 파일을 올린 초안이 열린 상태에서 서버를 파일 초안 복원 기능이 없는 이전 빌드로 되돌리면, 이전 빌드에도 식별자가 있다는 이유로 페이지가 즉시 다시 로드됩니다. 이전 클라이언트는 기존 인계 데이터의 글과 사진만 복원하므로 파일 행이 사라집니다. WEB-47에 따라 대상 빌드가 파일 초안을 복원할 수 없으면 파일을 보내거나 제거할 때까지 자동 새로고침을 미루세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/Attachments.tsx:10",
+                "message": "T961. 응답 중에 파일 첨부 메시지를 보낸 뒤 일반 텍스트를 보내고 두 메시지가 함께 대기하면, 엔진은 다음 턴에서 둘을 빈 줄로 이어 붙입니다. `splitFileText`는 전체 텍스트 끝에 붙은 라벨만 읽으므로 첫 메시지의 파일 행이 사라지고 저장 경로가 본문에 드러납니다. 합쳐진 메시지에서도 각 첨부 라벨을 행으로 표시하고 일반 본문은 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:271",
+                "message": "T961. 파일이 표시된 대화에서 음성으로 첨부 없는 후속 메시지를 보내면 서버가 보존 기간을 갱신해도 화면은 이전 날짜를 표시합니다. 음성 전송은 파일 목록을 갱신하는 콜백을 거치지 않고, 파일 ID도 그대로입니다. 전송 방식과 관계없이 메시지가 수락되면 해당 대화의 파일 목록을 갱신하세요."
+              }
+            ],
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "0e528711-bcd3-4eee-989e-e9ef1512d5c8",
+            "createdAt": "2026-12-31T10:03:24.756Z",
+            "finishedAt": "2026-12-31T10:06:07.002Z",
+            "invalidatedAt": "2026-12-31T10:06:07.872Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bce24b86-4c32-4ab1-8d11-afe855233bed",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `b72929dcc`를 기준 커밋 `0adb42b62`와 비교했습니다. 첨부 메시지가 거절될 때 초안을 복원하는 경로, 파일 개수 제한, 다른 기기에서 보낸 뒤의 보존 기간 표시, 빌드 이름 검증에 수정이 필요합니다. 작업자가 기록한 영향 테스트 396건과 타입 검사 통과, 제출 커밋의 lint 기록을 확인했습니다. 빌드 이름은 직접 계산해 기존 테스트의 정규식과 불일치함을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2629",
+                "message": "T960. 작업 중인 세션에 아직 읽지 않은 20,000자 메시지가 있을 때 파일 라벨을 포함한 5,000자 후속 메시지를 보내면, 브라우저의 대기 목록 검사에서는 통과하지만 엔진은 합계 제한으로 거절하고 `notice`만 보냅니다. 이 경로에는 `withdrawn` 프레임이 없어 원래 글과 파일이 입력란으로 돌아오지 않습니다. 거절 통지를 해당 전송과 연결해 글과 첨부를 복원하고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2805",
+                "message": "T960. 파일 10개가 있는 대기 메시지를 회수하기 전에 새 초안에 파일 하나를 올리면, 회수 후 초안에 파일 11개가 생깁니다. 개수 제한은 업로드할 때만 확인되므로 이 상태로 전송할 수 있습니다. 전송 직전에 서버가 알려 준 개수 제한을 확인하고, 한도를 넘으면 글과 파일을 그대로 두고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:209",
+                "message": "T961. 파일이 표시된 대화를 한 기기에서 열어 둔 채 다른 페어링 기기에서 같은 대화에 텍스트 메시지를 보내면, 서버가 보존 기간을 갱신해도 열린 화면은 이전 날짜를 표시합니다. 파일 ID가 그대로이고 갱신 신호는 이 페이지가 보낸 메시지에서만 증가합니다. 대화에서 수락된 새 메시지를 관찰하면 보낸 기기와 관계없이 파일 목록을 다시 읽으세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/build-name.spec.ts:12",
+                "message": "T960. `buildName()`이 ` file-drafts-v1`을 붙이지만 기존 테스트는 12자리 해시로 문자열이 끝나야 통과합니다. 제출 커밋에서 계산한 실제 빌드 이름이 이 검사에 실패합니다. 테스트가 새 형식과 번들 및 `build.json`의 이름 일치를 검증하도록 수정하고 이 테스트를 실행하세요."
+              }
+            ],
+            "commit": "b72929dcc8713144a09c943e426ff27e3700f422",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "b94a10c1-0f34-4912-b64f-b87ee6beb135",
+            "createdAt": "2026-12-31T10:11:08.200Z",
+            "finishedAt": "2026-12-31T10:13:57.371Z",
+            "invalidatedAt": "2026-12-31T10:13:58.510Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2542",
+                "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:3011",
+                "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+              }
+            ],
+            "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+            "createdAt": "2026-12-31T10:20:55.218Z",
+            "finishedAt": "2026-12-31T10:23:24.215Z",
+            "invalidatedAt": "2026-12-31T10:23:25.236Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/file.ts:13",
+                "message": "T960. 페어링 기기에서 `image/vnd.adobe.photoshop`으로 표시되는 PSD를 선택하면 사진 처리로 보내고 원본 업로더를 호출하지 않습니다. 사진 변환에 실패하면 첨부가 거절되고, 변환에 성공해도 원본 편집 파일은 전달되지 않습니다. 기존 사진 처리와 외부 세션 제한을 유지하면서 PSD 같은 편집용 파일은 원본 그대로 업로드하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1246",
+                "message": "T960. 파일 하나와 이미지 한도에 가까운 사진 네 장을 같은 초안에 둔 채 호환 빌드로 전환하면, 같은 사진을 파일 초안과 빌드 인계 데이터에 각각 저장합니다. 5 MiB 저장 한도에서는 사진만 약 5.4 MiB가 되어 자동 새로고침이 멈춥니다. 여러 탭의 초안 저장 자체가 한도를 넘으면 수동 새로고침에서도 마지막 편집분이 조용히 사라질 수 있습니다. 사진을 한 번만 저장하고, 저장 한도에 걸렸을 때 초안이 보존되지 않았음을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/theme.css:506",
+                "message": "T961. 휴대폰에서 파일 여러 개를 첨부하고 키보드를 열면 각 행이 44 CSS px 이상의 높이를 차지하는데, 첨부 목록에 높이 제한이나 자체 스크롤이 없습니다. 목록이 남은 화면을 채우면 최신 메시지가 가려져 WEB-23의 표시 조건을 어깁니다. 첨부 목록만 스크롤할 수 있게 높이를 제한해 입력란, 보내기 버튼, 최신 메시지가 보이도록 하세요."
+              }
+            ],
+            "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+            "createdAt": "2026-12-31T10:25:31.526Z",
+            "finishedAt": "2026-12-31T10:28:25.219Z",
+            "invalidatedAt": "2026-12-31T10:28:26.247Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2913,
+      "at": "2026-12-31T10:28:26.763Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "25411191-2833-4c5b-825d-12c18cdbdac8",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:28:26.763Z"
+        }
+      }
+    },
+    {
+      "sequence": 2914,
+      "at": "2026-12-31T10:28:26.900Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "25411191-2833-4c5b-825d-12c18cdbdac8",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:28:26.763Z"
+        }
+      }
+    },
+    {
+      "sequence": 2915,
+      "at": "2026-12-31T10:28:27.715Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "0b9ce344-524c-4b2c-82c7-1949c8fa78cc",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+          "createdAt": "2026-12-31T10:28:27.715Z"
+        }
+      }
+    },
+    {
+      "sequence": 2916,
+      "at": "2026-12-31T10:28:28.716Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0541ed7b-167c-4097-a31a-be6342a863fc",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:28:28.716Z"
+        }
+      }
+    },
+    {
+      "sequence": 2917,
+      "at": "2026-12-31T10:28:28.863Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0541ed7b-167c-4097-a31a-be6342a863fc",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:28:28.716Z"
+        }
+      }
+    },
+    {
+      "sequence": 2923,
+      "at": "2026-12-31T10:30:26.679Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2924,
+      "at": "2026-12-31T10:30:27.132Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2925,
+      "at": "2026-12-31T10:30:27.315Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2926,
+      "at": "2026-12-31T10:30:28.252Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+        "submittedAt": "2026-12-31T10:30:28.252Z",
+        "steps": [
+          {
+            "taskId": "T960",
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "at": "2026-12-31T10:00:57.991Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:00:57.353Z",
+                "finishedAt": "2026-12-31T10:00:57.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T961",
+            "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+            "at": "2026-12-31T10:30:28.173Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:30:27.651Z",
+                "finishedAt": "2026-12-31T10:30:27.900Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:30:27.651Z",
+            "finishedAt": "2026-12-31T10:30:27.900Z"
+          }
+        ],
+        "verifiedCommit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183"
+      }
+    },
+    {
+      "sequence": 2927,
+      "at": "2026-12-31T10:30:28.346Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "25411191-2833-4c5b-825d-12c18cdbdac8",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:28:26.763Z",
+          "finishedAt": "2026-12-31T10:30:28.346Z",
+          "error": null,
+          "summary": "PSD와 SVG는 원본 파일로 업로드하고, 지원하는 래스터 사진은 기존 방식으로 처리합니다. 사진과 파일이 섞인 초안은 호환 빌드로 새로고침할 때 한 번만 저장합니다. 저장 한도를 넘으면 최신 변경이 저장되지 않았다고 안내합니다. 첨부 목록은 화면 높이에 맞춰 제한되며 목록 안에서 스크롤됩니다. 태스크 검사에서 테스트 315개와 TypeScript 검사, spec lint가 통과했습니다. 모바일 배치는 CSS로 확인했으며 브라우저 검증은 수행하지 않았습니다. 빌드, 통합, 전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2936,
+      "at": "2026-12-31T10:31:38.656Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "0b9ce344-524c-4b2c-82c7-1949c8fa78cc",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "src/web-rooms.mjs:1899",
+              "message": "T962. 첨부 없는 `handover('run')`도 이제 `onAccepted`를 기다립니다. 기존 서버 테스트의 대역 엔진은 `start`와 성공 `answer`를 보내지만 이 콜백은 호출하지 않습니다. 제출 코드의 수락 경로를 격리해 확인한 결과, 메시지가 처리된 뒤에도 인계는 거절로 판정되어 `test/web-e2e.test.mjs:183`의 성공 검증이 실패합니다. 첨부 없는 인계의 기존 수락 경로를 보존하거나, 확인 절차를 모든 인계에 적용하려는 의도라면 대역 엔진이 실제 엔진과 같은 수락 시점에 콜백을 호출하도록 맞추세요."
+            }
+          ],
+          "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+          "createdAt": "2026-12-31T10:28:27.715Z",
+          "finishedAt": "2026-12-31T10:31:38.656Z"
+        }
+      }
+    },
+    {
+      "sequence": 2937,
+      "at": "2026-12-31T10:31:38.741Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "0541ed7b-167c-4097-a31a-be6342a863fc",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:28:28.716Z",
+          "finishedAt": "2026-12-31T10:31:38.741Z",
+          "error": null,
+          "summary": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2938,
+      "at": "2026-12-31T10:31:39.506Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "dd2eeb9e-c90b-4f14-aed2-bedda446a716",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `7af9d7d07`에서 로비 인계, 거절된 메시지의 파일 처리, 첨부 개수 제한, 오마카세 조언 경로에 수정이 필요합니다. 작업자의 영향 테스트 통과 기록을 확인했습니다. 실제 두 계정 환경은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:57",
+                "message": "T962. 로비에서 첨부가 있는 대기 메시지 뒤에 설명을 추가하면 두 메시지가 합쳐집니다. 로비가 그 내용을 그대로 인계할 때 `filesIn`은 요청 끝의 연속된 라벨만 읽으므로 앞 메시지의 파일은 복사되지 않습니다. 인계는 성공으로 표시되지만 프로젝트 세션에는 읽을 수 없는 로비 경로가 전달됩니다. 인계 본문의 정규 라벨 줄을 모두 찾고, 복사본 라벨을 수신 메시지 끝에 배치해 방에서 파일 규칙을 받고 사본을 대화에 연결할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부한 새 메시지의 본문이 비밀값 검사에서 거절되어도 `editor-chat`은 검사 전에 `start`를 보냅니다. 방과 로비는 이 프레임을 수락으로 처리해 파일을 대화에 연결하고 기존 파일의 보존 기간까지 갱신합니다. 실제 입력 검사를 통과해 수락된 경우에만 파일 상태를 갱신하고, 실제 엔진이 거절한 메시지의 첨부가 초안으로 남는지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-lobby.mjs:181",
+                "message": "T962. 페어링된 클라이언트가 같은 저장소에 올린 파일 11개의 라벨을 한 번에 보내면 로비와 방 모두 메시지를 받아 전부 연결합니다. 10개 제한은 인계에서만 적용됩니다. 일반 전송과 대기 저장 양쪽에서 `FILE_LIMITS.count`를 적용해 초과 메시지를 이유와 함께 거절하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1409",
+                "message": "T959/T962. 진행 중인 오마카세 방에서 첨부를 보내면 파일은 대화에 연결되지만 메시지는 일반 채팅 엔진을 거치지 않고 조언으로 전달됩니다. `src/omakase-talk.mjs:33`의 프롬프트에는 라벨만 들어가므로 오케스트레이터가 첨부 내용의 권한 범위와 압축 해제 제한을 받지 못합니다. 첨부 조언을 전달할 때 같은 규칙을 프롬프트에 한 번 추가하고, 저장된 조언에는 원래 내용만 남기세요."
+              }
+            ],
+            "commit": "7af9d7d07bd3a0790f8ef3f5ca80db5602c8a274",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "813a0283-64ca-474d-8c88-0228c56f2c19",
+            "createdAt": "2026-12-31T09:51:50.378Z",
+            "finishedAt": "2026-12-31T09:55:27.733Z",
+            "invalidatedAt": "2026-12-31T09:55:28.819Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9ecb7498-43f3-40fa-8fd7-7b2656335081",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `e4ab1bf42`에는 메시지 수락과 첨부 보존, 로비 인계의 성공 판정에 수정이 필요합니다. 작업자의 보정 검사 30건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:316",
+                "message": "T962. 비밀값 검사를 통과한 메시지가 사용량 한도로 조정자 선택에 실패하면, `editor-chat`은 그 요청을 실패한 턴으로 저장합니다. `onAccepted`는 조정자 선택 뒤에 있어 첨부는 초안으로 남고 기존 파일의 보존 기간도 갱신되지 않습니다. 대화에 저장되는 실패한 턴도 첨부를 연결하고 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부를 복사한 인계 요청을 프로젝트의 비밀값 검사가 거절해도 `rooms.send`는 검사 전에 나온 `start` 프레임을 성공으로 처리합니다. 로비는 인계가 완료됐다고 알리고 프로젝트에 초안 사본을 남깁니다. 인계 응답은 실제 메시지 수락을 기준으로 결정하고, 거절 시 사유를 반환해 사본을 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:37",
+                "message": "T962. 프로젝트 저장소가 할당량에 가까울 때, 마지막 목록 조회 뒤 대화가 열리거나 첨부가 연결되기 전에 다른 업로드가 사본을 밀어낼 수 있습니다. 그러면 프로젝트 세션은 읽을 수 없는 경로를 받고 로비는 성공을 알립니다. 사본을 대화에 연결할 때까지 할당량 정리에서 보호하고, 사본을 확보할 수 없으면 전송 전에 이유와 함께 실패 처리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1396",
+                "message": "T962. 첨부가 있는 오마카세 대화에 이후 계획 에이전트의 메시지가 `rooms.write`를 통해 저장되면 첨부의 보존 기간이 갱신되지 않습니다. 새 외부 작성 턴을 저장한 뒤에는 대화에 이미 연결된 파일의 기간을 갱신하세요."
+              }
+            ],
+            "commit": "e4ab1bf4224674cf48779b1c5febad98273d49cd",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "5492423d-fd39-4304-976b-8e7d7acb34ad",
+            "createdAt": "2026-12-31T10:00:36.143Z",
+            "finishedAt": "2026-12-31T10:03:17.637Z",
+            "invalidatedAt": "2026-12-31T10:03:18.774Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "4719322f-563f-4bf2-911f-17f16c32a328",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `fd6da002`에서 도구 전환 시 첨부 규칙이 빠지고, 중단되거나 재시작 대기 중인 메시지의 첨부 처리에 문제가 남아 있습니다. 작업자의 영향 검사 41건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:724",
+                "message": "T959. 응답 중 첨부 메시지와 그 뒤에 일반 텍스트 메시지를 대기시킨 다음 조정자 도구를 바꾸면, `carryWaiting`이 두 메시지를 한 문자열로 합쳐 새 엔진에 보냅니다. `filesIn`은 문자열 끝의 라벨만 읽으므로 새 세션에 첨부 규칙이 전달되지 않습니다. 합치기 전에 각 메시지에서 첨부를 감지하고, 규칙을 한 번 전달하면서 원래 라벨을 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:315",
+                "message": "T962. 첨부 메시지를 보낸 직후 비밀값 검사가 끝나기 전에 중단하면, 검사에 통과한 요청이 중단된 턴으로 저장되지만 `onAccepted`는 실행되지 않습니다. 격리 검사에서 요청이 저장 대상으로 남고 콜백 호출이 0회인 것을 확인했습니다. 대화에 저장되는 중단 턴에도 첨부를 연결하고 기존 파일의 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:515",
+                "message": "T962. 서버가 재시작을 준비하는 동안 첨부 인계가 방에 도착하면 엔진은 메시지를 대기열에 넣고, 사본 연결을 수행하는 비동기 `onAccepted`가 끝나기 전에 반환합니다. 방은 인계를 실패로 응답하고 사본 정리를 시작할 수 있지만 대기 메시지는 남으므로, 로비가 실패를 알린 요청이 나중에 전달되거나 읽을 수 없는 라벨이 남을 수 있습니다. 사본 연결을 마친 뒤 대기 메시지를 수락하고, 연결에 실패하면 메시지를 대기열에 남기지 마세요."
+              }
+            ],
+            "commit": "fd6da0022b99f949d86efa0c540b5f110ad52824",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "69204571-0eb9-41ea-877e-7964c5419f78",
+            "createdAt": "2026-12-31T10:08:39.507Z",
+            "finishedAt": "2026-12-31T10:11:06.506Z",
+            "invalidatedAt": "2026-12-31T10:11:07.538Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:254",
+                "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+              }
+            ],
+            "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+            "createdAt": "2026-12-31T10:17:23.733Z",
+            "finishedAt": "2026-12-31T10:20:53.081Z",
+            "invalidatedAt": "2026-12-31T10:20:54.040Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:245",
+                "message": "T959. 파일이 있는 대기 메시지와 일반 후속 메시지가 한 턴으로 시작된 뒤 서버가 재시작하면, 저널은 합쳐진 시작 텍스트를 메시지 하나로 복원합니다. `filesIn`은 끝에 붙은 파일 라벨만 읽으므로 일반 텍스트나 `[Image 1]`이 파일 라벨 뒤에 있으면 첨부를 놓칩니다. 같은 세션으로 재개할 때와 새 세션에서 이어 갈 때 모두 규칙이 빠지는 것을 확인했습니다. 메시지를 합치거나 사진 라벨을 붙이기 전에 확인한 첨부 여부를 재시작까지 보존하고, 원래 메시지 배열을 직접 넘기는 대신 실제 시작 프레임을 저널에서 복원해 규칙이 한 번 전달되는지 검증하세요."
+              }
+            ],
+            "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+            "createdAt": "2026-12-31T10:23:30.451Z",
+            "finishedAt": "2026-12-31T10:25:29.424Z",
+            "invalidatedAt": "2026-12-31T10:25:30.331Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "0b9ce344-524c-4b2c-82c7-1949c8fa78cc",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1899",
+                "message": "T962. 첨부 없는 `handover('run')`도 이제 `onAccepted`를 기다립니다. 기존 서버 테스트의 대역 엔진은 `start`와 성공 `answer`를 보내지만 이 콜백은 호출하지 않습니다. 제출 코드의 수락 경로를 격리해 확인한 결과, 메시지가 처리된 뒤에도 인계는 거절로 판정되어 `test/web-e2e.test.mjs:183`의 성공 검증이 실패합니다. 첨부 없는 인계의 기존 수락 경로를 보존하거나, 확인 절차를 모든 인계에 적용하려는 의도라면 대역 엔진이 실제 엔진과 같은 수락 시점에 콜백을 호출하도록 맞추세요."
+              }
+            ],
+            "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+            "createdAt": "2026-12-31T10:28:27.715Z",
+            "finishedAt": "2026-12-31T10:31:38.656Z",
+            "invalidatedAt": "2026-12-31T10:31:39.506Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2939,
+      "at": "2026-12-31T10:31:39.976Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c8395772-5870-4613-bf7e-b9d83363b92a",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:31:39.976Z"
+        }
+      }
+    },
+    {
+      "sequence": 2940,
+      "at": "2026-12-31T10:31:40.097Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c8395772-5870-4613-bf7e-b9d83363b92a",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:31:39.976Z"
+        }
+      }
+    },
+    {
+      "sequence": 2941,
+      "at": "2026-12-31T10:31:40.591Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3dd9ef5a-7bb2-4c28-9309-13bae29e59b2",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+          "createdAt": "2026-12-31T10:31:40.591Z"
+        }
+      }
+    },
+    {
+      "sequence": 2942,
+      "at": "2026-12-31T10:31:41.246Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "50aeb3dd-ac11-418d-b952-29db716593a2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:31:41.246Z"
+        }
+      }
+    },
+    {
+      "sequence": 2943,
+      "at": "2026-12-31T10:31:41.350Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "50aeb3dd-ac11-418d-b952-29db716593a2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:31:41.246Z"
+        }
+      }
+    },
+    {
+      "sequence": 2952,
+      "at": "2026-12-31T10:33:11.084Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2953,
+      "at": "2026-12-31T10:33:11.586Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2954,
+      "at": "2026-12-31T10:33:11.787Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2955,
+      "at": "2026-12-31T10:33:12.874Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "e3f72b46-088e-4fa5-a797-e8298f99fb05",
+        "submittedAt": "2026-12-31T10:33:12.874Z",
+        "steps": [
+          {
+            "taskId": "T959",
+            "commit": "d53fb6bcd618c27f5b97a9df67f51bbd6184a609",
+            "at": "2026-12-31T09:45:05.290Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:45:04.831Z",
+                "finishedAt": "2026-12-31T09:45:05.046Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T962",
+            "commit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+            "at": "2026-12-31T10:33:12.801Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:33:12.206Z",
+                "finishedAt": "2026-12-31T10:33:12.499Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:33:12.206Z",
+            "finishedAt": "2026-12-31T10:33:12.499Z"
+          }
+        ],
+        "verifiedCommit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf"
+      }
+    },
+    {
+      "sequence": 2956,
+      "at": "2026-12-31T10:33:12.984Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c8395772-5870-4613-bf7e-b9d83363b92a",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:31:39.976Z",
+          "finishedAt": "2026-12-31T10:33:12.984Z",
+          "error": null,
+          "summary": "첨부 없는 인계가 방에서 처리된 뒤에도 409를 반환하던 회귀를 수정했습니다. 텍스트 인계는 방의 시작 프레임에서 수락되고, 파일을 복사한 인계는 입력 검사와 사본 연결이 끝난 뒤 수락됩니다. Spec lint와 영향 검사 24건이 통과했습니다. 빌드, 통합 검사, 전체 스위트, 실제 두 계정 검증은 공동 최종 관문에 넘겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2957,
+      "at": "2026-12-31T10:34:29.007Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+        "review": {
+          "id": "3dd9ef5a-7bb2-4c28-9309-13bae29e59b2",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "web/src/features/attach/file.ts:17",
+              "message": "T960. 여러 페이지를 담은 TIFF 스캔 문서가 `image/tiff`로 들어오면 원본 업로더를 거치지 않습니다. 사진 변환에 성공하면 한 장의 JPEG만 전달되고, 디코딩에 실패하면 첨부가 거절됩니다. TIFF 문서를 페어링된 기기에서 원본 그대로 첨부할 수 있게 하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "web/src/chat/Composer.tsx:50",
+              "message": "T961. 클립보드에 일반 텍스트와 그 내용을 그린 SVG가 함께 있으면 기본 붙여넣기를 취소하고 SVG만 첨부합니다. 외부 세션에서는 SVG도 거절되어 텍스트가 입력되지 않습니다. 클립보드에 텍스트와 이미지 표현만 있을 때는 텍스트 붙여넣기를 유지하고, SVG 파일만 붙여넣으면 원본 첨부 경로를 사용하세요."
+            }
+          ],
+          "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+          "createdAt": "2026-12-31T10:31:40.591Z",
+          "finishedAt": "2026-12-31T10:34:29.007Z"
+        }
+      }
+    },
+    {
+      "sequence": 2958,
+      "at": "2026-12-31T10:34:29.133Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "50aeb3dd-ac11-418d-b952-29db716593a2",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:31:41.246Z",
+          "finishedAt": "2026-12-31T10:34:29.133Z",
+          "error": null,
+          "summary": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2959,
+      "at": "2026-12-31T10:34:29.984Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4704b7eb-9896-4554-adc4-707c8e961060",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0c22b12e`에서 거절된 첨부 메시지의 복원, 이전 버전으로 전환할 때의 초안 보존, 합쳐진 메시지의 파일 표시, 음성 전송 후 보존 기간 갱신에 수정이 필요합니다. 작업자의 영향 테스트와 타입 검사 통과 기록, 제출 커밋의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2601",
+                "message": "T960. 대기 중인 첨부 메시지가 기획 에이전트 인계 실패로 거절되면 엔진은 `waiting` 직후 `withdrawn: true, refused: true`를 보냅니다. 첫 이벤트가 보낼 목록에서 메시지를 지우고, 두 번째 이벤트는 사용자가 직접 회수할 때만 채워지는 `takenBackHere`를 조회합니다. 서버가 거절한 경우에도 원래 글과 첨부를 입력란에 돌려놓고 거절 사유를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1181",
+                "message": "T960. 파일을 올린 초안이 열린 상태에서 서버를 파일 초안 복원 기능이 없는 이전 빌드로 되돌리면, 이전 빌드에도 식별자가 있다는 이유로 페이지가 즉시 다시 로드됩니다. 이전 클라이언트는 기존 인계 데이터의 글과 사진만 복원하므로 파일 행이 사라집니다. WEB-47에 따라 대상 빌드가 파일 초안을 복원할 수 없으면 파일을 보내거나 제거할 때까지 자동 새로고침을 미루세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/Attachments.tsx:10",
+                "message": "T961. 응답 중에 파일 첨부 메시지를 보낸 뒤 일반 텍스트를 보내고 두 메시지가 함께 대기하면, 엔진은 다음 턴에서 둘을 빈 줄로 이어 붙입니다. `splitFileText`는 전체 텍스트 끝에 붙은 라벨만 읽으므로 첫 메시지의 파일 행이 사라지고 저장 경로가 본문에 드러납니다. 합쳐진 메시지에서도 각 첨부 라벨을 행으로 표시하고 일반 본문은 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:271",
+                "message": "T961. 파일이 표시된 대화에서 음성으로 첨부 없는 후속 메시지를 보내면 서버가 보존 기간을 갱신해도 화면은 이전 날짜를 표시합니다. 음성 전송은 파일 목록을 갱신하는 콜백을 거치지 않고, 파일 ID도 그대로입니다. 전송 방식과 관계없이 메시지가 수락되면 해당 대화의 파일 목록을 갱신하세요."
+              }
+            ],
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "0e528711-bcd3-4eee-989e-e9ef1512d5c8",
+            "createdAt": "2026-12-31T10:03:24.756Z",
+            "finishedAt": "2026-12-31T10:06:07.002Z",
+            "invalidatedAt": "2026-12-31T10:06:07.872Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bce24b86-4c32-4ab1-8d11-afe855233bed",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `b72929dcc`를 기준 커밋 `0adb42b62`와 비교했습니다. 첨부 메시지가 거절될 때 초안을 복원하는 경로, 파일 개수 제한, 다른 기기에서 보낸 뒤의 보존 기간 표시, 빌드 이름 검증에 수정이 필요합니다. 작업자가 기록한 영향 테스트 396건과 타입 검사 통과, 제출 커밋의 lint 기록을 확인했습니다. 빌드 이름은 직접 계산해 기존 테스트의 정규식과 불일치함을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2629",
+                "message": "T960. 작업 중인 세션에 아직 읽지 않은 20,000자 메시지가 있을 때 파일 라벨을 포함한 5,000자 후속 메시지를 보내면, 브라우저의 대기 목록 검사에서는 통과하지만 엔진은 합계 제한으로 거절하고 `notice`만 보냅니다. 이 경로에는 `withdrawn` 프레임이 없어 원래 글과 파일이 입력란으로 돌아오지 않습니다. 거절 통지를 해당 전송과 연결해 글과 첨부를 복원하고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2805",
+                "message": "T960. 파일 10개가 있는 대기 메시지를 회수하기 전에 새 초안에 파일 하나를 올리면, 회수 후 초안에 파일 11개가 생깁니다. 개수 제한은 업로드할 때만 확인되므로 이 상태로 전송할 수 있습니다. 전송 직전에 서버가 알려 준 개수 제한을 확인하고, 한도를 넘으면 글과 파일을 그대로 두고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:209",
+                "message": "T961. 파일이 표시된 대화를 한 기기에서 열어 둔 채 다른 페어링 기기에서 같은 대화에 텍스트 메시지를 보내면, 서버가 보존 기간을 갱신해도 열린 화면은 이전 날짜를 표시합니다. 파일 ID가 그대로이고 갱신 신호는 이 페이지가 보낸 메시지에서만 증가합니다. 대화에서 수락된 새 메시지를 관찰하면 보낸 기기와 관계없이 파일 목록을 다시 읽으세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/build-name.spec.ts:12",
+                "message": "T960. `buildName()`이 ` file-drafts-v1`을 붙이지만 기존 테스트는 12자리 해시로 문자열이 끝나야 통과합니다. 제출 커밋에서 계산한 실제 빌드 이름이 이 검사에 실패합니다. 테스트가 새 형식과 번들 및 `build.json`의 이름 일치를 검증하도록 수정하고 이 테스트를 실행하세요."
+              }
+            ],
+            "commit": "b72929dcc8713144a09c943e426ff27e3700f422",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "b94a10c1-0f34-4912-b64f-b87ee6beb135",
+            "createdAt": "2026-12-31T10:11:08.200Z",
+            "finishedAt": "2026-12-31T10:13:57.371Z",
+            "invalidatedAt": "2026-12-31T10:13:58.510Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2542",
+                "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:3011",
+                "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+              }
+            ],
+            "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+            "createdAt": "2026-12-31T10:20:55.218Z",
+            "finishedAt": "2026-12-31T10:23:24.215Z",
+            "invalidatedAt": "2026-12-31T10:23:25.236Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/file.ts:13",
+                "message": "T960. 페어링 기기에서 `image/vnd.adobe.photoshop`으로 표시되는 PSD를 선택하면 사진 처리로 보내고 원본 업로더를 호출하지 않습니다. 사진 변환에 실패하면 첨부가 거절되고, 변환에 성공해도 원본 편집 파일은 전달되지 않습니다. 기존 사진 처리와 외부 세션 제한을 유지하면서 PSD 같은 편집용 파일은 원본 그대로 업로드하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1246",
+                "message": "T960. 파일 하나와 이미지 한도에 가까운 사진 네 장을 같은 초안에 둔 채 호환 빌드로 전환하면, 같은 사진을 파일 초안과 빌드 인계 데이터에 각각 저장합니다. 5 MiB 저장 한도에서는 사진만 약 5.4 MiB가 되어 자동 새로고침이 멈춥니다. 여러 탭의 초안 저장 자체가 한도를 넘으면 수동 새로고침에서도 마지막 편집분이 조용히 사라질 수 있습니다. 사진을 한 번만 저장하고, 저장 한도에 걸렸을 때 초안이 보존되지 않았음을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/theme.css:506",
+                "message": "T961. 휴대폰에서 파일 여러 개를 첨부하고 키보드를 열면 각 행이 44 CSS px 이상의 높이를 차지하는데, 첨부 목록에 높이 제한이나 자체 스크롤이 없습니다. 목록이 남은 화면을 채우면 최신 메시지가 가려져 WEB-23의 표시 조건을 어깁니다. 첨부 목록만 스크롤할 수 있게 높이를 제한해 입력란, 보내기 버튼, 최신 메시지가 보이도록 하세요."
+              }
+            ],
+            "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+            "createdAt": "2026-12-31T10:25:31.526Z",
+            "finishedAt": "2026-12-31T10:28:25.219Z",
+            "invalidatedAt": "2026-12-31T10:28:26.247Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3dd9ef5a-7bb2-4c28-9309-13bae29e59b2",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/file.ts:17",
+                "message": "T960. 여러 페이지를 담은 TIFF 스캔 문서가 `image/tiff`로 들어오면 원본 업로더를 거치지 않습니다. 사진 변환에 성공하면 한 장의 JPEG만 전달되고, 디코딩에 실패하면 첨부가 거절됩니다. TIFF 문서를 페어링된 기기에서 원본 그대로 첨부할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Composer.tsx:50",
+                "message": "T961. 클립보드에 일반 텍스트와 그 내용을 그린 SVG가 함께 있으면 기본 붙여넣기를 취소하고 SVG만 첨부합니다. 외부 세션에서는 SVG도 거절되어 텍스트가 입력되지 않습니다. 클립보드에 텍스트와 이미지 표현만 있을 때는 텍스트 붙여넣기를 유지하고, SVG 파일만 붙여넣으면 원본 첨부 경로를 사용하세요."
+              }
+            ],
+            "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+            "createdAt": "2026-12-31T10:31:40.591Z",
+            "finishedAt": "2026-12-31T10:34:29.007Z",
+            "invalidatedAt": "2026-12-31T10:34:29.984Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2960,
+      "at": "2026-12-31T10:34:30.465Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "43d43f29-05c3-4c60-90f9-41fe103b8bf7",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:34:30.464Z"
+        }
+      }
+    },
+    {
+      "sequence": 2961,
+      "at": "2026-12-31T10:34:30.597Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "43d43f29-05c3-4c60-90f9-41fe103b8bf7",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:34:30.464Z"
+        }
+      }
+    },
+    {
+      "sequence": 2962,
+      "at": "2026-12-31T10:34:31.263Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "ecaa4138-5a48-45d2-83a3-378807c17a39",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "e3f72b46-088e-4fa5-a797-e8298f99fb05",
+          "createdAt": "2026-12-31T10:34:31.263Z"
+        }
+      }
+    },
+    {
+      "sequence": 2963,
+      "at": "2026-12-31T10:34:31.900Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "dd2eeb9e-c90b-4f14-aed2-bedda446a716",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `7af9d7d07`에서 로비 인계, 거절된 메시지의 파일 처리, 첨부 개수 제한, 오마카세 조언 경로에 수정이 필요합니다. 작업자의 영향 테스트 통과 기록을 확인했습니다. 실제 두 계정 환경은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:57",
+                "message": "T962. 로비에서 첨부가 있는 대기 메시지 뒤에 설명을 추가하면 두 메시지가 합쳐집니다. 로비가 그 내용을 그대로 인계할 때 `filesIn`은 요청 끝의 연속된 라벨만 읽으므로 앞 메시지의 파일은 복사되지 않습니다. 인계는 성공으로 표시되지만 프로젝트 세션에는 읽을 수 없는 로비 경로가 전달됩니다. 인계 본문의 정규 라벨 줄을 모두 찾고, 복사본 라벨을 수신 메시지 끝에 배치해 방에서 파일 규칙을 받고 사본을 대화에 연결할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부한 새 메시지의 본문이 비밀값 검사에서 거절되어도 `editor-chat`은 검사 전에 `start`를 보냅니다. 방과 로비는 이 프레임을 수락으로 처리해 파일을 대화에 연결하고 기존 파일의 보존 기간까지 갱신합니다. 실제 입력 검사를 통과해 수락된 경우에만 파일 상태를 갱신하고, 실제 엔진이 거절한 메시지의 첨부가 초안으로 남는지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-lobby.mjs:181",
+                "message": "T962. 페어링된 클라이언트가 같은 저장소에 올린 파일 11개의 라벨을 한 번에 보내면 로비와 방 모두 메시지를 받아 전부 연결합니다. 10개 제한은 인계에서만 적용됩니다. 일반 전송과 대기 저장 양쪽에서 `FILE_LIMITS.count`를 적용해 초과 메시지를 이유와 함께 거절하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1409",
+                "message": "T959/T962. 진행 중인 오마카세 방에서 첨부를 보내면 파일은 대화에 연결되지만 메시지는 일반 채팅 엔진을 거치지 않고 조언으로 전달됩니다. `src/omakase-talk.mjs:33`의 프롬프트에는 라벨만 들어가므로 오케스트레이터가 첨부 내용의 권한 범위와 압축 해제 제한을 받지 못합니다. 첨부 조언을 전달할 때 같은 규칙을 프롬프트에 한 번 추가하고, 저장된 조언에는 원래 내용만 남기세요."
+              }
+            ],
+            "commit": "7af9d7d07bd3a0790f8ef3f5ca80db5602c8a274",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "813a0283-64ca-474d-8c88-0228c56f2c19",
+            "createdAt": "2026-12-31T09:51:50.378Z",
+            "finishedAt": "2026-12-31T09:55:27.733Z",
+            "invalidatedAt": "2026-12-31T09:55:28.819Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9ecb7498-43f3-40fa-8fd7-7b2656335081",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `e4ab1bf42`에는 메시지 수락과 첨부 보존, 로비 인계의 성공 판정에 수정이 필요합니다. 작업자의 보정 검사 30건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:316",
+                "message": "T962. 비밀값 검사를 통과한 메시지가 사용량 한도로 조정자 선택에 실패하면, `editor-chat`은 그 요청을 실패한 턴으로 저장합니다. `onAccepted`는 조정자 선택 뒤에 있어 첨부는 초안으로 남고 기존 파일의 보존 기간도 갱신되지 않습니다. 대화에 저장되는 실패한 턴도 첨부를 연결하고 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:521",
+                "message": "T962. 첨부를 복사한 인계 요청을 프로젝트의 비밀값 검사가 거절해도 `rooms.send`는 검사 전에 나온 `start` 프레임을 성공으로 처리합니다. 로비는 인계가 완료됐다고 알리고 프로젝트에 초안 사본을 남깁니다. 인계 응답은 실제 메시지 수락을 기준으로 결정하고, 거절 시 사유를 반환해 사본을 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-handover.mjs:37",
+                "message": "T962. 프로젝트 저장소가 할당량에 가까울 때, 마지막 목록 조회 뒤 대화가 열리거나 첨부가 연결되기 전에 다른 업로드가 사본을 밀어낼 수 있습니다. 그러면 프로젝트 세션은 읽을 수 없는 경로를 받고 로비는 성공을 알립니다. 사본을 대화에 연결할 때까지 할당량 정리에서 보호하고, 사본을 확보할 수 없으면 전송 전에 이유와 함께 실패 처리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1396",
+                "message": "T962. 첨부가 있는 오마카세 대화에 이후 계획 에이전트의 메시지가 `rooms.write`를 통해 저장되면 첨부의 보존 기간이 갱신되지 않습니다. 새 외부 작성 턴을 저장한 뒤에는 대화에 이미 연결된 파일의 기간을 갱신하세요."
+              }
+            ],
+            "commit": "e4ab1bf4224674cf48779b1c5febad98273d49cd",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "5492423d-fd39-4304-976b-8e7d7acb34ad",
+            "createdAt": "2026-12-31T10:00:36.143Z",
+            "finishedAt": "2026-12-31T10:03:17.637Z",
+            "invalidatedAt": "2026-12-31T10:03:18.774Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "4719322f-563f-4bf2-911f-17f16c32a328",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `fd6da002`에서 도구 전환 시 첨부 규칙이 빠지고, 중단되거나 재시작 대기 중인 메시지의 첨부 처리에 문제가 남아 있습니다. 작업자의 영향 검사 41건 통과 기록과 제출 커밋의 lint 결과를 확인했습니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:724",
+                "message": "T959. 응답 중 첨부 메시지와 그 뒤에 일반 텍스트 메시지를 대기시킨 다음 조정자 도구를 바꾸면, `carryWaiting`이 두 메시지를 한 문자열로 합쳐 새 엔진에 보냅니다. `filesIn`은 문자열 끝의 라벨만 읽으므로 새 세션에 첨부 규칙이 전달되지 않습니다. 합치기 전에 각 메시지에서 첨부를 감지하고, 규칙을 한 번 전달하면서 원래 라벨을 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/chat.mjs:315",
+                "message": "T962. 첨부 메시지를 보낸 직후 비밀값 검사가 끝나기 전에 중단하면, 검사에 통과한 요청이 중단된 턴으로 저장되지만 `onAccepted`는 실행되지 않습니다. 격리 검사에서 요청이 저장 대상으로 남고 콜백 호출이 0회인 것을 확인했습니다. 대화에 저장되는 중단 턴에도 첨부를 연결하고 기존 파일의 보존 기간을 갱신하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/editor-chat.mjs:515",
+                "message": "T962. 서버가 재시작을 준비하는 동안 첨부 인계가 방에 도착하면 엔진은 메시지를 대기열에 넣고, 사본 연결을 수행하는 비동기 `onAccepted`가 끝나기 전에 반환합니다. 방은 인계를 실패로 응답하고 사본 정리를 시작할 수 있지만 대기 메시지는 남으므로, 로비가 실패를 알린 요청이 나중에 전달되거나 읽을 수 없는 라벨이 남을 수 있습니다. 사본 연결을 마친 뒤 대기 메시지를 수락하고, 연결에 실패하면 메시지를 대기열에 남기지 마세요."
+              }
+            ],
+            "commit": "fd6da0022b99f949d86efa0c540b5f110ad52824",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "69204571-0eb9-41ea-877e-7964c5419f78",
+            "createdAt": "2026-12-31T10:08:39.507Z",
+            "finishedAt": "2026-12-31T10:11:06.506Z",
+            "invalidatedAt": "2026-12-31T10:11:07.538Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ca1c33d3-d7e8-44e2-b5c7-3cedbb2b941b",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `423b97f2`에서 대기 메시지의 도구 전환은 수정됐지만, 재시작으로 끊긴 턴을 새 세션에서 이어 갈 때 첨부 규칙이 빠집니다. 작업자의 영향 검사 24건과 41건 통과 기록 및 제출 커밋의 lint 기록을 확인했습니다. T962에 명시된 중단·재시작 경계 사례는 참고로 남깁니다. 실제 두 계정 실행은 미검증이며 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:254",
+                "message": "T959. 첨부가 있는 턴이 서버 재시작으로 끊긴 뒤 기존 세션을 복구하지 못하거나 다른 도구에서 이어지면, 새 세션은 원래 파일 라벨을 받지만 첨부 규칙은 받지 못합니다. 격리 검사에서 두 경로 모두 규칙이 0회 전달되는 것을 확인했습니다. 재개 문구를 만들거나 메시지를 합치기 전에 원래 메시지별로 첨부를 감지하고, 재개와 새 세션 재시도에 그 정보를 전달해 규칙이 한 번씩 붙도록 하세요."
+              }
+            ],
+            "commit": "423b97f2c219bd01f05919b1939c4ef2e81d4950",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "9220e862-b1fb-45ca-98fa-379a6d2fb069",
+            "createdAt": "2026-12-31T10:17:23.733Z",
+            "finishedAt": "2026-12-31T10:20:53.081Z",
+            "invalidatedAt": "2026-12-31T10:20:54.040Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "91059920-8e62-4358-9ac7-a0a52733555a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `bcadeaa7`을 기준 커밋 `1293c96b`와 비교했습니다. 실제 저널의 재개 경로를 격리 검사한 결과, 첨부 메시지가 후속 텍스트와 합쳐지거나 사진과 함께 전송되면 재시작 후 첨부 규칙이 빠집니다. 작업자가 기록한 영향 검사 24건과 41건, 제출 커밋의 lint 통과 기록을 확인했습니다. 실제 두 계정 실행과 최종 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-turns.mjs:245",
+                "message": "T959. 파일이 있는 대기 메시지와 일반 후속 메시지가 한 턴으로 시작된 뒤 서버가 재시작하면, 저널은 합쳐진 시작 텍스트를 메시지 하나로 복원합니다. `filesIn`은 끝에 붙은 파일 라벨만 읽으므로 일반 텍스트나 `[Image 1]`이 파일 라벨 뒤에 있으면 첨부를 놓칩니다. 같은 세션으로 재개할 때와 새 세션에서 이어 갈 때 모두 규칙이 빠지는 것을 확인했습니다. 메시지를 합치거나 사진 라벨을 붙이기 전에 확인한 첨부 여부를 재시작까지 보존하고, 원래 메시지 배열을 직접 넘기는 대신 실제 시작 프레임을 저널에서 복원해 규칙이 한 번 전달되는지 검증하세요."
+              }
+            ],
+            "commit": "bcadeaa7e0016ffdfc3c0f47980d5aea5e15a750",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "4b6ab586-7082-4903-acee-34ecf6b50eee",
+            "createdAt": "2026-12-31T10:23:30.451Z",
+            "finishedAt": "2026-12-31T10:25:29.424Z",
+            "invalidatedAt": "2026-12-31T10:25:30.331Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "0b9ce344-524c-4b2c-82c7-1949c8fa78cc",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0db29c2b`를 기준 커밋 `1293c96b`와 비교했습니다. 대기 메시지를 합치거나 사진을 함께 보낸 뒤 재시작해도 첨부 규칙이 한 번 전달되는 수정과 작업자의 영향 검사 45건·41건 및 제출 lint 기록을 확인했습니다. 첨부 없는 인계의 기존 검증 경로에서 회귀를 확인했습니다. 통합 검사, 전체 검사, 실제 두 계정 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "src/web-rooms.mjs:1899",
+                "message": "T962. 첨부 없는 `handover('run')`도 이제 `onAccepted`를 기다립니다. 기존 서버 테스트의 대역 엔진은 `start`와 성공 `answer`를 보내지만 이 콜백은 호출하지 않습니다. 제출 코드의 수락 경로를 격리해 확인한 결과, 메시지가 처리된 뒤에도 인계는 거절로 판정되어 `test/web-e2e.test.mjs:183`의 성공 검증이 실패합니다. 첨부 없는 인계의 기존 수락 경로를 보존하거나, 확인 절차를 모든 인계에 적용하려는 의도라면 대역 엔진이 실제 엔진과 같은 수락 시점에 콜백을 호출하도록 맞추세요."
+              }
+            ],
+            "commit": "0db29c2b218a01d1a457d554f3cf69c6d167cb4b",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b6823716-ca75-488c-9185-09ce8f5351e5",
+            "createdAt": "2026-12-31T10:28:27.715Z",
+            "finishedAt": "2026-12-31T10:31:38.656Z",
+            "invalidatedAt": "2026-12-31T10:31:39.506Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "ecaa4138-5a48-45d2-83a3-378807c17a39",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "reviewing",
+            "commit": "71dbb4136c47b22da28659241e9fcbf2a6239cbf",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "e3f72b46-088e-4fa5-a797-e8298f99fb05",
+            "createdAt": "2026-12-31T10:34:31.263Z",
+            "invalidatedAt": "2026-12-31T10:34:31.900Z",
+            "invalidationReason": "review retry limit"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2964,
+      "at": "2026-12-31T10:34:32.124Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "ready",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "review retry limit; inspect submission"
+      }
+    },
+    {
+      "sequence": 2965,
+      "at": "2026-12-31T10:35:35.909Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2966,
+      "at": "2026-12-31T10:35:37.357Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2967,
+      "at": "2026-12-31T10:35:37.802Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2968,
+      "at": "2026-12-31T10:35:40.312Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "8be14d53-28e1-4b5c-bc91-04803f4d5e9c",
+        "submittedAt": "2026-12-31T10:35:40.312Z",
+        "steps": [
+          {
+            "taskId": "T960",
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "at": "2026-12-31T10:00:57.991Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:00:57.353Z",
+                "finishedAt": "2026-12-31T10:00:57.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T961",
+            "commit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+            "at": "2026-12-31T10:35:40.138Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:35:38.781Z",
+                "finishedAt": "2026-12-31T10:35:39.355Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:35:38.781Z",
+            "finishedAt": "2026-12-31T10:35:39.355Z"
+          }
+        ],
+        "verifiedCommit": "1fd9a71b77cac6185ec350cc698b85ecc612e056"
+      }
+    },
+    {
+      "sequence": 2969,
+      "at": "2026-12-31T10:35:40.552Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "43d43f29-05c3-4c60-90f9-41fe103b8bf7",
+          "runner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:34:30.464Z",
+          "finishedAt": "2026-12-31T10:35:40.552Z",
+          "error": null,
+          "summary": "TIFF 스캔은 여러 페이지를 보존하도록 원본 파일로 업로드합니다. 텍스트와 SVG가 함께 복사된 경우 기본 텍스트 붙여넣기를 유지하고, SVG만 붙여넣으면 원본을 첨부합니다. 수정 전 두 문제를 재현했고, 수정 후 영향 테스트 30개와 TypeScript 검사, spec lint가 통과했습니다. 빌드, 통합, 전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2970,
+      "at": "2026-12-31T10:35:43.421Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9a750a6c-4157-4f72-aca9-926f0fd9d0ec",
+          "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+          "status": "reviewing",
+          "commit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+          "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+          "submissionId": "8be14d53-28e1-4b5c-bc91-04803f4d5e9c",
+          "createdAt": "2026-12-31T10:35:43.421Z"
+        }
+      }
+    },
+    {
+      "sequence": 2971,
+      "at": "2026-12-31T10:35:45.067Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4704b7eb-9896-4554-adc4-707c8e961060",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0c22b12e`에서 거절된 첨부 메시지의 복원, 이전 버전으로 전환할 때의 초안 보존, 합쳐진 메시지의 파일 표시, 음성 전송 후 보존 기간 갱신에 수정이 필요합니다. 작업자의 영향 테스트와 타입 검사 통과 기록, 제출 커밋의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2601",
+                "message": "T960. 대기 중인 첨부 메시지가 기획 에이전트 인계 실패로 거절되면 엔진은 `waiting` 직후 `withdrawn: true, refused: true`를 보냅니다. 첫 이벤트가 보낼 목록에서 메시지를 지우고, 두 번째 이벤트는 사용자가 직접 회수할 때만 채워지는 `takenBackHere`를 조회합니다. 서버가 거절한 경우에도 원래 글과 첨부를 입력란에 돌려놓고 거절 사유를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1181",
+                "message": "T960. 파일을 올린 초안이 열린 상태에서 서버를 파일 초안 복원 기능이 없는 이전 빌드로 되돌리면, 이전 빌드에도 식별자가 있다는 이유로 페이지가 즉시 다시 로드됩니다. 이전 클라이언트는 기존 인계 데이터의 글과 사진만 복원하므로 파일 행이 사라집니다. WEB-47에 따라 대상 빌드가 파일 초안을 복원할 수 없으면 파일을 보내거나 제거할 때까지 자동 새로고침을 미루세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/Attachments.tsx:10",
+                "message": "T961. 응답 중에 파일 첨부 메시지를 보낸 뒤 일반 텍스트를 보내고 두 메시지가 함께 대기하면, 엔진은 다음 턴에서 둘을 빈 줄로 이어 붙입니다. `splitFileText`는 전체 텍스트 끝에 붙은 라벨만 읽으므로 첫 메시지의 파일 행이 사라지고 저장 경로가 본문에 드러납니다. 합쳐진 메시지에서도 각 첨부 라벨을 행으로 표시하고 일반 본문은 보존하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:271",
+                "message": "T961. 파일이 표시된 대화에서 음성으로 첨부 없는 후속 메시지를 보내면 서버가 보존 기간을 갱신해도 화면은 이전 날짜를 표시합니다. 음성 전송은 파일 목록을 갱신하는 콜백을 거치지 않고, 파일 ID도 그대로입니다. 전송 방식과 관계없이 메시지가 수락되면 해당 대화의 파일 목록을 갱신하세요."
+              }
+            ],
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "baseCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
+            "submissionId": "0e528711-bcd3-4eee-989e-e9ef1512d5c8",
+            "createdAt": "2026-12-31T10:03:24.756Z",
+            "finishedAt": "2026-12-31T10:06:07.002Z",
+            "invalidatedAt": "2026-12-31T10:06:07.872Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "bce24b86-4c32-4ab1-8d11-afe855233bed",
+            "owner": "f09d4ee9-7733-4afc-a640-f783f48ac43c/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `b72929dcc`를 기준 커밋 `0adb42b62`와 비교했습니다. 첨부 메시지가 거절될 때 초안을 복원하는 경로, 파일 개수 제한, 다른 기기에서 보낸 뒤의 보존 기간 표시, 빌드 이름 검증에 수정이 필요합니다. 작업자가 기록한 영향 테스트 396건과 타입 검사 통과, 제출 커밋의 lint 기록을 확인했습니다. 빌드 이름은 직접 계산해 기존 테스트의 정규식과 불일치함을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2629",
+                "message": "T960. 작업 중인 세션에 아직 읽지 않은 20,000자 메시지가 있을 때 파일 라벨을 포함한 5,000자 후속 메시지를 보내면, 브라우저의 대기 목록 검사에서는 통과하지만 엔진은 합계 제한으로 거절하고 `notice`만 보냅니다. 이 경로에는 `withdrawn` 프레임이 없어 원래 글과 파일이 입력란으로 돌아오지 않습니다. 거절 통지를 해당 전송과 연결해 글과 첨부를 복원하고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2805",
+                "message": "T960. 파일 10개가 있는 대기 메시지를 회수하기 전에 새 초안에 파일 하나를 올리면, 회수 후 초안에 파일 11개가 생깁니다. 개수 제한은 업로드할 때만 확인되므로 이 상태로 전송할 수 있습니다. 전송 직전에 서버가 알려 준 개수 제한을 확인하고, 한도를 넘으면 글과 파일을 그대로 두고 사유를 표시하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Chat.tsx:209",
+                "message": "T961. 파일이 표시된 대화를 한 기기에서 열어 둔 채 다른 페어링 기기에서 같은 대화에 텍스트 메시지를 보내면, 서버가 보존 기간을 갱신해도 열린 화면은 이전 날짜를 표시합니다. 파일 ID가 그대로이고 갱신 신호는 이 페이지가 보낸 메시지에서만 증가합니다. 대화에서 수락된 새 메시지를 관찰하면 보낸 기기와 관계없이 파일 목록을 다시 읽으세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/build-name.spec.ts:12",
+                "message": "T960. `buildName()`이 ` file-drafts-v1`을 붙이지만 기존 테스트는 12자리 해시로 문자열이 끝나야 통과합니다. 제출 커밋에서 계산한 실제 빌드 이름이 이 검사에 실패합니다. 테스트가 새 형식과 번들 및 `build.json`의 이름 일치를 검증하도록 수정하고 이 테스트를 실행하세요."
+              }
+            ],
+            "commit": "b72929dcc8713144a09c943e426ff27e3700f422",
+            "baseCommit": "0adb42b620c0ead7eaf0d6536268cf476b768afb",
+            "submissionId": "b94a10c1-0f34-4912-b64f-b87ee6beb135",
+            "createdAt": "2026-12-31T10:11:08.200Z",
+            "finishedAt": "2026-12-31T10:13:57.371Z",
+            "invalidatedAt": "2026-12-31T10:13:58.510Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "e2bf943d-e953-42ca-a910-f3e3242a54d5",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `a797182c`를 기준 커밋 `1293c96b`와 비교했습니다. 전송 직전 파일 개수 확인, 다른 기기에서 보낸 메시지에 따른 보존 기간 갱신, 빌드 이름 검증의 수정은 확인했습니다. 작업자가 기록한 영향 테스트 128건과 타입 검사 통과, 제출 보드의 lint 통과 기록을 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:2542",
+                "message": "T960. 페어링 기기에서 파일만 첨부한 메시지를 대기열에 넣고 외부 세션에서 회수하면, 서버는 회수를 허용하지만 클라이언트는 파일을 복원하지 못하는 상태에서 요청을 보냅니다. 메시지가 대기열에서 사라지고 입력란에는 아무것도 돌아오지 않습니다. 외부 세션에서는 파일이 있는 대기 메시지의 회수를 차단하고, 페어링 기기에서 회수할 수 있다고 안내하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:3011",
+                "message": "T960. 페어링 기기에서 SVG 문서를 첨부하면 `image/svg+xml`도 사진 경로로 들어갑니다. 디코딩에 성공하면 JPEG 썸네일만 전송되어 세션이 원본 벡터 파일을 읽을 수 없고, 디코딩에 실패하면 첨부가 거절됩니다. 사진의 기존 처리 경로를 유지하면서 SVG 같은 비사진 파일은 원본 그대로 업로드하세요."
+              }
+            ],
+            "commit": "a797182cabcaafbdb4e8a96eac3a32f34360f6f1",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "b613bb0a-2919-4773-8da1-883a04ef0754",
+            "createdAt": "2026-12-31T10:20:55.218Z",
+            "finishedAt": "2026-12-31T10:23:24.215Z",
+            "invalidatedAt": "2026-12-31T10:23:25.236Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "456a0cae-5ebc-4b2e-8241-2385c5811b4a",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `0ee626c2`를 기준 커밋 `1293c96b`와 비교했습니다. 외부 세션에서 파일이 든 대기 메시지의 회수를 막고, SVG 원본을 업로드하는 수정은 확인했습니다. 다른 비사진 파일의 원본 처리, 새로고침 시 초안 보존, 모바일 첨부 목록에 수정이 필요합니다. 작업자가 기록한 영향 테스트 312건과 타입 검사 통과, 제출 보드의 lint 통과를 확인했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/file.ts:13",
+                "message": "T960. 페어링 기기에서 `image/vnd.adobe.photoshop`으로 표시되는 PSD를 선택하면 사진 처리로 보내고 원본 업로더를 호출하지 않습니다. 사진 변환에 실패하면 첨부가 거절되고, 변환에 성공해도 원본 편집 파일은 전달되지 않습니다. 기존 사진 처리와 외부 세션 제한을 유지하면서 PSD 같은 편집용 파일은 원본 그대로 업로드하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/app/store.ts:1246",
+                "message": "T960. 파일 하나와 이미지 한도에 가까운 사진 네 장을 같은 초안에 둔 채 호환 빌드로 전환하면, 같은 사진을 파일 초안과 빌드 인계 데이터에 각각 저장합니다. 5 MiB 저장 한도에서는 사진만 약 5.4 MiB가 되어 자동 새로고침이 멈춥니다. 여러 탭의 초안 저장 자체가 한도를 넘으면 수동 새로고침에서도 마지막 편집분이 조용히 사라질 수 있습니다. 사진을 한 번만 저장하고, 저장 한도에 걸렸을 때 초안이 보존되지 않았음을 알려 주세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/theme.css:506",
+                "message": "T961. 휴대폰에서 파일 여러 개를 첨부하고 키보드를 열면 각 행이 44 CSS px 이상의 높이를 차지하는데, 첨부 목록에 높이 제한이나 자체 스크롤이 없습니다. 목록이 남은 화면을 채우면 최신 메시지가 가려져 WEB-23의 표시 조건을 어깁니다. 첨부 목록만 스크롤할 수 있게 높이를 제한해 입력란, 보내기 버튼, 최신 메시지가 보이도록 하세요."
+              }
+            ],
+            "commit": "0ee626c21484c291c6103511c5961ea48fd81867",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "6ff438df-a057-40d3-82dc-901ea87825e4",
+            "createdAt": "2026-12-31T10:25:31.526Z",
+            "finishedAt": "2026-12-31T10:28:25.219Z",
+            "invalidatedAt": "2026-12-31T10:28:26.247Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3dd9ef5a-7bb2-4c28-9309-13bae29e59b2",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "제출 커밋 `f3d0ee53`를 기준 커밋 `1293c96b`와 비교했습니다. PSD·SVG 원본 업로드, 혼합 초안의 중복 저장 제거, 저장 한도 경고, 모바일 첨부 목록의 스크롤 제한을 확인했습니다. TIFF 문서의 원본 보존과 벡터 이미지가 함께 복사된 텍스트의 붙여넣기에 수정이 필요합니다. 작업자는 영향 테스트 315건과 타입 검사 통과를 기록했고, 제출 보드에서 lint 통과를 확인했습니다. 브라우저 배치는 CSS로 검토했습니다. 통합 및 전체 검증은 조정자 호스트에 맡깁니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "web/src/features/attach/file.ts:17",
+                "message": "T960. 여러 페이지를 담은 TIFF 스캔 문서가 `image/tiff`로 들어오면 원본 업로더를 거치지 않습니다. 사진 변환에 성공하면 한 장의 JPEG만 전달되고, 디코딩에 실패하면 첨부가 거절됩니다. TIFF 문서를 페어링된 기기에서 원본 그대로 첨부할 수 있게 하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "web/src/chat/Composer.tsx:50",
+                "message": "T961. 클립보드에 일반 텍스트와 그 내용을 그린 SVG가 함께 있으면 기본 붙여넣기를 취소하고 SVG만 첨부합니다. 외부 세션에서는 SVG도 거절되어 텍스트가 입력되지 않습니다. 클립보드에 텍스트와 이미지 표현만 있을 때는 텍스트 붙여넣기를 유지하고, SVG 파일만 붙여넣으면 원본 첨부 경로를 사용하세요."
+              }
+            ],
+            "commit": "f3d0ee539039f77e0d2a7fddcdb482d99fd1e183",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "550a7d2a-fa19-4086-bcc1-9c1fe9eedc43",
+            "createdAt": "2026-12-31T10:31:40.591Z",
+            "finishedAt": "2026-12-31T10:34:29.007Z",
+            "invalidatedAt": "2026-12-31T10:34:29.984Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "9a750a6c-4157-4f72-aca9-926f0fd9d0ec",
+            "owner": "eac483a6-b572-494c-adbe-c2d4fb7f22a9/reviewer-1",
+            "status": "reviewing",
+            "commit": "1fd9a71b77cac6185ec350cc698b85ecc612e056",
+            "baseCommit": "1293c96b363703da82507a2d03d36670452c13bb",
+            "submissionId": "8be14d53-28e1-4b5c-bc91-04803f4d5e9c",
+            "createdAt": "2026-12-31T10:35:43.421Z",
+            "invalidatedAt": "2026-12-31T10:35:45.067Z",
+            "invalidationReason": "review retry limit"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2972,
+      "at": "2026-12-31T10:35:45.262Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "review retry limit; inspect submission"
+      }
+    },
+    {
+      "sequence": 2973,
+      "at": "2026-12-31T10:35:49.053Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "eac483a6-b572-494c-adbe-c2d4fb7f22a9",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:14:43.176Z",
+          "stoppedAt": "2026-12-31T10:35:49.053Z",
+          "dispatched": 14,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+              "error": "review retry limit"
+            },
+            {
+              "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+              "error": "review retry limit"
             }
           ],
           "autopilot": true,
