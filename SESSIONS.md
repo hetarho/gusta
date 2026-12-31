@@ -80,6 +80,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 261231 fix omakase tests: expect the one report request at the end of the loop
 - 261231 gusta-create-task T0999 T1000 (WEB r124), ideation external-mark-tabs converted
 - 261231 sketch external-mark-tabs start
 - 261231 ended the reservation of omkthree at 2026-12-31T14:30Z
@@ -99,4 +100,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of omklang at 2026-12-31T13:19Z
 - 261231 T994 done
 - 261231 T993 done
-- 261231 T992 done
