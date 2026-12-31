@@ -14,11 +14,11 @@ export type Outgoing = {
   draft?: string;
 };
 
-/** The owner's text in a frame. One the planning agent wrote has none: it confirms no message of the owner (ARCH-51). */
-export function frameText(frame: ChatFrame) {
-  if ('author' in frame && authorOf(frame.author).author) return undefined;
+/** Text of an accepted message. Only the owner's text can confirm a local send (ARCH-51). */
+export function frameText(frame: ChatFrame, includeOtherAuthors = false) {
+  if (!includeOtherAuthors && 'author' in frame && authorOf(frame.author).author) return undefined;
   if (frame.type === 'start') return frame.text.trim();
-  if (frame.type === 'waiting' && !frame.withdrawn && !frame.delivered) return frame.text?.trim();
+  if (frame.type === 'waiting' && !frame.withdrawn && !frame.delivered && !frame.refused) return frame.text?.trim();
   if (frame.type === 'passed' && !frame.returned && !frame.read) return frame.text?.trim();
 }
 

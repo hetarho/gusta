@@ -148,6 +148,29 @@ it('leaves the draft alone on size, count and upload refusals and cancels or del
   expect(store.getState()).toMatchObject({ drafts: { [f.key]: 'Keep this' }, draftAttachments: { [f.key]: [] } });
 });
 
+it('keeps an over-limit draft after a withdrawal joins its files with the current draft', async () => {
+  const f = fixture();
+  const secondId = 'de000000-0000-4000-8000-000000000002';
+  const secondFile = { ...uploaded, id: secondId, label: labelOf({ name, path: `/files/${secondId}/${name}` }) };
+  const store = await f.open(vi.fn<FileUploader>().mockResolvedValue(secondFile));
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', text: `Read it\n${label}` });
+  store.editDraft(f.key, 'Keep this');
+  await store.addImages(f.key, [pdf]);
+  expect(await store.postFrame(f.view, { type: 'withdraw', id: 'wait' })).toBe(true);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', withdrawn: true });
+
+  expect(await store.send(f.view)).toBe(false);
+  expect(f.post.mock.calls.some(([, frame]) => frame.type === 'send')).toBe(false);
+  expect(store.getState().drafts[f.key]).toBe('Read it\nKeep this');
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded, secondFile]);
+  expect(store.getState().messageErrors[f.key]).toMatch(/up to 1 file/);
+  store.removeAttachment(f.key, 1);
+  expect(await store.send(f.view)).toBe(true);
+  expect(f.post).toHaveBeenLastCalledWith('/api/rooms/one/frame', expect.objectContaining({
+    type: 'send', text: `Read it\nKeep this\n${label}`,
+  }));
+});
+
 it('keeps completed files through a tab change, a reload and a refused send', async () => {
   const f = fixture();
   const done = deferred<typeof uploaded>();

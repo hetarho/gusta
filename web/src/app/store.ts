@@ -144,7 +144,7 @@ export type State = {
   sendError: boolean | string;
   messageErrors: Record<string, boolean | string>;
   outbox: Record<string, Outgoing[]>;
-  /** Number of sends accepted here, by conversation. */
+  /** Number of message acceptances observed, by conversation. */
   sentMessages: Record<string, number>;
   /** By key, the presses that wait for their frame. They show their effect at once (WEB-35). */
   pressed: Record<string, PressKey[]>;
@@ -853,7 +853,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { data, at } = event;
     const before = state.conversations[key] ?? emptyConversation;
     const conversation = shown ? reduceConversation(before, data, Date.parse(at ?? '') || Date.now()) : before;
-    if (!early) receiveMessage(key, event, conversation, early === undefined ? 'stream' : 'again');
+    if (!early) receiveMessage(key, event, conversation, early === undefined ? 'stream' : 'again', shown);
     forgetPresses(key, (press) => answersPress(data, press));
     // A new engine speaks the CLI's language again.
     if (data.type === 'ready') told.delete(key);
@@ -1808,7 +1808,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const early = page.early = new Map<number, boolean>(missed.map(({ id }) => [id, false]));
     const events = [...buffer, ...missed].sort((a, b) => a.id - b.id);
     const settle = (event: FrameEvent) => {
-      if (receiveMessage(key, event, state.conversations[key] ?? emptyConversation, 'page')) early.set(event.id, true);
+      if (receiveMessage(key, event, state.conversations[key] ?? emptyConversation, 'page', true)) early.set(event.id, true);
     };
     let started = false;
     for (const event of events) {
@@ -2424,13 +2424,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     takenBackHere.clear();
   }
 
+  function nextSentMessages(stream: string) {
+    return { ...state.sentMessages, [stream]: (state.sentMessages[stream] ?? 0) + 1 };
+  }
+
   function acceptMessage(stream: string, id: number) {
     cancelSettlement(stream);
     posting.delete(stream);
     const delivery = deliveries.get(id);
     deliveries.delete(id);
     if (delivery) {
-      set({ sentMessages: { ...state.sentMessages, [stream]: (state.sentMessages[stream] ?? 0) + 1 } });
+      set({ sentMessages: nextSentMessages(stream) });
       delivery.resolve(true);
     }
     void postNextMessage(stream);
@@ -2588,7 +2592,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   /** Whether the event settled a message. */
-  function receiveMessage(stream: string, event: FrameEvent, conversation: Conversation, source: Source) {
+  function receiveMessage(stream: string, event: FrameEvent, conversation: Conversation, source: Source, shown: boolean) {
     const { data: frame } = event;
     // A passed message the turn gave back waits under its id. It left the outbox when it was passed.
     if (frame.type === 'waiting' && conversation.returned?.includes(frame.id)) {
@@ -2614,6 +2618,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: attachments, outgoing: settled });
     }
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: withPhotos(conversation) } };
+    // Local sends refresh on acknowledgement. Other devices' messages are known here by their conversation frames.
+    if (shown && !settled && frameText(frame, true) !== undefined) patch.sentMessages = nextSentMessages(stream);
     // The same text can have been sent again since it was returned. The frame then settles both.
     if (settled) patch.outbox = box(stream, entries.filter(({ id }) => id !== settled.id));
     if (late) {
@@ -2815,8 +2821,23 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       else fileIssue(stream, 'Send the files in a message without a command.', '명령 없이 메시지로 파일을 보내세요.');
       return false;
     }
-    const files = ready.some(isUploaded) ? { attachments: ready } : {};
-    return enqueue(view, { text: withFileLabels(text, ready), draft, photos, ...files, origin: 'draft' });
+    const files = ready.filter(isUploaded);
+    if (files.length) {
+      // A refused or withdrawn message can add files to a draft after the upload limit check.
+      const current = generation;
+      const limits = await readFiles(transport, stream).then((list) => list.limits, () => undefined);
+      const latest = draftOf(stream);
+      if (current !== generation || latest.text !== draft || latest.photos !== attachments || !canPost()) return false;
+      if (!limits) {
+        fileIssue(stream, 'Could not check the file limit. Try sending again.', '파일 첨부 한도를 확인하지 못했습니다. 다시 보내세요.');
+        return false;
+      }
+      if (files.length > limits.count) {
+        fileCountIssue(stream, limits.count);
+        return false;
+      }
+    }
+    return enqueue(view, { text: withFileLabels(text, ready), draft, photos, ...(files.length ? { attachments: ready } : {}), origin: 'draft' });
   }
 
   async function choose(view: View, text: string) {
@@ -2907,6 +2928,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ messageErrors: { ...state.messageErrors, [key]: state.lang === 'ko' ? ko : en } });
   }
 
+  function fileCountIssue(key: string, count: number) {
+    const files = count === 1 ? 'file' : 'files';
+    fileIssue(key, `Attach up to ${count} ${files} per message.`, `메시지에는 파일을 ${count}개까지 첨부할 수 있습니다.`);
+  }
+
   function addFiles(key: string, files: readonly Blob[]) {
     if (!files.length) return Promise.resolve();
     if (state.external) {
@@ -2948,8 +2974,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           if (!active()) continue;
           if (!limits) throw new Error('File limits unavailable');
           if (locate().draft.photos.filter(isUploaded).length >= limits.count) {
-            const files = limits.count === 1 ? 'file' : 'files';
-            fileIssue(stream(), `Attach up to ${limits.count} ${files} per message.`, `메시지에는 파일을 ${limits.count}개까지 첨부할 수 있습니다.`);
+            fileCountIssue(stream(), limits.count);
           } else if (row.bytes > limits.bytes) {
             fileIssue(stream(), `${row.name} exceeds the ${limits.bytes.toLocaleString('en')} byte limit.`,
               `${row.name} 파일이 ${limits.bytes.toLocaleString('ko')}바이트 제한을 초과합니다.`);

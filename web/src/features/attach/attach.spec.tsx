@@ -273,3 +273,18 @@ A follow-up without files` });
   await app.frame({ type: 'waiting', id: 'other', text: '[File other.txt · /files/00000000-0000-4000-8000-000000000002/other.txt]' });
   expect(app.host.querySelector('.waiting-message .file-row')?.textContent).toBe('other.txt');
 });
+
+it('refreshes retention on a text message accepted from another paired device', async () => {
+  const file = { id: fileId, name: filename, bytes: 2048, removed: false, removesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() };
+  const answers = { [listPath]: { files: [file], limits } };
+  app = await mount({ answers });
+  mounted = true;
+  await app.open();
+  await app.frame({ type: 'start', text: label });
+  const expiry = () => app.host.querySelector('.message-list .file-row-meta')?.textContent;
+  expect(expiry()).toBe('2 KB · Removed in 1 day');
+
+  answers[listPath] = { files: [{ ...file, removesAt: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString() }], limits };
+  await app.frame({ type: 'waiting', id: 'remote', text: 'Follow up from the other device' });
+  expect(expiry()).toBe('2 KB · Removed in 2 days');
+});
