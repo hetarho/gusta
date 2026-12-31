@@ -3017,7 +3017,43 @@
       "landed": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "1da52a78-c83d-4908-955d-197009a666e4",
+    "owner": "b84905e1",
+    "ownerId": "4fec7657e4f4b981d00a8a57",
+    "via": "merge",
+    "land": "develop",
+    "base": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "0545775bfa251844d43f17761d2664d7bf0a55f7"
+    },
+    "at": "2026-12-31T05:12:39.321Z",
+    "deadline": "2026-12-31T05:59:06.874Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 412625
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T05:12:39.321Z",
+    "cohort": [
+      {
+        "id": "5350c1d8da881acd02bf13dd",
+        "tag": "omakase",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omakase-c3f156b2",
+        "head": "cc58c82ab94ed9b69cb22151cac26b1d055eec86",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "b0c5c7da-4920-4143-8fef-35209adfce9d",
