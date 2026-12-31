@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:39:22.598Z",
-  "sourceCommit": "66299012ae88c16e816211007748c04b53696348",
+  "snapshotAt": "2026-12-31T10:40:00.169Z",
+  "sourceCommit": "1a341c366892cc37c91ff38f790f9d43d9d8a9c8",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -23,7 +23,7 @@
       "T981"
     ],
     "lastRun": {
-      "id": "b75e5757-e64d-46eb-b819-c7d788559875",
+      "id": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,8 +44,8 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T10:38:49.435Z",
-      "stoppedAt": "2026-12-31T10:39:21.638Z",
+      "startedAt": "2026-12-31T10:39:23.762Z",
+      "stoppedAt": "2026-12-31T10:39:59.295Z",
       "dispatched": 2,
       "outcome": "interrupted",
       "failures": [
@@ -68,9 +68,9 @@
     "total": 7,
     "completed": 3,
     "remaining": 4,
-    "running": 2,
+    "running": 0,
     "review": 0,
-    "blocked": 2,
+    "blocked": 4,
     "unassigned": 0
   },
   "tasks": [
@@ -81,7 +81,7 @@
         "T958"
       ],
       "lane": "chat-files-message",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T960",
@@ -110,7 +110,7 @@
         "T959"
       ],
       "lane": "chat-files-message",
-      "status": "doing"
+      "status": "blocked"
     }
   ],
   "attempts": [
@@ -429,14 +429,15 @@
         "T962"
       ],
       "lane": "chat-files-message",
-      "owner": "b75e5757-e64d-46eb-b819-c7d788559875/worker-1",
+      "owner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-1",
       "contributors": [
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
         "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
-        "b75e5757-e64d-46eb-b819-c7d788559875/worker-1"
+        "b75e5757-e64d-46eb-b819-c7d788559875/worker-1",
+        "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-1"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
       "createdAt": "2026-12-31T09:40:05.576Z",
       "startCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
       "submittedBase": "1293c96b363703da82507a2d03d36670452c13bb",
@@ -444,15 +445,15 @@
       "submittedAt": "2026-12-31T10:33:12.874Z",
       "risk": null,
       "dispatch": {
-        "id": "bb0edd5e-0e25-4328-ae1e-afb7ef9da1ce",
-        "runner": "b75e5757-e64d-46eb-b819-c7d788559875",
+        "id": "9515d164-aefc-4bd9-b9c8-883d6243af37",
+        "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:38:57.215Z",
-        "finishedAt": "2026-12-31T10:39:19.110Z",
+        "startedAt": "2026-12-31T10:39:31.673Z",
+        "finishedAt": "2026-12-31T10:39:56.231Z",
         "error": "adapter exited 1: codex 실행 실패 (interrupted)",
         "summary": null
       },
@@ -678,13 +679,14 @@
         "T961"
       ],
       "lane": "chat-files-rows",
-      "owner": "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
+      "owner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
       "contributors": [
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
         "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
         "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
-        "b75e5757-e64d-46eb-b819-c7d788559875/worker-2"
+        "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
+        "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2"
       ],
       "status": "blocked",
       "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
@@ -695,15 +697,15 @@
       "submittedAt": "2026-12-31T10:35:40.312Z",
       "risk": null,
       "dispatch": {
-        "id": "60ea0851-a69a-42a8-860c-bd9f53660d11",
-        "runner": "b75e5757-e64d-46eb-b819-c7d788559875",
+        "id": "d94bb245-af93-4cea-943d-67e1f1f3fa5e",
+        "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
         "role": "worker",
         "slot": 2,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:39:00.634Z",
-        "finishedAt": "2026-12-31T10:39:19.445Z",
+        "startedAt": "2026-12-31T10:39:34.822Z",
+        "finishedAt": "2026-12-31T10:39:56.764Z",
         "error": "adapter exited 1: codex 실행 실패 (interrupted)",
         "summary": null
       },
@@ -12763,6 +12765,358 @@
       "changes": {
         "status": "doing",
         "reason": null
+      }
+    },
+    {
+      "sequence": 2989,
+      "at": "2026-12-31T10:39:22.572Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2990,
+      "at": "2026-12-31T10:39:26.286Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:39:23.762Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2991,
+      "at": "2026-12-31T10:39:27.018Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-1",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+          "b75e5757-e64d-46eb-b819-c7d788559875/worker-1",
+          "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2992,
+      "at": "2026-12-31T10:39:31.673Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9515d164-aefc-4bd9-b9c8-883d6243af37",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:39:31.673Z"
+        }
+      }
+    },
+    {
+      "sequence": 2993,
+      "at": "2026-12-31T10:39:31.826Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9515d164-aefc-4bd9-b9c8-883d6243af37",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:39:31.673Z"
+        }
+      }
+    },
+    {
+      "sequence": 2994,
+      "at": "2026-12-31T10:39:31.959Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+          "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
+          "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 2995,
+      "at": "2026-12-31T10:39:34.823Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d94bb245-af93-4cea-943d-67e1f1f3fa5e",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:39:34.822Z"
+        }
+      }
+    },
+    {
+      "sequence": 2996,
+      "at": "2026-12-31T10:39:34.956Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d94bb245-af93-4cea-943d-67e1f1f3fa5e",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:39:34.822Z"
+        }
+      }
+    },
+    {
+      "sequence": 2997,
+      "at": "2026-12-31T10:39:56.116Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 2998,
+      "at": "2026-12-31T10:39:56.231Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+      "taskId": "T962",
+      "tasks": [
+        "T959",
+        "T962"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "9515d164-aefc-4bd9-b9c8-883d6243af37",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:39:31.673Z",
+          "finishedAt": "2026-12-31T10:39:56.231Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2999,
+      "at": "2026-12-31T10:39:56.655Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 3000,
+      "at": "2026-12-31T10:39:56.764Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "d94bb245-af93-4cea-943d-67e1f1f3fa5e",
+          "runner": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:39:34.822Z",
+          "finishedAt": "2026-12-31T10:39:56.764Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 3001,
+      "at": "2026-12-31T10:39:59.295Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:39:23.762Z",
+          "stoppedAt": "2026-12-31T10:39:59.295Z",
+          "dispatched": 2,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "88f8ee1e-bfd6-4ea3-8998-122715c90e2c",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            },
+            {
+              "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
