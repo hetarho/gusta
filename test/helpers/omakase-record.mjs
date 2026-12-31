@@ -14,7 +14,7 @@ export async function plannedOmakase(runtime, now, { features = 2, participants 
   let record = await change('start', { hours: 24, participants, language })
   while (record.state === 'discussing') {
     const { discussion, round, missing: [participant] } = nextOmakase(record, now())
-    record = await change('message', { participant, discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ name: `idea of ${participant}` }] } : {}) })
+    record = await change('message', { participant, discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ name: `idea of ${participant}`, who: 'who', instead: 'instead', better: 'better' }] } : {}) })
   }
   await change('plan', { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: Array.from({ length: features }, (_, index) => ({ title: `Title ${index + 1}`, want: `want ${index + 1}` })) })
   await change('plan-review', { participant: 'p2', findings: [] })

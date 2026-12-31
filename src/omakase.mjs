@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
+import { IDEA_REJECTIONS } from './agent-adapter.mjs'
 import { agentCatalog, familyTier, modelFamily, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { MIN_PACE } from './agent-route.mjs'
@@ -19,10 +20,13 @@ import { vibeSession } from './vibe-session.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
 // of the period in which no feature starts. text: characters of the owner's direction or advice.
-export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, rounds: 3, discussions: 2, ideas: 2, features: 5,
+export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5,
   leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000 })
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
-export const [IDEAS, OBJECTIONS, VOTE] = [1, 2, 3]
+// The number that a message keeps for its round, and the order in which the rounds are due. An older record has no revision.
+export const [IDEAS, OBJECTIONS, VOTE, REVISION] = [1, 2, 3, 4]
+export const ROUND_ORDER = Object.freeze([IDEAS, OBJECTIONS, REVISION, VOTE])
+export const isBefore = (a, b) => ROUND_ORDER.indexOf(a) < ROUND_ORDER.indexOf(b)
 // The five answers of the report at the handover, in the order in which they are read.
 export const OMAKASE_REPORT = Object.freeze(['what', 'why', 'value', 'appeal', 'audience'])
 const HOUR = 3600000
@@ -108,21 +112,43 @@ function missingFrom(record, entries, among = seated(record)) {
 
 // ---- The discussion
 
-// The ideas of the last discussion in `messages` with their points, and the winner's id: null while no idea is left.
-// Only its author withdraws an idea, and only in the round of objections.
+// A revision holds only with all of these.
+const holds = (revision) => [revision.who, revision.instead, revision.better].every(isText)
+// What a revision changes of its idea. An empty `purpose` or `why` keeps the earlier text, as does a `needs` that is no list.
+const revised = (idea, { purpose, who, instead, better, why, needs }) => ({ ...idea, who, instead, better,
+  ...(isText(purpose) ? { purpose } : {}), ...(isText(why) ? { why } : {}), ...(Array.isArray(needs) ? { needs } : {}) })
+// The first entry of a list for each idea.
+const onePerIdea = (entries) => entries.filter(({ idea }, index) => entries.findIndex((entry) => entry.idea === idea) === index)
+// The reason most voters gave where more than half of those other than the author reject the idea, else null. The first of
+// IDEA_REJECTIONS wins a tie.
+function rejectionOf(id, author, votes) {
+  const others = votes.filter(({ participant }) => participant !== author)
+  const reasons = others.flatMap(({ rejections = [] }) => onePerIdea(rejections).filter(({ idea }) => idea === id)).map(({ reason }) => reason)
+  if (reasons.length * 2 <= others.length) return null
+  const given = (reason) => reasons.filter((other) => other === reason).length
+  return [...IDEA_REJECTIONS].sort((a, b) => given(b) - given(a))[0]
+}
+
+// The ideas of the last discussion in `messages` as they stand, with their points, and the winner's id: null while no idea
+// is left. Only its author revises or withdraws an idea. `rejected` counts over the votes in `messages`, so the final state
+// needs a complete vote. A rejected idea keeps its points, so that those of the others stay.
 export function tally(messages, orchestrator) {
   const last = Math.max(0, ...messages.map(({ discussion = 1 }) => discussion)), said = messages.filter(({ discussion = 1 }) => discussion === last)
+  const votes = said.filter(({ round }) => round === VOTE)
   const ideas = said.flatMap(({ participant, ideas = [] }) => ideas.map((idea) => {
-    const withdrawn = said.filter((message) => message.participant === participant && message.round === OBJECTIONS)
+    const own = said.filter((message) => message.participant === participant)
+    const withdrawn = own.filter(({ round }) => round === OBJECTIONS || round === REVISION)
       .flatMap(({ withdraw = [] }) => withdraw).find((entry) => entry.idea === idea.id)
-    return { ...idea, participant, withdrawn: withdrawn ? withdrawn.reason ?? '' : null, barred: Boolean(idea.needs?.length), points: 0 }
+    const now = own.filter(({ round }) => round === REVISION).flatMap(({ revisions = [] }) => revisions)
+      .filter((revision) => revision.idea === idea.id && holds(revision)).reduce(revised, { who: '', instead: '', better: '', ...idea })
+    return { ...now, participant, withdrawn: withdrawn ? withdrawn.reason ?? '' : null, barred: Boolean(now.needs?.length), rejected: rejectionOf(idea.id, participant, votes), points: 0 }
   }))
   const left = ideas.filter(({ withdrawn, barred }) => withdrawn === null && !barred)
   const rankingOf = ({ ranking = [] }) => [...new Set(ranking)].filter((id) => left.some((idea) => idea.id === id))
   for (const message of said) rankingOf(message).forEach((id, place) => { left.find((idea) => idea.id === id).points += left.length - place })
   const own = said.filter(({ participant }) => participant === orchestrator).flatMap(rankingOf)
   const place = ({ id }) => own.includes(id) ? own.indexOf(id) : own.length
-  return { ideas, winner: [...left].sort((a, b) => b.points - a.points || place(a) - place(b))[0]?.id ?? null }
+  return { ideas, winner: left.filter(({ rejected }) => !rejected).sort((a, b) => b.points - a.points || place(a) - place(b))[0]?.id ?? null }
 }
 
 // Those of the discussion that runs, or that settled the winner.
@@ -131,7 +157,7 @@ export const messagesOf = (record) => record.messages.filter(({ discussion }) =>
 const skipsOf = (record, kind, round) => record.skips.filter((skip) => skip.kind === kind && skip.round === round && skip.cycle === record.cycle && skip.discussion === record.discussion)
 // The round that still lacks a message, with the participants it lacks. null: all rounds are complete.
 function openRound(record) {
-  for (let round = IDEAS; round <= OMAKASE.rounds; round++) {
+  for (const round of ROUND_ORDER) {
     const missing = missingFrom(record, [...messagesOf(record).filter((message) => message.round === round), ...skipsOf(record, 'message', round)])
     if (missing.length) return { discussion: record.discussion, round, missing }
   }
@@ -180,7 +206,7 @@ function settleDiscussion(record) {
   const { winner } = tally(messagesOf(record), record.orchestrator)
   if (winner) {
     if (!open) Object.assign(record, { state: 'planning', winner })
-    // Every idea is withdrawn or barred. A round that has begun is still heard to its end.
+    // Every idea is withdrawn, barred or rejected. A round that has begun is still heard to its end.
   } else if (!begun) {
     if (record.discussion < OMAKASE.discussions) record.discussion += 1
     else finish(record, 'no-idea', Date.parse(record.changedAt))
@@ -295,18 +321,22 @@ const again = (record) => { Object.assign(record, { state: 'checking', check: re
 const DUE = {
   // One message of a participant. `round` and `discussion` are those that `next` named, so that a late one counts nowhere else.
   message(record, input, at) {
-    const { participant, line, text, ideas = [], withdraw = [], objections = [], ranking = [] } = input, open = openRound(record)
+    const { participant, line, text, ideas = [], withdraw = [], objections = [], revisions = [], ranking = [], rejections = [] } = input, open = openRound(record)
     if (!seated(record).some(({ id }) => id === participant)) return refuse('participant')
     if (input.round !== open.round || (input.discussion ?? 1) !== open.discussion || !open.missing.includes(participant)) return refuse('recorded')
-    const named = open.round !== IDEAS || ideas.length >= 1 && ideas.length <= OMAKASE.ideas && ideas.every(({ name }) => isText(name))
-    if (!isText(line) || !isText(text) || !named) return refuse('value')
+    const named = open.round !== IDEAS || ideas.length >= 1 && ideas.length <= OMAKASE.ideas && ideas.every(({ name, who, instead, better }) => [name, who, instead, better].every(isText))
+    const reasoned = open.round !== VOTE || rejections.every(({ reason }) => IDEA_REJECTIONS.includes(reason))
+    if (!isText(line) || !isText(text) || !named || !reasoned) return refuse('value')
     const count = record.messages.reduce((sum, message) => sum + message.ideas.length, 0), known = tally(messagesOf(record), record.orchestrator).ideas
     const isKnown = (id) => known.some((idea) => idea.id === id), isOwn = (id) => known.some((idea) => idea.id === id && idea.participant === participant)
     record.messages.push({ id: newId('m', record.messages), discussion: open.discussion, round: open.round, participant, line, text,
-      ideas: open.round === IDEAS ? ideas.map(({ name, purpose = '', why = '', needs = [] }, index) => ({ id: `i${count + index + 1}`, name, purpose, why, needs })) : [],
-      withdraw: open.round === OBJECTIONS ? withdraw.filter(({ idea }) => isOwn(idea)).map(({ idea, reason = '' }) => ({ idea, reason })) : [],
+      ideas: open.round === IDEAS ? ideas.map(({ name, purpose = '', who, instead, better, why = '', needs = [] }, index) => ({ id: `i${count + index + 1}`, name, purpose, who, instead, better, why, needs })) : [],
+      withdraw: open.round === OBJECTIONS || open.round === REVISION ? withdraw.filter(({ idea }) => isOwn(idea)).map(({ idea, reason = '' }) => ({ idea, reason })) : [],
       objections: open.round === OBJECTIONS ? objections.filter(({ idea }) => isKnown(idea)).map(({ idea, text }) => ({ idea, text })) : [],
-      ranking: open.round === VOTE ? ranking.filter(isKnown) : [], at: iso(at) })
+      revisions: open.round === REVISION ? revisions.filter((revision) => isOwn(revision.idea) && holds(revision))
+        .map(({ idea, purpose = '', who, instead, better, why = '', needs }) => ({ idea, purpose, who, instead, better, why, ...(Array.isArray(needs) ? { needs } : {}) })) : [],
+      ranking: open.round === VOTE ? ranking.filter(isKnown) : [],
+      rejections: open.round === VOTE ? onePerIdea(rejections.filter(({ idea }) => isKnown(idea) && !isOwn(idea))).map(({ idea, reason }) => ({ idea, reason })) : [], at: iso(at) })
     return OK
   },
   plan: (record, input, at) => draft(record, input, at),

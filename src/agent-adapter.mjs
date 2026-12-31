@@ -66,13 +66,17 @@ RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTION
 // discussion, the plan, a review and the report at the handover.
 // needs: what bars an idea.
 export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
+// Why the vote rejects an idea: the person would not miss it, or it cannot be finished in the time.
+export const IDEA_REJECTIONS = ['common', 'late']
 const listOf = (items) => ({ type: 'array', items })
+const IDEA_CASE = { purpose: string, who: string, instead: string, better: string, why: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) }
 // The orchestrator in the planning agent's seat (src/yammy-planner.mjs): `leave` in place of `empty` and `ask`.
 export const SEAT_ACTIONS = ['say', 'complete', 'leave']
 RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, action: { type: 'string', enum: SEAT_ACTIONS },
   decisions: listOf(object({ about: string, choice: string, reason: string })) })
-RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, purpose: string, why: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })),
-  withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), ranking: listOf(string) })
+RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, ...IDEA_CASE })),
+  withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), revisions: listOf(object({ idea: string, ...IDEA_CASE })),
+  ranking: listOf(string), rejections: listOf(object({ idea: string, reason: { type: 'string', enum: IDEA_REJECTIONS } })) })
 RESULT_SCHEMAS['omakase-plan'] = object({ name: string, purpose: string, vision: listOf(string), features: listOf(object({ title: string, want: string })), answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
 const REPORT_PAIR = object({ line: string, detail: string })

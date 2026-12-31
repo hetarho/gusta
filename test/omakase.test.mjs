@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE_REPORT, omakaseLanguage, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
+import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE_REPORT, omakaseLanguage, REVISION, ROUND_ORDER, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
@@ -42,6 +42,8 @@ test('the ranking for orchestrate names the first one, and an account at a limit
 
 // ---- The vote
 
+const CASE = { who: 'who', instead: 'instead', better: 'better' }
+const named = (name, more) => ({ name, ...CASE, ...more })
 const idea = (id, needs = []) => ({ id, name: id, needs })
 const said = (participant, round, more) => ({ participant, round, ...more })
 const IDEAS = [said('p1', 1, { ideas: [idea('a')] }), said('p2', 1, { ideas: [idea('b')] }), said('p3', 1, { ideas: [idea('c')] })]
@@ -64,6 +66,20 @@ test('a withdrawn and a barred idea get no points, and one idea left wins withou
   const barred = [said('p1', 1, { ideas: [idea('a', ['payment']), idea('d')] })]
   assert.equal(tally(barred, 'p1').winner, 'd')
   assert.equal(tally([said('p1', 1, { ideas: [idea('a', ['secret'])] })], 'p1').winner, null)
+})
+
+test('an idea is out when more than half of the other voters reject it, and never wins', () => {
+  const reject = (reason, ...ids) => ids.map((id) => ({ idea: id, reason }))
+  const vote = (participant, rejections = [], ranking = ['a', 'b', 'c']) => said(participant, 3, { ranking, rejections })
+  const of = (messages, id = 'a') => tally(messages, 'p1').ideas.find((entry) => entry.id === id).rejected
+  // With three voters both others, and the author's own rejection counts for nothing.
+  assert.equal(of([...IDEAS, vote('p1', reject('late', 'a')), vote('p2', reject('late', 'a')), vote('p3')]), null)
+  const both = [...IDEAS, vote('p1'), vote('p2', reject('late', 'a')), vote('p3', reject('common', 'a'))]
+  assert.equal(of(both), 'common')
+  assert.deepEqual([points(both).a, tally(both, 'p1').winner], [9, 'b'])
+  // With two voters the one other, also one that ranks nothing. Of one voter's rejections the first counts.
+  assert.equal(of([...IDEAS, vote('p1'), vote('p2', [...reject('late', 'a'), ...reject('common', 'a')], [])]), 'late')
+  assert.equal(tally([...IDEAS.slice(0, 2), vote('p1', reject('common', 'b')), vote('p2', reject('common', 'a'))], 'p1').winner, null)
 })
 
 // ---- The record
@@ -93,7 +109,7 @@ async function project(t, participants = THREE, hours = 72, language) {
   p.each = async (name, input) => { for (const participant of (await next()).missing) await ok(name, { participant, ...input(participant) }) }
   p.say = async (more = () => ({})) => {
     const { discussion, round } = await next()
-    await p.each('message', (id) => ({ discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ name: `idea of ${id}` }] } : {}), ...more(id) }))
+    await p.each('message', (id) => ({ discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [named(`idea of ${id}`)] } : {}), ...more(id) }))
   }
   p.plan = async (count = 3) => {
     await ok('plan', plan(count))
@@ -102,7 +118,7 @@ async function project(t, participants = THREE, hours = 72, language) {
   }
   // Up to the first feature.
   p.build = async (count) => {
-    for (let round = 0; round < 3; round++) await p.say()
+    for (const _ of ROUND_ORDER) await p.say()
     await p.plan(count)
     await ok('foundation', { state: 'working' })
     await ok('foundation', { state: 'landed', commit: 'c0' })
@@ -134,7 +150,8 @@ test('a start needs two participants and a known period, and a project has one r
 test('every state leads to its next step, read again from the file each time', async (t) => {
   const p = await project(t)
   assert.deepEqual(await p.next(), { state: 'discussing', step: 'message', discussion: 1, round: 1, missing: ['p1', 'p2', 'p3'] })
-  const message = { round: 1, line: 'line', text: 'text', ideas: [{ name: 'one' }] }
+  const message = { round: 1, line: 'line', text: 'text', ideas: [named('one')] }
+  for (const field of ['name', 'who', 'instead', 'better']) await p.no('value', 'message', { participant: 'p1', ...message, ideas: [named('one', { [field]: ' ' })] })
   await p.ok('message', { participant: 'p2', ...message })
   assert.deepEqual((await p.next()).missing, ['p1', 'p3'])
   await p.no('recorded', 'message', { participant: 'p2', ...message })
@@ -144,6 +161,8 @@ test('every state leads to its next step, read again from the file each time', a
   await p.say()
   await p.no('recorded', 'message', { participant: 'p1', ...message })
   assert.equal((await p.next()).round, 2)
+  await p.say()
+  assert.equal((await p.next()).round, REVISION)
   await p.say()
   await p.say((id) => ({ ranking: id === 'p1' ? ['i2', 'i1'] : ['i1', 'i2'] }))
   assert.equal((await p.read()).winner, 'i1')
@@ -201,7 +220,7 @@ test('a wait holds the step until its time and never passes the deadline', async
 
 test('one that leaves gives its seat on, and what it wrote stays', async (t) => {
   const p = await project(t)
-  await p.ok('message', { participant: 'p1', round: 1, line: 'line', text: 'text', ideas: [{ name: 'one' }] })
+  await p.ok('message', { participant: 'p1', round: 1, line: 'line', text: 'text', ideas: [named('one')] })
   await p.no('participant', 'replace', { participant: 'p1', by: route('agy', 'neon') })
   const record = await p.ok('replace', { participant: 'p1', by: route('claude', 'sonnet') })
   assert.equal(record.orchestrator, 'p4')
@@ -214,7 +233,7 @@ test('one that leaves gives its seat on, and what it wrote stays', async (t) => 
 
 test('a discussion that leaves no idea runs once more and then ends the work', async (t) => {
   const p = await project(t)
-  await p.say(() => ({ ideas: [{ name: 'shop', needs: ['payment'] }] }))
+  await p.say(() => ({ ideas: [named('shop', { needs: ['payment'] })] }))
   assert.deepEqual([(await p.next()).discussion, (await p.next()).round], [2, 1])
   await p.say()
   const own = Object.fromEntries((await p.read()).messages.filter(({ discussion }) => discussion === 2).map(({ participant, ideas }) => [participant, ideas[0].id]))
@@ -222,6 +241,53 @@ test('a discussion that leaves no idea runs once more and then ends the work', a
   const record = await p.read()
   assert.deepEqual([record.state, record.end.reason, record.end.deployed], ['asking', 'no-idea', false])
   assert.equal(record.messages.flatMap(({ ideas }) => ideas).length, 6)
+})
+
+test('in the revision only the author changes an idea, and may withdraw it', async (t) => {
+  const p = await project(t)
+  await p.say((id) => ({ ideas: [named(`idea of ${id}`, { purpose: 'first', why: 'why', needs: id === 'p2' ? ['account'] : [] })] }))
+  await p.say((id) => ({ withdraw: id === 'p3' ? [{ idea: 'i3', reason: 'first' }] : [] }))
+  const change = (id, more) => ({ idea: id, purpose: '', who: 'new who', instead: 'new instead', better: 'new better', why: '', ...more })
+  await p.say((id) => ({
+    p1: { revisions: [change('i1', { name: 'other', better: ' ' }), change('i2'), change('i9')] },
+    p2: { revisions: [change('i2', { purpose: 'second', needs: [] })], rejections: [{ idea: 'i1', reason: 'late' }] },
+    p3: { revisions: [change('i3', { needs: ['payment'] })], withdraw: [{ idea: 'i3', reason: 'second' }, { idea: 'i1', reason: 'not its own' }] },
+  })[id])
+  const record = await p.read(), [one, two, three] = tally(record.messages, 'p1').ideas
+  assert.deepEqual([one.name, one.who, one.better, one.withdrawn], ['idea of p1', 'who', 'better', null])
+  assert.deepEqual([two.id, two.name, two.purpose, two.who, two.why, two.barred], ['i2', 'idea of p2', 'second', 'new who', 'why', false])
+  assert.deepEqual([three.withdrawn, three.barred], ['first', true])
+  assert.deepEqual(record.messages.filter(({ round }) => round === REVISION).map(({ revisions, rejections }) => [revisions.map(({ idea }) => idea), rejections]), [[[], []], [['i2'], []], [['i3'], []]])
+  const { discussion, round } = await p.next(), vote = { participant: 'p1', discussion, round, line: 'line', text: 'text' }
+  await p.no('value', 'message', { ...vote, rejections: [{ idea: 'i2', reason: 'dull' }] })
+  const kept = (await p.ok('message', { ...vote, rejections: [{ idea: 'i1', reason: 'late' }, { idea: 'i2', reason: 'late' }, { idea: 'i2', reason: 'common' }] })).messages.at(-1)
+  assert.deepEqual(kept.rejections, [{ idea: 'i2', reason: 'late' }])
+})
+
+test('a vote that leaves no idea begins a second discussion, and a second such vote ends the work', async (t) => {
+  const p = await project(t)
+  const talk = async () => {
+    for (let round = 0; round < 3; round++) await p.say()
+    const ids = tally((await p.read()).messages, 'p1').ideas.map(({ id }) => id)
+    await p.say(() => ({ ranking: ids, rejections: ids.map((id) => ({ idea: id, reason: 'common' })) }))
+  }
+  await talk()
+  assert.deepEqual([(await p.next()).discussion, (await p.next()).round], [2, 1])
+  await talk()
+  assert.equal((await p.read()).end.reason, 'no-idea')
+})
+
+test('a finished discussion of three rounds stays readable', async (t) => {
+  const p = await project(t)
+  await p.build(1)
+  const record = JSON.parse(await readFile(p.file, 'utf8'))
+  record.messages = record.messages.filter(({ round }) => round !== REVISION).map(({ revisions, rejections, ideas, ...message }) =>
+    ({ ...message, ideas: ideas.map(({ who, instead, better, ...older }) => older) }))
+  await writeFile(p.file, JSON.stringify(record))
+  const older = await p.read(), { ideas, winner } = tally(older.messages, older.orchestrator)
+  assert.deepEqual([older.winner, winner, older.state], [record.winner, record.winner, 'building'])
+  assert.deepEqual([ideas[0].who, ideas[0].instead, ideas[0].better, ideas[0].rejected], ['', '', '', null])
+  assert.equal(await p.step(), 'feature')
 })
 
 test('the answers of the owner hold only in their states', async (t) => {
@@ -409,7 +475,7 @@ test('no landed feature ends the work, and so does a foundation that found no wa
   await p.feature('left', 'no way')
   assert.equal((await p.feature('left', 'no way')).end.reason, 'nothing-landed')
   const other = await project(t)
-  for (let round = 0; round < 3; round++) await other.say()
+  for (const _ of ROUND_ORDER) await other.say()
   await other.plan()
   await other.ok('foundation', { state: 'working' })
   const { end } = await other.ok('foundation', { state: 'left', reason: 'no tools' })
@@ -498,7 +564,7 @@ test('the report of an end is begun once and kept with that end alone', async (t
 
 test('no report is due without a settled product or time that is left', async (t) => {
   const early = await project(t)
-  for (let round = 0; round < 3; round++) await early.say()
+  for (const _ of ROUND_ORDER) await early.say()
   await early.ok('plan', plan(1))
   await early.ok('error', {})
   await early.no('recorded', 'begin-report')
