@@ -3,6 +3,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
+import { portable } from '../src/loop-remote.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 
@@ -26,7 +27,7 @@ test('loop previews every unit and the initial request by setting, with a valida
 
   // Resume the saved choice only for work still open on this tag.
   await mkdir(initial.directory, { recursive: true })
-  await writeFile(initial.manifest, JSON.stringify({ cwd: root, workMode: 'speed', openTasks: ['T001'] }))
+  await writeFile(initial.manifest, JSON.stringify({ cwd: root, ...portable({ workMode: 'speed', openTasks: ['T001'] }, 'session') }))
   assert.deepEqual(runs(await preview({ tasks: 'T001' })), ['claude/fable@medium'])
   assert.deepEqual(runs(await preview({ tasks: 'T001', workMode: 'auto' })), ['claude/opus@high'])
   assert.deepEqual(runs(await preview({ tasks: 'T002' })), ['claude/sonnet@medium'])
@@ -45,4 +46,45 @@ test('a failed economy unit retries at the hard start and saves the mode for res
   assert.deepEqual(seen, [['economy', 'sonnet', 'medium'], ['economy', 'opus', 'high']], result.error)
   const resumed = await vibeLoop({ targetRoot: root, tag: 'retry', dryRun: true }, { catalog })
   assert.equal(resumed.workMode, 'economy')
+})
+
+test('request dispatch matches preview, retries above a failed hard start and honors a new mode on resume', async t => {
+  const { root, temporary } = await fixture(t, 0)
+  const requestFile = join(temporary, 'request.txt')
+  await writeFile(requestFile, 'Plan this change.')
+  const seen = []
+  const run = (tag, workMode, maxUnits, fail) => {
+    const options = { targetRoot: root, requestFile, tag, workMode, maxUnits }
+    return vibeLoop(options, {
+      catalog, preflight: async () => ({ ok: true, checks: [] }),
+      execute: async (_, { route }) => {
+        seen.push('claude/' + route.model + '@' + route.effort)
+        return fail ? { exitCode: 1 } : { exitCode: 0, result: { kind: 'planning', outcome: 'continue', next: 'finish' } }
+      },
+    })
+  }
+  for (const [tag, mode, expected] of [['ecoplan', 'economy', 'claude/sonnet@medium'], ['fastplan', 'speed', 'claude/fable@medium']]) {
+    const preview = await vibeLoop({ targetRoot: root, requestFile, tag, workMode: mode, dryRun: true }, { catalog })
+    assert.equal(preview.routing[0].run, expected)
+    const result = await run(tag, mode, 1, false)
+    assert.deepEqual(seen.splice(0), [expected], result.error)
+  }
+  await run('fastplan', 'economy', 2, true)
+  assert.deepEqual(seen, ['claude/sonnet@medium', 'claude/opus@high'])
+  const retry = await vibeLoop({ targetRoot: root, requestFile, tag: 'fastplan', dryRun: true }, { catalog })
+  assert.equal(retry.routing[0].run, 'claude/fable@high')
+})
+
+test('a task handing off a snapshot keeps its economy start', async t => {
+  const { root } = await fixture(t, 1)
+  const seen = []
+  const result = await vibeLoop({ targetRoot: root, tag: 'handoff', maxUnits: 2, workMode: 'economy' }, {
+    catalog, preflight: async () => ({ ok: true, checks: [] }),
+    execute: async (_, { route }) => {
+      seen.push([route.model, route.effort])
+      await writeFile(join(root, 'draft.txt'), String(seen.length))
+      return { exitCode: 0, result: { kind: 'task', id: 'T001', outcome: 'continue', next: 'finish' } }
+    },
+  })
+  assert.deepEqual(seen, [['sonnet', 'medium'], ['sonnet', 'medium']], result.error)
 })

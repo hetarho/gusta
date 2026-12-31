@@ -122,8 +122,7 @@ export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split 
 // goes on, and its route is that of a first unit (cause signal). route: the one it ran on (heldRoute).
 const resumed = (recovery, taskId, leftover, route) => ({ ...(recovery ?? { reason: 'interrupted', cause: 'signal', taskId }), ...(route ? { route } : {}),
   ...(leftover ? { snapshot: { ref: leftover.ref, commit: leftover.commit, base: leftover.base, files: leftover.files, fileCount: leftover.fileCount } } : {}) })
-const raisesRoute = (recovery) => Boolean(recovery) && recovery.cause !== 'signal' && (recovery.reason !== 'request' || recovery.cause === 'failed')
-const loopRecord = (state, branch) => ({ ...portable(state, branch), workMode: state.workMode, openTasks: state.openTasks })
+const raisesRoute = (recovery) => Boolean(recovery) && !['signal', 'continue'].includes(recovery.cause) && (recovery.reason !== 'request' || recovery.cause === 'failed')
 // A claim the remote did not take is tried again so often before the run ends, and the end of a session as often with
 // this pause.
 const PUBLISH_RETRIES = 3, END_RETRY_MS = 5000
@@ -531,7 +530,8 @@ export async function vibeLoop(options = {}, injected = {}) {
     const worker = recovering && !id ? keep : null
     const routed = await routeUnit({ role: 'worker', kind: work, recommended, preferred, recovery: recovering, worker, policy, ...figures, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid })
-    // keep: the route of a cut unit, unless a later unit of the task ended there with nothing to show.
+    // A failed request supplies a floor, never a route to restore. A new mode also supersedes a cut unit's route.
+    if (worker || (options.workMode !== undefined && workMode !== (previous?.workMode ?? 'auto'))) return routed
     return keep && !avoid.some((route) => runLabel(route) === runLabel(keep)) ? keepRoute(routed, keep, prefer) : routed
   }
   // The line that starts this run again. loopCommand does not know --prefer, --kind or --work-mode, and a parsed preference holds no quote.
@@ -578,7 +578,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         let sessionBranch = null
         if (deps.integration) {
           const branch = state.secretLeak ? { pushed: false, reason: 'secret-leak' } : await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-          const sent = (await withRecord(context, branch, { tag: options.tag, record: loopRecord(state, context.branch), publish: deps.publishCopy })).receipt
+          const sent = (await withRecord(context, branch, { tag: options.tag, record: portable(state, context.branch), publish: deps.publishCopy })).receipt
           const failed = [sent, sent.record].some((part) => part?.reason === 'push-failed')
           sessionBranch = { ...sent, at: new Date().toISOString(), ...(failed ? { nextAction: `From the session worktree, check remote access and retry with vibe session publish --tag ${options.tag}` } : {}) }
         }
@@ -2122,7 +2122,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const publishSession = async (at, there = null) => {
     if (secretLeak) return { pushed: false, reason: 'secret-leak' }
     const branch = there ?? await deps.publishSession(context).catch((caught) => ({ pushed: false, reason: 'push-failed', error: caught.message }))
-    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: loopRecord(snapshot(), context.branch), last: copied, publish: deps.publishCopy })
+    const { receipt: sent, copy } = await withRecord(context, branch, { tag: options.tag, record: portable(snapshot(), context.branch), last: copied, publish: deps.publishCopy })
     copied = copy
     elsewhere ||= copy?.reason === 'remote-ahead'
     sessionBranch = { ...sent, at: new Date(deps.now()).toISOString() }
@@ -2718,7 +2718,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       // The unit's tool·model·effort: its task's run: within agents, never below it for a recovery
       // or a gate/CI repair. A command adapter receives the route in its job and runs what it runs.
-      const recovering = merging || raisesRoute(recovery) || selected === repairTask
+      const recovering = merging || raisesRoute(recovery) || (repairTask !== null && selected === repairTask)
       const work = kindFor(status, selected, recovery)
       let routed = await routeFor(status, selected, recovering, { work, keep: merging ? null : recovery?.route })
       if (!routed.chosen && !options.adapter) {
@@ -2974,6 +2974,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         // the next unit, including when this host ends before the next dispatch.
         recovery = resumedRequest(dispatched, { from: planFrom, leftover, route: heldRoute(route, prefer) })
         if (failed && !noAttempt) recovery.cause = 'failed'
+        else if (continuing) recovery.cause = 'continue'
       } else if (noAttempt) {
         // The next boundary looks at land again and finds the conflict anew.
         if (merging) { entry.subject = 'land-conflict'; landConflict = null }
