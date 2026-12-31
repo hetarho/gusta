@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { buildCatalog } from '../src/agent-catalog.mjs'
+import { buildCatalog, familyTier } from '../src/agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from '../src/agent-route.mjs'
 import { workModeFromSettings } from '../src/agent-policy.mjs'
 import { SETTINGS, RUN_KEYS } from '../src/settings.mjs'
@@ -42,14 +42,17 @@ test('explicit choices and non-worker starts take precedence', () => {
 })
 
 test('retry starts at hard and passes even an equal option on another tool when a higher one runs', () => {
+  // A retry may switch tools. Compare the class and effort the work needs across catalogs.
+  const level = ({ chosen: { tool, model, effort } }) => [familyTier(tool, model).tier, effort]
+  const hard = level(route({ mode: 'auto', difficulty: 'hard' }))
   for (const mode of modes) {
     const retry = { mode, difficulty: 'simple', recovery: true }
-    assert.deepEqual(route(retry).chosen, route({ difficulty: 'hard' }).chosen)
+    assert.deepEqual(level(route(retry)), hard)
     for (const difficulty of [null, 'hard']) {
       const failed = route({ mode, difficulty })
       const next = route({ ...retry, avoid: [failed.chosen] })
       assert.ok(next.score > failed.score)
-      if (mode === 'economy') assert.equal(next.score, route({ difficulty: 'hard' }).score)
+      if (mode === 'economy') assert.deepEqual(level(next), hard)
     }
   }
 })
