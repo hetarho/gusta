@@ -3,7 +3,7 @@ import { changeOmakase, nextOmakase } from '../../src/omakase.mjs'
 
 export const PARTICIPANTS = [['claude', 'opus'], ['codex', 'gpt-sol']].map(([tool, model]) => ({ tool, account: 'default', model, effort: null }))
 
-// The record of an omakase project whose plan of `features` is settled, without a session. Without `language` it is an
+// The record of an omakase project whose proposal of `features` is approved, without a session. Without `language` it is an
 // older record, which has none. Returns change(step, input).
 export async function plannedOmakase(runtime, now, { features = 2, participants = PARTICIPANTS, language } = {}) {
   const change = async (step, input) => {
@@ -18,7 +18,8 @@ export async function plannedOmakase(runtime, now, { features = 2, participants 
   }
   await change('plan', { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: Array.from({ length: features }, (_, index) => ({ title: `Title ${index + 1}`, want: `want ${index + 1}` })) })
   await change('plan-review', { participant: 'p2', findings: [] })
-  await change('settle-plan', {})
+  const { proposals } = await change('settle-plan', {})
+  await change('approve', { version: proposals.at(-1).version })
   return change
 }
 export const builtFoundation = async (change) => { for (const state of ['working', 'landed']) await change('foundation', { state }) }

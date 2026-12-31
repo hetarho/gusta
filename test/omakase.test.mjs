@@ -111,11 +111,15 @@ async function project(t, participants = THREE, hours = 72, language) {
     const { discussion, round } = await next()
     await p.each('message', (id) => ({ discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [named(`idea of ${id}`)] } : {}), ...more(id) }))
   }
-  p.plan = async (count = 3) => {
+  // Up to the proposal that waits, and its approval.
+  p.propose = async (count = 3) => {
     await ok('plan', plan(count))
     await p.each('plan-review', () => ({ findings: [] }))
-    await ok('settle-plan', {})
+    return ok('settle-plan', {})
   }
+  p.approve = async () => ok('approve', { version: (await read()).proposals.at(-1).version })
+  p.plan = async (count) => { await p.propose(count); await p.approve() }
+  p.discuss = async () => { for (const _ of ROUND_ORDER) await p.say() }
   // Up to the first feature.
   p.build = async (count) => {
     for (const _ of ROUND_ORDER) await p.say()
@@ -175,6 +179,8 @@ test('every state leads to its next step, read again from the file each time', a
   await p.each('plan-review', passed)
   assert.equal((await p.next()).findings.length, 2)
   await p.ok('settle-plan', { features: plan(3).features })
+  assert.deepEqual(await p.next(), { state: 'proposing', step: 'none' })
+  await p.approve()
   assert.deepEqual(await p.next(), { state: 'building', step: 'foundation' })
   await p.no('not-next', 'feature', { id: 'f1', state: 'working' })
   await p.no('not-next', 'foundation', { state: 'landed' })
@@ -325,6 +331,172 @@ test('the answers of the owner hold only in their states', async (t) => {
   const other = await project(t)
   await other.ok('stop')
   assert.equal(isOmakase(await other.ok('away')), false)
+})
+
+// ---- The proposal
+
+const VERSION = { ...plan(2), ...CASE, without: ['no account'] }, CHANGE = { part: 'features', kind: 'gone', text: 'F3' }
+
+test('a settled plan waits for the owner without an end, in the first and in a further cycle', async (t) => {
+  const p = await project(t, THREE, 24)
+  await p.discuss()
+  const first = await p.propose()
+  assert.deepEqual([first.features, first.product, first.proposals.length], [[], null, 1])
+  assert.deepEqual([first.proposals[0].version, first.proposals[0].plan.who, first.proposals[0].plan.without, first.proposals[0].changes], [1, 'who', [], []])
+  for (const days of [2, 400]) {
+    p.clock.at = START + days * 24 * HOUR
+    assert.deepEqual(await p.next(), { state: 'proposing', step: 'none' })
+  }
+  for (const step of ['stop', 'go-on', 'error', 'wait', 'foundation']) await p.no('state', step, {})
+  await p.ok('advice', { text: 'calm' })
+  await p.approve()
+  await p.ok('error', {})
+  await p.ok('more', { hours: 72, text: 'go further' })
+  const { proposals, features } = await p.propose(1)
+  assert.deepEqual([proposals.map(({ version, cycle }) => [version, cycle]), features.length], [[[1, 1], [2, 2]], 3])
+  p.clock.at += 100 * 24 * HOUR
+  assert.deepEqual(await p.next(), { state: 'proposing', step: 'none' })
+  // The period of `more` begins with its approval too, and only the features of its version join.
+  const more = await p.approve()
+  assert.deepEqual([more.deadline, more.features.length], [new Date(p.clock.at + 72 * HOUR).toISOString(), 4])
+  for (const step of ['take', 'away']) {
+    const other = await project(t)
+    await other.discuss()
+    await other.propose()
+    assert.equal(isOmakase(await other.ok(step)), false)
+  }
+})
+
+test('a message of the owner is answered once, with a new version where the plan changed', async (t) => {
+  const p = await project(t, THREE, 24)
+  await p.discuss()
+  await p.no('state', 'talk', { text: 'early' })
+  await p.propose()
+  await p.no('value', 'talk', { text: ' ' })
+  await p.no('state', 'answer-owner', { text: 'answer', answered: ['t1'] })
+  await p.ok('talk', { text: 'Why three?' })
+  await p.ok('talk', { text: 'Drop one' })
+  assert.deepEqual(await p.next(), { state: 'proposing', step: 'answer-owner', messages: ['t1', 't2'] })
+  await p.no('value', 'answer-owner', { text: ' ', answered: ['t1'] })
+  await p.no('value', 'answer-owner', { text: 'answer', answered: [] })
+  await p.no('recorded', 'answer-owner', { text: 'answer', answered: ['t9'] })
+  // The second one came while the first was answered.
+  const alone = await p.ok('answer-owner', { text: 'They belong together.', answered: ['t1'] })
+  assert.deepEqual([alone.proposals.length, alone.talk.at(-1).by, alone.talk.at(-1).version], [1, 'p1', undefined])
+  assert.deepEqual((await p.next()).messages, ['t2'])
+  await p.no('recorded', 'answer-owner', { text: 'answer', answered: ['t1'] })
+  const answer = { text: 'Done.', answered: ['t2'], plan: VERSION, changes: [CHANGE] }
+  for (const part of ['who', 'instead', 'better']) await p.no('value', 'answer-owner', { ...answer, plan: { ...VERSION, [part]: undefined } })
+  await p.no('value', 'answer-owner', { ...answer, changes: [] })
+  await p.no('value', 'answer-owner', { ...answer, changes: [{ ...CHANGE, kind: 'other' }] })
+  await p.no('features', 'answer-owner', { ...answer, plan: { ...VERSION, features: [] } })
+  // Another one can take the seat, a wait passes the old deadline, and the answer is still due.
+  await p.ok('orchestrator', { participant: 'p2' })
+  await p.ok('replace', { participant: 'p2', by: route('claude', 'sonnet') })
+  p.clock.at += 48 * HOUR
+  const until = new Date(p.clock.at + HOUR).toISOString()
+  await p.ok('wait', { until })
+  assert.deepEqual(await p.next(), { state: 'proposing', step: 'wait', until })
+  p.clock.at += HOUR
+  const { proposals, talk, plan: newest } = await p.ok('answer-owner', answer)
+  assert.deepEqual([proposals.length, proposals[1].version, proposals[1].changes, talk.at(-1).by, talk.at(-1).version], [2, 2, [CHANGE], 'p4', 2])
+  assert.deepEqual([newest.features.length, proposals[1].plan.without, proposals[0].plan.features.length], [2, ['no account'], 3])
+  assert.equal(await p.step(), 'none')
+})
+
+test('an approval holds for the newest version alone, and the chosen period begins with it', async (t) => {
+  const p = await project(t)
+  assert.equal((await p.read()).deadline, new Date(START + 24 * HOUR).toISOString())
+  await p.discuss()
+  await p.no('state', 'approve', { version: 1 })
+  await p.propose()
+  await p.ok('talk', { text: 'Drop one' })
+  await p.no('unanswered', 'approve', { version: 1 })
+  await p.ok('answer-owner', { text: 'Done.', answered: ['t1'], plan: VERSION, changes: [CHANGE] })
+  await p.no('changed', 'approve', { version: 1 })
+  await p.no('value', 'approve', {})
+  p.clock.at += 50 * HOUR
+  const record = await p.ok('approve', { version: 2 })
+  assert.deepEqual([record.state, record.features.map(({ title }) => title), record.product.name], ['building', ['F1', 'F2'], 'Tea Timer'])
+  assert.equal(record.deadline, new Date(p.clock.at + 72 * HOUR).toISOString())
+  assert.deepEqual(record.proposals.map(({ approvedAt }) => approvedAt), [undefined, new Date(p.clock.at).toISOString()])
+  assert.equal(await p.step(), 'foundation')
+  await p.no('state', 'approve', { version: 2 })
+})
+
+test('another idea starts a new discussion that keeps what was turned down, and the limit counts anew', async (t) => {
+  const p = await project(t), barred = () => ({ ideas: [named('shop', { needs: ['payment'] })] })
+  await p.no('state', 'another')
+  await p.say(barred)
+  await p.discuss()
+  await p.propose()
+  await p.ok('talk', { text: 'Not for me' })
+  await p.no('value', 'another', { text: ' ' })
+  p.clock.at += 100 * HOUR
+  const turned = await p.ok('another', { text: ' Something for music ' })
+  assert.deepEqual(turned.proposals[0].turnedDown, { at: new Date(p.clock.at).toISOString(), text: 'Something for music' })
+  assert.deepEqual([turned.state, turned.discussion, turned.plan, turned.winner, turned.deadline], ['discussing', 3, null, null, new Date(p.clock.at + 24 * HOUR).toISOString()])
+  await p.say(barred)
+  assert.deepEqual([(await p.next()).discussion, (await p.next()).round], [4, 1])
+  await p.discuss()
+  // The new plan is reviewed too, and one whose review failed is passed over.
+  await p.ok('plan', { ...plan(1), name: 'Song Book' })
+  assert.deepEqual((await p.next()).missing, ['p2', 'p3'])
+  await p.ok('skip', { participant: 'p2' })
+  assert.deepEqual((await p.next()).missing, ['p3'])
+  await p.each('plan-review', passed)
+  const { proposals } = await p.ok('settle-plan', {})
+  assert.deepEqual([proposals[1].version, proposals[1].plan.name, proposals[1].plan.who], [2, 'Song Book', 'who'])
+  // The message about the first idea is no longer due, and its version approves nothing.
+  assert.equal(await p.step(), 'none')
+  await p.no('changed', 'approve', { version: 1 })
+  assert.equal((await p.ok('another')).proposals[1].turnedDown.text, null)
+  await p.say(barred)
+  await p.say(barred)
+  assert.equal((await p.read()).end.reason, 'no-idea')
+})
+
+test('before the approval the work ends a day after the start, more or another', async (t) => {
+  const p = await project(t), ends = async () => {
+    const from = p.clock.at
+    p.clock.at = from + 24 * HOUR - 1
+    assert.notEqual((await p.read()).state, 'asking')
+    p.clock.at += 1
+    const { end } = await p.read()
+    assert.deepEqual([end.reason, end.at], ['period', new Date(from + 24 * HOUR).toISOString()])
+  }
+  await ends()
+  await p.ok('more', { hours: 168, text: 'again' })
+  await ends()
+  const other = await project(t)
+  await other.discuss()
+  await other.propose()
+  await other.ok('another')
+  other.clock.at += 24 * HOUR
+  assert.equal((await other.read()).end.reason, 'period')
+})
+
+test('an older record at work goes on without a proposal, and one that plans comes to one', async (t) => {
+  const older = async (p) => {
+    const { proposals, talk, ...record } = JSON.parse(await readFile(p.file, 'utf8'))
+    if (record.plan) for (const key of ['who', 'instead', 'better', 'without']) delete record.plan[key]
+    await writeFile(p.file, JSON.stringify(record))
+  }
+  const built = await project(t)
+  await built.build(1)
+  await older(built)
+  assert.deepEqual(await built.next(), { state: 'building', step: 'feature', id: 'f1' })
+  await built.feature('landed')
+  assert.equal(await built.step(), 'final-review')
+  const planning = await project(t)
+  await planning.discuss()
+  await planning.ok('plan', plan(1))
+  await older(planning)
+  await planning.each('plan-review', passed)
+  const { state, proposals } = await planning.ok('settle-plan', {})
+  assert.deepEqual([state, proposals[0].plan.who], ['proposing', 'who'])
+  await planning.approve()
+  assert.equal(await planning.step(), 'foundation')
 })
 
 // ---- The language
@@ -598,6 +770,19 @@ test('the command starts on the tools that can run and gives the state without a
   await assert.rejects(run('fly'), /vibe omakase start\|status/)
 })
 
+test('a session of delegated work neither approves nor turns down', async (t) => {
+  const p = await project(t)
+  await p.discuss()
+  await p.propose()
+  const run = (step, options, env = {}) => vibeOmakase({ step, ...options }, { now: p.now, env, session: async () => ({ root: p.runtime, runtime: p.runtime, settings: { settings: [] } }) })
+  for (const env of [{ GUSTA_CHAT_TASK: 'T001' }, { GUSTA_VIBE_UNIT: '1' }]) {
+    for (const [step, options] of [['approve', { version: '1' }], ['another', {}]]) assert.equal((await run(step, options, env)).reason, 'owner')
+  }
+  assert.equal((await run('talk', { text: 'Why?' })).next.step, 'answer-owner')
+  assert.equal((await run('approve', { version: 'x' })).reason, 'value')
+  assert.equal((await run('another', { text: 'Music' })).record.proposals[0].turnedDown.text, 'Music')
+})
+
 test('the command line takes every step of vibe omakase and the start of a proposal of it', async (t) => {
   const { root } = await fixture(t, 0), printed = []
   const { exitCode } = process
@@ -621,6 +806,8 @@ test('the command line takes every step of vibe omakase and the start of a propo
   assert.deepEqual([begun.ok, begun.run.omakase], [true, 'foundation'])
   assert.equal((await run('omakase', 'more', '--hours', '24', '--text', 'More')).reason, 'state')
   assert.equal((await run('omakase', 'away')).reason, 'state')
+  for (const step of [['talk', '--text', 'Why?'], ['approve', '--version', '1'], ['another', '--text', 'Music']]) assert.equal((await run('omakase', ...step)).reason, 'state')
+  assert.equal((await run('omakase', 'status', '--json')).record.proposals[0].version, 1)
   assert.equal((await run('omakase', 'take')).record.state, 'taken')
   assert.match((await run('yammy', 'status', '--omakase', 'f1')).error, /--omakase/)
   assert.match(commandHelp('omakase'), /vibe omakase start[^]*vibe omakase more/)

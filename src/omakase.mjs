@@ -19,9 +19,11 @@ import { readUiLanguage } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
-// of the period in which no feature starts. text: characters of the owner's direction or advice.
+// of the period in which no feature starts. text: characters of the owner's direction, advice or words about a proposal.
+// proposalHours: the time to a proposal, from the start, `more` or `another`.
 export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5,
-  leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000 })
+  leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000, proposalHours: 24 })
+// `proposing`, where the work waits for the owner's approval, is none of these.
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
 // The number that a message keeps for its round, and the order in which the rounds are due. An older record has no revision.
 export const [IDEAS, OBJECTIONS, VOTE, REVISION] = [1, 2, 3, 4]
@@ -167,7 +169,8 @@ function openRound(record) {
 // ---- What is due
 
 // Entries of `reviews`: one of a participant on the plan of a cycle, or on the whole in one round before the deployment.
-const reviewRound = (record, kind) => kind === 'plan' ? 1 : record.check
+// A plan after `another` is reviewed anew.
+const reviewRound = (record, kind) => kind === 'plan' ? 1 + (record.proposals ?? []).filter(({ cycle, turnedDown }) => cycle === record.cycle && turnedDown).length : record.check
 export const reviewsOf = (record, kind) => record.reviews.filter((review) => review.kind === kind && review.cycle === record.cycle && review.round === reviewRound(record, kind))
 const toReview = (record, kind) => missingFrom(record, [...reviewsOf(record, kind), ...skipsOf(record, kind, reviewRound(record, kind))], seated(record).filter(({ id }) => id !== record.orchestrator))
 const blocking = (record) => reviewsOf(record, 'final').flatMap(({ findings }) => findings).filter((finding) => finding.blocking)
@@ -178,6 +181,13 @@ export function missingOf(record) {
     .filter(({ blocking }) => !blocking || last === record.check).map(({ text }) => text)
 }
 const cycleFeatures = (record) => record.features.filter(({ cycle }) => cycle === record.cycle)
+// Those of the talk about the proposal that waits, without those about an idea turned down or of an earlier cycle.
+const isCurrent = (record) => ({ cycle, discussion }) => cycle === record.cycle && discussion === record.discussion
+// The ids of the owner's messages that no answer names yet.
+function unansweredOf(record) {
+  const said = record.talk.filter(isCurrent(record)), answered = said.flatMap(({ answers = [] }) => answers)
+  return said.filter(({ id, by }) => by === 'owner' && !answered.includes(id)).map(({ id }) => id)
+}
 const lastPartAt = (record) => Date.parse(record.deadline) - record.hours * HOUR * OMAKASE.lastPart
 
 // `reportDue`: the report of this end may still be written, once (omakase-report.mjs). It never leaves the core.
@@ -189,6 +199,8 @@ function finish(record, reason, at, { detail = null, deployed = false } = {}) {
 // Brings the record to where its entries and the time have led: a round, a review or the features are through, or the
 // period is over. Every reading does it, and the next change writes it.
 function settle(record, at) {
+  // A record of before the proposals has none.
+  if (record) { record.proposals ??= []; record.talk ??= [] }
   if (!record || !(OMAKASE_WORKING.includes(record.state) || record.state === 'resting')) return record
   const deadline = Date.parse(record.deadline)
   if (deadline <= at) { finish(record, 'period', deadline); return record }
@@ -208,7 +220,9 @@ function settleDiscussion(record) {
     if (!open) Object.assign(record, { state: 'planning', winner })
     // Every idea is withdrawn, barred or rejected. A round that has begun is still heard to its end.
   } else if (!begun) {
-    if (record.discussion < OMAKASE.discussions) record.discussion += 1
+    // The last discussion whose idea the owner turned down: the limit counts from there.
+    const before = record.proposals.findLast(({ turnedDown }) => turnedDown)?.discussion ?? 0
+    if (record.discussion - before < OMAKASE.discussions) record.discussion += 1
     else finish(record, 'no-idea', Date.parse(record.changedAt))
   }
 }
@@ -232,6 +246,10 @@ function dueStep(record, at) {
       if (!record.plan) return { step: 'plan' }
       const missing = toReview(record, 'plan')
       return missing.length ? { step: 'plan-review', missing } : { step: 'settle-plan', findings: reviewsOf(record, 'plan').flatMap(({ findings }) => findings) }
+    }
+    case 'proposing': {
+      const messages = unansweredOf(record)
+      return messages.length ? { step: 'answer-owner', messages } : { step: 'none' }
     }
     case 'building': return record.foundation.state === 'landed' ? { step: 'feature', id: nextFeature(record, at).id } : { step: 'foundation' }
     case 'checking': {
@@ -268,6 +286,9 @@ const REFUSED = {
   agents: `토론할 에이전트가 ${OMAKASE.least}명보다 적어 시작하지 않습니다. gusta agents로 로그인과 사용량 한도를 확인하세요.`,
   state: '지금 상태에서는 할 수 없습니다. vibe omakase status로 확인하세요.',
   'not-next': '지금 할 단계가 아닙니다. vibe omakase next로 확인하세요.',
+  changed: '그 사이 제안이 바뀌었습니다. vibe omakase status로 가장 새 버전을 확인하세요.',
+  unanswered: '아직 답하지 않은 소유자의 말이 있습니다. 답을 받은 뒤 승인하세요.',
+  owner: '소유자가 직접 하는 단계입니다. 에이전트 세션에서는 할 수 없습니다.',
   recorded: '이미 기록했습니다. 다시 묻지 않습니다.',
   participant: '지금 토론에 참여하는 에이전트가 아니거나 같은 모델이 이미 참여하고 있습니다.',
   features: `기능은 한 번에 1개 이상 ${OMAKASE.features}개 이하로 계획합니다.`,
@@ -290,9 +311,9 @@ function begin({ hours, direction = null, language, participants, startedAt = nu
   if (!(participants?.length >= OMAKASE.least && participants.length <= OMAKASE.participants)) return refuse('agents')
   const seats = participants.map((participant, index) => ({ id: `p${index + 1}`, ...route(participant), seat: index + 1, out: null }))
   return { ok: true, record: {
-    schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + hours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
+    schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + OMAKASE.proposalHours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
     state: 'discussing', resume: null, waitUntil: null, changedAt: iso(at), participants: seats, orchestrator: seats[0].id,
-    discussion: 1, messages: [], skips: [], winner: null, plan: null, product: null, foundation: { state: 'planned', at: null }, features: [],
+    discussion: 1, messages: [], skips: [], winner: null, plan: null, proposals: [], talk: [], product: null, foundation: { state: 'planned', at: null }, features: [],
     check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null, ...(language ? { language } : {}),
   } }
 }
@@ -339,18 +360,28 @@ const DUE = {
       rejections: open.round === VOTE ? onePerIdea(rejections.filter(({ idea }) => isKnown(idea) && !isOwn(idea))).map(({ idea, reason }) => ({ idea, reason })) : [], at: iso(at) })
     return OK
   },
-  plan: (record, input, at) => draft(record, input, at),
+  plan: (record, input, at) => draft(record, withCase(record, input), at),
   'plan-review': (record, input, at) => review(record, 'plan', input, at),
   // The orchestrator's answer to the reviews: the plan as it stands now, with a change or a reason for each finding.
   'settle-plan'(record, { answers = [], ...input }, at) {
-    const drafted = draft(record, { ...record.plan, ...input }, at)
+    const drafted = draft(record, withCase(record, { ...record.plan, ...input }), at)
     if (!drafted.ok) return drafted
-    const { name, purpose, features } = record.plan
+    propose(record, [], at)
     record.plan.answers = answers
-    // The name that the owner knows stays over a further cycle.
-    record.product ??= { name, purpose }
-    features.forEach(({ title, want }) => record.features.push({ id: newId('f', record.features), cycle: record.cycle, title, want, state: 'planned', reason: null, proposal: null, commit: null, at: null }))
-    record.state = 'building'
+    Object.assign(record, { state: 'proposing', waitUntil: null })
+    return OK
+  },
+  // One message for the owner's messages in `answered`. With `plan`, the whole new version, and `changes` from the one before.
+  'answer-owner'(record, { text, answered, plan = null, changes = [] }, at) {
+    const open = unansweredOf(record)
+    if (!isText(text) || !Array.isArray(answered) || !answered.length || plan && !readableChanges(changes)) return refuse('value')
+    if (!answered.every((id) => open.includes(id))) return refuse('recorded')
+    if (plan) {
+      const drafted = draft(record, plan, at)
+      if (!drafted.ok) return drafted
+      propose(record, changes, at)
+    }
+    say(record, { by: record.orchestrator, text, answers: [...new Set(answered)], ...(plan ? { version: record.proposals.at(-1).version } : {}) }, at)
     return OK
   },
   foundation(record, input, at) {
@@ -373,12 +404,30 @@ const DUE = {
     return OK
   },
 }
-function draft(record, { name, purpose, vision = [], features }, at) {
+const CHANGE_KINDS = ['new', 'changed', 'gone']
+const readableChanges = (changes) => Array.isArray(changes) && changes.length > 0 &&
+  changes.every((change) => isText(change?.part) && isText(change.text) && CHANGE_KINDS.includes(change.kind))
+// `input` with whom the product is for and why, where it names none: from the last version of this idea, else from the winner.
+function withCase(record, input) {
+  const from = record.proposals.findLast(({ discussion }) => discussion === record.discussion)?.plan
+    ?? tally(messagesOf(record), record.orchestrator).ideas.find(({ id }) => id === record.winner)
+  return { ...input, ...Object.fromEntries(['who', 'instead', 'better'].map((key) => [key, isText(input[key]) ? input[key] : from?.[key]])) }
+}
+function draft(record, { name, purpose, who, instead, better, vision = [], features, without = [] }, at) {
+  // The name that the owner knows stays over a further cycle.
   const known = record.product ?? { name, purpose }
-  if (!isText(known.name) || !isText(known.purpose) || !Array.isArray(vision)) return refuse('value')
+  if (![known.name, known.purpose, who, instead, better].every(isText) || !Array.isArray(vision) || !Array.isArray(without) || !without.every(isText)) return refuse('value')
   if (!Array.isArray(features) || !features.length || features.length > OMAKASE.features || !features.every((feature) => isText(feature?.title) && isText(feature.want))) return refuse('features')
-  record.plan = { ...known, vision, features: features.map(({ title, want }) => ({ title, want })), at: iso(at) }
+  record.plan = { ...known, who, instead, better, vision, features: features.map(({ title, want }) => ({ title, want })), without, at: iso(at) }
   return OK
+}
+// The plan as a new version. The numbers go on over ideas and cycles, so that an approval never meets another proposal.
+function propose(record, changes, at) {
+  record.proposals.push({ version: record.proposals.length + 1, at: iso(at), cycle: record.cycle, discussion: record.discussion,
+    plan: structuredClone(record.plan), changes: changes.map(({ part, kind, text }) => ({ part, kind, text })) })
+}
+function say(record, { by, text, ...more }, at) {
+  record.talk.push({ id: newId('t', record.talk), at: iso(at), cycle: record.cycle, discussion: record.discussion, by, text: text.trim(), ...more })
 }
 function published(record, commit, at) {
   Object.assign(record, { commit, publishReason: null })
@@ -388,40 +437,68 @@ function published(record, commit, at) {
 
 const working = (act) => (record, input, at) => OMAKASE_WORKING.includes(record.state) ? act(record, input, at) : refuse('state')
 const owned = (act) => (record, input, at) => isOmakase(record) ? act(record, input, at) : refuse('state')
+// Also while an answer to the owner is due: who writes it can change.
+const seating = (act) => (record, input, at) => dueStep(record, at).step === 'answer-owner' ? act(record, input, at) : working(act)(record, input, at)
 const inStates = (states, act) => (record, input, at) => states.includes(record.state) ? act(record, input, at) : refuse('state')
 // What is not a step of the work: the owner's answers and what the code around the work notes.
 const CHANGES = {
   stop: working((record) => { Object.assign(record, { resume: record.state, state: 'resting' }); return OK }),
   'go-on': inStates(['resting'], (record) => { Object.assign(record, { state: record.resume, resume: null }); return OK }),
   take: owned((record) => { Object.assign(record, { state: 'taken', resume: null, waitUntil: null }); return OK }),
-  away: inStates(['asking', 'resting'], (record) => { Object.assign(record, { state: 'away', resume: null, waitUntil: null }); return OK }),
+  away: inStates(['asking', 'resting', 'proposing'], (record) => { Object.assign(record, { state: 'away', resume: null, waitUntil: null }); return OK }),
+  // The owner's words about the proposal that waits.
+  talk: inStates(['proposing'], (record, { text }, at) => {
+    if (!shortEnough(text)) return refuse('value')
+    say(record, { by: 'owner', text }, at)
+    return OK
+  }),
+  // The owner's own press on the newest version. The chosen period begins here.
+  approve: inStates(['proposing'], (record, { version }, at) => {
+    const proposal = record.proposals.at(-1)
+    if (!Number.isInteger(version)) return refuse('value')
+    if (version !== proposal.version) return refuse('changed')
+    if (unansweredOf(record).length) return refuse('unanswered')
+    const { name, purpose, features } = proposal.plan
+    proposal.approvedAt = iso(at)
+    record.product ??= { name, purpose }
+    features.forEach(({ title, want }) => record.features.push({ id: newId('f', record.features), cycle: record.cycle, title, want, state: 'planned', reason: null, proposal: null, commit: null, at: null }))
+    Object.assign(record, { state: 'building', deadline: iso(at + record.hours * HOUR), waitUntil: null })
+    return OK
+  }),
+  // The owner turns the idea down, with or without a direction for the next one.
+  another: inStates(['proposing'], (record, { text = null }, at) => {
+    if (text !== null && !shortEnough(text)) return refuse('value')
+    record.proposals.at(-1).turnedDown = { at: iso(at), text: text?.trim() ?? null }
+    Object.assign(record, { state: 'discussing', discussion: record.discussion + 1, winner: null, plan: null, deadline: iso(at + OMAKASE.proposalHours * HOUR), waitUntil: null })
+    return OK
+  }),
   advice: owned((record, { text }, at) => advise(record, text, at)),
   // Of the texts written from now on. Work without a saved language keeps its writers' own until `more`.
   language: (record, { language }) => {
-    if (![...OMAKASE_WORKING, 'resting'].includes(record.state) || !isOmakaseLanguage(record.language)) return refuse('state')
+    if (![...OMAKASE_WORKING, 'proposing', 'resting'].includes(record.state) || !isOmakaseLanguage(record.language)) return refuse('state')
     if (!isOmakaseLanguage(language)) return refuse('value')
     const changed = record.language !== language
     record.language = language
     return { ok: true, changed }
   },
-  // A new cycle without a discussion. What landed stays, and a foundation that found no way gets a new try.
+  // A new cycle without a discussion, up to a new proposal. What landed stays, and a foundation that found no way gets a new try.
   more: inStates(['asking'], (record, { hours, text, language }, at) => {
     if (!OMAKASE.hours.includes(hours) || !shortEnough(text) || !languageFits(language)) return refuse('value')
     advise(record, text, at)
     if (language) record.language = language
     if (record.foundation.state !== 'landed') record.foundation = { state: 'planned', at: null }
-    Object.assign(record, { cycle: record.cycle + 1, hours, deadline: iso(at + hours * HOUR), state: 'planning', plan: null, check: 1, repairs: 0, publishFailures: 0, publishReason: null, end: null })
+    Object.assign(record, { cycle: record.cycle + 1, hours, deadline: iso(at + OMAKASE.proposalHours * HOUR), state: 'planning', plan: null, check: 1, repairs: 0, publishFailures: 0, publishReason: null, end: null })
     return OK
   }),
-  // Until when no allowed account can run, never past the deadline. Without `until` the wait is over.
-  wait: working((record, { until = null }) => {
+  // Until when no allowed account can run, never past the deadline of the work. Without `until` the wait is over.
+  wait: seating((record, { until = null }) => {
     const ms = until === null ? null : Date.parse(until)
     if (Number.isNaN(ms)) return refuse('value')
-    record.waitUntil = ms === null ? null : iso(Math.min(ms, Date.parse(record.deadline)))
+    record.waitUntil = ms === null ? null : iso(record.state === 'proposing' ? ms : Math.min(ms, Date.parse(record.deadline)))
     return OK
   }),
   // A participant leaves its seat, at a limit for instance, and `by`, a route, takes it. Without one the seat stays empty.
-  replace: working((record, { participant, by = null }, at) => {
+  replace: seating((record, { participant, by = null }, at) => {
     const leaving = seated(record).find(({ id }) => id === participant), others = seated(record).filter((entry) => entry !== leaving)
     if (!leaving || (by ? others.some((other) => modelOf(other) === modelOf(by)) : others.length < OMAKASE.least)) return refuse('participant')
     leaving.out = iso(at)
@@ -432,13 +509,13 @@ const CHANGES = {
   }),
   // The step that `next` names goes on without the participant, whose answer could not be read.
   skip: working((record, { participant }, at) => {
-    const { step, round = 1, missing } = dueStep(record, at)
+    const { step, missing, round = reviewRound(record, 'plan') } = dueStep(record, at)
     if (!missing?.includes(participant)) return refuse('not-next')
     record.skips.push({ kind: { message: 'message', 'plan-review': 'plan', 'final-review': 'final' }[step], cycle: record.cycle, discussion: record.discussion, round, participant, at: iso(at) })
     return OK
   }),
   // Another participant takes the seat of the orchestrator, whose tool is at a limit.
-  orchestrator: working((record, { participant }) => {
+  orchestrator: seating((record, { participant }) => {
     if (!seated(record).some(({ id }) => id === participant)) return refuse('participant')
     record.orchestrator = participant
     return OK
@@ -527,7 +604,7 @@ export function changeOmakase(runtime, step, input = {}, { now = Date.now } = {}
 // ---- The command
 
 // The options of each step. --target, --remote and --json go with every one.
-const STEPS = { start: ['hours', 'direction', 'started', 'language'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], language: ['language'], more: ['hours', 'text', 'language'], away: [] }
+const STEPS = { start: ['hours', 'direction', 'started', 'language'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], talk: ['text'], approve: ['version'], another: ['text'], language: ['language'], more: ['hours', 'text', 'language'], away: [] }
 
 async function routesHere({ root, runtime, settings }, { now, env, catalog, ranking = readRanking }) {
   const policy = policyFromSettings(settings.settings)
@@ -542,6 +619,8 @@ export async function vibeOmakase(options = {}, { now = Date.now, env = process.
   if (!Object.hasOwn(STEPS, step ?? '')) fail(`vibe omakase ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
   if (extra.length) fail(`vibe omakase ${step}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
+  // Only the owner's own press approves or turns down, never a session of delegated work.
+  if (['approve', 'another'].includes(step) && (env.GUSTA_CHAT_TASK || env.GUSTA_VIBE_UNIT)) return { schemaVersion: 1, ...refuse('owner') }
   const context = await session({ targetRoot, remote }), { runtime } = context
   const told = (record) => {
     if (!record?.end) return record
@@ -557,7 +636,8 @@ export async function vibeOmakase(options = {}, { now = Date.now, env = process.
     const written = !did && record?.state === 'asking' && await (await import('./omakase-report.mjs')).writeReport(context, given)
     return answer({ ok: true, record: written || record, did })
   }
-  const { hours, started, ...input } = rest
+  const { hours, started, version, ...input } = rest
+  if (version !== undefined) input.version = Number(version)
   if (hours !== undefined) input.hours = Number(hours)
   if (step === 'start') {
     // Asking the tools takes seconds, so a project that has its record is told before.
