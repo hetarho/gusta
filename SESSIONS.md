@@ -83,6 +83,7 @@ gusta-kind: sessions
 | T994 | omklang | gusta-session-start-omklang-51f75460 | f48e63ed8423 | 2026-12-31T13:18Z |
 
 ## log
+- 261231 gusta-update-ssot ARCH WEB start
 - 261231 ended the reservation of omklang at 2026-12-31T13:19Z
 - 261231 T994 done
 - 261231 T993 done
@@ -102,4 +103,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:52Z
 - 261231 T959 T962 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:44Z
-- 261231 gusta-update-ssot WEB-59: gusta:file-drafts listed
