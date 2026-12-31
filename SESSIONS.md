@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:16Z | - | gusta-session-start-worktitl-547c9c0a | d31112ca9891 | 9870f9e9c8edfb35fcf4c299 |
-| 50f9658e | srv2304254 | autopilot | 2026-12-31T04:15Z | 2026-12-31T04:15Z | - | gusta-session-start-omakase-c3f156b2 | 9c2834209541 | - |
+| 50f9658e | srv2304254 | autopilot | 2026-12-31T04:15Z | 2026-12-31T04:17Z | - | gusta-session-start-omakase-c3f156b2 | 9ff208634707 | - |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -68,7 +68,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
 | worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
-| 50f9658e | 2026-12-31T04:15Z | omakase-host omakase-web | T942 T943 T944 T945 T946 T947 T948 T949 | - | T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,src/publish-external-allow.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/api/transport.ts,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
+| 50f9658e | 2026-12-31T04:15Z | omakase-host omakase-web | T942 T943 T944 T945 T946 T947 T948 T949 | T942 T943 T944 T945 | T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,src/publish-external-allow.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/api/transport.ts,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## unlanded
 | id | tag | branch | commit | at |
