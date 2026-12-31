@@ -32,7 +32,6 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| journal-partial-read | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -57,6 +56,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
+| T931 | The server reads and parses only the asked part of its event log | ARCH | - | todo |
+| T932 | A conversation list does not read an unchanged conversation again | ARCH | T924 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -130,3 +131,5 @@ gusta-registered: true
 - gusta-implement-task T904 (waiting topics by the title of a sketch and a showcase; independent)
 - gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
+- gusta-implement-task T931
+- gusta-implement-task T932 (after T924)
