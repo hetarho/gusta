@@ -69,7 +69,7 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| fb183c37 | 2026-12-31T10:56Z | chat-files-rows | T960 T961 | - | T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css |
+| fb183c37 | 2026-12-31T10:56Z | chat-files-rows | T960 T961 | T960 T961 | T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## unlanded
 | id | tag | branch | commit | at |
