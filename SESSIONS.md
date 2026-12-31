@@ -78,6 +78,7 @@ gusta-kind: sessions
 | T933 | t929 | gusta-session-start-t929-1cdf8a67 | e2830dd2569f | 2026-12-31T01:16Z |
 
 ## log
+- 261231 sketch journal-start-read: branch gusta-chat-a90bfb00 measured, waits for the owner
 - 261231 T933 done
 - 261231 ended the reservation of listread at 2026-12-31T01:15Z
 - 261231 ended the reservation of t929 at 2026-12-31T01:14Z
@@ -97,4 +98,3 @@ gusta-kind: sessions
 - 261231 fix web: the conversation scrollbar ends above the input box
 - 261231 T927 done
 - 261231 ended the reservation of ansmodel at 2026-12-31T00:42Z
-- 261231 gusta-create-task WEB r114 T927 server placement then T928 client handoff
