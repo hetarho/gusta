@@ -63,6 +63,7 @@ gusta-registered: true
 | T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | todo |
 | T927 | Place the first Yammy proposal in the starting tab on the server | WEB ARCH | - | todo |
 | T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | todo |
+| T929 | Session integration commands answer with a short receipt | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,6 +81,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T929
 - gusta-implement-task T924
 - gusta-implement-task T923
 - gusta-implement-task T896
