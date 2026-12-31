@@ -71,6 +71,7 @@ gusta-kind: sessions
 | T927 | ymplace | gusta-session-start-ymplace-13eb5f11 | 2e13e8677fed | 2026-12-31T00:43Z |
 
 ## log
+- 261231 gusta-create-task T929 (adopted Yammy proposal)
 - 261231 fix web: the conversation scrollbar ends above the input box
 - 261231 T927 done
 - 261231 ended the reservation of ansmodel at 2026-12-31T00:42Z
@@ -90,4 +91,3 @@ gusta-kind: sessions
 - 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
 - 261231 gusta-create-task WEB start
 - 261231 gusta-create-task WEB start
-- 261231 gusta-update-ssot WEB r112 WEB-66+ recovered phone Back and the two existing inbox decisions. No active task affected.
