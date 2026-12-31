@@ -2735,10 +2735,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-ansmodel-0db5c496",
-      "head": "e1fab6ff43d827e6877aa45f60785ceb4563547b",
+      "head": "db7c735301650b07b3a36ead0971423a3dd90cae",
       "land": "develop",
-      "status": "withdrawn",
-      "at": "2026-12-31T00:12:40.742Z",
+      "status": "working",
+      "at": "2026-12-31T00:13:56.632Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
