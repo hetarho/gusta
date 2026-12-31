@@ -2,8 +2,9 @@
 // kept version, stopping and starting the product, and bringing it back when the server starts.
 // The changes of a product take a project id and answer `{ ok: true, … }` or `{ ok: false, reason }` without throwing.
 // `refused: true` marks a request that changed nothing, such as one made during a publishing.
-// No answer and no event holds a saved value: reasons, commit subjects, build records and output are masked by the
-// store. The state, the routes and the `live` event are described at LiveState in src/web-contract.mjs.
+// No answer and no event holds a secret value: reasons, commit subjects, build records and output are masked by the
+// store, and only the two values routes answer an open one. The state, the routes and the `live` event are described at
+// LiveState in src/web-contract.mjs.
 import { readFile, rm } from 'node:fs/promises'
 import path from 'node:path'
 import { setTimeout as pause } from 'node:timers/promises'
@@ -565,13 +566,14 @@ export async function create({ env, settings, services, clock, journal, deps: in
 
   const valueNames = project => store.names(project)
   // The values the project named, in its order, then the saved ones it does not name. A text about one is the project's
-  // (ARCH-18): it is answered as it was written, masked, and nothing here holds a value.
+  // (ARCH-18): it is answered as it was written, masked. Only an open value is here, with the change a session made last.
   function values(project) {
     const saved = new Set(valueNames(project)), named = store.needs(project), asked = new Set(named.map(({ name }) => name))
+    const told = store.told(project)
     return [
       ...named.map(({ name, needed, about, form, without }) =>
-        ({ name, saved: saved.has(name), asked: true, needed, about: masked(project, about), form: masked(project, form), without: masked(project, without) })),
-      ...[...saved].filter(name => !asked.has(name)).map(name => ({ name, saved: true, asked: false })),
+        ({ name, saved: saved.has(name), asked: true, needed, ...told.get(name), about: masked(project, about), form: masked(project, form), without: masked(project, without) })),
+      ...[...saved].filter(name => !asked.has(name)).map(name => ({ name, saved: true, asked: false, ...told.get(name) })),
     ]
   }
   // How many values the product needs and the owner has not entered.
@@ -591,14 +593,28 @@ export async function create({ env, settings, services, clock, journal, deps: in
     return { values: values(project), neededEmpty: neededEmpty(project) }
   }
 
-  // Both throw a refusal of the store's and answer the names there are then.
+  // Each throws a refusal of the store's and answers the names there are then. A `change` that answers false left all
+  // as it was, and nothing is told.
   function changeValues(project, change) {
     if (!hosting) throw answerWith(409, NO_USERS)
-    change()
-    tell(project, 'values')
+    if (change() !== false) tell(project, 'values')
     return valueNames(project)
   }
-  const setValue = (project, name, value) => changeValues(project, () => store.setValue(project, name, value))
+  // The owner's: {name, value, open?} saves, {name, open: false} turns a value secret and {name, undo} takes back the
+  // change that a session made at that time.
+  const setValue = (project, { name, value, open, undo } = {}) => changeValues(project, () => {
+    if (undo !== undefined) {
+      if (value !== undefined || open !== undefined) throw answerWith(400, 'A change is taken back with {name, undo} alone.')
+      if (!store.undoValue(project, name, undo)) throw answerWith(409, `The value ${name} has changed since, so nothing is taken back.`)
+    } else if (value === undefined && open === false) store.setSecret(project, name)
+    else if (value === undefined && open === true) throw answerWith(400, 'A value becomes open only with a value sent in the same request.')
+    else store.setValue(project, name, value, open)
+  })
+  // A project session's change of an open value (WEB-48). It answers what naming the values answers.
+  function setOpenValue(project, name, value) {
+    changeValues(project, () => store.setOpenValue(project, name, value, clock()))
+    return { values: values(project), neededEmpty: neededEmpty(project) }
+  }
   const removeValue = (project, name) => changeValues(project, () => {
     if (!store.removeValue(project, name)) throw answerWith(404, 'There is no value of that name.')
   })
@@ -636,7 +652,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
   const publishedCommit = project => publishedOf(store.read(project))?.commit ?? null
   const neededNames = project => store.needs(project).filter(({ needed }) => needed).map(({ name }) => name)
 
-  return { hosting, state, channelState, route, release: releaseNow, publishedCommit, neededNames, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, removeValue, requests, hosts,
+  return { hosting, state, channelState, route, release: releaseNow, publishedCommit, neededNames, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, setOpenValue, removeValue, requests, hosts,
     dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 
@@ -662,7 +678,7 @@ export function routes({ services }, service) {
     change('stopLive', id => service.stop(id)),
     change('startLive', id => service.start(id)),
     route('liveValues', id => ({ names: service.valueNames(id), values: service.values(id) })),
-    route('setLiveValue', (id, _params, body) => ({ names: service.setValue(id, body?.name, body?.value) })),
+    route('setLiveValue', (id, _params, body) => ({ names: service.setValue(id, body ?? {}) })),
     route('removeLiveValue', (id, { name }) => ({ names: service.removeValue(id, name) })),
     route('liveHosts', id => service.hosts.list(id)),
     // Its certificate can take minutes: the end comes as an event.
@@ -693,5 +709,6 @@ export function routes({ services }, service) {
       return service.requests.request(project, { build: body?.build, serve: body?.serve, conversation: body?.conversation })
     } },
     { method: 'PUT', path: CONTRACT.projectRoutes.liveValues, project: true, handler: async ({ project, body }) => service.nameValues(project, body?.values) },
+    { method: 'POST', path: CONTRACT.projectRoutes.liveValues, project: true, handler: async ({ project, body }) => service.setOpenValue(project, body?.name, body?.value) },
   ]
 }

@@ -1,8 +1,9 @@
 // What a project hosts on this server and the environment values its product needs (ARCH-32), one folder per project
-// in the server's state. A value leaves this module in one way only: inside an environment file that the service user
-// alone reads. No function returns one.
+// in the server's state. A value is open or secret (WEB-48), and one without a kind is secret. A secret value leaves this
+// module in one way only: inside an environment file that the service user alone reads. No function returns one.
 import nodeFs from 'node:fs'
 import path from 'node:path'
+import { SECRET_LITERALS } from './toolkit-manifest.mjs'
 import { webStateDir } from './web-contract.mjs'
 
 // The numbers of the hosted product. Other modules name them.
@@ -20,7 +21,15 @@ export const MASK = '[masked]'
 const NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 // Ids become file names here and unit names elsewhere.
 const ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
-const COPY = '.env'
+// Beside a version's copy: the names that were open when it was taken.
+const COPY = '.env', OPENED = '.open.json'
+// A name is a credential's when one of its parts, split at `_`, is one of these words or ends in one of the last four.
+// PUBLIC_KEY stays secret on purpose.
+const CREDENTIAL_WORDS = new Set(['KEY', 'KEYS', 'TOKEN', 'SECRET', 'PASSWORD', 'PASSWD', 'PASS', 'PWD', 'PASSPHRASE', 'CREDENTIAL', 'CREDENTIALS',
+  'PRIVATE', 'AUTH', 'COOKIE', 'CERT', 'SIGNATURE', 'SALT', 'DSN'])
+const CREDENTIAL_END = /(?:KEY|TOKEN|SECRET|PASSWORD)$/
+// An address with a user or a password in it. One character of the scheme is enough to know it by.
+const USERINFO = /[a-z0-9+.-]:\/\/[^\s/?#]*@/i
 // How deep the mask reads JSON inside strings of JSON. Each level doubles the backslashes before a quote, so a text of
 // LIVE.outputBytes has no room for more of them. The limit ends a text of `\u005cu005c…`, which gives one per level.
 const JSON_LEVELS = 20
@@ -33,10 +42,30 @@ function checkName(name) {
   return name
 }
 
+// `eyJ…` in three parts. Looked for part by part: a pattern that may start at every `eyJ` is slow on a long run of them.
+const holdsJwt = value => value.split(/[^\w.-]+/).some(run => run.split('.').some((part, at, parts) => part.includes('eyJ') && at + 2 < parts.length && parts[at + 1] !== ''))
+
+// Refuses to keep `name`, or `value` under it, as an open one. The reason never quotes the value.
+function checkOpen(name, value) {
+  if (name.toUpperCase().split('_').some(part => CREDENTIAL_WORDS.has(part) || CREDENTIAL_END.test(part))) {
+    throw refuse(`The value ${name} cannot be open: its name has a word of a credential, such as key, token, secret or password.`)
+  }
+  if (value !== undefined && (USERINFO.test(value) || SECRET_LITERALS.some(literal => literal.test(value)) || holdsJwt(value))) {
+    throw refuse(`The value ${name} cannot be open: it holds a credential, such as an address with a user or password in it, a key or a token.`)
+  }
+}
+
+function checkText(name, value) {
+  if (typeof value !== 'string') throw refuse(`The value of ${name} must be text.`)
+  if (/[\r\n\0]/.test(value)) throw refuse(`The value of ${name} has a line break, which an environment file cannot hold.`)
+}
+
 /**
  * @typedef {object} NamedValue an environment value that a project says its product reads. It never holds the value.
  * @property {string} name
  * @property {boolean} needed false when the product runs without it
+ * @property {boolean} open the project's mark. It decides the kind only while the name has no saved value and the owner
+ *   has not made it secret.
  * @property {string} about one line saying what it is
  * @property {string} form the form of a value, or empty
  * @property {string} without what happens without it, or empty
@@ -44,7 +73,7 @@ function checkName(name) {
 const TEXTS = ['about', 'form', 'without']
 // The list as it is stored, or a refusal that names the entry.
 function checkNamed(list) {
-  if (!Array.isArray(list)) throw refuse('The named values are a list: {values: [{name, needed, about, form, without}]}.')
+  if (!Array.isArray(list)) throw refuse('The named values are a list: {values: [{name, needed, open, about, form, without}]}.')
   if (list.length > LIVE.namedValues) throw refuse(`A project names ${LIVE.namedValues} values at most, and this list has ${list.length}.`)
   const names = new Set()
   return list.map(entry => {
@@ -52,6 +81,8 @@ function checkNamed(list) {
     if (names.has(name)) throw refuse(`The value ${name} is named twice.`)
     names.add(name)
     if (typeof entry.needed !== 'boolean') throw refuse(`The value ${name} says with needed: true or false whether the product needs it.`)
+    if (entry.open !== undefined && typeof entry.open !== 'boolean') throw refuse(`The value ${name} says with open: true or false whether it is open.`)
+    if (entry.open) checkOpen(name)
     const [about, form, without] = TEXTS.map(field => {
       const text = entry[field] ?? ''
       if (typeof text !== 'string') throw refuse(`The ${field} of ${name} must be text.`)
@@ -59,7 +90,7 @@ function checkNamed(list) {
       return text.trim()
     })
     if (!about) throw refuse(`The value ${name} needs about: one line saying what it is.`)
-    return { name, needed: entry.needed, about, form, without }
+    return { name, needed: entry.needed, open: entry.open === true, about, form, without }
   })
 }
 
@@ -109,9 +140,9 @@ function checkRecord(record) {
 // One line of a systemd environment file, quoted as a room's launch quotes its own (src/host-launch.mjs).
 const line = ([name, value]) => `${name}="${value.replace(/[\\"]/g, '\\$&')}"\n`
 const environment = values => [...values].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(line).join('')
-const valuesOf = text => text.split('\n').flatMap(entry => {
-  const quoted = /^[^=]+="(.*)"$/.exec(entry)
-  return quoted ? [quoted[1].replace(/\\([\\"])/g, '$1')] : []
+const entriesOf = text => text.split('\n').flatMap(entry => {
+  const quoted = /^([^=]+)="(.*)"$/.exec(entry)
+  return quoted ? [[quoted[1], quoted[2].replace(/\\([\\"])/g, '$1')]] : []
 })
 
 const ESCAPE = /\\(?:u([0-9a-fA-F]{4})|(["\\/bfnrt]))/y
@@ -180,8 +211,13 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
   const recordFile = project => path.join(folder(project), 'record.json')
   const valuesFile = project => path.join(folder(project), 'values.json')
   const needsFile = project => path.join(folder(project), 'needs.json')
+  // Name → {kind, change?: {at, previous}}. Beside values.json, which an older version of the server still reads.
+  const kindsFile = project => path.join(folder(project), 'kinds.json')
   const copies = project => path.join(folder(project), 'env')
   const copyFile = (project, version) => path.join(copies(project), checkId('version', version) + COPY)
+  const openedFile = (project, version) => path.join(copies(project), checkId('version', version) + OPENED)
+  // The time of the change made last, so that no two changes of one name share theirs.
+  let changedAt = 0
 
   // The earlier file stays whole until the new one is complete.
   function store(file, text) {
@@ -223,13 +259,45 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
   const values = project => new Map(Object.entries(parsed(valuesFile(project), {})))
   const saveValues = (project, next) => store(valuesFile(project), JSON.stringify(Object.fromEntries(next)) + '\n')
 
-  function copyTexts(project) {
-    let names
-    try { names = fs.readdirSync(copies(project)) } catch (error) { if (missing(error)) return []; throw error }
-    return names.filter(name => name.endsWith(COPY)).map(name => readText(path.join(copies(project), name)) ?? '')
+  // Never read as empty when it is damaged: a value the owner made secret would take the list's mark again.
+  function kindsOf(project) {
+    const file = kindsFile(project), entries = Object.entries(parsed(file, {}))
+    if (!entries.every(([, entry]) => entry?.kind === 'open' || entry?.kind === 'secret')) throw new Error(`${file} is damaged.`)
+    return new Map(entries)
+  }
+  const saveKinds = (project, next) => store(kindsFile(project), JSON.stringify(Object.fromEntries(next)) + '\n')
+
+  function needs(project) {
+    const { values = [] } = parsed(needsFile(project), {})
+    if (!Array.isArray(values)) throw new Error(`${needsFile(project)} is damaged.`)
+    return values.map(({ name, needed, open, about, form, without }) => ({ name, needed, open: open === true, about, form, without }))
   }
 
-  const dropCopy = (project, version) => fs.rmSync(copyFile(project, version), { force: true })
+  // The kinds, the saved values and whether a name is open: as its entry says, else never with a saved value, else as
+  // the project's list marks it.
+  function openness(project) {
+    const kinds = kindsOf(project), saved = values(project)
+    let marked
+    const isOpen = name => kinds.has(name) ? kinds.get(name).kind === 'open'
+      : !saved.has(name) && (marked ??= new Set(needs(project).filter(entry => entry.open).map(entry => entry.name))).has(name)
+    return { kinds, saved, isOpen }
+  }
+
+  // The values of every kept copy but those that were open when it was taken. A copy without that list gives all.
+  function copySecrets(project) {
+    let files
+    try { files = fs.readdirSync(copies(project)) } catch (error) { if (missing(error)) return []; throw error }
+    return files.filter(file => file.endsWith(COPY)).flatMap(file => {
+      const { open } = parsed(openedFile(project, file.slice(0, -COPY.length)), {})
+      const opened = new Set(Array.isArray(open) ? open : [])
+      return entriesOf(readText(path.join(copies(project), file)) ?? '').filter(([name]) => !opened.has(name)).map(([, value]) => value)
+    })
+  }
+
+  function dropCopy(project, version) {
+    fs.rmSync(copyFile(project, version), { force: true })
+    fs.rmSync(openedFile(project, version), { force: true })
+  }
 
   return {
     folder,
@@ -261,18 +329,85 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
 
     names: project => [...values(project).keys()].sort(),
 
-    setValue(project, name, value) {
-      checkName(name)
-      if (typeof value !== 'string') throw refuse(`The value of ${name} must be text.`)
-      if (/[\r\n\0]/.test(value)) throw refuse(`The value of ${name} has a line break, which an environment file cannot hold.`)
-      saveValues(project, values(project).set(name, value))
+    /**
+     * What may be told of each saved and each named value: name → `{open, value?, change?}`. Only an open one has its
+     * value here, and the change a session made last. A secret one is `{open: false}` and no more.
+     */
+    told(project) {
+      const { kinds, saved, isOpen } = openness(project)
+      return new Map([...saved.keys(), ...needs(project).map(({ name }) => name)].map(name => {
+        if (!isOpen(name)) return [name, { open: false }]
+        if (!saved.has(name)) return [name, { open: true }]
+        const change = kinds.get(name)?.change
+        return [name, { open: true, value: saved.get(name), ...(change && { change: { at: change.at, previous: change.previous } }) }]
+      }))
     },
 
-    // Whether there was a value of that name.
+    // The owner's save. Without `open` the kind stays. A change a session made before it is not taken back any more.
+    setValue(project, name, value, open) {
+      checkName(name)
+      checkText(name, value)
+      if (open !== undefined && typeof open !== 'boolean') throw refuse(`The value ${name} is saved with open: true or false, or without it.`)
+      const { kinds, saved, isOpen } = openness(project)
+      const wasOpen = isOpen(name), opens = open ?? wasOpen
+      if (opens) checkOpen(name, value)
+      // A secret value that becomes open is replaced first. Else the kind goes first. So a server that stops between the
+      // two never shows a secret value as open.
+      const reveals = opens && !wasOpen && saved.has(name)
+      const writes = [() => saveKinds(project, kinds.set(name, { kind: opens ? 'open' : 'secret' })), () => saveValues(project, saved.set(name, value))]
+      for (const write of reveals ? writes.reverse() : writes) write()
+    },
+
+    // The value stays as it is and is secret from now on, also one that is not saved yet. No earlier value of it is kept
+    // for an undo.
+    setSecret(project, name) {
+      checkName(name)
+      saveKinds(project, kindsOf(project).set(name, { kind: 'secret' }))
+    },
+
+    // A session's change of an open value, made at `now` (ms). Whether anything changed.
+    setOpenValue(project, name, value, now) {
+      checkName(name)
+      checkText(name, value)
+      checkOpen(name, value)
+      const { kinds, saved, isOpen } = openness(project)
+      if (!isOpen(name)) {
+        throw refuse(kinds.has(name) || saved.has(name) ? `The value ${name} is secret: only the owner enters it.`
+          : `The value ${name} is not open. Name it with open: true in the list of values first.`)
+      }
+      if (saved.get(name) === value) return false
+      changedAt = Math.max(now, changedAt + 1)
+      saveKinds(project, kinds.set(name, { kind: 'open', change: { at: new Date(changedAt).toISOString(), previous: saved.get(name) ?? null } }))
+      saveValues(project, saved.set(name, value))
+      return true
+    },
+
+    // Takes back the change a session made at `at`: the value before it, or none. false when that is not the last change.
+    undoValue(project, name, at) {
+      checkName(name)
+      const { kinds, saved } = openness(project), change = kinds.get(name)?.change
+      if (!change || change.at !== at) return false
+      if (change.previous === null) {
+        saved.delete(name)
+        kinds.delete(name)
+      } else {
+        saved.set(name, change.previous)
+        kinds.set(name, { kind: 'open' })
+      }
+      saveValues(project, saved)
+      saveKinds(project, kinds)
+      return true
+    },
+
+    // Whether there was a value of that name. The entry of an open one goes with it, a secret one stays secret.
     removeValue(project, name) {
-      const next = values(project)
-      if (!next.delete(name)) return false
-      saveValues(project, next)
+      const { kinds, saved } = openness(project)
+      if (!saved.delete(name)) return false
+      saveValues(project, saved)
+      if (kinds.get(name)?.kind === 'open') {
+        kinds.delete(name)
+        saveKinds(project, kinds)
+      }
       return true
     },
 
@@ -280,11 +415,7 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
      * The values the project named, in its order. No saved value is read or changed by a list.
      * @returns {NamedValue[]}
      */
-    needs(project) {
-      const { values = [] } = parsed(needsFile(project), {})
-      if (!Array.isArray(values)) throw new Error(`${needsFile(project)} is damaged.`)
-      return values
-    },
+    needs,
 
     /**
      * Replaces the whole list, or refuses it and keeps the earlier one.
@@ -296,11 +427,15 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
       return values
     },
 
-    // Writes the values as they are now into the environment file of one version and returns that file's path.
-    // A later change of the project's values does not reach it.
+    // Writes the values as they are now into the environment file of one version and returns that file's path, with the
+    // names that are open now beside it. A later change of the project's values or kinds does not reach either.
     copyValues(project, version) {
-      const file = copyFile(project, version)
-      store(file, environment(values(project)))
+      const file = copyFile(project, version), opened = openedFile(project, version)
+      const { saved, isOpen } = openness(project)
+      // The list goes first and comes last: a copy without one is masked whole.
+      fs.rmSync(opened, { force: true })
+      store(file, environment(saved))
+      store(opened, JSON.stringify({ open: [...saved.keys()].filter(isOpen) }) + '\n')
       return file
     },
     copyFile,
@@ -309,12 +444,13 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
     // false once the project's values differ from the copy of that version, and without a copy.
     copyIsCurrent: (project, version) => readText(copyFile(project, version)) === environment(values(project)),
 
-    // `text` with every saved value of the project replaced, those of the kept copies included: a version that runs
-    // may still print a value the owner has replaced since.
+    // `text` with every secret value of the project replaced, those of the kept copies included: a version that runs
+    // may still print a value the owner has replaced since. An open value stays, unless a secret one has the same text.
     mask(project, text) {
-      const saved = new Set([...values(project).values(), ...copyTexts(project).flatMap(valuesOf)])
-      saved.delete('')
-      return maskSpans(text, saved)
+      const { saved, isOpen } = openness(project)
+      const secrets = new Set([...[...saved].filter(([name]) => !isOpen(name)).map(([, value]) => value), ...copySecrets(project)])
+      secrets.delete('')
+      return maskSpans(text, secrets)
     },
 
     // The record, the values, every copy and whatever else the project's folder holds.

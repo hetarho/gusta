@@ -55,9 +55,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
-| T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
-| T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

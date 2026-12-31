@@ -24,6 +24,7 @@ export type LiveValue = {
   /** false: the product runs without it. Only of an asked one. */
   needed?: boolean;
   about?: string; form?: string; without?: string;
+  open?: boolean; value?: string; change?: { at: string; previous: string | null };
 };
 /** The owner's host names of the product. */
 export type LiveHosts = {
@@ -88,9 +89,11 @@ export type LiveSource = {
   /** Answers once the connection begins. Its end comes as an event. */
   addHost(id: string, host: string): Promise<Answer<LiveHosts>>;
   removeHost(id: string, host: string): Promise<Answer<LiveHosts>>;
-  /** The environment values the project named and the owner saved, without a value: no route answers one. */
+  /** The environment values, with values only for open entries. */
   readValues(id: string): Promise<Answer<LiveValue[]>>;
-  setValue(id: string, name: string, value: string): Promise<Answer<string[]>>;
+  setValue(id: string, name: string, value: string, open?: true): Promise<Answer<string[]>>;
+  secretValue(id: string, name: string): Promise<Answer<string[]>>;
+  undoValue(id: string, name: string, at: string): Promise<Answer<string[]>>;
   removeValue(id: string, name: string): Promise<Answer<string[]>>;
   readBuild(id: string, version: string): Promise<Answer<LiveBuild>>;
 };
@@ -159,6 +162,10 @@ export function readValues(data: unknown): LiveValue[] | undefined {
     return {
       name: text(value.name), saved: value.saved === true, asked,
       ...(asked && { needed: value.needed !== false, about: text(value.about), form: text(value.form), without: text(value.without) }),
+      ...(value.open === true && { open: true, ...(typeof value.value === 'string' && { value: value.value }),
+        ...(fields(value.change) && typeof fields(value.change)?.at === 'string' &&
+          (typeof fields(value.change)?.previous === 'string' || fields(value.change)?.previous === null) &&
+          { change: { at: text(fields(value.change)?.at), previous: fields(value.change)?.previous as string | null } }) }),
     };
   });
 }

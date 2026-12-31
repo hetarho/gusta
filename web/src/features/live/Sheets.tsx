@@ -144,7 +144,7 @@ function ValueLine({ lang, value, shown, open }: { lang: Language; value: LiveVa
       <button type="button" className="value-line" aria-current={shown || undefined} onClick={open}>
         <span className="value-dot" data-state={stateOf(value)} aria-hidden="true" />
         <code>{value.name}</code>
-        <span>{kind} · {t(lang, value.saved ? 'liveValueSaved' : 'liveValueEmpty')}</span>
+        <span className="value-lock" aria-hidden="true" /><span>{kind} · {t(lang, value.saved ? 'liveValueSaved' : 'liveValueEmpty')}</span>
       </button>
     </li>
   );
@@ -156,16 +156,17 @@ function Values({ lang, roomId, online, source, shown }: Props) {
   // The value shown alone, and the empty ones that follow it while the owner goes through them.
   const [alone, setAlone] = useState<{ name: string; rest: string[]; turn: boolean }>();
   const [name, setName] = useState('');
-  // Uncontrolled: a value is in no state of the client and in no attribute of the page.
+  const [makeOpen, setMakeOpen] = useState(false);
+  // Secret fields are uncontrolled: a secret value is in no state of the client and in no attribute of the page.
   const value = useRef<HTMLInputElement>(null);
   const all = data ?? [];
   const asked = all.filter((item) => item.asked), own = all.filter((item) => !item.asked);
   // The needed ones first, each group in the project's order.
-  const empty = [...asked.filter((item) => !item.saved && needs(item)), ...asked.filter((item) => !item.saved && !needs(item))];
+  const empty = [...all.filter((item) => !item.saved && needs(item)), ...all.filter((item) => !item.saved && !needs(item))];
   const neededEmpty = empty.filter(needs).length;
   const one = alone && all.find((item) => item.name === alone.name);
   const oneName = one?.name;
-  useEffect(() => { if (oneName) value.current?.focus(); }, [oneName]);
+  useEffect(() => { setMakeOpen(false); if (oneName) value.current?.focus(); }, [oneName]);
   const saving = Boolean(pending?.startsWith('save:'));
   // A refusal stays with the value it was about.
   const refusal = refused?.key.endsWith(`:${oneName ?? ''}`) && <Refused>{refused.reason}</Refused>;
@@ -175,20 +176,25 @@ function Values({ lang, roomId, online, source, shown }: Props) {
     event.preventDefault();
     const input = value.current!;
     if (!named || !input.value) return;
-    if (!await press(`save:${oneName ?? ''}`, () => source.setValue(roomId, named, input.value))) return;
+    if (!await press(`save:${oneName ?? ''}`, () => source.setValue(roomId, named, input.value, makeOpen ? true : undefined))) return;
     input.value = '';
+    setMakeOpen(false);
     if (one) next(); else setName('');
   }
+  const unsafe = (text: string) => /[\x00-\x1f\x7f-\x9f]/.test(text);
+  const display = (text: string) => text.replace(/[\x00-\x1f\x7f-\x9f]/g, (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`);
   const input = (
     <label>{t(lang, 'liveValue')}
-      <input ref={value} className={FIELD} type="password" name="value" readOnly={saving} autoComplete="off" required />
+      {one?.open ? <input ref={value} className={FIELD} type="text" name="value" readOnly={saving} autoComplete="off" required
+        defaultValue={one.value && !unsafe(one.value) ? one.value : ''} /> :
+        <input ref={value} className={FIELD} type="password" name="value" readOnly={saving} autoComplete="off" required />}
     </label>
   );
-  const group = (title: Key, values: LiveValue[]) => values.length > 0 && <>
-    <h3>{t(lang, title)}</h3>
-    <ul>{values.map((item) => <ValueLine key={item.name} lang={lang} value={item} shown={item.name === oneName}
-      open={() => setAlone({ name: item.name, rest: [], turn: false })} />)}</ul>
-  </>;
+  const switchOpen = <label className="value-switch"><input type="checkbox" checked={makeOpen}
+    onChange={(event) => setMakeOpen(event.target.checked)} /> {t(lang, 'liveValueOpenSwitch')}</label>;
+  const openValue = (item: LiveValue) => setAlone({ name: item.name, rest: [], turn: false });
+  const openValues = [...asked, ...own].filter((item) => item.open);
+  const secretValues = [...asked, ...own].filter((item) => !item.open);
 
   return (
     <>
@@ -208,11 +214,15 @@ function Values({ lang, roomId, online, source, shown }: Props) {
         </dl>}
         <form key={one.name} onSubmit={(event) => void save(event, one.name)}>
           {input}
+          {!one.open && switchOpen}
           {refusal}
           <div className="chat-actions">
             {one.saved && <PendingButton lang={lang} pending={pending === `remove:${one.name}`} type="button" disabled={!online || Boolean(pending)}
               onClick={() => void press(`remove:${one.name}`, () => source.removeValue(roomId, one.name)).then((ok) => { if (ok) setAlone(undefined); })}>
               {t(lang, 'liveRemove')}</PendingButton>}
+            {one.open && <PendingButton lang={lang} pending={pending === `secret:${one.name}`} type="button" disabled={!online || Boolean(pending)}
+              onClick={() => void press(`secret:${one.name}`, () => source.secretValue(roomId, one.name)).then((ok) => { if (ok) setAlone(undefined); })}>
+              {t(lang, 'liveValueMakeSecret')}</PendingButton>}
             {alone.turn && <button type="button" disabled={Boolean(pending)} onClick={next}>{t(lang, 'liveValueSkip')}</button>}
             <PendingButton lang={lang} pending={saving} type="submit" className="primary"
               disabled={!online || Boolean(pending)}>{t(lang, alone.rest.length ? 'liveValueNext' : 'liveValueSave')}</PendingButton>
@@ -228,8 +238,22 @@ function Values({ lang, roomId, online, source, shown }: Props) {
       {data?.length === 0 && <p>{t(lang, 'liveNoValues')}</p>}
       {/* Not pressable while one value is shown. */}
       <div className="value-list value-rest" inert={Boolean(one)}>
-        {group('liveValueAsked', asked)}
-        {group('liveValueOwn', own)}
+        <h3>{t(lang, 'liveValueOpenHeading')}</h3>
+        <ul className="value-cards">{openValues.map((item) => <li key={item.name} className="value-card" data-changed={Boolean(item.change)}>
+          <div className="setting-head"><code>{item.name}</code><button type="button" onClick={() => openValue(item)}>{t(lang, 'liveValueChange')}</button></div>
+          <p className="value-card-value">{item.saved ? display(item.value ?? '') : t(lang, 'liveValueEmpty')}</p>
+          <p className="text-muted">{item.asked ? item.about : t(lang, 'liveValueUnaskedAbout')}</p>
+          {item.change && <><p className="type-secondary">{fill(t(lang, 'liveValueChanged'), {
+            before: item.change.previous === null ? t(lang, 'liveValueEmpty') : display(item.change.previous),
+            after: item.saved ? display(item.value ?? '') : t(lang, 'liveValueEmpty'), time: when(lang, item.change.at),
+          })}</p><PendingButton lang={lang} pending={pending === `undo:${item.name}`} type="button" disabled={!online || Boolean(pending)}
+            onClick={() => void press(`undo:${item.name}`, () => source.undoValue(roomId, item.name, item.change!.at))}>
+            {t(lang, 'liveValueUndo')}</PendingButton></>}
+          {refused?.key === `undo:${item.name}` && <Refused>{refused.reason}</Refused>}
+        </li>)}</ul>
+        {secretValues.length > 0 && <><h3>{t(lang, 'liveValueSecretHeading')}</h3><ul className="value-secret">
+          {secretValues.map((item) => <ValueLine key={item.name} lang={lang} value={item} shown={item.name === oneName}
+            open={() => openValue(item)} />)}</ul></>}
       </div>
       {!one && <form onSubmit={(event) => void save(event, name.trim())}>
         <h3 className="type-secondary font-semibold text-muted">{t(lang, 'liveValueAdd')}</h3>
@@ -238,6 +262,7 @@ function Values({ lang, roomId, online, source, shown }: Props) {
             spellCheck={false} autoComplete="off" required onChange={(event) => setName(event.target.value)} />
         </label>
         {input}
+        {switchOpen}
         {refusal}
         <div className="chat-actions">
           <PendingButton lang={lang} pending={saving} type="submit" disabled={!online || Boolean(pending)}>

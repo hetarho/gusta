@@ -258,6 +258,15 @@
   :root[data-theme="midnight"] { --tone-yammy: #cbbcff; --tone-yammy-fill: #2f2a5c; }
   :root[data-theme="forest"] { --tone-yammy: #d2c0f7; --tone-yammy-fill: #352c4b; }
   :root[data-theme="ebony"] { --tone-yammy: #cfbff5; --tone-yammy-fill: #33294a; }
+  /* The room of an omakase project is of that colour throughout, until the owner takes it over (WEB-68): its surfaces, and in place of the
+     gold what can be pressed. The tokens made of these name this room beside the root, so that they are made again here. */
+  .conversation[data-mark="omakase"] {
+    --color-canvas: color-mix(in srgb, var(--tone-yammy-fill) 20%, black);
+    --color-panel: color-mix(in srgb, var(--tone-yammy-fill) 65%, black);
+    --color-raised: var(--tone-yammy-fill);
+    --color-edge: color-mix(in srgb, var(--tone-yammy) 24%, transparent);
+    --color-accent: var(--tone-yammy);
+  }
   /* The gilt rail of the notice panel. */
   :root {
     --piece-gilt: url('/walls/gilt-cap.4709ee3a.webp');
@@ -565,9 +574,16 @@
   .value-list { @apply space-y-1; }
   .value-list h3 { @apply pt-2 type-secondary font-semibold text-muted; }
   .value-list ul { @apply list-none pl-0; }
+  .value-cards { @apply space-y-2; }
+  .value-card { @apply space-y-2 rounded-xl border border-edge bg-raised p-3; overflow-wrap: anywhere; }
+  .value-card[data-changed="true"] { @apply border-l-4 border-l-accent; }
+  .value-card-value { @apply type-heading-1 text-accent; font-family: var(--font-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
+  .value-secret { @apply rounded-xl bg-canvas px-3; }
+  .value-switch { @apply flex items-center gap-2 py-2 type-secondary; }
   .value-line { @apply flex w-full items-center gap-2 border-t border-edge py-3 text-left hover:bg-raised; min-height: var(--size-target); overflow-wrap: anywhere; outline-offset: -2px; }
   .value-line code, .value-focus code { @apply min-w-0 flex-1 type-code; }
   .value-line > span:last-child { @apply shrink-0 type-secondary text-muted; }
+  .value-lock::before { content: "🔒"; }
   .value-dot { @apply size-2 shrink-0 rounded-full border border-muted; }
   .value-dot[data-state="needed"] { @apply border-warning bg-warning; }
   .value-dot[data-state="saved"] { @apply border-positive bg-positive; }
@@ -694,7 +710,7 @@
 /* The open conversations, as the tabs of a browser. A dark strip under the header. The shown tab is of the same lit surface as the content
    under it and opens into it without a line between them. The others are recessed: darker, with the shadow of that surface on their foot. */
 @layer base {
-  :root {
+  :root, .conversation[data-mark="omakase"] {
     --stage: color-mix(in srgb, var(--color-raised) 87%, var(--color-accent));
     --stage-edge: rgb(255 240 214 / 0.2);
     /* Solid: the conversation passes behind it. */
@@ -823,6 +839,9 @@
     content: ""; @apply pointer-events-none absolute inset-0 -z-1;
     background: var(--wall-lit) 0 var(--band-top, 0px) / 100% auto no-repeat;
   }
+  /* In the room of an omakase project the same wall keeps its light and its grain, and takes the colour. */
+  .conversation[data-mark="omakase"] { background-blend-mode: normal, normal, normal, luminosity; }
+  .conversation[data-mark="omakase"]::before { mix-blend-mode: luminosity; }
   /* The lamp's edge under the header, and its reflection over what passes below it. That is the outset of a sticky line, which is no
      overflow: it takes no space and does not lengthen what scrolls. */
   .chat-scroll::before {
@@ -907,7 +926,7 @@
    What scrolls has no live blur: its panes stand before a wall that is even, and a long conversation stays smooth. Only what the conversation
    passes behind blurs it. Where the browser cannot do that, or the owner asks for less transparency, each is solid. */
 @layer base {
-  :root {
+  :root, .conversation[data-mark="omakase"] {
     /* The client's warning colour, apart from the gold. */
     --tone-caution: #ff9b57;
     /* Quieter than the ink, and readable on the lit surface under the tabs, where the muted tone is not. */
@@ -958,7 +977,7 @@
     --name-least: 4.5rem;
   }
   @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-    :root {
+    :root, .conversation[data-mark="omakase"] {
       --glass-thin: color-mix(in srgb, color-mix(in srgb, var(--color-panel) 60%, var(--color-canvas)) 92%, transparent);
       --glass-mid: color-mix(in srgb, var(--color-panel) 88%, transparent);
       --glass-dense: color-mix(in srgb, color-mix(in srgb, var(--color-raised) 50%, var(--color-panel)) 92%, transparent);
@@ -967,7 +986,7 @@
     }
   }
   @media (prefers-reduced-transparency: reduce) {
-    :root {
+    :root, .conversation[data-mark="omakase"] {
       --glass-thin: var(--solid-thin);
       --glass-mid: var(--solid-mid);
       --glass-dense: var(--solid-dense);

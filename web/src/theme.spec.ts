@@ -420,6 +420,27 @@ it('gives a Yammy tab a fill, an edge and a word of its colour, and a planning a
   expect(rules.indexOf('\n  .planner-message {')).toBeGreaterThan(rules.lastIndexOf('\n  .owner-message {'));
 });
 
+it.each(names)('%s: draws the whole room of an omakase project in the Yammy colour, and its text stays readable (WEB-68)', (name) => {
+  const room = '.conversation[data-mark="omakase"]';
+  const own = declared(bodies(room));
+  expect(Object.keys(own).sort()).toEqual(['color-accent', 'color-canvas', 'color-edge', 'color-panel', 'color-raised']);
+  // What is made of these is made again in the room: the tabs, the panes, their glass and their solid form.
+  for (const first of ['stage', 'tone-caution', 'glass-thin: color-mix', 'glass-thin: var']) {
+    expect(rules).toMatch(new RegExp(`:root, ${room.replace(/[.[\]]/g, '\\$&')} \\{\\s*--${first.replace(/[(]/g, '\\(')}`));
+  }
+  const yammy = declared(rules.split(`\n  ${name === fallback ? ':root' : `:root[data-theme="${name}"]`} { --tone-yammy:`)[1].split('}')[0].replace(/^/, '--tone-yammy:'));
+  const hex = (of: Colour) => `#${of.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`;
+  const fill = colour({ 'color-fill': yammy['tone-yammy-fill'] }, 'fill');
+  const dark = (value: string) => hex(fill.map((part) => part * Number(value.match(/fill\) (\d+)%, black/)![1]) / 100));
+  const tokens = { ...ofTheme(name), 'color-accent': yammy['tone-yammy'], 'color-raised': yammy['tone-yammy-fill'],
+    'color-canvas': dark(own['color-canvas']), 'color-panel': dark(own['color-panel']) };
+  for (const [text, surface] of drawnOn) expect(contrast(tokens, text, surface), `${text} on ${surface}`).toBeGreaterThanOrEqual(4.5);
+  // The shown tab, and the pane of the owner's message and of the chosen view.
+  for (const text of ['ink', 'accent']) {
+    for (const pane of ['stage', 'solid-gold']) expect(ratio(colour(tokens, text), paint(tokens, shared(pane))[0]), `${text} on ${pane}`).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
 /** The selector lists of the rules that name a token. */
 const users = (name: string) => [...rules.matchAll(/^ {2}([^\s{][^{]*) \{([^}]*)\}/gm)]
   .filter(([, , body]) => body.includes(`var(--${name})`)).map(([, selectors]) => selectors);
@@ -519,7 +540,7 @@ it.each(names)('%s: writes the quiet words of a sheet well above the least contr
 });
 
 it('is solid where the owner asks for less transparency, and draws its sheen from one image', () => {
-  const [, solid] = /@media \(prefers-reduced-transparency: reduce\) \{\s*:root \{([^}]*)\}/.exec(rules)!;
+  const [, solid] = /@media \(prefers-reduced-transparency: reduce\) \{\s*:root, [^{]* \{([^}]*)\}/.exec(rules)!;
   for (const kind of GLASS) expect(solid).toContain(`--glass-${kind}: var(--solid-${kind});`);
   expect(shared('glass-sheen')).toBe(`url('/walls/${SHEEN.file}')`);
   const bytes = readFileSync(new URL(`../public/walls/${SHEEN.file}`, import.meta.url));
