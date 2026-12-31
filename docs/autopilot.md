@@ -1,8 +1,8 @@
 # 오래 맡기기
 
-[README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · **오래 맡기기** · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · [CLI](cli.md)
+[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · **오래 맡기기** · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · [CLI](cli.md)
 
-`/gusta start`가 맡긴 실행의 결정·주차 규칙은 [개발 흐름의 실행하기](workflow.md#실행하기--gusta-start)를, 검증·반영 규칙은 [검증과 push](branching.md#검증과-push)를 따릅니다. 실행은 이미 만든 태스크만 합니다 — 기획과 태스크 만들기는 그 전에 [`/gusta sketch`](workflow.md#기획하기--gusta-sketch)에서 끝냅니다. `/gusta start <요청>`은 요청을 `--request-file`로 넘겨 첫 단위 세션이 SSOT·태스크로 옮기고, 이어지는 단위가 그 태스크만 구현합니다([요청 실행](workflow.md#실행하기--gusta-start)).
+`/gusta start`가 맡긴 실행의 결정·주차 규칙은 [개발 흐름의 실행하기](workflow-reference.ko.md#실행하기--gusta-start)를, 검증·반영 규칙은 [검증과 push](branching.md#검증과-push)를 따릅니다. 실행은 이미 만든 태스크만 합니다 — 기획과 태스크 만들기는 그 전에 [`/gusta sketch`](workflow-reference.ko.md#기획하기--gusta-sketch)에서 끝냅니다. `/gusta start <요청>`은 요청을 `--request-file`로 넘겨 첫 단위 세션이 SSOT·태스크로 옮기고, 이어지는 단위가 그 태스크만 구현합니다([요청 실행](workflow-reference.ko.md#실행하기--gusta-start)).
 
 `/gusta start`를 받은 대화(시작 대화)는 구현·기획·수리를 하지 않습니다. 아래 `vibe loop`를 시작하고, 기다리고, [종료 영수증](#종료-영수증과-이어가기)을 판단해 보고합니다. 호스트(`vibe loop` 프로세스)가 단위마다 새 세션(단위 세션)을 띄워 일을 맡깁니다.
 
@@ -87,7 +87,7 @@ loop가 끝나면 결과 JSON(`vibe loop … --json`)·종료 알림·`loop.json
 
 마감 시각은 `--deadline '<ISO with Z or offset>'`, 마감 전 예약 길이는 `--final-reserve-hours <hours>`로 각각 정합니다. 실행 중에도 `--configure`에 이 옵션을 넘겨 같은 호스트에 적용하고 receipt의 실제 deadline·workDeadline·예약 값을 확인합니다. pending이나 push 주기 변경만으로 마감이 설정됐다고 말하지 않습니다. 실행 중에는 `--status`로 heartbeat·요청/적용 설정·운영 오류를 보고, `--configure --no-push-each-unit|--push-each-unit`로 단위별 작업 사본을 끄거나 다시 켭니다(기본 켬) — 현재 단위가 끝난 뒤 같은 호스트에 적용되며 receipt의 `status:applied`로 확인합니다(pending은 적용 전). 단위별 작업 사본도 [작업 브랜치 보존 설정](branching.md#브랜치-전략)을 따릅니다. `--stop`·SIGINT·SIGTERM은 즉시 취소라 새 마감 검증·push를 시작하지 않고, `--stop-after-unit`은 현재 단위와 마감까지 마친 뒤 멈춥니다. 호스트는 조정 브랜치의 자기 세션 행만 정리합니다. 성공을 보고한 단위 뒤에 그 밖의 변경이 남으면 사람의 편집일 수 있으니 보존한 채 다음 단위와 게시를 멈춥니다(끝내지 못한 단위의 변경은 위처럼 스냅샷으로 넘깁니다). 종료된 호스트는 `--recover-metadata`로 정리합니다(세션 행을 내려놓고 작업 사본을 올립니다. 모델·land 반영·재시작 없음). 시작 때 알림 연결 여부를 표시합니다. `--notify-command`가 없으면 로컬 outbox만 남으며 사용자에게 자동 통지되지 않습니다. 훅 성공도 사용자 수신 증거는 아닙니다. 시작 대화는 종료 영수증의 실제 검증·반영·원격 WIP 보존·미완료 상태를 확인해 보고합니다. 독립 감시자·알림(`--notify-command`: 실패·판단 대기·종료 요약)·복구 계약은 [loop 제어 계약](../skills/gusta-start/references/loop-control.md)에 있습니다.
 
-결정·주차 규칙은 [실행하기](workflow.md#실행하기--gusta-start)와 같습니다. 구현이 판단 문제로 막히면 기획 한 조각으로 해소해 재개하고, CI 실패는 근거를 담은 수정 태스크로 만들어 다음 단위로 먼저 실행합니다. 시간·단위·반복 실패 한도에 닿으면 `loop.json`에 우선 재개할 태스크를 남깁니다.
+결정·주차 규칙은 [실행하기](workflow-reference.ko.md#실행하기--gusta-start)와 같습니다. 구현이 판단 문제로 막히면 기획 한 조각으로 해소해 재개하고, CI 실패는 근거를 담은 수정 태스크로 만들어 다음 단위로 먼저 실행합니다. 시간·단위·반복 실패 한도에 닿으면 `loop.json`에 우선 재개할 태스크를 남깁니다.
 
 ## 결정 브리핑 — `vibe brief`
 

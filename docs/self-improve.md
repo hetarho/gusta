@@ -1,6 +1,6 @@
 # 자가 개선
 
-[README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · **자가 개선** · [CLI](cli.md)
+[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · **자가 개선** · [CLI](cli.md)
 
 ## Yammy로 제안 받기
 
