@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| engpilot | hq-dev1-pve2-vm2 | autopilot | 2026-12-31T05:37Z | 2026-12-31T06:03Z | T972 | gusta-session-start-engpilot-8879c509 | 144e197a55a4 | ba94878141a12d76d9cdb057 |
+| engpilot | hq-dev1-pve2-vm2 | autopilot | 2026-12-31T05:37Z | 2026-12-31T06:13Z | - | gusta-session-start-engpilot-8879c509 | 021e25c13fcf | ba94878141a12d76d9cdb057 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -91,8 +91,10 @@ gusta-kind: sessions
 | T969 | engpilot | gusta-session-start-engpilot-8879c509 | 7990e06fb9e3 | 2026-12-31T05:51Z |
 | T971 | engpilot | gusta-session-start-engpilot-8879c509 | 13707f90ef68 | 2026-12-31T05:57Z |
 | T970 | engpilot | gusta-session-start-engpilot-8879c509 | dc153a37fbf8 | 2026-12-31T06:03Z |
+| T972 | engpilot | gusta-session-start-engpilot-8879c509 | 021e25c13fcf | 2026-12-31T06:13Z |
 
 ## log
+- 261231 T972 done
 - 261231 T970 done
 - 261231 T971 done
 - 261231 T969 done
@@ -112,4 +114,3 @@ gusta-kind: sessions
 - 261231 fix web-omakase: 이어받은 뒤에도 토의 무대가 남도록 기록에 첫 대화를 함께 보냄
 - 261231 ended the reservation of 50f9658e at 2026-12-31T04:59Z
 - 261231 T942 T943 T944 T945 integrated
-- 261231 fix web: tests for the reads of other work (WEB-71)
