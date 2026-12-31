@@ -1,0 +1,253 @@
+{
+  "schemaVersion": 1,
+  "snapshotAt": "2026-12-31T08:37:57.852Z",
+  "sourceCommit": "21122595a0c8510f10e850ae88a956aac4b0508c",
+  "group": {
+    "id": "files",
+    "branch": "gusta-chat-63dd53c3",
+    "status": "active",
+    "createdAt": "2026-12-31T08:37:26.801Z",
+    "limits": {
+      "workers": 2,
+      "reviewers": 1,
+      "maxPending": 8
+    },
+    "review": "all",
+    "taskScope": [
+      "T957",
+      "T958",
+      "T959",
+      "T960",
+      "T961",
+      "T962",
+      "T981"
+    ],
+    "lastRun": {
+      "id": "e916ed19-a67e-4621-ac33-2ee17d57df12",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T08:37:50.918Z",
+      "stoppedAt": "2026-12-31T08:37:57.008Z",
+      "dispatched": 0,
+      "outcome": "needs-attention",
+      "failures": [],
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    }
+  },
+  "summary": {
+    "total": 7,
+    "completed": 0,
+    "remaining": 7,
+    "running": 0,
+    "review": 0,
+    "blocked": 0,
+    "unassigned": 7
+  },
+  "tasks": [
+    {
+      "id": "T957",
+      "title": "The removal of attached files runs with prune",
+      "dep": [
+        "T956",
+        "T939"
+      ],
+      "lane": "chat-files-core",
+      "status": "todo"
+    },
+    {
+      "id": "T958",
+      "title": "The server takes a file as a stream",
+      "dep": [
+        "T957",
+        "T945",
+        "T952"
+      ],
+      "status": "todo"
+    },
+    {
+      "id": "T959",
+      "title": "The session gets the rules of attached files beside the message",
+      "dep": [
+        "T958"
+      ],
+      "lane": "chat-files-message",
+      "status": "todo"
+    },
+    {
+      "id": "T960",
+      "title": "The client uploads files and keeps them with the draft",
+      "dep": [
+        "T958"
+      ],
+      "lane": "chat-files-rows",
+      "status": "todo"
+    },
+    {
+      "id": "T961",
+      "title": "Rows of files in the box and on messages",
+      "dep": [
+        "T960",
+        "T949",
+        "T954"
+      ],
+      "lane": "chat-files-rows",
+      "status": "todo"
+    },
+    {
+      "id": "T962",
+      "title": "Sent files belong to their conversation, and a hand-over takes them along",
+      "dep": [
+        "T959"
+      ],
+      "lane": "chat-files-message",
+      "status": "todo"
+    },
+    {
+      "id": "T981",
+      "title": "`gusta vibe files` adds, lists and removes attached files",
+      "dep": [
+        "T957"
+      ],
+      "status": "todo"
+    }
+  ],
+  "attempts": [],
+  "history": [
+    {
+      "sequence": 2091,
+      "at": "2026-12-31T08:37:27.047Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "files",
+        "branch": "gusta-chat-63dd53c3",
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:37:26.801Z",
+        "limits": {
+          "workers": 2,
+          "reviewers": 1,
+          "maxPending": 8
+        },
+        "review": "all",
+        "taskScope": [
+          "T957",
+          "T958",
+          "T959",
+          "T960",
+          "T961",
+          "T962",
+          "T981"
+        ]
+      }
+    },
+    {
+      "sequence": 2092,
+      "at": "2026-12-31T08:37:27.223Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "preparing",
+      "status": "active",
+      "changes": {
+        "status": "active"
+      }
+    },
+    {
+      "sequence": 2093,
+      "at": "2026-12-31T08:37:53.379Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "e916ed19-a67e-4621-ac33-2ee17d57df12",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:37:50.918Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2094,
+      "at": "2026-12-31T08:37:57.008Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "e916ed19-a67e-4621-ac33-2ee17d57df12",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:37:50.918Z",
+          "stoppedAt": "2026-12-31T08:37:57.008Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    }
+  ]
+}
