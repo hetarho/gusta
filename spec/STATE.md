@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| EVAL | 1 | 0 | all | 0 |
+| EVAL | 2 | 2 | - | 0 |
 | ARCH | 108 | 108 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
@@ -61,6 +61,12 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
+| T967 | Freeze comparable engineering trials and their role assignments | EVAL | - | todo |
+| T968 | Pair owner constraints and code histories with hidden follow-up checks | EVAL | T967 | todo |
+| T969 | Measure a quick first judgement and the decision after expert advice | EVAL | T967 T968 | todo |
+| T970 | Carry only the trial result into a fresh follow-up session | EVAL | T967 T968 | todo |
+| T971 | Distinguish useful speed from missed risks and excessive referrals | EVAL | T967 T968 | todo |
+| T972 | Run a bounded engineering pilot and reproduce its comparison offline | EVAL | T967 T968 T969 T970 T971 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -139,4 +145,4 @@ gusta-registered: true
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
-- gusta-create-task EVAL (engineering quality and the speed of a conversation)
+- gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
