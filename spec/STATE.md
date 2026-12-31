@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| EVAL | 2 | 2 | - | 0 |
+| EVAL | 3 | 3 | - | 0 |
 | ARCH | 110 | 110 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
