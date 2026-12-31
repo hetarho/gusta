@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r111 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r112 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1018,7 +1018,15 @@ gusta-first: [1, 2, 5]
   - It is an estimate and holds nothing back: Send works the same after it. No message is sent to keep a cache alive →=WEB-4.
   - An external session →=WEB-32 does not get it, as it gets no tool and no model.
 
+- WEB-66 [o] On Android Chrome the web client uses `CloseWatcher` for the phone's Back key. Each press acts on one layer.
+  - If a sheet or the lobby's notice panel is open, Back closes only the top one and leaves the screen underneath in place. The panel keeps its usual read marks →=WEB-29.
+  - Back uses the sheet's Escape action even when tapping outside does nothing →~WEB-37. While a submission disables that action, both the sheet and the screen stay in place.
+  - With no layer open, Back in a room, the lobby or any other screen with a Back button goes straight to the room list →~WEB-10, just like that button. Earlier screens and steps inside a Sketch or Showcase frame →~WEB-53 take no extra presses.
+  - This works even when a notification opened the room →~WEB-34 and the browser will not let the page cancel a close request. On the uncovered room list the browser handles Back.
+  - In browsers without `CloseWatcher` the client only keeps moves between screens from piling up in history. Steps inside a frame can still take presses.
+
 ## flow
+- phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
 - prepare: owner installs Node.js and GUSTA → `gusta vps`(check → agent tool install → sign in → agent installs the rest → private network join → Git host sign-in(done | skipped) → start → pairing code)
 - pair: device opens the control address → refused → owner enters a code(server's terminal | paired device) → paired
 - add: owner(Git URL | folder under the root) → clone(fails ⇒ reason, nothing registered) → GUSTA lacking for the coordinator's tool ⇒ install and commit(fails ⇒ folder as before, reason in the answer) → registered → room(GUSTA missing ⇒ held)
@@ -1083,6 +1091,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r112 261231 WEB-66+ Phone Back closes one layer, then returns directly to the room list from any screen.
 - r111 261230 WEB-6✎ WEB-53✎ A saved sketch without an open preview hung empty → the server opens it from the saved wireframes. A link to a new sketch or showcase was up to the coordinator → a line of the server after the answer. Past showcases at the foot of Showcase → none.
 - r110 261230 WEB-28✎ WEB-64✎ The sheet started a second run beside the first, and a run had one conversation and one Stop → a run opens a conversation for each proposal, and the band stops this proposal or the whole run.
 - r109 261230 constraints: the line that still forbade reading a project's files → the rule of WEB-17.
