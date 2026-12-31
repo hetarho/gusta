@@ -8,6 +8,7 @@ import { parseSsot, quoteFields, quoteLine, sections, tableRows } from '../src/s
 import { lintSpec } from '../src/spec-lint.mjs'
 import { git } from '../src/workspace.mjs'
 import { execute, fixture } from './helpers/landing-fixture.mjs'
+import { vibeTask } from './helpers/unit-policy.mjs'
 
 const apply = (targetRoot, plan, options = {}) => vibePlanApply({ targetRoot, file: '-', ...options }, {
   stdin: Readable.from([JSON.stringify(plan)]), now: () => new Date('2026-01-03T00:00:00Z'),
@@ -15,6 +16,18 @@ const apply = (targetRoot, plan, options = {}) => vibePlanApply({ targetRoot, fi
 const read = (root, file) => readFile(path.join(root, file), 'utf8')
 const arch = 'spec/ssot/ARCH.md', state = 'spec/STATE.md'
 const task = { key: 'first', title: 'Update', decisions: ['ARCH-1'], goal: 'Use the rule.', acceptance: ['Unit check.'] }
+
+test('checked acceptance alone cannot close a generated task with an unwritten result', async t => {
+  const { root } = await fixture(t, [])
+  await git(root, ['switch', '-c', 'implementation'])
+  const { tasks: [created] } = await apply(root, { schemaVersion: 1, tasks: [task] }, { commit: true, tag: 'test' })
+  const options = { targetRoot: root, task: created.id, tag: 'test' }
+  await vibeTask({ ...options, step: 'start' })
+  const file = `spec/tasks/${created.id}.first.md`
+  await writeFile(path.join(root, file), (await read(root, file)).replace('- [ ]', '- [v]'))
+  await assert.rejects(vibeTask({ ...options, step: 'done' }), /result|outcome|verified/)
+  assert.match(await read(root, file), /st:doing@/)
+})
 
 test('one revision, a full replacement and a keyed addition, literal text and task dependencies', async t => {
   const { root } = await fixture(t, [])

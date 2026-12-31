@@ -253,16 +253,31 @@ async function requestTasks(root, before, after, assignment, created, archives) 
 
 // A cut leaves no publication receipt. plan-push can replay a commit, so compare
 // the new task files on the plan branch, not the ancestry of the local commit.
-async function requestPublished({ root, branch, branches, remote }, head, created) {
+async function requestPublished({ root, branch, branches, remote }, from, head, created) {
   // The current branch follows every local commit. It cannot witness a push.
   if (!branches.plan || (!remote && branches.plan === branch)) return false
   // A half-written decision still belongs to planning even if the tasks match.
   if ((await git(root, ['status', '--porcelain', '--', 'spec/ssot'])).trim()) return false
   const ref = remote ? `refs/remotes/${remote}/${branches.plan}` : `refs/heads/${branches.plan}`
-  const entries = async rev => (await git(root, ['ls-tree', rev, 'spec/tasks/'], [128]) ?? '').split('\n')
-  const published = new Set(await entries(ref))
-  const local = new Map((await entries(head)).map(line => [path.posix.basename(line).split('.')[0], line]))
-  return created.every(id => local.has(id) && published.has(local.get(id)))
+  const names = (await git(root, ['ls-tree', '--name-only', head, 'spec/tasks/'])).split('\n')
+  const files = created.map(id => names.find(file => file.startsWith(`spec/tasks/${id}.`)))
+  if (files.some(file => !file)) return false
+  // Only a single task can have started here. Its claim and partial results
+  // change the file. Compare the last todo, including any pre-handoff edits.
+  let plan = head
+  if (files.length === 1) {
+    plan = null
+    const [file] = files
+    const versions = await git(root, ['rev-list', '--first-parent', `${from}..${head}`, '--', file])
+    for (const commit of versions.trim().split('\n').filter(Boolean)) {
+      const text = await git(root, ['show', `${commit}:${file}`], [128])
+      const status = quoteFields(quoteLine(text ?? '') ?? '').get('st')
+      if (status === 'todo') { plan = commit; break }
+      if (!status?.startsWith('doing@')) return false
+    }
+    if (!plan) return false
+  }
+  return await git(root, ['diff', '--quiet', ref, plan, '--', ...files], [1, 128]) !== null
 }
 
 // The tasks that a unit working from `from` up to `to` made (ARCH-53): a commit of its own added the file. Its own are
@@ -1014,6 +1029,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const unsettledUnits = () => {
     const last = new Map()
     for (const entry of dispatches) if (!entry.limit) last.set(entry.subject ?? (TASK_ID.test(entry.task ?? '') ? entry.task : `unit ${entry.unit}`), entry)
+    // A published handoff can outlive its planner. Its tasks now account for the work.
+    if (requestPlanned) last.delete('request')
     // A cut can end a unit after it closed its task: the host judged that close.
     return [...last].filter(([subject, entry]) => !((entry.signal || entry.specGate?.ok) && finishedTasks.has(subject)) && !(entry.exitCode === 0 && !entry.stopped && ['completed', 'no_work'].includes(entry.result?.outcome) && entry.specGate?.ok !== false && !entry.checkGate?.held && !entry.parked && !entry.waiting && !entry.secretLeak)).map(([subject]) => subject)
   }
@@ -1627,7 +1644,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // dispatch before recording its checks and review ranges, even after a restart.
   const adoptRequest = async (from, to, result) => {
     const archives = new Set(), created = await madeTasks(context, from, to, archives)
-    if (result?.outcome !== 'completed' && !archives.size && created.length && !await requestPublished(context, to, created)) return null
+    if (result?.outcome !== 'completed' && !archives.size && created.length && !await requestPublished(context, from, to, created)) return null
     for (const id of created) made.add(id)
     const committed = async head => ({ head, state: await git(root, ['show', `${head}:spec/STATE.md`]) })
     const plan = await requestTasks(root, await committed(from), await committed(to), result?.id, created, archives)

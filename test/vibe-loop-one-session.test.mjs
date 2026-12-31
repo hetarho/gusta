@@ -36,9 +36,15 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
   const publish = () => git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
   await git(root, 'switch', '-c', 'implementation')
   const events = [], tag = 'test', check = { command: 'node --test item.test.mjs', ok: false }
+  const partial = ['continue', 'partial-cut'].includes(handoff)
+  const reviewed = new Set()
   const done = (kind, id) => ({ exitCode: 0, result: { kind, id, outcome: 'completed', next: '', pushed: false } })
   const execute = async (_, job) => {
     if (job.role === 'reviewer') {
+      if (partial) for (const { base, head } of job.ranges ?? [{ base: job.baseCommit, head: job.commit }]) {
+        const commits = await git(root, 'rev-list', base + '..' + head)
+        for (const sha of commits.stdout.trim().split('\n')) reviewed.add(sha)
+      }
       events.push(['review', job.taskId, job.baseCommit, job.commit])
       return { exitCode: 0, result: { verdict: 'approved', summary: 'Ready', findings: [] } }
     }
@@ -55,7 +61,7 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
       }
       events.push('request')
       const plan = await vibePlanApply({ targetRoot: root, tag, file, commit: true })
-      if (handoff === 'cut' || handoff === 'restart') await publish()
+      if (handoff === 'cut' || handoff === 'restart' || partial) await publish()
       if (handoff === 'restart') {
         process.listeners('SIGTERM').at(-1)('SIGTERM')
         return { exitCode: 1, stopped: 'signal', signal: 'SIGTERM', result: null }
@@ -65,16 +71,24 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
       id = plan.tasks[0].id
     } else events.push(['implement', id])
     const options = { targetRoot: root, tag, task: id }
-    await vibeTask({ ...options, step: 'start' })
+    if (!partial || job.recovery?.reason === 'request') await vibeTask({ ...options, step: 'start' })
     const taskFile = path.join(root, 'spec/tasks', id + '.item-' + (Number(id.slice(1)) - 1) + '.md')
-    const content = (await readFile(taskFile, 'utf8')).replace('- [ ]', '- [v]').replace('outcome: -', 'outcome: item written').replace('verified: -', 'verified: item check')
+    if (partial && job.recovery?.reason === 'request') {
+      await writeFile(path.join(root, 'first.txt'), 'first part')
+      await commit(root, 'start ' + id)
+      const checks = { last: [check] }
+      return handoff === 'partial-cut' ? { exitCode: 1, stopped: 'unit-timeout', result: null, checks }
+        : { exitCode: 0, result: { ...done('task', id).result, outcome: 'continue', next: 'finish' }, checks }
+    }
+    const content = (await readFile(taskFile, 'utf8')).replace('- [ ]', '- [v]')
+      .replace(/^## result\n[\s\S]*$/m, '## result\n- outcome: item written\n- at: -\n- verified: item check\n- limits: -\n')
     await writeFile(taskFile, content)
     await writeFile(path.join(root, id + '.txt'), 'item')
     await vibeTask({ ...options, step: 'done' })
     await commit(root, 'finish ' + id)
-    return { ...done('task', id), checks: { last: [check] } }
+    return { ...done('task', id), checks: { last: partial ? [] : [check] } }
   }
-  const run = () => vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: broken ? 1 : 4, integrationWait: false }, {
+  const run = () => vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: broken ? (partial ? 2 : 1) : 4, integrationWait: false }, {
     prepareWorkspace: async () => ({ root }), preflight: async () => ({ ok: true, checks: [] }), monitor: async () => null,
     catalog: async () => null, ranking: async () => null, syncLand: async () => ({ ok: true, action: 'none' }),
     execute, compare: async ({ before, runs }) => {
@@ -88,7 +102,7 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
   if (handoff === 'restart') assert.equal((await run()).reason, 'signal')
   const result = await run()
   assert.ok(!result.error, result.error)
-  return { result: JSON.parse(await readFile(result.manifest, 'utf8')), events, base, check, root }
+  return { result: JSON.parse(await readFile(result.manifest, 'utf8')), events, base, reviewed, check, root }
 }
 
 test('one request unit plans and closes, compares its checks, gets reviewed and merges once', async t => {
@@ -101,7 +115,7 @@ test('one request unit plans and closes, compares its checks, gets reviewed and 
   assert.deepEqual(events, ['request', ['compare', base, [check]], ['review', 'T001', base, result.dispatches[0].head], 'merge'])
 })
 
-for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [1, 'restart']]) {
+for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [2, 'cut'], [1, 'restart']]) {
   test('request hands off ' + count + ' task(s) after ' + handoff + ' without planning again', async t => {
     const { result, events } = await runRequest(t, { count, handoff })
     const ids = count === 2 ? ['T001', 'T002'] : ['T001']
@@ -111,6 +125,21 @@ for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [1, 'resta
     assert.equal(result.objectiveComplete, true)
   })
 }
+
+test('continuing a published doing task keeps its first check and both implementation commits in review', async t => {
+  const { result, events, base, reviewed, check } = await runRequest(t, { handoff: 'continue' })
+  assert.deepEqual(events.slice(0, 3), ['request', ['implement', 'T001'], ['compare', base, [check]]])
+  assert.equal(result.dispatches.length, 2)
+  for (const { head } of result.dispatches) assert.ok(reviewed.has(head), head)
+  assert.equal(result.objectiveComplete, true)
+})
+
+test('a cut during implementation keeps the failed first check and holds the later close', async t => {
+  const { result, events, base, check } = await runRequest(t, { handoff: 'partial-cut', broken: true })
+  assert.deepEqual(events, ['request', ['implement', 'T001'], ['compare', base, [check]]])
+  assert.equal(result.dispatches[1].checkGate.held, true)
+  assert.deepEqual(result.finished, [])
+})
 
 test('a cut before publication resumes the original plan before implementation', async t => {
   const { result, events } = await runRequest(t, { handoff: 'unpublished' })

@@ -244,10 +244,10 @@ ${task.acceptance.map(check => '- [ ] ' + check).join('\n')}
 ${notes.join('\n') || '- -'}
 
 ## result
-- outcome: -
-- at: -
-- verified: -
-- limits: -
+- outcome: <what works now>
+- at: <git commit SHA the checks ran on, or ->
+- verified: <the checks that actually ran>
+- limits: <what is still open, or ->
 `
 }
 
