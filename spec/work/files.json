@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:59:04.279Z",
-  "sourceCommit": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+  "snapshotAt": "2026-12-31T10:59:17.009Z",
+  "sourceCommit": "18bc986b2bb4dba8134596730a795fc796e48c5d",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -22,7 +22,7 @@
       "T962",
       "T981"
     ],
-    "runner": {
+    "lastRun": {
       "id": "e773415c-d089-46e4-8609-af759407f391",
       "adapter": "builtin",
       "providers": {
@@ -45,42 +45,10 @@
         }
       ],
       "startedAt": "2026-12-31T10:56:09.711Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        },
-        "reviewer": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      },
-      "workers": [
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      ],
-      "startedAt": "2026-12-31T10:54:20.556Z",
-      "stoppedAt": "2026-12-31T10:55:10.938Z",
-      "dispatched": 1,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)"
-        }
-      ],
+      "stoppedAt": "2026-12-31T10:59:16.315Z",
+      "dispatched": 2,
+      "outcome": "completed",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -707,6 +675,9 @@
       "submittedBase": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
       "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
       "submittedAt": "2026-12-31T10:56:41.439Z",
+      "integratedCommit": "18bc986b2bb4dba8134596730a795fc796e48c5d",
+      "integratedAt": "2026-12-31T10:59:05.625Z",
+      "cleanedAt": "2026-12-31T10:59:12.780Z",
       "risk": null,
       "dispatch": {
         "id": "a8824dee-6802-4f60-880c-0a328dc341a7",
@@ -986,6 +957,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T10:56:40.874Z",
           "finishedAt": "2026-12-31T10:56:41.132Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T10:59:04.744Z",
+          "finishedAt": "2026-12-31T10:59:05.088Z"
         }
       ]
     },
@@ -15932,6 +15910,124 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 3136,
+      "at": "2026-12-31T10:59:05.312Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T10:59:04.744Z",
+            "finishedAt": "2026-12-31T10:59:05.088Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 3137,
+      "at": "2026-12-31T10:59:05.625Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "18bc986b2bb4dba8134596730a795fc796e48c5d",
+        "integratedAt": "2026-12-31T10:59:05.625Z"
+      }
+    },
+    {
+      "sequence": 3138,
+      "at": "2026-12-31T10:59:10.812Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 3139,
+      "at": "2026-12-31T10:59:12.780Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T10:59:12.780Z"
+      }
+    },
+    {
+      "sequence": 3140,
+      "at": "2026-12-31T10:59:16.315Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "e773415c-d089-46e4-8609-af759407f391",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:56:09.711Z",
+          "stoppedAt": "2026-12-31T10:59:16.315Z",
+          "dispatched": 2,
+          "outcome": "completed",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
