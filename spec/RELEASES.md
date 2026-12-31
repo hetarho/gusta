@@ -16,6 +16,16 @@ gusta-kind: releases
 - T984 환경 값 화면에서 공개 값과 비밀 값을 구분해 보고, 에이전트의 공개 값 변경을 되돌릴 수 있습니다.
 - T987 환경 값 카드가 다른 화면과 같은 글자 크기 체계를 따르며 저장된 값 목록 검증을 바로잡았습니다.
 - - 오마카세 방은 헤더뿐 아니라 탭·입력창·벽·버튼까지 보라색입니다.
+- T973 A pass of a planned check counts in every worktree
+- T974 A planned Node.js test check reuses the pass of each test file
+- T975 This project declares its full check as parts
+- T976 The integration steps answer with what they changed
+- T977 `vibe plan-apply` writes decisions, tasks and STATE from data
+- T978 One unit plans and carries out a request of one task
+- T980 Lint warns of a decision that names a missing file
+- T985 A free slot of a work group takes new work while a sibling runs
+- T988 The check plan of this project declares what its tests read
+- T989 A request finds its task again after its plan was replayed on another's
 
 ## 0.40.0 | 261231
 - T936 Yammy 오마카세 프로젝트의 단계·기한·결정을 기록 하나로 남기고, 멈추거나 다시 켜도 그 자리에서 이어 간다
