@@ -85,15 +85,20 @@ async function runRequest(t, { count = 1, handoff, replay, broken = false, local
       events.push('request')
       const plan = await vibePlanApply({ targetRoot: root, tag, file, commit: true })
       if (replay) {
-        const pushed = await vibePlanPush({ targetRoot: root, tag, commit: [plan.commit] })
-        assert.equal(pushed.merge, 'merge')
-        assert.notEqual(pushed.published, plan.commit)
-        if (replay !== 'merge') {
-          // Model a checkout that followed the replay directly.
-          await git(root, 'read-tree', '-m', '-u', 'HEAD', pushed.published)
-          await git(root, 'update-ref', '-m', 'rebase (start): checkout plans', 'HEAD', 'plans^')
-          await git(root, 'update-ref', '-m', 'rebase (' + replay + '): plan', 'HEAD', pushed.published)
+        // The measured sessions rebased onto the competing plan before publishing again.
+        if (replay === 'continue') {
+          await assert.rejects(git(root, 'rebase', 'plans'))
+          const state = 'spec/STATE.md'
+          assert.equal((await git(root, 'diff', '--name-only', '--diff-filter=U')).stdout.trim(), state)
+          const upstream = (await git(root, 'show', 'plans:' + state)).stdout
+          const row = (await git(root, 'show', plan.commit + ':' + state)).stdout.match(/^\| T002 .*$/m)[0]
+          await writeFile(path.join(root, state), upstream.replace(/^\| T001 .*$/m, line => line + '\n' + row))
+          await git(root, 'update-index', state)
+          await git(root, '-c', 'core.editor=true', 'rebase', '--continue')
         }
+        const pushed = await vibePlanPush({ targetRoot: root, tag, commit: ['HEAD'] })
+        assert.equal(pushed.merge, replay === 'merge' ? 'merge' : 'none')
+        assert.notEqual(pushed.published, plan.commit)
       } else if (handoff === 'cut' || handoff === 'restart' || partial) await publish()
       if (handoff === 'restart') {
         process.listeners('SIGTERM').at(-1)('SIGTERM')
@@ -155,8 +160,8 @@ test('one request unit plans and closes, compares its checks, gets reviewed and 
   assert.deepEqual(events, ['request', ['compare', base, [check]], ['review', 'T001', base, result.dispatches[0].head], 'merge'])
 })
 
-for (const replay of ['merge', 'pick', 'continue']) {
-  test('request adopts only its own closed task after plan-push ' + replay, async t => {
+for (const replay of ['merge', 'continue']) {
+  test('request adopts only its own closed task after publication via ' + replay, async t => {
     const { result, events } = await runRequest(t, { replay })
     assert.deepEqual(result.scope, ['T002'])
     assert.deepEqual(result.finished, ['T002'])
@@ -165,8 +170,8 @@ for (const replay of ['merge', 'pick', 'continue']) {
   })
 }
 
-test('request keeps its own claim after plan-push replay', async t => {
-  const { result } = await runRequest(t, { replay: 'pick', handoff: 'continue', maxUnits: 1 })
+test('request keeps its own claim after rebase and plan-push', async t => {
+  const { result } = await runRequest(t, { replay: 'continue', handoff: 'continue', maxUnits: 1 })
   assert.deepEqual(result.scope, ['T002'])
   assert.equal(result.checkGates.T002.selfClaimed, true)
   assert.deepEqual(result.finished, [])
