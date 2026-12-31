@@ -14,6 +14,7 @@ import { runnableLabels } from './orchestrator-tool.mjs'
 import { accountPace, activeLimits, earliestReset, fiveHourShare, GUESS_MS, limitHolds, modelGroup, modelShare, readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { EFFORTS } from './spec-format.mjs'
+import { readUiLanguage } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
@@ -31,6 +32,12 @@ export const omakaseFile = (runtime) => path.join(runtime, 'omakase.json')
 
 // From the start until the owner took the project over or put it away.
 export const isOmakase = (record) => Boolean(record) && !['taken', 'away'].includes(record.state)
+
+const LANGUAGES = ['ko', 'en']
+export const isOmakaseLanguage = (value) => LANGUAGES.includes(value)
+// The language for the owner's texts: the saved choice, else what `fallback` reads. An older record has none, and an
+// unsupported one counts as none.
+export const omakaseLanguage = async (record, fallback = readUiLanguage) => isOmakaseLanguage(record?.language) ? record.language : fallback()
 
 // ---- Who takes part
 
@@ -219,7 +226,7 @@ const REFUSED = {
   recorded: '이미 기록했습니다. 다시 묻지 않습니다.',
   participant: '지금 토론에 참여하는 에이전트가 아니거나 같은 모델이 이미 참여하고 있습니다.',
   features: `기능은 한 번에 1개 이상 ${OMAKASE.features}개 이하로 계획합니다.`,
-  value: `값이 빠졌거나 맞지 않습니다. 기간은 ${OMAKASE.hours.join('|')}시간, 글은 ${OMAKASE.text}자 이하입니다.`,
+  value: `값이 빠졌거나 맞지 않습니다. 기간은 ${OMAKASE.hours.join('|')}시간, 글은 ${OMAKASE.text}자 이하, 언어는 ${LANGUAGES.join(' 또는 ')}입니다.`,
 }
 const refuse = (reason) => ({ ok: false, reason, message: REFUSED[reason] })
 const OK = { ok: true }
@@ -229,16 +236,19 @@ const route = ({ tool, account, model, effort }) => ({ tool, account: account ??
 const findingsOf = (findings) => findings.map(({ text, blocking = false }) => ({ text, blocking: Boolean(blocking) }))
 const readable = (findings) => Array.isArray(findings) && findings.every((finding) => isText(finding?.text))
 
-function begin({ hours, direction = null, participants, startedAt = null }, at) {
+// A language may be left out. Any other value that is not supported is refused, null included.
+const languageFits = (language) => language === undefined || isOmakaseLanguage(language)
+
+function begin({ hours, direction = null, language, participants, startedAt = null }, at) {
   const from = startedAt === null ? at : Date.parse(startedAt)
-  if (!OMAKASE.hours.includes(hours) || direction !== null && !shortEnough(direction) || !(from <= at)) return refuse('value')
+  if (!OMAKASE.hours.includes(hours) || direction !== null && !shortEnough(direction) || !languageFits(language) || !(from <= at)) return refuse('value')
   if (!(participants?.length >= OMAKASE.least && participants.length <= OMAKASE.participants)) return refuse('agents')
   const seats = participants.map((participant, index) => ({ id: `p${index + 1}`, ...route(participant), seat: index + 1, out: null }))
   return { ok: true, record: {
     schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + hours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
     state: 'discussing', resume: null, waitUntil: null, changedAt: iso(at), participants: seats, orchestrator: seats[0].id,
     discussion: 1, messages: [], skips: [], winner: null, plan: null, product: null, foundation: { state: 'planned', at: null }, features: [],
-    check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null,
+    check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null, ...(language ? { language } : {}),
   } }
 }
 
@@ -337,10 +347,19 @@ const CHANGES = {
   take: owned((record) => { Object.assign(record, { state: 'taken', resume: null, waitUntil: null }); return OK }),
   away: inStates(['asking', 'resting'], (record) => { Object.assign(record, { state: 'away', resume: null, waitUntil: null }); return OK }),
   advice: owned((record, { text }, at) => advise(record, text, at)),
+  // Of the texts written from now on. Work without a saved language keeps its writers' own until `more`.
+  language: (record, { language }) => {
+    if (![...OMAKASE_WORKING, 'resting'].includes(record.state) || !isOmakaseLanguage(record.language)) return refuse('state')
+    if (!isOmakaseLanguage(language)) return refuse('value')
+    const changed = record.language !== language
+    record.language = language
+    return { ok: true, changed }
+  },
   // A new cycle without a discussion. What landed stays, and a foundation that found no way gets a new try.
-  more: inStates(['asking'], (record, { hours, text }, at) => {
-    if (!OMAKASE.hours.includes(hours) || !shortEnough(text)) return refuse('value')
+  more: inStates(['asking'], (record, { hours, text, language }, at) => {
+    if (!OMAKASE.hours.includes(hours) || !shortEnough(text) || !languageFits(language)) return refuse('value')
     advise(record, text, at)
+    if (language) record.language = language
     if (record.foundation.state !== 'landed') record.foundation = { state: 'planned', at: null }
     Object.assign(record, { cycle: record.cycle + 1, hours, deadline: iso(at + hours * HOUR), state: 'planning', plan: null, check: 1, repairs: 0, publishFailures: 0, publishReason: null, end: null })
     return OK
@@ -419,7 +438,7 @@ export async function limitsEnd(runtime, at, tools = null) {
 }
 
 // One change as one transaction: `start`, a step that `nextOmakase` names, or one of CHANGES. Returns { ok, record }, or
-// { ok: false, reason, message } with nothing written.
+// { ok: false, reason, message } with nothing written. `language` also returns `changed`: false wrote nothing.
 export function changeOmakase(runtime, step, input = {}, { now = Date.now } = {}) {
   const file = omakaseFile(runtime)
   return controlTransaction(file, async () => {
@@ -432,17 +451,18 @@ export function changeOmakase(runtime, step, input = {}, { now = Date.now } = {}
     if (!stored) return refuse('no-record')
     const record = settle(stored, at), result = change(record, step, input, at)
     if (!result.ok) return result
+    if (result.changed === false) return { ...result, record }
     record.changedAt = iso(at)
     settle(record, at)
     await atomicJSON(file, record)
-    return { ok: true, record }
+    return { ...result, record }
   })
 }
 
 // ---- The command
 
 // The options of each step. --target, --remote and --json go with every one.
-const STEPS = { start: ['hours', 'direction', 'started'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], more: ['hours', 'text'], away: [] }
+const STEPS = { start: ['hours', 'direction', 'started', 'language'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], language: ['language'], more: ['hours', 'text', 'language'], away: [] }
 
 async function routesHere({ root, runtime, settings }, { now, env, catalog, ranking = readRanking }) {
   const policy = policyFromSettings(settings.settings)
@@ -452,12 +472,12 @@ async function routesHere({ root, runtime, settings }, { now, env, catalog, rank
 }
 
 // `vibe omakase`: the state of an omakase project without a screen (ARCH-43).
-export async function vibeOmakase(options = {}, { now = Date.now, env = process.env, catalog, ranking, ...deps } = {}) {
+export async function vibeOmakase(options = {}, { now = Date.now, env = process.env, catalog, ranking, session = vibeSession, uiLanguage = readUiLanguage, ...deps } = {}) {
   const { step, targetRoot, remote, json, ...rest } = options
   if (!Object.hasOwn(STEPS, step ?? '')) fail(`vibe omakase ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
   if (extra.length) fail(`vibe omakase ${step}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
-  const context = await vibeSession({ targetRoot, remote }), { runtime } = context
+  const context = await session({ targetRoot, remote }), { runtime } = context
   const answer = ({ ok, record, ...result }) => ({ schemaVersion: 1, ok, ...result, ...(ok ? { record, next: nextOmakase(record, now()) } : {}) })
   if (step === 'status') return answer({ ok: true, record: await readOmakase(runtime, { now }) })
   // Carries out what the participants write themselves. Every other step is only named.
@@ -469,5 +489,7 @@ export async function vibeOmakase(options = {}, { now = Date.now, env = process.
     if (await readOmakase(runtime, { now })) return answer(refuse('exists'))
     Object.assign(input, { startedAt: started ?? null, participants: chooseParticipants(await routesHere(context, { now, env, catalog, ranking })) })
   }
+  // The language of the account that calls, where neither the command nor the record names one.
+  if (['start', 'more'].includes(step) && input.language === undefined) input.language = await omakaseLanguage(await readOmakase(runtime, { now }), uiLanguage)
   return answer(await changeOmakase(runtime, step, input, { now }))
 }
