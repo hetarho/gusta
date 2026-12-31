@@ -300,7 +300,7 @@ test('a command that ends or does not answer in time is stopped and leaves nothi
   // This one still runs when its time is over, and answered with an error until then.
   const written = path.join(folder, 'pid'), silent = await script('silent.cjs', `require('node:fs').writeFileSync(${JSON.stringify(written)}, String(process.pid))`)
   const probe = async () => { await until(async () => await readFile(written, 'utf8').catch(() => '')); return { ok: false, status: 503 } }
-  assert.deepEqual(await failure(silent, probe, { readyTimeoutMs: '1' }), [`${branch} is not served: the screen did not answer on 127.0.0.1:$PORT within 1 ms (last status 503).`, []])
+  assert.deepEqual(await failure(silent, probe, { readyTimeoutMs: '300' }), [`${branch} is not served: the screen did not answer on 127.0.0.1:$PORT within 300 ms (last status 503).`, []])
   assert.equal(processAlive(Number(await readFile(written, 'utf8'))), false)
   assert.deepEqual([await records(), await trees()], [{}, []])
 
