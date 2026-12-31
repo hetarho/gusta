@@ -259,18 +259,19 @@ test('the list gives retention and limits, and only an unsent file can be remove
   assert.deepEqual(await entries(lobbyFolder), [sent.id, draft.id].sort())
 })
 
-test('quota eviction uses the conversations busy at the end of the upload under the store lock', async t => {
+test('quota eviction reads busy for its capacity check and again before removal under the store lock', async t => {
   for (const twoUsers of [false, true]) {
     await t.test(twoUsers ? 'project worker' : 'lobby', async t => {
-      let lock, protects = true
+      let lock
       const reads = []
+      const states = [['c'], [], null, [], []]
       const { write, lobbyFolder, projectFolder } = await setup(t, { twoUsers, async busy() {
         const locked = await stat(lock).then(() => true, error => {
           if (error.code === 'ENOENT') return false
           throw error
         })
         reads.push(locked)
-        return locked && protects ? ['c'] : []
+        return states.shift()
       } })
       const place = twoUsers ? 'room:a' : 'lobby'
       const folder = twoUsers ? projectFolder : lobbyFolder
@@ -283,10 +284,12 @@ test('quota eviction uses the conversations busy at the end of the upload under 
       await assert.rejects(upload(), { statusCode: 507 })
       assert.equal((await stat(saved)).size, FILE_LIMITS.total)
       assert.deepEqual(await entries(folder), [old.id])
-      protects = false
+      await assert.rejects(upload(), { statusCode: 507 }) // The last read is unavailable.
+      assert.equal((await stat(saved)).size, FILE_LIMITS.total)
+      assert.deepEqual(await entries(folder), [old.id])
       assert.equal((await upload()).bytes, 3)
       await assert.rejects(stat(saved), { code: 'ENOENT' })
-      assert.deepEqual(reads, [true, true])
+      assert.deepEqual(reads, [true, true, true, true, true])
     })
   }
 })
@@ -313,8 +316,20 @@ test('quota eviction keeps a file whose conversation becomes busy during the pre
     },
   })
   assert.equal(started, true)
+  await assert.rejects(stat(first.path), { code: 'ENOENT' })
   assert.equal(await readFile(next.path, 'utf8'), 'x')
   await assert.rejects(stat(spare.path), { code: 'ENOENT' })
+})
+
+test('expiry keeps remaining attachments when their conversation becomes busy during the sweep', async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-expiry-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const save = name => saveFile({ folder, name, stream: Readable.from([Buffer.from('x')]), now: () => 0 })
+  const sent = [await save('first'), await save('second')]
+  await useFiles({ folder, ids: sent.map(file => file.id), conversation: 'c', now: () => 0 })
+  const busy = () => sent.every(file => existsSync(file.path)) ? [] : ['c']
+  assert.deepEqual(await sweepFiles({ folder, busy, now: () => FILE_LIMITS.keepMs }), { removed: 1, freedBytes: 1 })
+  assert.equal(sent.filter(file => existsSync(file.path)).length, 1)
 })
 
 test('expiry reads busy under the store lock and keeps sent attachments when the read fails', async t => {
