@@ -65,28 +65,17 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T976 | work | gusta-chat-prod | 2a95cfc08da5 | 2026-12-31T08:28Z |
-| T957 | work | gusta-chat-63dd53c3 | e9e91e9ae340 | 2026-12-31T08:48Z |
 | T985 | work | gusta-chat-prod | 360ed6fb973c | 2026-12-31T08:56Z |
 | T980 | work | gusta-chat-prod | 0307aff7a550 | 2026-12-31T08:58Z |
-| T982 | oval | gusta-session-start-oval-08c05ab8 | d27d09dcada3 | 2026-12-31T09:18Z |
-| T983 | oval | gusta-session-start-oval-08c05ab8 | 862e03e0c960 | 2026-12-31T09:22Z |
-| T984 | oval | gusta-session-start-oval-08c05ab8 | da4181b58a7c | 2026-12-31T09:28Z |
-| T987 | oval | gusta-session-start-oval-08c05ab8 | 3e0ae324b86d | 2026-12-31T09:31Z |
 | T973 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
 | T974 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
 | T975 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
-| T958 | work | gusta-chat-63dd53c3 | bdef10e650af | 2026-12-31T09:40Z |
 | T988 | work | gusta-chat-prod | c4d21d4ee3d7 | 2026-12-31T09:48Z |
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T977 | work | gusta-chat-prod | 506f1c7f99c0 | 2026-12-31T10:01Z |
 | T978 | work | gusta-chat-prod | 506f1c7f99c0 | 2026-12-31T10:01Z |
-| T981 | work | gusta-chat-63dd53c3 | 0adb42b620c0 | 2026-12-31T10:06Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T959 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
-| T962 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
 | T989 | work | gusta-chat-prod | c1a1855c92ee | 2026-12-31T10:53Z |
-| T960 | work | gusta-chat-63dd53c3 | 18bc986b2bb4 | 2026-12-31T10:59Z |
-| T961 | work | gusta-chat-63dd53c3 | 18bc986b2bb4 | 2026-12-31T10:59Z |
 
 ## log
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:59Z
