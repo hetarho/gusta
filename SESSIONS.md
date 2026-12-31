@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| repair2 | srv2304254 | autopilot | 2026-12-31T01:50Z | 2026-12-31T01:50Z | T896 | gusta-session-start-repair2-a635e884 | 7e4dedbc2e84 | 5628f800b9cde28e09476812 |
+| repair2 | srv2304254 | autopilot | 2026-12-31T01:50Z | 2026-12-31T02:02Z | - | gusta-session-start-repair2-a635e884 | 9e659054a16b | 5628f800b9cde28e09476812 |
 | progone1 | srv2304254 | autopilot | 2026-12-31T02:00Z | 2026-12-31T02:01Z | - | gusta-session-start-progone1-a4be6788 | 0ba87abe59c5 | 602d58a6d093073a5896a90d |
 
 ## inbox
@@ -68,8 +68,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T935 | progone1 | gusta-session-start-progone1-a4be6788 | 0ba87abe59c5 | 2026-12-31T02:01Z |
+| T896 | repair2 | gusta-session-start-repair2-a635e884 | 9e659054a16b | 2026-12-31T02:02Z |
 
 ## log
+- 261231 T896 done
 - 261231 T935 done
 - 261231 ideation progress-one-process converted, T935
 - 261231 ended the reservation of t929 at 2026-12-31T01:49Z
@@ -89,4 +91,3 @@ gusta-kind: sessions
 - 261231 sketch conversation-list-read: branch with measurements ready
 - 261231 T930 done
 - 261231 T930 done
-- 261231 ended the reservation of t929 at 2026-12-31T00:55Z
