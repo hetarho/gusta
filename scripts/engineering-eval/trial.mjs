@@ -43,13 +43,14 @@ function checkFiles(files, maxBytes) {
   }))
 }
 
-function readFiles(root, maxBytes) {
+// skip: names at the root that are no part of a result.
+export function readFiles(root, maxBytes, skip = []) {
   const files = {}
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
   const walk = (directory, prefix) => {
     for (const name of readdirSync(directory)) {
       // A session's own repository is no part of its result.
-      if (!prefix && name === '.git') continue
+      if (!prefix && (name === '.git' || skip.includes(name))) continue
       const file = path.join(directory, name), relative = `${prefix}${name}`
       const stat = lstatSync(file)
       if (stat.isDirectory()) walk(file, `${relative}/`)
@@ -179,7 +180,7 @@ function plannedTrial(trial, caseData, plan) {
 
 const newDirectory = () => mkdtempSync(path.join(tmpdir(), 'gusta-eval-trial-'))
 
-function hostInfo() {
+export function hostInfo() {
   let git = null
   try { git = /\d+(\.\d+)+/.exec(execFileSync('git', ['--version'], { encoding: 'utf8' }))?.[0] ?? null } catch { /* unknown */ }
   return { platform: process.platform, arch: process.arch, node: process.versions.node, git }
