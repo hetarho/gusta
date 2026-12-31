@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:12Z | T953 | gusta-session-start-worktitl-547c9c0a | 64316822eb47 | 9870f9e9c8edfb35fcf4c299 |
+| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:16Z | - | gusta-session-start-worktitl-547c9c0a | d31112ca9891 | 9870f9e9c8edfb35fcf4c299 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T04:15Z | 2026-12-31T04:15Z | - | gusta-session-start-omakase-c3f156b2 | 9c2834209541 | - |
 
 ## inbox
@@ -87,8 +87,10 @@ gusta-kind: sessions
 | T965 | guides01 | gusta-session-start-guides01-37eebeb9 | 4b93ae22bed4 | 2026-12-31T03:38Z |
 | T966 | guides01 | gusta-session-start-guides01-37eebeb9 | b745b5322533 | 2026-12-31T03:43Z |
 | T952 | worktitl | gusta-session-start-worktitl-547c9c0a | c250f9ace547 | 2026-12-31T04:08Z |
+| T953 | worktitl | gusta-session-start-worktitl-547c9c0a | d31112ca9891 | 2026-12-31T04:16Z |
 
 ## log
+- 261231 T953 done
 - 261231 ARCH r107..r108 implemented in 7cc54ab7f
 - 261231 T952 done
 - 261231 T952 done
@@ -108,4 +110,3 @@ gusta-kind: sessions
 - 261231 T936 T937 T938 T939 integrated
 - 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
 - 261231 sketch chat-file-upload start
-- 261231 T950 done
