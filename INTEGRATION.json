@@ -3192,8 +3192,8 @@
       "branch": "gusta-session-start-omkrept-5d943b9d",
       "head": "ab064a4808dc453e30d864c9089713e1ebd4dc99",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T14:17:59.940Z",
+      "status": "paused",
+      "at": "2026-12-31T14:18:01.656Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
