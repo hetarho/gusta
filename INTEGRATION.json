@@ -2827,8 +2827,8 @@
       "branch": "gusta-session-start-listread-86d56372",
       "head": "650f8c16724e2cab4d99aeac6253405ed387ee39",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T01:33:02.796Z",
+      "status": "paused",
+      "at": "2026-12-31T01:33:04.629Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
