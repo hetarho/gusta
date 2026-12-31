@@ -2718,10 +2718,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-backkey-b02f5e5a",
-      "head": "db7c735301650b07b3a36ead0971423a3dd90cae",
+      "head": "6af0bb51038c6d5275a7aab6ff42edb8878b9070",
       "land": "develop",
       "status": "working",
-      "at": "2026-12-31T00:13:42.421Z",
+      "at": "2026-12-31T00:17:11.190Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
