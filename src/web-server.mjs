@@ -135,6 +135,29 @@ export async function readBody(req, limit = SERVER.maxBodyBytes) {
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw refuse(400, 'The body is not valid JSON.') }
 }
 
+const requestTimers = { set: setTimeout, clear: clearTimeout }
+
+// A listener-wide requestTimeout cannot distinguish JSON from a streaming upload. The control listener
+// gives ordinary requests the same body deadline and retains Node's header deadline.
+function bodyDeadline(req, res, ms, timers) {
+  if (!ms || req.complete) return () => {}
+  const timer = timers.set(() => {
+    clear()
+    if (req.complete || res.destroyed) return
+    if (res.headersSent) res.destroy()
+    else send(res, 408, undefined, { connection: 'close' })
+  }, ms)
+  timer.unref?.()
+  const clear = () => {
+    timers.clear(timer)
+    req.off('end', clear).off('close', clear)
+    req.socket.off('close', clear)
+  }
+  req.once('end', clear).once('close', clear)
+  req.socket.once('close', clear)
+  return clear
+}
+
 export function send(res, status, body, headers = {}) {
   if (res.destroyed || res.headersSent) return
   res.writeHead(status, { 'cache-control': 'no-store', ...headers })
@@ -325,9 +348,11 @@ export async function createWebServer({ env = process.env, root, settings, insta
   let server
   let loopback
   let closing
+  let controlBodyMs = 0
   let interval // The interval of Yammy as a timer, where the talk of its runs is served.
 
   async function answer(req, res) {
+    const stopDeadline = bodyDeadline(req, res, controlBodyMs, deps.requestTimers ?? requestTimers)
     const { method, headers } = req
     const [pathname, search = ''] = req.url.split(/\?(.*)/s)
     if (!hosts.has(requestHost(headers.host))) throw refuse(403, 'This host name is not allowed. Add it to the web-hostnames setting.')
@@ -382,6 +407,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
     const match = matches.find(({ route }) => route.method === method)
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
+    if (route.stream) stopDeadline()
     const body = route.stream ? req : method === 'GET' ? undefined : await readBody(req)
     const request = { params, query, body, ...(channel && { project }), ...(device && { device }) }
     const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
@@ -473,6 +499,10 @@ export async function createWebServer({ env = process.env, root, settings, insta
       release()
     }
     server = createServer(handle)
+    if (routes.some(route => route.stream)) {
+      controlBodyMs = server.requestTimeout
+      server.requestTimeout = 0
+    }
     const portKey = instance === 'dev' ? 'host-dev-port' : 'web-port'
     const port = Number(settings[portKey])
     await listenOn(server, { host: bind, port }, portKey, t)

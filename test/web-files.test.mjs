@@ -21,14 +21,14 @@ import { createWebServer, SERVER } from '../src/web-server.mjs'
 const LOBBY = '/api/lobby/files', ROOM = '/api/rooms/a/files'
 const HOST = 'files.example.com'
 
-async function setup(t, { twoUsers = false, external = false, instance, busy = () => [], timers, writeStarted } = {}) {
+async function setup(t, { twoUsers = false, external = false, instance, busy = () => [], timers, writeStarted, requestTimers } = {}) {
   const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), 'gusta-web-files-'))
   const env = { XDG_STATE_HOME: dir }
   const lobbyFolder = path.join(webStateDir(env), 'lobby', 'files')
   const argv = [], calls = []
   const project = { id: 'a', name: 'A', root: dir }
   const copy = path.join(dir, 'running')
-  let server
+  let server, listener
   t.after(async () => { await server?.close(); await rm(dir, { recursive: true, force: true }) })
   if (twoUsers) execFileSync('git', ['init', '-q', dir])
   const stubs = {
@@ -46,6 +46,12 @@ async function setup(t, { twoUsers = false, external = false, instance, busy = (
     settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'publish-external-port': '0', 'publish-external-hostname': external ? HOST : '-' },
     deps: {
       loadModule: async name => stubs[name],
+      createServer(handler) {
+        const created = http.createServer(handler)
+        listener ??= created
+        return created
+      },
+      requestTimers,
       createDevOwner: () => ({}),
       projectAccess: async () => twoUsers ? {
         copy,
@@ -99,7 +105,7 @@ async function setup(t, { twoUsers = false, external = false, instance, busy = (
     service.answer(service.view().request.id, true)
     return { port: server.context.externalListener.port, headers: { host: HOST, origin: `https://${HOST}`, cookie: `__Host-gusta-external=${token}` } }
   }
-  return { lobbyFolder, projectFolder: path.join(dir, '.git', 'gusta', 'v1', 'files'), call, open, pair, externalSession, argv, calls }
+  return { lobbyFolder, projectFolder: path.join(dir, '.git', 'gusta', 'v1', 'files'), call, open, pair, externalSession, argv, calls, write: server.context.services.files?.write, listener }
 }
 
 const block = Buffer.from(Array.from({ length: 64 * 1024 }, (_, i) => i % 251))
@@ -251,4 +257,68 @@ test('the list gives retention and limits, and only an unsent file can be remove
   assert.match(full.body.reason, /no room/i)
   assert.equal((await stat(path.join(lobbyFolder, sent.id, sent.name))).size, FILE_LIMITS.total)
   assert.deepEqual(await entries(lobbyFolder), [sent.id, draft.id].sort())
+})
+
+test('quota eviction uses the conversations busy at the end of the upload', async t => {
+  for (const twoUsers of [false, true]) {
+    await t.test(twoUsers ? 'project worker' : 'lobby', async t => {
+      let active = false
+      const { write, lobbyFolder, projectFolder } = await setup(t, { twoUsers, busy: () => active ? ['c'] : [] })
+      const place = twoUsers ? 'room:a' : 'lobby'
+      const folder = twoUsers ? projectFolder : lobbyFolder
+      const old = await write(place, { name: 'old', stream: Readable.from([Buffer.from('old')]) })
+      await useFiles({ folder, ids: [old.id], conversation: 'c' })
+      const saved = path.join(folder, old.id, old.name)
+      await truncate(saved, FILE_LIMITS.total)
+      const newer = write(place, { name: 'new', stream: Readable.from((async function* () {
+        yield Buffer.from('first')
+        active = true
+        yield Buffer.from('last')
+      })()) })
+      await assert.rejects(newer, { statusCode: 507 })
+      assert.equal((await stat(saved)).size, FILE_LIMITS.total)
+      assert.deepEqual(await entries(folder), [old.id])
+    })
+  }
+})
+
+test('JSON keeps an absolute body deadline and uploads use the idle deadline', async t => {
+  const deadlines = new Set()
+  let armed
+  const requestTimers = {
+    set(expire, ms) {
+      assert.equal(ms, 300_000)
+      deadlines.add(expire)
+      armed?.(expire)
+      return expire
+    },
+    clear: timer => deadlines.delete(timer),
+  }
+  let received
+  const uploadStarted = new Promise(resolve => { received = resolve })
+  const timers = {
+    set(expire, ms) {
+      assert.equal(ms, 60_000)
+      return { refresh: received }
+    },
+    clear() {},
+  }
+  const { listener, open, pair } = await setup(t, { requestTimers, timers })
+  assert.equal(listener.requestTimeout, 0)
+  assert.equal(listener.headersTimeout, 60_000)
+  const device = await pair()
+  const jsonStarted = new Promise(resolve => { armed = resolve })
+  const json = open('POST', '/api/rooms/a/frame', { headers: { ...device, 'content-type': 'application/json' } })
+  t.after(() => json.req.destroy())
+  json.req.write('{')
+  const expire = await jsonStarted
+  expire()
+  assert.equal((await json.response).status, 408)
+  const upload = open('POST', LOBBY, { headers: device })
+  t.after(() => upload.req.destroy())
+  upload.req.write('more')
+  await uploadStarted
+  assert.equal(deadlines.size, 0)
+  upload.req.end(' data')
+  assert.equal((await upload.response).body.bytes, 9)
 })

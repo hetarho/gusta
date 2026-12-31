@@ -71,26 +71,46 @@ async function receive(req, timers, write) {
   }
 }
 
-// The worker sees EOF even when the parent loses the request. A per-transfer marker is appended only on success.
-// The worker keeps just that many bytes in reserve and checks them before allowing the store to publish the file.
-async function* withCompletion(stream, metadata, marker) {
+// The worker sees EOF even when the parent loses the request. Only a complete upload has a trailer, which carries
+// the current busy conversations. Keep just enough of the file in reserve to recognize the trailer's start.
+async function* withCompletion(stream, metadata, marker, readBusy) {
   yield Buffer.from(JSON.stringify({ ...metadata, marker: marker.toString('hex') }) + '\n')
   yield* stream
+  const busy = await readBusy()
   yield marker
+  yield Buffer.from(JSON.stringify(busy ?? null))
 }
 
-async function* confirmed(input, first, marker) {
-  let tail = first
+async function* confirmed(input, first, marker, setBusy) {
+  let chunk = first
   for (;;) {
-    if (tail.length > marker.length) {
-      yield tail.subarray(0, tail.length - marker.length)
-      tail = tail.subarray(-marker.length)
+    const end = chunk.indexOf(marker)
+    if (end !== -1) {
+      yield chunk.subarray(0, end)
+      const trailer = [chunk.subarray(end + marker.length)]
+      for (let next = await input.next(); !next.done; next = await input.next()) trailer.push(next.value)
+      setBusy(JSON.parse(Buffer.concat(trailer)))
+      return
     }
+    const keep = Math.min(chunk.length, marker.length - 1)
+    if (chunk.length > keep) yield chunk.subarray(0, chunk.length - keep)
+    const tail = chunk.subarray(chunk.length - keep)
     const { value, done } = await input.next()
-    if (done) break
-    tail = Buffer.concat([tail, value])
+    if (done) throw closed()
+    chunk = Buffer.concat([tail, value])
   }
-  if (!tail.equals(marker)) throw closed()
+}
+
+// saveFile consults busy only after its input ends. Without a snapshot, protect every sent file.
+function saveWithBusy(metadata, input) {
+  let ids
+  const busy = { includes: id => ids?.includes(id) ?? true }
+  return saveFile({ ...metadata, busy, stream: input(found => { ids = found }) })
+}
+
+async function* withBusy(stream, readBusy, setBusy) {
+  yield* stream
+  setBusy(await readBusy())
 }
 
 async function workerSave(stream) {
@@ -104,19 +124,19 @@ async function workerSave(stream) {
       if (newline === -1) { line.push(value); continue }
       line.push(value.subarray(0, newline))
       const { marker, ...metadata } = JSON.parse(Buffer.concat(line))
-      return await saveFile({ ...metadata, stream: confirmed(input, value.subarray(newline + 1), Buffer.from(marker, 'hex')) })
+      return await saveWithBusy(metadata, setBusy => confirmed(input, value.subarray(newline + 1), Buffer.from(marker, 'hex'), setBusy))
     }
   } finally { await input.return() }
 }
 
-async function sendToWorker(child, stream, metadata) {
+async function sendToWorker(child, stream, metadata, readBusy) {
   const exited = new Promise((resolve, reject) => {
     child.once('error', reject).once('close', resolve)
   })
   const output = []
   child.stdout.on('data', chunk => output.push(chunk))
   const marker = randomBytes(24)
-  const [sent, exit] = await Promise.allSettled([pipeline(withCompletion(stream, metadata, marker), child.stdin), exited])
+  const [sent, exit] = await Promise.allSettled([pipeline(withCompletion(stream, metadata, marker, readBusy), child.stdin), exited])
   if (exit.status === 'rejected') throw exit.reason
   if (exit.value !== 0) throw new Error('The project attachment writer failed.')
   const answer = JSON.parse(Buffer.concat(output))
@@ -160,14 +180,15 @@ export function create({ env, services, deps = {} }) {
   async function write(place, { name, stream }) {
     try {
       const { folder, users } = await store(place)
-      const metadata = { folder, name, busy: await busy(place) }
+      const metadata = { folder, name }
+      const readBusy = () => busy(place)
       let file
       if (users) {
         const argv = await asUser([path.join(users.copy, 'bin', 'node'), path.join(users.copy, 'gusta', 'src', 'web-files.mjs'), '--write'])
         if (!argv) throw new Error('The project attachment writer is unavailable.')
         const [command, ...args] = argv
-        file = await sendToWorker(start(command, args, { env: { PATH: process.env.PATH }, stdio: ['pipe', 'pipe', 'ignore'] }), stream, metadata)
-      } else file = await saveFile({ ...metadata, stream })
+        file = await sendToWorker(start(command, args, { env: { PATH: process.env.PATH }, stdio: ['pipe', 'pipe', 'ignore'] }), stream, metadata, readBusy)
+      } else file = await saveWithBusy(metadata, setBusy => withBusy(stream, readBusy, setBusy))
       return { id: file.id, name: file.name, bytes: file.bytes, label: labelOf(file) }
     } catch (error) { throw storageError(error) }
   }
