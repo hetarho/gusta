@@ -30,6 +30,8 @@ const REFUSED = [
   'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
+  // An external session attaches photos only (WEB-32).
+  'uploadRoomFile', 'roomFiles', 'removeRoomFile', 'uploadLobbyFile', 'lobbyFiles', 'removeLobbyFile',
   // What publishes or removes a project of Yammy Omakase is the owner's on a trusted device (WEB-68).
   'omakase', 'startOmakase', 'moreOmakase', 'awayOmakase',
   // The server serves neither. The contract names their paths while the web client still reads them.
