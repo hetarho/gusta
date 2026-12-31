@@ -85,9 +85,10 @@ gusta-kind: sessions
 | T1000 | exthold | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 2026-12-31T18:08Z |
 | T1001 | omkworth | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 2026-12-31T18:29Z |
 | T1002 | omkworth | gusta-session-start-omkworth-0e16724e | 8804834a9a8a | 2026-12-31T18:34Z |
-| T1003 | omkworth | gusta-session-start-omkworth-0e16724e | 7dd59fefcc7e | 2026-12-31T19:53Z |
+| T1003 | omkworth | gusta-session-start-omkworth-0e16724e | d3fc6ee11de9 | 2026-12-31T22:13Z |
 
 ## log
+- 261231 T1003 done
 - 261231 ended the reservation of omkworth at 2026-12-31T20:01Z
 - 261231 T1003 done
 - 261231 T1003 done
@@ -107,4 +108,3 @@ gusta-kind: sessions
 - 261231 T998 done
 - 261231 gusta-create-task WEB r123 T998 omakase message language
 - 261231 gusta-create-task WEB start
-- 261231 gusta-update-ssot WEB r123 WEB-68✎ omakase proposal and advice language
