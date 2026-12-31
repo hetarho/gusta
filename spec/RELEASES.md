@@ -26,6 +26,7 @@ gusta-kind: releases
 - T985 A free slot of a work group takes new work while a sibling runs
 - T988 The check plan of this project declares what its tests read
 - T989 A request finds its task again after its plan was replayed on another's
+- - 입력창의 + 버튼을 누르면 이미지와 파일을 따로 고를 수 있습니다. 이미지에서는 이미지만 올라갑니다.
 
 ## 0.40.0 | 261231
 - T936 Yammy 오마카세 프로젝트의 단계·기한·결정을 기록 하나로 남기고, 멈추거나 다시 켜도 그 자리에서 이어 간다
