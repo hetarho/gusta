@@ -30,7 +30,7 @@ export const routeLabel = (route) => route?.recommended && route.recommended !==
 // or by the difficulty its coordinator names (normal = the role's own start). leastReviewTier: the least tier of a
 // reviewer that takes the tier of what it reviews.
 const STARTS = Object.freeze({
-  role: Object.freeze({ scout: { tier: 2, effort: 'medium' }, gaps: { tier: 1, effort: 'high' }, variant: { tier: 2, effort: 'high' }, worker: { tier: 3, effort: 'high' }, reviewer: { tier: 3, effort: 'high' } }),
+  role: Object.freeze({ scout: { tier: 2, effort: 'medium' }, gaps: { tier: 1, effort: 'high' }, variant: { tier: 2, effort: 'high' }, worker: { tier: 3, effort: 'medium' }, reviewer: { tier: 3, effort: 'high' } }),
   difficulty: Object.freeze({ simple: { tier: 1, effort: 'high' }, normal: null, hard: { tier: 3, effort: 'high' } }),
   leastReviewTier: 2,
 })

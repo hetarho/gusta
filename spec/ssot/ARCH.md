@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r111 | Development and verification rules for the GUSTA kit.
+> r112 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -147,7 +147,7 @@ gusta-first: [1, 3, 5]
     - A scout starts at a balanced model with medium effort.
     - A gap reading →~ARCH-46 starts at the smallest class with high effort. ← the smallest class named the two known gaps in 5 of 6 readings at $0.03 a task, a balanced model in 6 of 6 at $0.39 (measured 261228)
     - A comparison variant and its scaffold start at a balanced model with high effort.
-    - A loop unit starts one model class above balanced with high effort. ← what a planning unit misses, every later unit inherits
+    - A loop unit and a work worker start one model class above balanced with medium effort. ← what a planning unit misses, every later unit inherits. On three hard cases medium and high passed every hidden check on two tools, and high took 1.2 to 2.2 times as long (measured 261231)
     - A reviewer starts with high effort, whatever the effort of its worker or of its task `run:`. ← at max effort a balanced reviewer read over ten times the tokens it read at high and asked for changes on work without a serious defect (measured 261224)
     - A reviewer's model class is its worker's, else that of its task `run:`, else one class above balanced. It is the balanced class when the worker's or the `run:`'s is smaller. ← a reviewer of the smallest class approved all three results that failed their task's probe, and a balanced one of the same tool asked for changes in three of six reviews of such results (measured 261224)
     - A reviewer runs on a model of that class or a larger one. When the other tool lists none, a tool that lists one reviews. When no tool lists one, the nearest model reviews.
@@ -1053,6 +1053,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r112 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
 - r111 261231 ARCH-66+ A decision that named a file long gone read as valid → lint warns of it.
 - r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.

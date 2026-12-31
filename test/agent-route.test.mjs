@@ -66,26 +66,26 @@ test('쓸 수 없는 추천은 score가 가장 가까운 allowed 조합으로 �
 
 test('추천이 없으면 agents 첫 도구를 역할의 시작 조합으로; 폴백은 다른 도구의 시작 조합, 그다음 그 score에 가까운 조합', () => {
   const claude = routeAgent({ agents: ['claude'], catalog: catalog(['claude']) })
-  assert.deepEqual([claude.chosen, claude.source, claude.score, claude.recommended], [{ tool: 'claude', model: 'opus', effort: 'high' }, 'default', 9, null])
-  assert.deepEqual(routeRecord(claude), { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null, kind: 'code', parts: EVEN })
-  assert.equal(label(routeAgent({ agents: ['codex', 'claude'], catalog: catalog(['codex', 'claude']) })), 'codex/sol@high')
-  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), recommended: '-' })), 'claude/opus@high')
+  assert.deepEqual([claude.chosen, claude.source, claude.score, claude.recommended], [{ tool: 'claude', model: 'opus', effort: 'medium' }, 'default', 8, null])
+  assert.deepEqual(routeRecord(claude), { tool: 'claude', model: 'opus', effort: 'medium', source: 'default', recommended: null, kind: 'code', parts: EVEN })
+  assert.equal(label(routeAgent({ agents: ['codex', 'claude'], catalog: catalog(['codex', 'claude']) })), 'codex/sol@medium')
+  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), recommended: '-' })), 'claude/opus@medium')
   // The level of a route without a model: the balanced family at high effort.
   assert.equal(DEFAULT_SCORE, 6)
-  assert.deepEqual(routeAgent({ agents: BOTH, catalog: catalog(BOTH) }).candidates.slice(0, 4).map(runLabel), ['claude/opus@high', 'codex/sol@high', 'claude/opus@medium', 'codex/sol@medium'])
+  assert.deepEqual(routeAgent({ agents: BOTH, catalog: catalog(BOTH) }).candidates.slice(0, 4).map(runLabel), ['claude/opus@medium', 'codex/sol@medium', 'claude/sonnet@max', 'claude/opus@low'])
   // Claude's session limit: Codex at the same start. Only an Opus limit: the nearest non-Opus combination.
   const session = routeAgent({ agents: BOTH, catalog: catalog(BOTH), blocked: [{ tool: 'claude', reason: 'usage-limit' }] })
-  assert.deepEqual([label(session), session.source, session.skipped.map((entry) => entry.reason)], ['codex/sol@high', 'default', ['usage-limit']])
+  assert.deepEqual([label(session), session.source, session.skipped.map((entry) => entry.reason)], ['codex/sol@medium', 'default', ['usage-limit']])
   const opus = routeAgent({ agents: ['claude'], catalog: catalog(['claude']), blocked: [{ tool: 'claude', family: 'opus', reason: 'usage-limit' }] })
   assert.deepEqual([label(opus), opus.skipped], ['claude/sonnet@max', [{ option: { tool: 'claude', family: 'opus' }, reason: 'usage-limit' }]])
   assert.ok(opus.candidates.every((option) => option.model && !option.model.includes('opus')))
   // With another tool, its start comes before a substitute on the blocked one (a family limit, an overload).
-  for (const block of [{ tool: 'claude', family: 'opus' }, { tool: 'claude', model: 'opus', effort: 'high' }]) assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), blocked: [block] })), 'codex/sol@high')
+  for (const block of [{ tool: 'claude', family: 'opus' }, { tool: 'claude', model: 'opus', effort: 'medium' }]) assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), blocked: [block] })), 'codex/sol@medium')
   // A task's opus run: under that block, the nearest score off the family.
   assert.equal(label(routeAgent({ agents: ['claude'], catalog: catalog(['claude']), recommended: 'claude/opus@high', blocked: [{ tool: 'claude', family: 'opus', reason: 'usage-limit' }] })), 'claude/sonnet@max')
   // A pinned tool takes the start's combination; a pinned model runs at the start's effort.
-  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), explicit: { tool: 'codex' } })), 'codex/sol@high')
-  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), explicit: { tool: 'claude', model: 'sonnet' } })), 'claude/sonnet@high')
+  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), explicit: { tool: 'codex' } })), 'codex/sol@medium')
+  assert.equal(label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), explicit: { tool: 'claude', model: 'sonnet' } })), 'claude/sonnet@medium')
   // A/B variants and scouts take their own start whatever run: they are handed, so variants compare.
   for (const [role, effort] of [['variant', 'high'], ['scout', 'medium']]) assert.equal(label(routeAgent({ role, agents: BOTH, catalog: catalog(BOTH), recommended: 'claude/fable@max' })), `claude/sonnet@${effort}`)
   // Without a catalog: the other allowed tools at their own setting follow, in agents order.
@@ -96,7 +96,7 @@ test('추천이 없으면 agents 첫 도구를 역할의 시작 조합으로; �
 
 test('난이도: 역할의 시작 조합, simple·hard는 그 조합이고 모르는 난이도는 거절한다', () => {
   const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ...input })
-  const starts = { scout: 'claude/sonnet@medium', variant: 'claude/sonnet@high', worker: 'claude/opus@high', reviewer: 'claude/opus@high' }
+  const starts = { scout: 'claude/sonnet@medium', variant: 'claude/sonnet@high', worker: 'claude/opus@medium', reviewer: 'claude/opus@high' }
   for (const [role, expected] of Object.entries(starts)) {
     assert.deepEqual([label(route({ role })), label(route({ role, difficulty: 'normal' }))], [expected, expected])
     assert.deepEqual([label(route({ role, difficulty: 'simple' })), label(route({ role, difficulty: 'hard' }))], ['claude/haiku@high', 'claude/opus@high'])
@@ -108,6 +108,10 @@ test('난이도: 역할의 시작 조합, simple·hard는 그 조합이고 모�
   const avoid = [{ tool: 'claude', model: 'opus', effort: 'high' }]
   assert.deepEqual([label(route({ avoid })), route({ avoid }).source], ['codex/sol@high', 'escalated'])
   assert.equal(label(route({ avoid, policy: policy(['claude']) })), 'claude/opus@xhigh')
+  // After its own start at medium a unit goes on at that level on another tool, or stronger on its own.
+  const started = [{ tool: 'claude', model: 'opus', effort: 'medium' }]
+  assert.deepEqual([label(route({ avoid: started })), route({ avoid: started }).source], ['codex/sol@medium', 'escalated'])
+  assert.equal(label(route({ avoid: started, policy: policy(['claude']) })), 'claude/opus@high')
 })
 
 test('a gap reading starts at the smallest class with high effort, and at the tool\'s own setting without a model', () => {
@@ -146,7 +150,7 @@ test('난이도: 모델을 읽을 수 없는 도구와 카탈로그 없는 호�
   const own = { tool: 'claude', model: null, effort: null }
   for (const explicit of [{ tool: 'claude' }, {}]) assert.deepEqual(routeAgent({ policy: policy(['claude']), catalog: unread, explicit }).chosen, own)
   // A readable tool goes first, whatever the figures of the two.
-  for (const input of [{}, { pace: { claude: 30, codex: 8 } }]) assert.deepEqual(routeAgent({ policy: policy(BOTH), catalog: unread, ...input }).candidates.slice(0, 2).map(runLabel), ['codex/sol@high', 'claude'])
+  for (const input of [{}, { pace: { claude: 30, codex: 8 } }]) assert.deepEqual(routeAgent({ policy: policy(BOTH), catalog: unread, ...input }).candidates.slice(0, 2).map(runLabel), ['codex/sol@medium', 'claude'])
   assert.equal(label(routeAgent({ policy: policy(BOTH), catalog: unread, pace: { codex: 2 } })), 'claude')
   assert.deepEqual([routeAgent({ policy: policy(BOTH) }).chosen, label(routeAgent({ policy: policy(BOTH), models: { claude: 'opus' } }))], [own, 'claude/opus'])
   const coordinator = routeAgent({ role: 'coordinator', policy: policy(BOTH), catalog: catalog(BOTH), difficulty: 'hard' })
@@ -156,8 +160,8 @@ test('난이도: 모델을 읽을 수 없는 도구와 카탈로그 없는 호�
 test('도구를 고정한 실행: 카탈로그는 비어 있는 모델·에포트만 채우고, 고정한 도구는 카탈로그 상태와 관계없이 돈다', async () => {
   const unread = () => assert.fail('no catalog read')
   const named = (options, read = () => catalog(BOTH)) => routeNamed({ policy: policy(BOTH), ...options }, read)
-  assert.equal(label(await named({ explicit: { tool: 'codex' } })), 'codex/sol@high')
-  assert.equal(label(await named({ explicit: { tool: 'claude', model: 'haiku' } })), 'claude/haiku@high')
+  assert.equal(label(await named({ explicit: { tool: 'codex' } })), 'codex/sol@medium')
+  assert.equal(label(await named({ explicit: { tool: 'claude', model: 'haiku' } })), 'claude/haiku@medium')
   assert.equal(label(await named({ role: 'reviewer', explicit: { tool: 'codex' }, worker: { tool: 'claude', model: 'sonnet', effort: 'high' } })), 'codex/terra@high')
   // Nothing to fill in: a run: is taken as written, and so is a full pin.
   assert.equal(label(await named({ recommended: 'claude/sonnet@low', explicit: { tool: 'claude' } }, unread)), 'claude/sonnet@low')
@@ -204,7 +208,7 @@ test('회복 단위는 원래 추천보다 낮아지지 않고, probe는 목록 
   const recovery = routeAgent({ agents: ['claude'], catalog: shallow, recommended: 'claude/opus@high', recovery: true })
   assert.deepEqual([label(ordinary), ordinary.score, label(recovery), recovery.score], ['claude/opus@medium', 8, 'claude/fable@low', 10])
   // A recovery with no run: the default start.
-  assert.deepEqual([label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), recovery: true })), routeAgent({ agents: BOTH, catalog: catalog(BOTH), recovery: true }).source], ['claude/opus@high', 'default'])
+  assert.deepEqual([label(routeAgent({ agents: BOTH, catalog: catalog(BOTH), recovery: true })), routeAgent({ agents: BOTH, catalog: catalog(BOTH), recovery: true }).source], ['claude/opus@medium', 'default'])
   // probe: the first tool of agents at its cheapest combination, the next tool when it cannot run.
   assert.equal(label(routeAgent({ role: 'probe', agents: ['codex', 'claude'], catalog: catalog(['codex', 'claude']), recommended: 'claude/fable@max' })), 'codex/luna-mini@low')
   assert.equal(label(routeAgent({ role: 'probe', agents: BOTH, catalog: catalog(BOTH, { claude: { installed: false } }) })), 'codex/luna-mini@low')
@@ -212,7 +216,7 @@ test('회복 단위는 원래 추천보다 낮아지지 않고, probe는 목록 
 
 test('정책의 도구가 범위와 순서다: 제외한 도구는 run:이 적거나 사람이 고정해도 돌지 않는다', () => {
   const listed = routeAgent({ policy: resolvePolicy({ agents: 'codex,claude' }), catalog: catalog(['codex', 'claude']) })
-  assert.deepEqual([label(listed), listed.candidates.slice(0, 2).map(runLabel)], ['codex/sol@high', ['codex/sol@high', 'claude/opus@high']])
+  assert.deepEqual([label(listed), listed.candidates.slice(0, 2).map(runLabel)], ['codex/sol@medium', ['codex/sol@medium', 'claude/opus@medium']])
   const excluded = { option: { tool: 'claude', model: 'opus', effort: 'high' }, reason: 'not-in-policy' }
   // With the catalog and without it.
   for (const read of [{ catalog: catalog(BOTH) }, {}]) {
@@ -229,27 +233,27 @@ test('정책의 도구가 범위와 순서다: 제외한 도구는 run:이 적�
 test('기본 정책은 로그인한 도구 전부에서 고른다', () => {
   const fallback = resolvePolicy({})
   const all = routeAgent({ policy: fallback, catalog: catalog(fallback.tools, { agy: AGY }) })
-  assert.deepEqual(all.candidates.slice(0, 3).map(runLabel), ['claude/opus@high', 'codex/sol@high', 'agy/gemini-neon@high'])
+  assert.deepEqual(all.candidates.slice(0, 3).map(runLabel), ['claude/opus@medium', 'codex/sol@medium', 'agy/gemini-neon@low'])
   const signedOut = routeAgent({ policy: fallback, catalog: catalog(fallback.tools, { claude: { ...CLAUDE, loggedIn: false }, agy: AGY }) })
-  assert.deepEqual([label(signedOut), [...new Set(signedOut.candidates.map((option) => option.tool))].sort()], ['codex/sol@high', ['agy', 'codex']])
+  assert.deepEqual([label(signedOut), [...new Set(signedOut.candidates.map((option) => option.tool))].sort()], ['codex/sol@medium', ['agy', 'codex']])
 })
 
 test('switchAt 이상인 도구는 그 아래 도구들 뒤에 돌고, 남은 것이 없으면 그대로 쓴다. 사용량을 모르면 정책 순서다', () => {
   const both = policy(BOTH), usage = { claude: 90 }, rec = { tool: 'claude', model: 'sonnet', effort: 'high' }
   const last = (route) => route.candidates.map((option) => option.tool).lastIndexOf('codex') < route.candidates.findIndex((option) => option.tool === 'claude')
   const own = routeAgent({ policy: both, usage, catalog: catalog(BOTH) })
-  assert.deepEqual([label(own), own.source, last(own)], ['codex/sol@high', 'default', true])
+  assert.deepEqual([label(own), own.source, last(own)], ['codex/sol@medium', 'default', true])
   const task = routeAgent({ policy: both, usage, catalog: catalog(BOTH), recommended: rec })
   assert.deepEqual([label(task), task.source, task.skipped, last(task)], ['codex/terra@high', 'nearest', [{ option: rec, reason: 'over-switch' }], true])
   const alone = routeAgent({ policy: both, usage, catalog: catalog(BOTH), recommended: rec, blocked: [{ tool: 'codex', reason: 'usage-limit' }] })
   assert.deepEqual([label(alone), alone.source], ['claude/sonnet@high', 'task'])
   // Below the percentage, unknown usage, or a policy with no switch: the policy order.
   for (const input of [{ policy: both, usage: { claude: 89 } }, { policy: both, usage: { claude: null } }, { policy: both }, { policy: policy(BOTH, null), usage: { claude: 100 } }]) {
-    assert.equal(label(routeAgent({ ...input, catalog: catalog(BOTH) })), 'claude/opus@high')
+    assert.equal(label(routeAgent({ ...input, catalog: catalog(BOTH) })), 'claude/opus@medium')
   }
   // The tools on each side keep their order.
   const three = routeAgent({ policy: policy(['claude', 'codex', 'agy']), usage: { claude: 95, codex: 40 }, catalog: catalog(['claude', 'codex', 'agy'], { agy: AGY }) })
-  assert.deepEqual(three.candidates.slice(0, 2).map(runLabel), ['codex/sol@high', 'agy/gemini-neon@high'])
+  assert.deepEqual(three.candidates.slice(0, 2).map(runLabel), ['codex/sol@medium', 'agy/gemini-neon@low'])
   assert.equal(three.candidates.at(-1).tool, 'claude')
   // Without a catalog, and for the roles that have no run:.
   const written = routeAgent({ policy: both, usage, recommended: rec })
@@ -423,7 +427,7 @@ test('the pace orders the accounts of all tools at once, and one without a pace 
   const two = catalog(BOTH, { claude: { ...CLAUDE, accounts: ACCOUNTS }, codex: { ...CODEX, accounts: ACCOUNTS } })
   const tools = routeAgent({ ...base, catalog: two, pace: { claude: 9, 'claude/backup': 12, 'claude/spare': 10, codex: 11, 'codex/backup': 8, 'codex/spare': 16 } })
   assert.deepEqual(tools.candidates.filter(({ parts }) => parts).map(({ tool, account }) => `${tool}/${account}`), ['codex/spare', 'claude/backup', 'codex/default', 'claude/spare', 'claude/default', 'codex/backup'])
-  assert.deepEqual([tools.chosen, tools.source], [{ tool: 'codex', model: 'sol', effort: 'high', account: 'spare' }, 'score'])
+  assert.deepEqual([tools.chosen, tools.source], [{ tool: 'codex', model: 'sol', effort: 'medium', account: 'spare' }, 'score'])
   // Without a catalog no model of another tool is known, and nothing is scored.
   for (const recommended of [null, 'codex/sol@high']) assert.deepEqual(routeAgent({ policy: policy(BOTH), recommended, pace: { claude: 1, codex: 900 } }), routeAgent({ policy: policy(BOTH), recommended }))
 })
@@ -492,7 +496,7 @@ test('agents-models: 배정된 도구는 고른 모델로 돌고, 도구 순서�
   assert.equal(onCodex({ catalog: listing(['high', 'low']), recommended: 'codex/terra@medium' }), 'codex/sol@low')
   assert.equal(onCodex({ catalog: listing(['high', 'xhigh']), recommended: 'codex/terra@low' }), 'codex/sol@high')
   // No run: the effort of the role or the difficulty, fitted to the chosen model. Every delegated role takes the choice.
-  for (const [role, effort] of [['worker', 'high'], ['variant', 'high'], ['scout', 'medium']]) assert.deepEqual([label(route({ role })), route({ role }).source], [`claude/sonnet@${effort}`, 'setting'])
+  for (const [role, effort] of [['worker', 'medium'], ['variant', 'high'], ['scout', 'medium']]) assert.deepEqual([label(route({ role })), route({ role }).source], [`claude/sonnet@${effort}`, 'setting'])
   assert.equal(label(route({ role: 'scout', difficulty: 'hard' })), 'claude/sonnet@high')
   assert.equal(label(route({ catalog: listing(['low', 'medium']), explicit: { tool: 'codex' } })), 'codex/sol@medium')
   // A coordinator takes a model it is handed at the tool's own effort.
@@ -574,10 +578,10 @@ test('<도구>:difficulty는 설정을 넘기지 않은 경로와 같고, 옆에
     assert.deepEqual(routeAgent({ ...input, models: chosen('claude:difficulty,codex:difficulty') }), routeAgent(input))
   }
   const route = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), models: chosen('claude:difficulty,codex:own'), ...input })
-  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high', policy: policy(CODEX_FIRST) }))], ['claude/sonnet@low', 'claude/opus@high', 'codex/sol@high'])
+  assert.deepEqual([label(route({ recommended: 'claude/sonnet@low' })), label(route()), label(route({ recommended: 'codex/sol@high', policy: policy(CODEX_FIRST) }))], ['claude/sonnet@low', 'claude/opus@medium', 'codex/sol@high'])
   assert.deepEqual([label(route({ explicit: { tool: 'codex' } })), label(route({ blocked: [{ tool: 'claude' }] }))], ['codex', 'codex'])
   const mixed = route({ models: chosen('claude:sonnet,codex:own') })
-  assert.deepEqual([label(mixed), mixed.source, label(route({ models: chosen('claude:sonnet,codex:own'), explicit: { tool: 'codex' } }))], ['claude/sonnet@high', 'setting', 'codex'])
+  assert.deepEqual([label(mixed), mixed.source, label(route({ models: chosen('claude:sonnet,codex:own'), explicit: { tool: 'codex' } }))], ['claude/sonnet@medium', 'setting', 'codex'])
 })
 
 test('자체 설정에서 빈손으로 끝난 세션 다음은 다른 도구, 없으면 같은 도구의 같은 설정이고 모델을 올리지 않는다', () => {
@@ -640,7 +644,7 @@ test('agents-models에 적지 않은 도구는 줄이 없거나 -이거나 다�
 
 test('줄이 없는 도구를 고정한 실행: run: 없는 단위는 난이도의 모델·에포트를 받고, 그 도구의 run:은 적힌 대로다', async () => {
   const route = (input) => routeNamed({ role: 'worker', policy: policy(BOTH), models: chosen('-'), explicit: { tool: 'claude' }, ...input }, async () => catalog(BOTH))
-  assert.deepEqual([label(await route()), label(await route({ recommended: 'claude/sonnet@low' }))], ['claude/opus@high', 'claude/sonnet@low'])
+  assert.deepEqual([label(await route()), label(await route({ recommended: 'claude/sonnet@low' }))], ['claude/opus@medium', 'claude/sonnet@low'])
 })
 
 test('도구를 고정한 자체 설정 실행은 카탈로그를 읽지 않는다', async () => {
@@ -777,7 +781,7 @@ test('a full group of models stops the models of that group, and the other group
   assert.ok(route(own).candidates.some(others))
   const only = (input) => label(route({ explicit: { tool: 'agy' }, ...input }))
   assert.deepEqual([only(own), only(group), only({ difficulty: 'simple', ...own }), only({ difficulty: 'simple', ...group })],
-    ['agy/claude-opus-5-5@high', 'agy/gemini-neon@high', 'agy/claude-sonnet-5-5@low', 'agy/gemini-hydrogen@high'])
+    ['agy/claude-opus-5-5@medium', 'agy/gemini-neon@medium', 'agy/claude-sonnet-5-5@low', 'agy/gemini-hydrogen@high'])
   // Whichever model the catalog keeps for a class, the one of the other group takes its place.
   const pair = (models) => ({ catalog: catalog(tools, { agy: { ...AGY, models: models.map((model, priority) => ({ model, efforts: ['high'], context: null, priority })) } }) })
   for (const models of [['gemini-neon', 'claude-opus-5-5'], ['claude-opus-5-5', 'gemini-neon']]) {
@@ -897,7 +901,7 @@ test('the first preference that can run is chosen before the run: and before the
   assert.deepEqual(routeRecord(got), { tool: 'codex', model: 'terra', effort: 'low', source: 'preference', recommended: 'claude/opus@high', kind: 'code', parts: { ...EVEN, preference: 1.1 }, preference: { asked: prefer('codex/terra@low'), passed: [] } })
   assert.equal(got.score, got.candidates[0].score)
   // A tool alone: the route it gets without the preference, at the preferred effort when there is one.
-  for (const [asked, input, wanted] of [['codex', {}, 'codex/sol@high'], ['codex', { difficulty: 'simple' }, 'codex/luna-mini@high'], ['codex@low', {}, 'codex/sol@low'],
+  for (const [asked, input, wanted] of [['codex', {}, 'codex/sol@medium'], ['codex', { difficulty: 'simple' }, 'codex/luna-mini@high'], ['codex@low', {}, 'codex/sol@low'],
     ['codex', { recommended: 'codex/terra@max' }, label(route({ recommended: 'codex/terra@max', explicit: { tool: 'codex' } }))], ['claude', { recommended: 'claude/sonnet@low' }, 'claude/sonnet@low']]) {
     assert.equal(label(route({ ...input, preferred: prefer(asked) })), wanted, asked)
   }
@@ -1119,7 +1123,7 @@ test('a named tool whose every listed model is at a limit gets no route without 
   const named = (figures, probe = agy) => routeNamed({ policy: policy(ALL), explicit: { tool: 'agy' }, ...dispatch({ 'agy/default': figures }) }, async () => catalog(ALL, { agy: probe }))
   const held = await named(figure(10, 100))
   assert.deepEqual([held.chosen, held.skipped.map(({ reason }) => reason)], [null, ['usage-limit']])
-  assert.equal(label(await named(figure(10, 10))), 'agy/claude-opus-5-5@high')
+  assert.equal(label(await named(figure(10, 10))), 'agy/claude-opus-5-5@medium')
   assert.equal(label(await named(figure(10, 100), { ...agy, loggedIn: false })), 'agy')
 })
 
@@ -1221,7 +1225,7 @@ const ranked = (claude, codex) => Object.fromEntries(['orchestrate', 'plan', 'wr
 const scored = (input) => routeAgent({ policy: policy(BOTH), catalog: catalog(BOTH), ranking: ranked(60, 90), ...input })
 
 test('the tool with the higher score runs in every scored role, and an account under the minimum pace is passed over', () => {
-  const start = { worker: 'sol@high', scout: 'terra@medium', variant: 'terra@high', reviewer: 'sol@high', gaps: 'luna-mini@high' }
+  const start = { worker: 'sol@medium', scout: 'terra@medium', variant: 'terra@high', reviewer: 'sol@high', gaps: 'luna-mini@high' }
   for (const role of Object.keys(KINDS)) {
     const got = scored({ role })
     assert.deepEqual([label(got), got.source, got.kind], [`codex/${start[role]}`, 'score', KINDS[role]], role)
@@ -1292,9 +1296,9 @@ test('a preference raises a score and does not decide alone', () => {
   assert.deepEqual([label(later), later.source, passed(later)], ['codex/sol@low', 'preference', [['claude/opus@low', 'lower-score']]])
   // One that drops out says why. The rest of its tool counts without it.
   const short = scored({ ranking: ranked(85, 90), pace: { claude: 5 }, preferred: prefer('claude/opus@low') })
-  assert.deepEqual([label(short), passed(short), short.skipped], ['codex/sol@high', [['claude/opus@low', 'low-pace']], [{ option: { tool: 'claude' }, reason: 'low-pace' }]])
+  assert.deepEqual([label(short), passed(short), short.skipped], ['codex/sol@medium', [['claude/opus@low', 'low-pace']], [{ option: { tool: 'claude' }, reason: 'low-pace' }]])
   const model = scored({ ranking: { code: { 'opus@5.6': 60, 'terra@6.2': 70, 'sol@6.2': 90 } }, preferred: prefer('codex/terra@high') })
-  assert.deepEqual([label(model), passed(model)], ['codex/sol@high', [['codex/terra@high', 'lower-score']]])
+  assert.deepEqual([label(model), passed(model)], ['codex/sol@medium', [['codex/terra@high', 'lower-score']]])
 })
 
 test('limits, the switch rule and the avoided routes stand above the score', () => {
@@ -1361,7 +1365,7 @@ test('for plan and write a model one class above runs when its score is higher, 
       assert.equal(routeRecord(got).neededTier, got.chosen.neededTier)
     }
     // Without a run: the class is that of the start, also of a scout and a comparison.
-    assert.deepEqual(['worker', 'scout', 'variant'].map((role) => label(rising({ kind, role }))), ['claude/fable@high', 'claude/opus@medium', 'claude/opus@high'])
+    assert.deepEqual(['worker', 'scout', 'variant'].map((role) => label(rising({ kind, role }))), ['claude/fable@medium', 'claude/opus@medium', 'claude/opus@high'])
     // Nothing is above the largest class.
     assert.deepEqual([label(rising({ kind, recommended: 'claude/fable@high' })), rising({ kind, recommended: 'claude/fable@high' }).source], ['claude/fable@high', 'task'])
     // The smaller class where it scores higher, and of equal scores, whatever the order of the policy.
@@ -1379,7 +1383,7 @@ test('for plan and write a model one class above runs when its score is higher, 
 })
 
 test('every other kind, a review and a gap reading keep their class, and so do a named model, the owner\'s one and a tool at its own setting', () => {
-  for (const kind of ['code', 'screen', 'search', null]) assert.deepEqual([label(rising({ kind, recommended: 'claude/sonnet@high' })), label(rising({ kind }))], ['claude/sonnet@high', 'claude/opus@high'], kind)
+  for (const kind of ['code', 'screen', 'search', null]) assert.deepEqual([label(rising({ kind, recommended: 'claude/sonnet@high' })), label(rising({ kind }))], ['claude/sonnet@high', 'claude/opus@medium'], kind)
   for (const kind of TWO_CLASSES) {
     assert.equal(label(rising({ kind, role: 'reviewer', recommended: 'claude/sonnet@high' })), 'claude/sonnet@high')
     assert.equal(label(rising({ kind, role: 'gaps' })), 'claude/haiku@high')

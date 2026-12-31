@@ -47,12 +47,12 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     const dry = await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)
     assert.deepEqual([dry.reason, dry.agents], [undefined, ['claude', 'codex', 'agy']])
     assert.deepEqual(dry.routing.map(({ task, run, source, policy, warning }) => [task, run, source, policy, warning]), [
-      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'claude/opus@high', 'score', 'default', undefined], ['T003', 'claude/opus@high', 'default', 'default', undefined],
+      ['T001', 'claude/sonnet@high', 'task', 'default', undefined], ['T002', 'claude/opus@high', 'score', 'default', undefined], ['T003', 'claude/opus@medium', 'default', 'default', undefined],
     ])
     // A named tool takes a run: on it as written, and a unit without one gets the model and the effort of its difficulty.
     const pinned = async (options, injected) => (await vibeLoop({ targetRoot: root, tag: 'route1', provider: 'claude', dryRun: true, ...options }, { ...deps, ...injected })).routing.map(({ task, run, source }) => [task, run, source])
     const unread = { catalog: () => assert.fail('no catalog') }
-    assert.deepEqual(await pinned({}), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
+    assert.deepEqual(await pinned({}), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude/opus@medium', 'explicit']])
     assert.deepEqual(await pinned({ tasks: 'T003', model: 'haiku', effort: 'low' }, unread), [['T003', 'claude/haiku@low', 'explicit']])
     // The named tool runs even when the catalog says it cannot.
     assert.deepEqual(await pinned({ tasks: 'T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T003', 'claude', 'explicit']])
@@ -61,8 +61,8 @@ test('agents가 미정(?)이거나 줄이 없으면 loop는 기본 정책으로 
     assert.deepEqual(await pinned({}, unread), [['T001', 'claude/sonnet@high', 'explicit'], ['T002', 'claude', 'explicit'], ['T003', 'claude', 'explicit']])
     // By difficulty: the run: of the task, else a loop unit's start.
     await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n${BY_DIFFICULTY}`)
-    assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['claude/opus@high', 'score'], ['claude/opus@high', 'default']])
-    assert.deepEqual(await pinned({ tasks: 'T001 T003' }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude/opus@high', 'explicit']])
+    assert.deepEqual((await vibeLoop({ targetRoot: root, tag: 'route1', dryRun: true }, deps)).routing.map(({ run, source }) => [run, source]), [['claude/sonnet@high', 'task'], ['claude/opus@high', 'score'], ['claude/opus@medium', 'default']])
+    assert.deepEqual(await pinned({ tasks: 'T001 T003' }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude/opus@medium', 'explicit']])
     // The named tool still runs when the catalog calls it signed out.
     assert.deepEqual(await pinned({ tasks: 'T001 T003' }, { catalog: () => buildCatalog({ claude: { ...CLAUDE, loggedIn: false }, codex: CODEX }, ['claude', 'codex']) }), [['T001', 'claude/sonnet@high', 'explicit'], ['T003', 'claude', 'explicit']])
     await assert.rejects(vibeLoop({ targetRoot: root, tag: 'route1', model: 'opus', dryRun: true }, deps), /--model은 --provider와 함께/)
@@ -86,7 +86,7 @@ test('loop의 --effort는 단위와 리뷰어에, --reviewer-effort는 리뷰어
   }
   assert.deepEqual(await run('eff1', { effort: 'low' }), [['unit', 'low', 'explicit'], ['reviewer', 'low', 'explicit']])
   assert.deepEqual(await run('eff2', { effort: 'low', reviewerEffort: 'xhigh' }, '- agents-efforts: worker:medium,reviewer:medium\n'), [['unit', 'low', 'explicit'], ['reviewer', 'xhigh', 'explicit']])
-  assert.deepEqual((await run('eff3', { reviewerEffort: 'low' })).map(([role, effort]) => [role, effort]), [['unit', 'high'], ['reviewer', 'low']])
+  assert.deepEqual((await run('eff3', { reviewerEffort: 'low' })).map(([role, effort]) => [role, effort]), [['unit', 'medium'], ['reviewer', 'low']])
   assert.deepEqual((await run('eff4', {}, '- agents-efforts: worker:medium,reviewer:low\n')).map(([role, effort]) => [role, effort]), [['unit', 'medium'], ['reviewer', 'low']])
   const { root } = await fixture(t, 1), started = []
   const deps = { catalog: catalog(['claude']), preflight: passed, execute: async () => { started.push(1); return { exitCode: 1 } } }
@@ -111,7 +111,7 @@ test('--provider만 준 loop는 run: 없는 태스크의 단위와 그 리뷰어
   }
   const [open, planned] = await Promise.all([ran('claude,codex', {}), ran('?', { T001: 'claude/sonnet@low' })])
   assert.deepEqual(open, [
-    ['unit', { tool: 'claude', model: 'opus', effort: 'high', source: 'explicit', recommended: null, kind: 'code' }, true],
+    ['unit', { tool: 'claude', model: 'opus', effort: 'medium', source: 'explicit', recommended: null, kind: 'code' }, true],
     ['reviewer', { tool: 'codex', model: 'sol', effort: 'high', source: 'explicit', recommended: null, kind: 'review' }, true],
   ])
   assert.deepEqual(planned, [
@@ -124,7 +124,7 @@ test('해석이 없는 정책 문장은 loop를 멈추지 않고 기본 정책�
   const { root } = await fixture(t, 1)
   await plan(root, {}, 'Use codex for everything.')
   const dry = await vibeLoop({ targetRoot: root, tag: 'route7', dryRun: true }, { catalog: catalog(['claude', 'codex']) })
-  assert.deepEqual([dry.routing[0].policy, dry.routing[0].run], ['stale', 'claude/opus@high'])
+  assert.deepEqual([dry.routing[0].policy, dry.routing[0].run], ['stale', 'claude/opus@medium'])
   assert.match(dry.routing[0].warning, /agents policy --set/)
 })
 
@@ -140,7 +140,7 @@ test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 �
     ['T001', 'codex/sol@high', 'claude/opus@high', 'score'],
     ['T002', 'codex/terra@max', 'claude/sonnet@max', 'nearest'],
     // No run: the first allowed tool at a loop unit's start.
-    ['T003', null, 'claude/opus@high', 'default'],
+    ['T003', null, 'claude/opus@medium', 'default'],
   ])
   assert.equal(dry.routing[1].skipped[0].reason, 'effort-unsupported')
   const result = await vibeLoop({ targetRoot: root, tag: 'route2', maxUnits: 3 }, deps)
@@ -151,7 +151,7 @@ test('loop는 단위마다 그 태스크의 run:을 agents 안에서 배정해 �
   assert.deepEqual(Object.fromEntries(Object.entries(routes).map(([task, { parts, ...route }]) => [task, route])), {
     T001: { tool: 'claude', model: 'opus', effort: 'high', source: 'score', recommended: 'codex/sol@high', kind: 'code' },
     T002: { tool: 'claude', model: 'sonnet', effort: 'max', source: 'nearest', recommended: 'codex/terra@max', kind: 'code' },
-    T003: { tool: 'claude', model: 'opus', effort: 'high', source: 'default', recommended: null, kind: 'code' },
+    T003: { tool: 'claude', model: 'opus', effort: 'medium', source: 'default', recommended: null, kind: 'code' },
   })
   const manifest = JSON.parse(await readFile(result.manifest, 'utf8'))
   assert.deepEqual(Object.fromEntries(manifest.dispatches.map((entry) => [entry.task, entry.route])), routes)
@@ -305,12 +305,12 @@ test('--prefer: at the limit of the preferred tool a unit starts on the next one
   const started = now, slept = [], seen = []
   const base = { catalog: both, preflight: passed, checkpoint: async () => ({}), now: () => now }
   const dry = await vibeLoop({ targetRoot: root, tag: 'pref2', prefer: 'codex/sol@high', dryRun: true }, { ...base, readLimits: atLimit(['codex'], started) })
-  assert.deepEqual([dry.routing[0].run, dry.routing[0].preference.passed.map(({ reason }) => reason)], ['claude/opus@high', ['usage-limit']])
+  assert.deepEqual([dry.routing[0].run, dry.routing[0].preference.passed.map(({ reason }) => reason)], ['claude/opus@medium', ['usage-limit']])
   const next = await fixture(t, 1)
   await plan(next.root, {}, 'claude,codex')
   const moved = await vibeLoop({ targetRoot: next.root, tag: 'pref3', prefer: 'codex/sol@high', maxUnits: 1 }, { ...base, readLimits: atLimit(['codex'], started), sleep: () => assert.fail('no wait'), execute: complete(next.root, seen) })
   assert.equal(moved.ok, true, moved.error)
-  assert.deepEqual([shown(seen[0]), seen[0].route.preference.passed[0].reason], ['claude/opus@high default', 'usage-limit'])
+  assert.deepEqual([shown(seen[0]), seen[0].route.preference.passed[0].reason], ['claude/opus@medium default', 'usage-limit'])
   // Both tools at a limit: no unit before the reset, then the preferred one.
   const waited = await vibeLoop({ targetRoot: root, tag: 'pref2', prefer: 'codex/sol@high', maxUnits: 1 }, { ...base, readLimits: atLimit(['claude', 'codex'], started), execute: complete(root, seen),
     sleep: async (ms) => { assert.equal(seen.length, 1); slept.push(ms); now += ms } })
@@ -330,12 +330,12 @@ test('--prefer: the preview of a request that is not planned yet shows the plann
   // The task that waits in STATE is outside the request.
   assert.deepEqual(await rows({}), [['request', 'codex/terra@low', 'preference', []]])
   const limited = { readLimits: atLimit(['codex'], now) }
-  assert.deepEqual(await rows(limited), [['request', 'claude/opus@high', 'default', ['usage-limit']]])
+  assert.deepEqual(await rows(limited), [['request', 'claude/opus@medium', 'default', ['usage-limit']]])
   await vibeLoop({ ...options, maxUnits: 1 }, { ...base, ...limited, execute: async (given, job) => {
     seen.push([job.recovery.reason, shown(job), job.route.preference.passed[0].reason])
     return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
   } })
-  assert.deepEqual(seen, [['request', 'claude/opus@high default', 'usage-limit']])
+  assert.deepEqual(seen, [['request', 'claude/opus@medium default', 'usage-limit']])
 })
 
 test('--prefer: the preview routes the next unit of a blocked task, and of one a run left unfinished, as the recovery that then starts', async (t) => {
@@ -391,7 +391,7 @@ test('--prefer with --provider or --model is refused before a unit, and a comman
   await setting('claude:own,codex:own')
   assert.equal(await adapted({}), 'claude')
   await setting('claude:difficulty,codex:own')
-  assert.equal((await vibeLoop({ targetRoot: root, tag: 'pref5', adapter: 'adapter.json', dryRun: true }, { ...closed, catalog: both })).routing[0].run, 'claude/opus@high')
+  assert.equal((await vibeLoop({ targetRoot: root, tag: 'pref5', adapter: 'adapter.json', dryRun: true }, { ...closed, catalog: both })).routing[0].run, 'claude/opus@medium')
 })
 
 test('--prefer stays with a detached run and with the line that starts a stopped run again', async (t) => {
@@ -549,12 +549,12 @@ test('a unit takes the kind of its task, else --kind, else code, its reviewer st
   const deps = { catalog: both, ranking, preflight: passed }, options = { targetRoot: root, tag: 'kind1' }
   const rows = async (extra) => (await vibeLoop({ ...options, dryRun: true, ...extra }, deps))
   const plain = await rows({})
-  assert.deepEqual(plain.routing.map(({ task, kind, run }) => [task, kind, run]), [['T001', 'write', 'claude/opus@high'], ['T002', 'code', 'codex/sol@high']])
+  assert.deepEqual(plain.routing.map(({ task, kind, run }) => [task, kind, run]), [['T001', 'write', 'claude/opus@medium'], ['T002', 'code', 'codex/sol@medium']])
   assert.deepEqual(plain.routing[1].scores.slice(0, 2).map(({ tool, parts }) => [tool, parts.performance]), [['codex', 90], ['claude', 60]])
   assert.equal(plain.kind, undefined)
   // The option wins over the default and never over a task.
   const named = await rows({ kind: 'search' })
-  assert.deepEqual(named.routing.map(({ kind, run }) => [kind, run]), [['write', 'claude/opus@high'], ['search', 'claude/opus@high']])
+  assert.deepEqual(named.routing.map(({ kind, run }) => [kind, run]), [['write', 'claude/opus@medium'], ['search', 'claude/opus@medium']])
   assert.equal(named.kind, 'search')
   assert.ok(named.launch.command.endsWith(' --kind search'), named.launch.command)
   const seen = []
@@ -573,7 +573,7 @@ test('a planning unit is plan whatever --kind says', async (t) => {
   const requestFile = path.join(temporary, 'request.md'), seen = []
   await writeFile(requestFile, 'Plan a greeting.\n')
   const options = { targetRoot: root, tag: 'kind2', requestFile, kind: 'code' }, deps = { catalog: both, ranking, preflight: passed }
-  assert.deepEqual((await vibeLoop({ ...options, dryRun: true }, deps)).routing.map(({ task, kind, run }) => [task, kind, run]), [['request', 'plan', 'claude/opus@high']])
+  assert.deepEqual((await vibeLoop({ ...options, dryRun: true }, deps)).routing.map(({ task, kind, run }) => [task, kind, run]), [['request', 'plan', 'claude/opus@medium']])
   await vibeLoop({ ...options, maxUnits: 1 }, { ...deps, execute: async (given, job) => {
     seen.push([job.recovery.reason, job.route.tool, job.route.kind])
     return { exitCode: 0, result: { kind: 'planning', id: '-', outcome: 'parked', pushed: false, next: '' } }
