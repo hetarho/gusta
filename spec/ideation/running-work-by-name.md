@@ -18,8 +18,7 @@ Core value: whatever an answer waits for can be found by the same name in the ro
 - v1: one room, read only / not: Stop or start from the sheet, runs of other projects
 
 ## views
-- [?] a-count-chip: a chip beside the button with the number of runs, names in a sheet
-- [?] b-name-strip: a strip above the button with the name, step and bar of each run (recommended)
+- -
 
 ## prototype
 - -
@@ -29,4 +28,4 @@ Core value: whatever an answer waits for can be found by the same name in the ro
 - [o] ARCH: ARCH-53 (the name of a run in its reservation), ARCH-8 (answers use the name)
 
 ## open
-- Which of the two views is kept?
+- Which of the two views is kept: a-count-chip (a chip beside the button with the number of runs, names in a sheet) or b-name-strip (a strip above the button with the name, step and bar of each run, recommended)?
