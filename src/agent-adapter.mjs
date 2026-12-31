@@ -260,6 +260,7 @@ function assignmentData(job) {
     // Which route the host keeps is its own matter.
     for (const key of [...(shown[reason] ?? []), 'route']) delete details[key]
     data.recovery = { reason, ...details }
+    if (reason === 'request' && job.route) data.worker = { tool: job.route.tool, model: job.route.model }
   }
   return data
 }
@@ -291,7 +292,7 @@ export function recoveryText(recovery, tag = '<tag>', root = AGENT_CONFIG.claude
   const { taskId: id, snapshot } = recovery
   const kept = snapshot ? ` The previous attempt's uncommitted changes are snapshot ${snapshot.commit} on top of ${snapshot.base}; the tree was reset to HEAD. List them with \`git diff --stat ${snapshot.base} ${snapshot.commit}\` and restore what is worth keeping with \`git checkout ${snapshot.commit} -- <paths>\`.` : ''
   const planned = recovery.from ? ` The previous attempt was cut after it committed planning work, which is in ${recovery.from}..HEAD: keep it, finish and push what is missing, and name its tasks for this request in id too.` : ''
-  if (recovery.reason === 'request') return `\nRequest planning unit: the owner asked for the request below; the host has shown its reading. Turn it into one planning slice only, by gusta-start references/request.md section 3 (Read ${root}/gusta-start/references/request.md): vibe plan-sync, gusta-update-ssot (or gusta-create-ssot for a new domain), then gusta-create-task, a spec/-only planning commit and vibe plan-push. What the request states is the owner's decision; fill only its gaps with recommendations recorded as inbox decided, and park billing, data deletion, privacy or security gaps. Do not implement: the host runs the tasks you create in the next units. Return kind planning, id the task IDs created or updated for this request separated by spaces (exclude unrelated tasks brought in by sync), outcome completed (or parked when nothing could be planned).${planned}${kept}\n\nRequest:\n${recovery.request}`
+  if (recovery.reason === 'request') return `\nRequest:\n${recovery.request}\n\nRun vibe status --section summary, then vibe brief for relevant decisions. Decide the wording, exceptions, reasons and acceptance. Use vibe plan-apply --schema, then vibe plan-apply --commit --file <json> --tag ${tag} and vibe plan-push. Only for a new domain or unclear notation read ${root}/gusta-start/references/request.md. Only after publication, if one new task is ready on this tool and model, skip gap reading: vibe task start <ID> --tag ${tag}, implement, run affected checks via vibe check --tier task, fill acceptance and result, vibe task done <ID> --tag ${tag}, commit and return kind task. Otherwise return kind planning with only this request's task IDs space-separated. Return completed on success, parked if planning or publication failed.${planned}${kept}`
   if (recovery.reason === 'spec-gate') return `\nSpec repair unit for ${id}: it was reported completed, but the host's spec check failed: ${(recovery.violations ?? []).join('; ')}. Keep the committed code; do not reimplement it. Repair only the listed evidence. Preserve a valid dated archive and its acceptance/result history: if it is already complete, fix only a stale STATE row, lint or report identity rather than reopening it. Only when archive/lifecycle evidence is missing or invalid, restore the task under spec/tasks/ and its STATE row as todo, run cliCommand vibe task start ${id} --tag ${tag}, check acceptance with [v] and fill the four result lines (outcome, at, verified, limits) from evidence, then close with cliCommand vibe task done ${id} --tag ${tag}. Run spec lint and commit the scoped repair. Return kind task, id ${id}, outcome completed; the host checks again and parks ${id} if it still fails.${kept}`
   const left = recovery.next ? ` It said what remains: ${recovery.next}` : ''
   if (recovery.reason === 'interrupted') return `\nContinuation unit for ${id}: the previous unit ended before finishing it (${recovery.cause}).${left}${kept} Continue from there rather than starting over.`
@@ -331,6 +332,7 @@ const unitTask = (job) => PLANNING_RECOVERY.includes(job.recovery?.reason) ? nul
 // Unit sessions have no Skill tool: the unit contract (and gusta-implement-task for a task unit) ride in
 // the prompt, every other routed skill is read from where install put it for this provider.
 async function unitSkills(job, root) {
+  if (job.recovery?.reason === 'request') return { note: '', text: '' }
   const id = unitTask(job)
   const other = `Other skills it routes to (gusta-update-ssot, gusta-create-task...) are not loaded and there is no Skill tool: Read ${root}/<name>/SKILL.md before acting on one.`
   if (!id) return { note: ` ${other}`, text: '' }

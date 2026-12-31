@@ -288,13 +288,13 @@
       "sha256": "7b1afff981677e2993b0c8e7e7095e3b632972ef3d9d081bb63c93a82b63ad5c"
     },
     ".agents/gusta/gusta-start/references/request.md": {
-      "sha256": "0acf783866d32bae3e4ffd02c326f70b0f9d045b786f5242d3bbcc1a73d36aaf"
+      "sha256": "be910deff3b88e6a565a8333b15d8ad0e95b099fff193f1e3bf371f9fb4696ef"
     },
     ".agents/gusta/gusta-start/references/session.md": {
       "sha256": "11963525e9c55ac453a095eb69cac8672df3414dde40b57bad5a4f5595ef4fb9"
     },
     ".agents/gusta/gusta-start/references/unit.md": {
-      "sha256": "f0a9c9563db660db7fead9780af8ee7a27c9b729a607c260fa86f507632a6c67"
+      "sha256": "205996bec1a83089ac88d9e89644d6323a1e440dd0d7858fe442273aa158c7e4"
     },
     ".agents/gusta/gusta-start/references/usage.md": {
       "sha256": "c6da3c7bebed144de2dcee87c81ffe084bf5dd5581d5f7a365c6c62c2932ae1c"
@@ -558,13 +558,13 @@
       "sha256": "7b1afff981677e2993b0c8e7e7095e3b632972ef3d9d081bb63c93a82b63ad5c"
     },
     ".claude/skills/gusta-start/references/request.md": {
-      "sha256": "0acf783866d32bae3e4ffd02c326f70b0f9d045b786f5242d3bbcc1a73d36aaf"
+      "sha256": "be910deff3b88e6a565a8333b15d8ad0e95b099fff193f1e3bf371f9fb4696ef"
     },
     ".claude/skills/gusta-start/references/session.md": {
       "sha256": "11963525e9c55ac453a095eb69cac8672df3414dde40b57bad5a4f5595ef4fb9"
     },
     ".claude/skills/gusta-start/references/unit.md": {
-      "sha256": "f0a9c9563db660db7fead9780af8ee7a27c9b729a607c260fa86f507632a6c67"
+      "sha256": "205996bec1a83089ac88d9e89644d6323a1e440dd0d7858fe442273aa158c7e4"
     },
     ".claude/skills/gusta-start/references/usage.md": {
       "sha256": "c6da3c7bebed144de2dcee87c81ffe084bf5dd5581d5f7a365c6c62c2932ae1c"

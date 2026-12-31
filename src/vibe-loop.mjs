@@ -222,43 +222,54 @@ const depIds = (dep) => String(dep ?? '').split(/[\s,]+/).filter((id) => TASK_ID
 
 // The planner can revise a todo, and plan-sync can bring unrelated tasks into STATE.
 // Confirm the whole assignment against committed files before starting any of it.
-async function requestTasks(root, before, after, assignment) {
+async function requestTasks(root, before, after, assignment, created, archives) {
   const rows = (text) => tableRows(sections(text).get('tasks') ?? []).filter((row) => TASK_ID.test(row[0] ?? ''))
   const current = new Map(rows(after.state).map((row) => [row[0], depIds(row[3])]))
   const files = (await git(root, ['diff', '--name-only', '--no-renames', before.head, after.head, '--', 'spec/tasks'])).split('\n')
   const changed = new Set(files.filter((file) => path.posix.dirname(file) === 'spec/tasks').map((file) => path.posix.basename(file).split('.')[0]))
-  const tasks = new Set(assignment.trim().split(/[\s,]+/))
-  if (assignment.trim() === '-') {
+  // A cut has no receipt. Only commits by this unit can supply the missing assignment.
+  if (assignment == null && !created.length) return null
+  let tasks = new Set(assignment == null ? created : assignment.trim().split(/[\s,]+/))
+  const closed = created.filter(id => archives.has(id))
+  if (closed.length) {
+    const [id] = closed
+    if (created.length !== 1 || tasks.size !== 1 || (!tasks.has(id) && !tasks.has('-')) || taskRow(before.state, id)) {
+      throw new SkillPackageError('요청 단위가 직접 마감할 수 있는 태스크는 그 단위가 만든 단일 태스크뿐입니다.', closed)
+    }
+    return { tasks: new Set([id]), closed: id }
+  }
+  if (tasks.has('-') && tasks.size === 1) {
     // Older adapters returned "-" for a single new task.
     const known = new Set(rows(before.state).map((row) => row[0]))
-    const created = [...current.keys()].filter((id) => changed.has(id) && !known.has(id))
-    if (created.length === 1) return withDependencies(created)
+    const added = [...current.keys()].filter((id) => changed.has(id) && !known.has(id))
+    if (added.length === 1) tasks = new Set(added)
   }
   if ([...tasks].some((id) => !current.has(id) || !changed.has(id))) {
     throw new SkillPackageError('요청의 구현 태스크를 확인하지 못했습니다. 기획 단위가 만들거나 고친 태스크 ID와 커밋을 확인하세요.')
   }
-  return withDependencies(tasks)
-  function withDependencies(ids) {
-    const scope = new Set(ids)
-    for (const id of scope) for (const dep of current.get(id)) if (current.has(dep)) scope.add(dep)
-    return scope
-  }
+  for (const id of tasks) for (const dep of current.get(id)) if (current.has(dep)) tasks.add(dep)
+  return { tasks, closed: null }
 }
 
 // The tasks that a unit working from `from` up to `to` made (ARCH-53): a commit of its own added the file. Its own are
 // those of unitParts and those the reflog says were committed in this checkout: a planning commit that the unit published
 // is on the plan branch too. What a merge or a plan-sync brought is neither.
-async function madeTasks(context, from, to) {
+async function madeTasks(context, from, to, archives) {
   const { root } = context
   const list = async (args) => (await git(root, args, [128]) ?? '').split('\n').filter(Boolean)
   const files = async (commit) => (await list(['ls-tree', '-r', '--name-only', commit, '--', 'spec/tasks'])).map((file) => path.posix.basename(file)).filter((name) => TASK_ID.test(name.split('.')[0]))
   const adding = await list(['rev-list', '--full-history', '--no-merges', `${from}..${to}`, '--', 'spec/tasks'])
   if (!adding.length) return []
-  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter((line) => /^\S+ commit\b/.test(line)).map((line) => line.split(' ')[0]))
+  // plan-apply publishes its commit with update-ref, which has its own reflog message.
+  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter((line) => /^\S+ (?:commit\b|gusta plan-apply$)/.test(line)).map((line) => line.split(' ')[0]))
   for (const { base, head } of await unitParts(context, from, to)) for (const commit of await list(['rev-list', `${base}..${head}`])) own.add(commit)
   // A number the unit gave up again can be a task of others by now: the file it wrote is still there.
   const left = new Set(await files(to)), made = new Set()
   for (const commit of adding.filter((each) => own.has(each))) {
+    if (archives) {
+      const added = await list(['diff', '--no-renames', '--diff-filter=A', '--name-only', `${commit}^`, commit, '--', 'spec/tasks/done'])
+      for (const file of added) if (left.has(path.posix.basename(file))) archives.add(path.posix.basename(file).split('.')[0])
+    }
     const before = new Set((await files(`${commit}^`)).map((name) => name.split('.')[0]))
     for (const name of await files(commit)) if (left.has(name) && !before.has(name.split('.')[0])) made.add(name.split('.')[0])
   }
@@ -401,8 +412,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   const batchSize = positive(options.batchSize, 3, 'batch-size', true), timeoutMs = positive(options.timeoutMs, 3600000, 'timeout-ms')
   let optionHours = options.finalReserveHours === undefined ? undefined : Number(options.finalReserveHours)
   const scopeIds = options.tasks === undefined ? null : approvedTasks(Array.isArray(options.tasks) ? options.tasks : String(options.tasks).replaceAll(',', ' '))
-  // --request-file (gusta-start request.md): the request this run plans first, in one planning unit,
-  // so the reading that planning needs leaves with that unit instead of growing the host session.
+  // The request unit can also finish its one ready task (gusta-start request.md).
   // The run's scope is the tasks that unit created or updated and their unfinished dependencies.
   const requestText = options.requestFile ? (await readFile(path.resolve(options.requestFile), 'utf8')).trim() : null
   if (requestText !== null && !requestText) throw new SkillPackageError('--request-file이 비어 있습니다.')
@@ -847,6 +857,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   const checkGates = new Map(Object.entries(previous?.checkGates ?? {}).filter(([id, entry]) => TASK_ID.test(id) && typeof entry?.base === 'string')
     .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
       broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? { ...entry.broken, unknown: typeof entry.broken.unknown === 'string' ? entry.broken.unknown : '' } : null }]))
+  const startChecks = (id, base) => {
+    if (!TASK_ID.test(id ?? '') || checkGates.has(id)) return false
+    checkGates.set(id, { base, code: false, runs: [], repairs: 0, broken: null })
+    return true
+  }
   // taskParts: per task what its units committed, { parts, decided } (task-parts.mjs), until a review gives a verdict.
   // It survives a restart and goes with the session to another device.
   const taskParts = savedParts(previous?.taskParts)
@@ -985,8 +1000,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const unsettledUnits = () => {
     const last = new Map()
     for (const entry of dispatches) if (!entry.limit) last.set(entry.subject ?? (TASK_ID.test(entry.task ?? '') ? entry.task : `unit ${entry.unit}`), entry)
-    // A signal can end a unit after it closed its task: the host judged that close.
-    return [...last].filter(([subject, entry]) => !(entry.signal && finishedTasks.has(subject)) && !(entry.exitCode === 0 && !entry.stopped && ['completed', 'no_work'].includes(entry.result?.outcome) && entry.specGate?.ok !== false && !entry.checkGate?.held && !entry.parked && !entry.waiting && !entry.secretLeak)).map(([subject]) => subject)
+    // A cut can end a unit after it closed its task: the host judged that close.
+    return [...last].filter(([subject, entry]) => !((entry.signal || entry.specGate?.ok) && finishedTasks.has(subject)) && !(entry.exitCode === 0 && !entry.stopped && ['completed', 'no_work'].includes(entry.result?.outcome) && entry.specGate?.ok !== false && !entry.checkGate?.held && !entry.parked && !entry.waiting && !entry.secretLeak)).map(([subject]) => subject)
   }
   // The line that runs this run again inside its own budget: the same deadline and the units left.
   // A request that is planned is not planned twice — its tasks are the scope.
@@ -1594,6 +1609,22 @@ export async function vibeLoop(options = {}, injected = {}) {
     return leftover
   }
   const archived = async (task) => (await git(root, ['ls-tree', '--name-only', 'HEAD', 'spec/tasks/done/'])).split('\n').some((file) => path.posix.basename(file).startsWith(`${task}.`))
+  // A request has no assigned ID at dispatch. Bind a self-claimed task to that same
+  // dispatch before recording its checks and review ranges, even after a restart.
+  const adoptRequest = async (from, to, result) => {
+    const archives = new Set(), created = await madeTasks(context, from, to, archives)
+    for (const id of created) made.add(id)
+    const committed = async head => ({ head, state: await git(root, ['show', `${head}:spec/STATE.md`]) })
+    const plan = await requestTasks(root, await committed(from), await committed(to), result?.id, created, archives)
+    if (!plan) return null
+    for (const id of plan.tasks) scope.add(id)
+    requestPlanned = true
+    recovery = null
+    await event('request-planned', { unit: count, tasks: [...scope] })
+    const task = plan.closed ?? (plan.tasks.size === 1 && plan.tasks.has(created[0]) && result?.kind !== 'planning' ? created[0] : null)
+    if (task) startChecks(task, from)
+    return { task, closed: plan.closed }
+  }
   // A cut unit had closed its task: settleCut looks at the close. left: the recovery that unit worked on. The repair of a
   // rejected close goes on when the close is still not in order.
   const leaveClose = (cut, { review = null, left, leftover }) => {
@@ -1607,7 +1638,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   // openUnit goes in the same step that sets what replaces it. A return that hands nothing on leaves it: the caller drops it
   // once the tree is clean, and files that stay refuse the start with the unit still on record.
   const adoptCut = async (cut) => {
-    const { task, head, start = head, dispatch, route, subject } = cut, own = TASK_ID.test(task ?? '')
+    const { head, start = head, dispatch, route, subject } = cut
+    let task = cut.task, own = TASK_ID.test(task ?? '')
     if (await git(root, ['merge-base', '--is-ancestor', head, 'HEAD'], [1, 128]) === null) return
     if (secretGuard.names.length) {
       await secretGuard.redactFile(path.join(directory, `${dispatch}.log`)).catch(() => {})
@@ -1627,9 +1659,18 @@ export async function vibeLoop(options = {}, injected = {}) {
         return
       }
     }
-    const closed = own && await archived(task)
-    const planning = subject === 'request' && requestText && !requestPlanned && cut.digest === requestDigest
-    const now = (await git(root, ['rev-parse', 'HEAD'])).trim(), checked = checkGates.get(task)
+    const now = (await git(root, ['rev-parse', 'HEAD'])).trim()
+    let planning = subject === 'request' && requestText && !requestPlanned && cut.digest === requestDigest
+    if (planning) {
+      const adopted = await adoptRequest(head, now)
+      if (adopted) {
+        planning = false
+        task = adopted.task
+        own = Boolean(task)
+        cut = { ...cut, task, subject: undefined }
+      }
+    }
+    const closed = own && await archived(task), checked = checkGates.get(task)
     if (checked) await noteChecks(checked, head, now, cut.runs ?? lastTaskRuns(await checkRuns(directory, cut.dispatch)))
     if (own) {
       await recordParts(task, { head, inbox: [] }, { head: now, inbox: await inboxNow() })
@@ -2670,8 +2711,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const seen = await coordNow()
       const before = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(seen.doc.inbox).map((entry) => entry.line), accepted: await acceptedOf(selected) }
       otherReports = await readReports()
-      const firstUnit = TASK_ID.test(selected ?? '') && !checkGates.has(selected)
-      if (firstUnit) checkGates.set(selected, { base: before.head, code: false, runs: [], repairs: 0, broken: null })
+      const firstUnit = startChecks(selected, before.head)
       await assertClean()
       const coordination = { branch: seen.branch, commit: seen.commit, inbox: seen.sessions.inbox, settled: seen.settled, ...(seen.error ? { error: seen.error } : {}) }
       // A hand-closed task may have no file left to brief; its repair works from the violations.
@@ -2723,6 +2763,8 @@ export async function vibeLoop(options = {}, injected = {}) {
           next = rerouted.chosen ? routeRecord(rerouted) : null
           if (next) routed = rerouted
         }
+        // After a committed plan the next route needs the task, not the request again.
+        if (planning && (await madeTasks(context, openUnit.head, 'HEAD')).length) break
         const leftover = await keepLeftover(selected, failure.kind, `-${failure.kind}${limitHits.length + 1}`)
         const hit = { unit: count + 1, task: selected, route: runLabel(route), kind: failure.kind, tool: failure.tool, ...(failure.account ? { account: failure.account } : {}), ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}), at: new Date(deps.now()).toISOString(), ...(leftover ? { snapshot: leftover.ref } : {}) }
         limitHits.push(hit)
@@ -2803,17 +2845,21 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       const coordinated = await coordNow()
       const after = { head: (await git(root, ['rev-parse', 'HEAD'])).trim(), state: await readFile(stateFile, 'utf8'), inbox: inboxEntries(coordinated.doc.inbox).map((entry) => entry.line), coordination: coordinated.doc, accepted: await acceptedOf(selected) }
-      await noteMade(before.head)
-      const checked = checkGates.get(selected)
-      if (checked) await noteChecks(checked, before.head, after.head, receipt.checks?.last ?? [])
-      // A unit without an assigned task still names the one it finished.
-      const worked = merging || dispatched?.reason === 'request' ? null : selected || (['task', 'fix'].includes(receipt.result?.kind) ? receipt.result.id : null)
-      if (TASK_ID.test(worked ?? '')) await recordParts(worked, before, { head: after.head, inbox: inboxEntries(coordinated.doc.inbox) }, checked?.repairs ? checked.base : null)
-      // Its parts are on record: a run that goes on from here counts only what comes later.
-      if (openUnit.subject !== 'request') openUnit = { ...openUnit, task: worked, head: after.head }
       const cut = CUT.has(receipt.stopped)
       const failed = receipt.exitCode !== 0 || !receipt.result
-      const taskId = merging ? null : selected || receipt.result?.id || null
+      const request = dispatched?.reason === 'request'
+      const adopted = request && !leaked && (failed || ['completed', 'continue', 'blocked'].includes(receipt.result.outcome))
+        ? await adoptRequest(openUnit.head, after.head, failed ? null : receipt.result) : null
+      if (!request) await noteMade(before.head)
+      const assigned = selected ?? adopted?.task
+      const checked = checkGates.get(assigned)
+      if (checked) await noteChecks(checked, before.head, after.head, receipt.checks?.last ?? [])
+      // A unit without an assigned task still names the one it finished.
+      const worked = merging ? null : assigned || (!request && ['task', 'fix'].includes(receipt.result?.kind) ? receipt.result.id : null)
+      if (TASK_ID.test(worked ?? '')) await recordParts(worked, before, { head: after.head, inbox: inboxEntries(coordinated.doc.inbox) }, checked?.repairs ? checked.base : null)
+      // Its parts are on record: a run that goes on from here counts only what comes later.
+      if (!request || adopted?.task) openUnit = { ...openUnit, task: worked, head: after.head, subject: request ? undefined : openUnit.subject }
+      const taskId = merging ? null : assigned || receipt.result?.id || null
       // Ended by a termination signal: no attempt, and the unit is not counted. While the run itself lives on, a second
       // such end of the same work in a row is a failure like any other: something other than a restart ends it.
       const subject = taskId ?? (merging ? 'land-conflict' : 'request'), bySignal = !leaked && terminated(receipt), noAttempt = bySignal && (stopped || receipt.stopped === 'signal' || !signalled.has(subject))
@@ -2840,33 +2886,28 @@ export async function vibeLoop(options = {}, injected = {}) {
       }
       const moved = limitNotes.get(selected)
       limitNotes.delete(selected)
-      const entry = { ...receipt, unit: count, task: taskId, ...(dispatched?.reason === 'request' ? { subject: 'request' } : {}), route, head: after.head, at: new Date(deps.now()).toISOString(), ms: deps.now() - unitStart, ...(leftover ? { leftover: { ref: leftover.ref, files: leftover.fileCount } } : {}), ...(moved ? { fallback: moved } : {}) }
+      const entry = { ...receipt, unit: count, task: taskId, ...(request && !assigned ? { subject: 'request' } : {}), route, head: after.head, at: new Date(deps.now()).toISOString(), ms: deps.now() - unitStart, ...(leftover ? { leftover: { ref: leftover.ref, files: leftover.fileCount } } : {}), ...(moved ? { fallback: moved } : {}) }
       dispatches.push(entry); pending.push(entry)
       await checkpoint()
       // A real unit's duration sizes the repair buffer of the closing reserve.
       if (!failed) await recordTiming(context.runtime, timingKey('unit'), deps.now() - unitStart)
-      if (!failed && dispatched?.reason === 'request') {
-        if (receipt.result.outcome === 'completed') {
-          for (const id of await requestTasks(root, dispatched.from ? { head: dispatched.from, state: await git(root, ['show', `${dispatched.from}:spec/STATE.md`]) } : before, after, receipt.result.id)) scope.add(id)
-          requestPlanned = true
-          await event('request-planned', { unit: count, tasks: [...scope] })
-        } else if (['parked', 'no_work'].includes(receipt.result.outcome)) {
-          // A planner may have committed locally before a refused plan-push. Do not
-          // implement or submit that work through the integration branch instead.
-          reason = 'parked-only'
-        }
+      if (request && !failed && ['parked', 'no_work'].includes(receipt.result.outcome)) {
+        // A refused plan-push must not submit the local plan through integration instead.
+        reason = 'parked-only'
       }
-      if (noAttempt) {
-        count--
+      if (noAttempt) count--
+      if (adopted?.closed && !noAttempt) {
+        await settleClose(taskId, { entry, lint: lintBefore, state: before.state, snapshot: kept(leftover), worker: route })
+      } else if (noAttempt) {
         // The next boundary looks at land again and finds the conflict anew.
         if (merging) { entry.subject = 'land-conflict'; landConflict = null }
-        else if (dispatched?.reason === 'request') recovery = resumedRequest(dispatched, { from: dispatched.from ?? before.head, to: after.head, leftover, route: heldRoute(route, prefer) })
+        else if (request && !adopted) recovery = resumedRequest(dispatched, { from: dispatched.from ?? before.head, to: after.head, leftover, route: heldRoute(route, prefer) })
         else if (TASK_ID.test(taskId ?? '') && await archived(taskId)) {
           leaveClose({ ...openUnit, task: taskId }, { review: options.review, left: dispatched, leftover })
           // The host was told to end too: the next run judges the close, and until then its review holds the merge.
           if (stopped || receipt.stopped) await holdReview(taskId, options.review, route)
           else await settleCut(entry)
-        } else if (TASK_ID.test(taskId ?? '')) { recovery = resumed(dispatched, taskId, leftover, heldRoute(route, prefer)); priorityTask = taskId }
+        } else if (TASK_ID.test(taskId ?? '')) { recovery = resumed(request ? null : dispatched, taskId, leftover, heldRoute(route, prefer)); priorityTask = taskId }
       } else if (merging) {
         // A completion claim alone cannot establish a merge. Both tips must be in the commit.
         const contains = async (tip) => await git(root, ['merge-base', '--is-ancestor', tip, after.head], [1, 128]) !== null
