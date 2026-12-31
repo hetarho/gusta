@@ -3027,10 +3027,11 @@
       "branch": "gusta-session-start-engpilot-8879c509",
       "head": "ba9854b83fb450f2e0ac40cc4140a11719767952",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T06:14:25.802Z",
+      "status": "paused",
+      "at": "2026-12-31T06:14:40.693Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
