@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r116 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r117 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -155,7 +155,7 @@ gusta-first: [1, 2, 5]
   - The owner's added screens are listed on home after the rooms →=WEB-19.
   - Motion is quick and functional and follows the phone's reduced-motion setting. What is pressed is at least 44 CSS px high and wide, also under a control that is drawn smaller.
 - WEB-11 [o] The web client's first version also has image attachment, setting cards and sheets, two languages and home-screen install.
-  - A message can carry photos and screenshots from the phone.
+  - A message can carry photos and screenshots from the phone. Other files →=WEB-72.
   - Setting suggestion cards →=ARCH-10 and the `agents` sheet →=ARCH-9 work in a room as in the editor's Chat.
   - The interface is Korean or English. It starts in the CLI's display language and the owner can switch it.
   - The client installs to the phone's home screen and opens full-screen. It has no offline mode. Install needs HTTPS in front of the control plane.
@@ -281,13 +281,13 @@ gusta-first: [1, 2, 5]
   - A change to its own screens that it thinks of is a proposal: it puts the candidate on dev and the owner chooses →=WEB-20. It never changes its screens on its own. ← the owner chooses what is adopted
   - It learns within turns the owner started. No model is called to learn while the server waits →=WEB-4.
 - WEB-23 [o] The lobby and a room take the owner's message through one rounded input box.
-  - The box is one line: the photo attachment →~WEB-11, the text field, the model control →=WEB-38, voice mode →=WEB-12 and Send. The photo attachment, voice mode and Send are icons, not text buttons, and keep their accessible names.
+  - The box is one line: the attachment →~WEB-11 →=WEB-72, the text field, the model control →=WEB-38, voice mode →=WEB-12 and Send. The attachment, voice mode and Send are icons, not text buttons, and keep their accessible names.
   - The field starts at one line, grows with its content up to 6 lines and then scrolls inside. A text of more than one line takes the whole width with the tools under it, until the field is empty again.
   - Stop is not in the box. It stands where the work is told →=WEB-36. Send stays usable while a turn or a run works →=ARCH-13.
   - No tool appears or disappears with state. State is shown in place: voice mode on is emphasized and a send with nothing to send is dimmed.
   - One line above the field shows voice mode's status while it does something, and the reason voice mode is not available after a press on its icon. Pressing the status cancels a pending voice message or interrupts the reading.
   - The text field has no visible label. Its placeholder and its accessible name say what it is for.
-  - Chosen photos are small previews inside the box above the text field, shown only while there are any.
+  - Chosen photos are small previews and chosen files are rows →=WEB-72 inside the box above the text field, shown only while there are any.
   - A tool icon is drawn at about 18 CSS px in a pressing area of 44 CSS px. The empty box is at most 96 CSS px high. Icons are drawings bundled with the client →=ARCH-17.
   - On a touch device Enter breaks the line and the send button sends. With a keyboard Enter sends and Shift+Enter breaks the line.
   - With the phone's keyboard open the client fits the part of the screen that is left, also where the keyboard lies over the page. The header →=WEB-50, the tab line, the Yammy line and the newest message stay in view. The bottom safe area stays clear.
@@ -308,7 +308,7 @@ gusta-first: [1, 2, 5]
     - It is kept only after the check for secrets that a finished answer passes. Text that fails the check is not kept.
     - A cut turn keeps the text the server still holds, which may end earlier than what the owner saw.
     - An ended turn saved by an earlier version shows the owner's message and how it ended.
-  - A photo is kept as its label in the message, not as a picture. The results of local commands stay out →=ARCH-12.
+  - A photo is kept as its label in the message, not as a picture, and a file as its name →=WEB-72. The results of local commands stay out →=ARCH-12.
   - Conversations saved by an earlier version are taken over as they are. What that version had already cut cannot be brought back.
   - Taking them over leaves the earlier version's file unchanged. ← a server that returns to the previous version still finds its history →=ARCH-19
 - WEB-26 [o] An account's sign-in state is told apart at a glance wherever the web client shows it.
@@ -415,6 +415,7 @@ gusta-first: [1, 2, 5]
     - the owner's screens, their buttons and the look
     - tool, model and language settings, the theme →=WEB-15, and GUSTA settings of a project or of every project →=WEB-44
     - the inbox →=WEB-45
+    - attaching a file other than a photo, and the list of attached files →=WEB-72
     - installing or updating a project's GUSTA →=WEB-46
     - pairing, a pairing code, an external code, the list of external sessions and the list of devices that may reconnect →=WEB-52
     - opening or closing a preview
@@ -1101,6 +1102,17 @@ gusta-first: [1, 2, 5]
   - A link in an answer to a conversation of the same room shows that conversation in the client, a closed one as a tab. When the room does not have it, the press says so where it was made →=WEB-35. A link to another room or another origin is plain text.
   - An external session →=WEB-32 sees the line and follows it in a room of its scope, as it reads the room's conversations and Progress.
   - The lobby has no such line.
+- WEB-72 [o] The owner attaches files of any type, such as a zip or a pdf, to a message in the lobby and in rooms.
+  - One paperclip button takes photos and files. A file can also be pasted, or dropped on the box. A photo goes the way of photos →~WEB-11.
+  - Limits, storage and removal →=ARCH-60.
+  - A chosen file is uploaded at once. Its row shows the name, the size and the share uploaded, and a button removes it. Send waits until every upload has ended.
+  - A file over a limit, or one whose upload failed, is refused with the reason in words. The text and the other files stay.
+  - A sent message shows each file as a row with its name, its size and in how many days it is removed. The days count anew from each message of the conversation.
+  - After the removal the row stays, set apart by a dashed edge, with the name and the words that the file was removed and can be attached again.
+  - A message with files is passed to a working turn as any text is →~ARCH-13. Withdrawing one that waits returns its files to the box.
+  - A hand-over →~WEB-2 that names a file of the lobby gives the project a copy of its own.
+  - There is no screen that lists or manages files. ← they clean up by themselves
+  - An external session attaches photos only →=WEB-32.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1151,6 +1163,7 @@ gusta-first: [1, 2, 5]
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
 - omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing → request to the owner(take over | more ⇒ plan again | put away)
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
+- attached file: owner picks → uploaded(fits | refused with the reason) → sent → a session reads it → 7 days without a message ⇒ removed, its name stays
 
 ## constraints
 - The control listener is never reachable through the preview listener, the external listener or a public channel.
@@ -1172,6 +1185,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r117 261231 WEB-11✎ WEB-23✎ WEB-25✎ WEB-32✎ WEB-72+ A message took photos only → also files of any type, shown with the days they are kept.
 - r116 261231 WEB-28✎ WEB-71+ Work of another conversation was known by the tag of its session → a line above Yammy now and the answers name it by the title of its conversation.
 - r115 261231 WEB-7✎ WEB-28✎ WEB-48✎ WEB-68+ WEB-69+ WEB-70+ Every project came from the owner and every publishing from a press on it → agents alone make a project from the lobby, and the press that starts it covers its first publishing.
 - r114 261231 WEB-28✎ WEB-39✎ WEB-64✎ Every Yammy proposal opens last → a successful manual start replaces its empty tab in place when there is no draft or photo. A failed start leaves the tab open.
