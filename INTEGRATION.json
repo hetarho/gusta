@@ -2825,10 +2825,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-listread-86d56372",
-      "head": "903db8ddbf37154b832e3047a4543815ee897de6",
+      "head": "650f8c16724e2cab4d99aeac6253405ed387ee39",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T01:15:01.009Z",
+      "status": "working",
+      "at": "2026-12-31T01:33:02.796Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
