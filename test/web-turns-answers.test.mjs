@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
@@ -24,13 +24,15 @@ test('a cut turn keeps the answer that ended before its background work as a par
 })
 
 test('replay and reopened history keep only checked, finished answers of the cut turn (WEB-67)', async t => {
-  const root = mkdtempSync(path.join(os.tmpdir(), 'gusta-answers-')), dir = path.join(root, 'events')
+  const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-answers-')), dir = path.join(base, 'events')
+  const root = path.join(base, 'project')
+  mkdirSync(root)
   const previous = process.env.XDG_STATE_HOME
-  process.env.XDG_STATE_HOME = path.join(root, 'state')
+  process.env.XDG_STATE_HOME = path.join(base, 'state')
   t.after(() => {
     if (previous === undefined) delete process.env.XDG_STATE_HOME
     else process.env.XDG_STATE_HOME = previous
-    rmSync(root, { recursive: true, force: true })
+    rmSync(base, { recursive: true, force: true })
   })
   const journal = createJournal({ dir }), env = { OPENAI_API_KEY: 'hidden-test-value' }
   const answerDetails = { tool: 'codex', model: 'gpt-5.4', effort: 'high' }
