@@ -122,7 +122,6 @@ export const nextRung = ({ cuts, split }) => cuts <= 1 ? 'interrupted' : !split 
 // goes on, and its route is that of a first unit (cause signal). route: the one it ran on (heldRoute).
 const resumed = (recovery, taskId, leftover, route) => ({ ...(recovery ?? { reason: 'interrupted', cause: 'signal', taskId }), ...(route ? { route } : {}),
   ...(leftover ? { snapshot: { ref: leftover.ref, commit: leftover.commit, base: leftover.base, files: leftover.files, fileCount: leftover.fileCount } } : {}) })
-const raisesRoute = (recovery) => Boolean(recovery) && !['signal', 'continue'].includes(recovery.cause) && (recovery.reason !== 'request' || recovery.cause === 'failed')
 // A claim the remote did not take is tried again so often before the run ends, and the end of a session as often with
 // this pause.
 const PUBLISH_RETRIES = 3, END_RETRY_MS = 5000
@@ -289,7 +288,9 @@ async function madeTasks(context, from, to, archives) {
   const adding = await list(['rev-list', '--full-history', '--no-merges', `${from}..${to}`, '--', 'spec/tasks'])
   if (!adding.length) return []
   // plan-apply publishes its commit with update-ref, which has its own reflog message.
-  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter((line) => /^\S+ (?:commit\b|gusta plan-apply$)/.test(line)).map((line) => line.split(' ')[0]))
+  // A rebase records the replayed commits as pick or continue. Its start points at someone else's plan.
+  const localCommit = /^\S+ (?:commit\b|gusta plan-apply$|rebase \((?:pick|continue)\):)/
+  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter(line => localCommit.test(line)).map(line => line.split(' ')[0]))
   for (const { base, head } of await unitParts(context, from, to)) for (const commit of await list(['rev-list', `${base}..${head}`])) own.add(commit)
   // A number the unit gave up again can be a task of others by now: the file it wrote is still there.
   const left = new Set(await files(to)), made = new Set()
@@ -469,6 +470,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   const efforts = settings ? effortsFromSettings(context.settings.settings) : {}
   const initialMode = workModeFromSettings(context.settings.settings, options.workMode)
   let workMode = initialMode
+  const raisesRoute = (recovery) => {
+    if (!recovery || recovery.cause === 'signal') return false
+    if (recovery.reason === 'request') return recovery.cause === 'failed'
+    return recovery.cause !== 'continue' || workMode === 'auto'
+  }
   const minPace = settings ? minPaceFromSettings(context.settings.settings) : null
   const directory = path.join(context.runtime, 'loops', options.tag), stopFile = path.join(directory, 'STOP'), manifest = path.join(directory, 'loop.json')
   const lock = path.join(context.workspace.git.gitDir, 'gusta-vibe-loop.lock')

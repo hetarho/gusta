@@ -64,7 +64,6 @@ gusta-registered: true
 | T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
 | T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
 | T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
-| T989 | A request finds its task again after its plan was replayed on another's | ARCH | - | todo |
 | T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
 
 ## work
@@ -82,7 +81,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 12 | 11 | 1 | 0 | 0 | 1 | 2026-12-31T10:44:29.261Z | [history](work/prod.json) |
+| prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:31.194Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957

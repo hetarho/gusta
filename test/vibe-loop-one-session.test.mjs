@@ -4,6 +4,7 @@ import path from 'node:path'
 import test from 'node:test'
 import { agentPrompt, recoveryText } from '../src/agent-adapter.mjs'
 import { vibePlanApply } from '../src/spec-apply.mjs'
+import { vibePlanPush, vibePlanSync } from '../src/vibe-plan.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { commit, fixture, git } from './helpers/landing-fixture.mjs'
 import { vibeTask } from './helpers/unit-policy.mjs'
@@ -25,7 +26,7 @@ test('request instructions fit the previous budget without loading a planning sk
 })
 
 // Real checkout and task lifecycle, deterministic adapter, no model, external service or integration branch.
-async function runRequest(t, { count = 1, handoff, broken = false, local = false, remote = false, maxUnits } = {}) {
+async function runRequest(t, { count = 1, handoff, replay, broken = false, local = false, remote = false, maxUnits } = {}) {
   const { root, temporary } = await fixture(t, [])
   const requestFile = path.join(temporary, 'request.txt'), file = path.join(temporary, 'plan.json')
   const tasks = Array.from({ length: count }, (_, i) => ({ key: 'item-' + i, title: 'Item ' + i, decisions: ['ARCH-1'],
@@ -59,15 +60,15 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
     }
     let id = job.brief?.taskId
     if (job.recovery?.reason === 'request') {
+      if (!events.length && (replay || handoff === 'sync')) {
+        const other = path.join(temporary, 'other')
+        await git(root, 'worktree', 'add', other, 'plans')
+        const first = await vibePlanApply({ targetRoot: other, tag: 'other', file, commit: true })
+        assert.equal(first.tasks[0].id, 'T001')
+        if (!replay) await vibePlanSync({ targetRoot: root })
+        await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks: [{ ...tasks[0], key: 'item-1', title: 'Item 1' }] }))
+      }
       if (['empty', 'sync'].includes(handoff) && !events.length) {
-        if (handoff === 'sync') {
-          // A fast-forward to a plan written in a different checkout.
-          const other = path.join(temporary, 'other')
-          await git(root, 'worktree', 'add', other, 'plans')
-          await vibePlanApply({ targetRoot: other, tag: 'other', file, commit: true })
-          await git(root, 'reset', '--keep', 'plans')
-          await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks: [{ ...tasks[0], key: 'item-1', title: 'Item 1' }] }))
-        }
         events.push('continue planning')
         return { exitCode: 0, result: { ...done('planning', '-').result, outcome: 'continue' } }
       }
@@ -83,7 +84,22 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
       }
       events.push('request')
       const plan = await vibePlanApply({ targetRoot: root, tag, file, commit: true })
-      if (handoff === 'cut' || handoff === 'restart' || partial) await publish()
+      if (replay) {
+        // The measured sessions rebased onto the competing plan before publishing again.
+        if (replay === 'continue') {
+          await assert.rejects(git(root, 'rebase', 'plans'))
+          const state = 'spec/STATE.md'
+          assert.equal((await git(root, 'diff', '--name-only', '--diff-filter=U')).stdout.trim(), state)
+          const upstream = (await git(root, 'show', 'plans:' + state)).stdout
+          const row = (await git(root, 'show', plan.commit + ':' + state)).stdout.match(/^\| T002 .*$/m)[0]
+          await writeFile(path.join(root, state), upstream.replace(/^\| T001 .*$/m, line => line + '\n' + row))
+          await git(root, 'update-index', state)
+          await git(root, '-c', 'core.editor=true', 'rebase', '--continue')
+        }
+        const pushed = await vibePlanPush({ targetRoot: root, tag, commit: ['HEAD'] })
+        assert.equal(pushed.merge, replay === 'merge' ? 'merge' : 'none')
+        assert.notEqual(pushed.published, plan.commit)
+      } else if (handoff === 'cut' || handoff === 'restart' || partial) await publish()
       if (handoff === 'restart') {
         process.listeners('SIGTERM').at(-1)('SIGTERM')
         return { exitCode: 1, stopped: 'signal', signal: 'SIGTERM', result: null }
@@ -142,6 +158,23 @@ test('one request unit plans and closes, compares its checks, gets reviewed and 
   assert.deepEqual(result.finished, ['T001'])
   assert.deepEqual(result.scope, ['T001'])
   assert.deepEqual(events, ['request', ['compare', base, [check]], ['review', 'T001', base, result.dispatches[0].head], 'merge'])
+})
+
+for (const replay of ['merge', 'continue']) {
+  test('request adopts only its own closed task after publication via ' + replay, async t => {
+    const { result, events } = await runRequest(t, { replay })
+    assert.deepEqual(result.scope, ['T002'])
+    assert.deepEqual(result.finished, ['T002'])
+    assert.equal(result.units, 1)
+    assert.equal(events.at(-1), 'merge')
+  })
+}
+
+test('request keeps its own claim after rebase and plan-push', async t => {
+  const { result } = await runRequest(t, { replay: 'continue', handoff: 'continue', maxUnits: 1 })
+  assert.deepEqual(result.scope, ['T002'])
+  assert.equal(result.checkGates.T002.selfClaimed, true)
+  assert.deepEqual(result.finished, [])
 })
 
 for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [2, 'cut'], [1, 'restart']]) {
