@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../../api/conversations.fake';
@@ -72,7 +73,7 @@ it('keeps the menu button at the right end of a room header, the two conversatio
     expect(header().querySelector('h1')!.className).toContain('truncate');
   }
   expect(menuButton()!.className).toContain('tool ml-auto');
-  expect(readFileSync('src/theme.css', 'utf8')).toMatch(/^ *\.tool \{ @apply [^;]*size-\(--size-target\)/m);
+  expect(readFileSync(join(import.meta.dirname, '../../theme.css'), 'utf8')).toMatch(/^ *\.tool \{ @apply [^;]*size-\(--size-target\)/m);
   await openMenu();
   expect(title()).toBe('Room menu');
   expect(rows()).toEqual(ALL);
