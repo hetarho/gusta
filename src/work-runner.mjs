@@ -52,6 +52,13 @@ const MAX_DECISIONS = 3
 const RUNNER_OWNER = /^[0-9a-f-]{36}\/worker-\d+$/
 // Directives that continue the unit's own work (a time or usage limit, a lost run checkout), not a planning change.
 const CONTINUED = ['timeout', 'limit', 'restored']
+const answeredDecision = directive => Boolean(directive) && !CONTINUED.includes(directive.kind)
+
+// An answer brings in a plan. A previous dispatch count alone does not make that resumption a failure.
+export function workerRetry(attempt, count = 0) {
+  const recovery = !answeredDecision(attempt?.directive) && (Boolean(attempt?.correction) || attempt?.status === 'changes_requested' || count > 0)
+  return { recovery, worker: recovery ? attempt?.workerRoute ?? null : null }
+}
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 // The task checks of an attempt, one file for each of its tasks: a failure of an earlier lane task is that
 // task's, and a returned task goes on in its own file.
@@ -309,10 +316,6 @@ async function runGroup(options, deps, taken) {
     const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
     return config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
   }
-  const retryOf = (attempt, retry) => ({
-    recovery: retry,
-    avoid: retry && workMode !== 'auto' && attempt?.workerRoute ? [attempt.workerRoute] : [],
-  })
   const routeFor = (role, adapter, { held, ...figures }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, ...figures, models, efforts,
     explicit: pinOf(role, adapter), blocked: [...incompatible, ...limitBlocks(held), ...blocked], ...task })
   // The scores of a route, none beside a pinned tool: that one is not scored against others.
@@ -341,7 +344,7 @@ async function runGroup(options, deps, taken) {
       let kind
       // The run blocks the attempt of such a task and goes on with the others.
       try { kind = taskKindOf(id, planned.kind) } catch (error) { routing.push({ task: id, recommended: planned.run, run: null, error: error.message, ...slot }); continue }
-      const routed = await routeFor('worker', adapter, spent, { recommended: planned.run, kind, ...retryOf(attempt, Boolean(attempt?.correction) || attempt?.status === 'changes_requested') })
+      const routed = await routeFor('worker', adapter, spent, { recommended: planned.run, kind, ...workerRetry(attempt) })
       const scores = scoresOf('worker', adapter, routed), key = JSON.stringify([routed.kind, scores])
       told.set(key, { tasks: [...(told.get(key)?.tasks ?? []), id], kind: routed.kind, scores })
       routing.push({ ...routeRow(id, routed), kind: routed.kind, ...(scores.length ? { scores } : {}), ...slot })
@@ -533,10 +536,12 @@ async function runGroup(options, deps, taken) {
     const live = await readRuntime(context.root)
     const current = attemptOf(live, attempt.id)
     const liveGroup = groupOf(live, group.id)
+    const directive = role === 'worker' ? current.directive ?? null : null
+    const answered = answeredDecision(directive)
     try {
       if (config.kind === 'builtin') await workInternals.requireClean(workspace)
       // An answered decision changed planning: bring the group branch (SSOT, inbox) in first.
-      if (role === 'worker' && current.directive && !CONTINUED.includes(current.directive.kind)) {
+      if (answered) {
         try { await mergeCheckout(workspace, context.root, ['--no-edit', '--quiet'], `refs/heads/${group.branch}`) } catch (error) {
           fail(`기획 브랜치를 워커 공간에 합치지 못했습니다: ${(error.stderr || error.message).trim().slice(-400)}`)
         }
@@ -564,8 +569,9 @@ async function runGroup(options, deps, taken) {
     // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
     await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
     const spent = routingLimits(store, policy.tools, at), { held } = spent
-    const routed = await routeFor(role, adapter, spent, { recommended: planned.run, kind, ...retryOf(role === 'worker' ? current : null, Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0),
-      blocked: [...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
+    const retry = role === 'worker' ? workerRetry(current, counts.get(key)) : { worker: current.workerRoute ?? null }
+    const routed = await routeFor(role, adapter, spent, { recommended: planned.run, kind, ...retry,
+      blocked: [...signedOut, ...(overloads.get(key)?.blocks ?? [])] })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)
       process.stderr.write(`[work run] ${routed.warning}\n`)
@@ -593,9 +599,6 @@ async function runGroup(options, deps, taken) {
     const command = config.kind === 'builtin' ? process.execPath : adapter.command
     const args = config.kind === 'builtin' ? adapterArgs(route.tool, route, config.flags[route.tool] ?? []) : adapter.args
     const resume = role === 'worker' && current.session?.provider === provider && current.session.account === route?.account && (current.resumes ?? 0) < MAX_RESUMES ? current.session.id : null
-    const directive = role === 'worker' ? current.directive ?? null : null
-    // An answered decision brings planning in and is not a retry; a time or usage limit's continuation is a run.
-    const answered = Boolean(directive) && !CONTINUED.includes(directive.kind)
     const job = { id, role, attempt: attempt.id, taskId: attempt.taskId, slot, review, expectedHead, provider, route, key, startedAt: Date.now(), workspace: review?.workspace ?? attempt.workspace, settled: false,
       sessionFile: role === 'worker' ? path.join(os.tmpdir(), `gusta-session-${id}`) : null }
     const brief = role === 'worker' ? await briefFor(context, liveGroup, current, { worker: !current.correction }).catch(() => null) : null
@@ -634,7 +637,7 @@ async function runGroup(options, deps, taken) {
     if (role === 'worker') await announceAccountSwitch(current.workerRoute, route, { root: context.cwd, env: options.env ?? process.env })
     jobs.set(id, job)
     const scores = scoresOf(role, adapter, routed)
-    routing.set(`${role}:${attempt.taskId}`, { task: attempt.taskId, role, kind: routed.kind, run: routed.chosen ? runLabel(routed.chosen) : null, ...(scores.length ? { scores } : {}) })
+    routing.set(`${role}:${attempt.taskId}`, { ...workRouteRow(attempt.taskId, routed), role, kind: routed.kind, ...(scores.length ? { scores } : {}) })
     await tellScores(`${attempt.taskId} ${role}`, routed.kind, scores)
     dispatched += 1
     lastActivity = Date.now()
@@ -1182,7 +1185,8 @@ const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(re
   errors: Object.fromEntries(['heartbeatError', 'coordinationError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
 const preferOf = (run) => run?.providers?.worker?.prefer
 // What a task runs on beside the preference, in the preview and in the status of the run.
-const routeRow = (task, { recommended, chosen, source, preference, mode }) => ({ task, ...(mode ? { mode } : {}), recommended, run: chosen ? runLabel(chosen) : null, source, preference })
+export const workRouteRow = (task, { chosen, mode }) => ({ task, ...(mode ? { mode } : {}), run: chosen ? runLabel(chosen) : null })
+const routeRow = (task, routed) => ({ ...workRouteRow(task, routed), recommended: routed.recommended, source: routed.source, preference: routed.preference })
 // A run that ended keeps its rows beside its preference, which go with the group to another device. While it runs they
 // stand apart: the history of the group records each change of `providers`.
 const endedRun = ({ routes, ...run }) => routes ? { ...run, providers: { ...run.providers, worker: { ...run.providers.worker, routes } } } : run

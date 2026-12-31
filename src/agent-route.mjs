@@ -2,7 +2,7 @@ import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { accountKey, BLOCKING, limitHolds, modelGroup } from './provider-limits.mjs'
 import { EFFORTS, parseRun } from './spec-format.mjs'
 import { capability, costOrder, familyTier, modelFamily, modelName, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
-import { BY_DIFFICULTY, OWN, modelChoice, namesModel, workModeFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, modelChoice, workModeFromSettings } from './agent-policy.mjs'
 import { AGENT_TOOLS, SETTINGS } from './settings.mjs'
 import { SCORE_RULE, scoreRoutes, TWO_CLASS_KINDS } from './agent-score.mjs'
 import { WORK_KINDS } from './work-ranking.mjs'
@@ -139,7 +139,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // agents: a caller's plain tool list instead of a policy; a pin may leave it.
 // catalog: { tools, options } from agentCatalog or null.
 // explicit: { tool, model, effort, account } the user pinned, the account with its tool; blocked: [{ tool, family?, families?, own?, model?, effort?, reason? }]
-// options this run must not take (a usage limit, a sign-in failure); worker: the reviewed worker's route.
+// options this run must not take (a usage limit, a sign-in failure); worker: the route under review or the previous work worker's route on recovery.
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated). A pinned
 // effort alone does not keep a preference on them.
@@ -163,12 +163,18 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const rec = ['worker', 'reviewer'].includes(role) ? parsed : null
   const label = rec ? runLabel(rec) : null
   const reviewed = !reviewing ? null : worker?.tool && worker.model ? worker : rec
-  const fixedStart = pinned || pin.account || rec || preferred.length || efforts[role] || namesModel(models)
-  const roleStart = startOf(role, difficulty, fixedStart ? 'auto' : mode, recovery || avoid.length > 0)
-  const start = reviewed ? reviewStart(reviewed) : roleStart
   const listedTools = policy?.tools ?? agents ?? []
   const tools = new Map((catalog?.tools ?? []).map((entry) => [entry.tool, entry]))
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
+  const fixedStart = pinned || pin.account || rec || preferred.length || efforts[role] || listedTools.some(tool => {
+    const choice = modelChoice(models, tool)
+    return choice !== OWN && choice !== BY_DIFFICULTY && (!catalog || listed(tool, choice))
+  })
+  const modeStart = role === 'worker' && mode !== 'auto' && !fixedStart
+  // A work retry raises only a mode-selected start. Explicit exclusions from other callers still apply.
+  if (modeStart && recovery && worker) avoid = [...avoid, worker]
+  const roleStart = startOf(role, difficulty, modeStart ? mode : 'auto', recovery || avoid.length > 0)
+  const start = reviewed ? reviewStart(reviewed) : roleStart
   // The effort of a session whose run: names none, and of every reviewer. Without a catalog it cannot be fitted to a model.
   const startEffort = catalog ? start?.effort : null
   const own = (tool) => !['probe', 'coordinator'].includes(role) && atOwnSetting(models, tool)
@@ -282,7 +288,7 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const up = (option) => higher(option) && !(own(option.tool) && avoid.some(({ tool }) => tool === option.tool))
   const raise = (candidates, source) => {
     if (!avoid.length || !candidates.length) return [candidates, source]
-    if (role === 'worker' && mode !== 'auto' && !fixedStart && candidates.some(option => up(option) && scoreOf(option) > failedLevel)) {
+    if (modeStart && candidates.some(option => up(option) && scoreOf(option) > failedLevel)) {
       higher = option => follows(option) && scoreOf(option) > failedLevel
     }
     // Nothing above them: the same route again rather than a lower one. A caller that must not repeat it checks above().

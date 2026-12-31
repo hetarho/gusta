@@ -9,6 +9,7 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { routeAgent, routeRecord, runLabel } from '../src/agent-route.mjs'
 import { workModeFromSettings } from '../src/agent-policy.mjs'
 import { SETTINGS, RUN_KEYS } from '../src/settings.mjs'
+import { workerRetry, workRouteRow } from '../src/work-runner.mjs'
 import { runWorkCLI } from '../src/work-cli.mjs'
 
 const agents = ['claude', 'codex']
@@ -51,6 +52,41 @@ test('retry starts at hard and passes even an equal option on another tool when 
       if (mode === 'economy') assert.equal(next.score, route({ difficulty: 'hard' }).score)
     }
   }
+})
+
+test('work retries preserve higher-priority starts in every mode', () => {
+  for (const choice of [
+    { recommended: 'claude/haiku@medium' }, { efforts: { worker: 'low' } }, { models: { claude: 'sonnet' } },
+    { preferred: [{ tool: 'claude' }] }, { explicit: { tool: 'claude' } },
+  ]) {
+    const options = { policy: { tools: ['claude'] }, ...choice }
+    const workerRoute = routeRecord(route(options))
+    const retry = { ...options, ...workerRetry({ workerRoute }, 1) }
+    for (const mode of modes) assert.deepEqual(route({ ...retry, mode }).chosen, route(retry).chosen)
+  }
+})
+
+test('unlisted and out-of-policy model choices leave mode starts intact', () => {
+  for (const mode of modes) {
+    const options = { mode, policy: { tools: ['claude'] } }
+    const stale = route({ ...options, models: { claude: 'retired' } })
+    assert.match(stale.warning, /retired/)
+    assert.deepEqual(stale.chosen, route(options).chosen)
+    assert.deepEqual(route({ ...options, models: { codex: 'sol' } }).chosen, route(options).chosen)
+  }
+})
+
+test('answered work resumes at its start, failures escalate and result rows report non-default modes', () => {
+  for (const mode of modes) {
+    const first = route({ mode })
+    const workerRoute = routeRecord(first)
+    const resumed = route({ mode, ...workerRetry({ workerRoute, directive: { note: 'Plan updated' } }, 1) })
+    assert.deepEqual(resumed.chosen, first.chosen)
+    const retry = route({ mode, ...workerRetry({ workerRoute }, 1) })
+    assert.ok(retry.score > first.score)
+    assert.equal(workRouteRow('task', retry).mode, mode)
+  }
+  assert.deepEqual(workRouteRow('task', route({})), { task: 'task', run: 'claude/opus@high' })
 })
 
 test('worker setting, one-run override and refusal before dispatch', async () => {
