@@ -457,6 +457,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
+                      showConversation={(id) => {
+                        if (state.connection !== 'online' && state.places[view.stream]?.records[id]) store.showConversation(view.stream, id);
+                        void store.openLinked(view.stream, id);
+                      }}
                       chat={(link) => <>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>

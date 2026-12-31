@@ -2,7 +2,7 @@ import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../../api/conversations.fake';
 import { newConversationPath, openTabsPath } from '../../api/conversations';
-import { exhibitsPath, readExhibits, underFrameSource } from '../../api/exhibits';
+import { exhibitsPath, linkedRoomView, readExhibits, underFrameSource } from '../../api/exhibits';
 import { HttpError, lobbyStream } from '../../api/transport';
 import { shownKey } from '../../app/places';
 import { fill, t } from '../../i18n/strings';
@@ -609,6 +609,27 @@ it('opens the topic that a link in a message names, and leaves a link that leads
   await press(tab('Chat'));
   await press(tab('Showcase'));
   expect(host().querySelector('.exhibit-topic')!.getAttribute('aria-label')).toBe('Entry screen');
+});
+
+it('recognizes only conversation and Progress addresses of this room', () => {
+  const here = `/rooms/${encodeURIComponent(project.id)}`;
+  expect(linkedRoomView(`${here}?view=chat&conversation=one`, project.id)).toEqual({ kind: 'chat', conversation: 'one' });
+  expect(linkedRoomView(`${here}?view=status&tab=progress`, project.id)).toEqual({ kind: 'status' });
+  for (const address of [`${here}?view=chat`, '/rooms/other?view=chat&conversation=one',
+    `https://elsewhere.example${here}?view=chat&conversation=one`]) expect(linkedRoomView(address, project.id)).toBeUndefined();
+});
+
+it('opens a closed conversation and opens Progress from links in an answer', async () => {
+  // The fixture's second conversation is assigned the second ID.
+  const id = '00000000-0000-4000-8000-000000000002';
+  await start({ said: `[Conversation](/rooms/${project.id}?view=chat&conversation=${id}) [Progress](/rooms/${project.id}?view=status&tab=progress)` });
+  await press([...host().querySelectorAll('.message .text-link')][1]);
+  expect(pressed()).toContain('Status');
+  expect(host().querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Progress');
+  await press(tab('Chat'));
+  await press(host().querySelector('.message .text-link'));
+  expect(host().querySelector('.message-list')?.textContent).toContain('Two');
+  expect(host().querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Second');
 });
 
 it('shows the record of a linked topic that was settled, says when it is gone, and never exhibits another one in its place', async () => {

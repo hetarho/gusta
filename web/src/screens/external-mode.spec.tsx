@@ -254,6 +254,16 @@ it('shows the tabs and the past conversations of a room in scope and starts a ne
   expect(written).not.toHaveBeenCalled();
 });
 
+it('follows a conversation link in a room of the external session', async () => {
+  const server = conversations();
+  const old = server.add(roomView.stream, [['Old', 'Long ago']], false);
+  server.add(roomView.stream, [['First', `[Old](/rooms/${project.id}?view=chat&conversation=${old})`]]);
+  const app = await openPage({ server });
+  await app.open(roomView);
+  await press(app.host.querySelector('.message .text-link'));
+  expect(messages()).toContain('Long ago');
+});
+
 it('shows the open conversations of a readable lobby as tabs to read', async () => {
   const server = conversations();
   server.add(lobbyStream, [['First', 'One']]);
