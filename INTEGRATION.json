@@ -2822,10 +2822,11 @@
       "branch": "gusta-session-start-listread-86d56372",
       "head": "903db8ddbf37154b832e3047a4543815ee897de6",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T01:14:59.110Z",
+      "status": "paused",
+      "at": "2026-12-31T01:15:01.009Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
