@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T933 | Fix final gate failure | ARCH | - | todo |
+| T933 | Fix final gate failure | ARCH | - | doing@261231.t929 |
 | T931 | The server reads and parses only the asked part of its event log | ARCH | - | todo |
 | T932 | A conversation list does not read an unchanged conversation again | ARCH | T924 | todo |
 
