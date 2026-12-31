@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:38Z | - | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | d80e6e1ac09696ebe8160e7c |
-| ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:35Z | - | gusta-session-start-ymplace-13eb5f11 | f8fd7218747b | 485c17d3b53f0a6393f4afde |
+| ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:41Z | - | gusta-session-start-ymplace-13eb5f11 | e5722ee438e0 | 485c17d3b53f0a6393f4afde |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -61,6 +61,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | ansmodel | 2026-12-31T00:20Z | - | T924 T925 T926 |
+| ymplace | 2026-12-31T00:41Z | - | T927 T928 |
 
 ## unlanded
 | id | tag | branch | commit | at |
