@@ -7,7 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
-const cacheVersion = 4
+const cacheVersion = 5
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
@@ -94,7 +94,9 @@ async function collect(root, directory, records, file, inspect) {
   try {
     const parts = await Promise.all(records.map(async name => JSON.parse(await readFile(path.join(directory, name), 'utf8'))))
     const main = parts.filter(part => part.primary === true)
-    if (main.length !== 1 || !Number.isInteger(main[0].code)) return null
+    if (main.length !== 1) return null
+    if (main[0].interrupted === true) return { interrupted: true, incomplete: true }
+    if (!Number.isInteger(main[0].code)) return null
     const failed = main[0].code !== 0
     if (parts.some(part => part.complete !== true || !Number.isInteger(part.code)
       || !Array.isArray(part.reads) || !Number.isInteger(part.launched))
@@ -162,9 +164,9 @@ export async function prepareTestTrace({ root, runtime, check, identity, noCache
         for (const [index, file] of selected.entries()) {
           collected.push(await collect(root, directory, records[index], file, inspect))
         }
-        // A failing wrapper can leave every test green. Only a known file failure
-        // lets us keep successful siblings when the command itself failed.
-        const keep = result.stable && (result.ok || collected.some(record => record?.failed))
+        // A failed wrapper with all tests green must run again. A failed or
+        // interrupted test already forces a retry, so keep its passing siblings.
+        const keep = result.stable && (result.ok || collected.some(record => record?.failed || record?.interrupted))
         for (const [index, file] of selected.entries()) {
           const record = collected[index]
           if (!record || record.incomplete) counts.untraceable++

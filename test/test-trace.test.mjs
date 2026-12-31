@@ -84,19 +84,21 @@ test('external Git is reusable, project programs and unrecorded children are not
   counts(await run(), 4, 3, 3)
 })
 
-test('a failure and a signal leave the successful sibling reusable', traced, async t => {
+test('a signal alone leaves the successful sibling reusable', traced, async t => {
   const { run, put } = await project(t, {
     'pass.test.mjs': '',
-    'fail.test.mjs': "import test from 'node:test'; test('fails', () => {throw Error()})",
     'signal.test.mjs': "process.kill(process.pid, 'SIGKILL')",
   })
   assert.equal((await run()).ok, false)
   const again = await run()
   assert.equal(again.ok, false)
-  assert.equal(again.testFiles.ran, 2)
-  await put('fail.test.mjs')
+  assert.deepEqual(again.testFiles, { total: 2, ran: 1, reused: 1, untraceable: 1 })
+  await put('signal.test.mjs', "import test from 'node:test'; test('fails', () => {throw Error()})")
+  const failed = await run()
+  assert.equal(failed.ok, false)
+  assert.equal(failed.testFiles.ran, 1)
   await put('signal.test.mjs')
-  counts(await run(), 3, 2)
+  counts(await run(), 2, 1)
 })
 
 test('a changed file and missing or broken records cannot supply a pass', traced, async t => {
@@ -190,4 +192,19 @@ test('an untraceable test failure preserves a traceable sibling', traced, async 
     assert.equal(result.ok, false)
     assert.deepEqual(result.testFiles, { total: 2, ran, reused: 2 - ran, untraceable: 1 })
   }
+})
+
+test('changing a nested ESM package mapping invalidates only its reader', traced, async t => {
+  const manifest = target => JSON.stringify({ name: 'sample', exports: './' + target })
+  const { run, put } = await project(t, {
+    'items/package.json': manifest('first.mjs'),
+    'items/reader.test.mjs': "import 'sample'",
+    'items/first.mjs': '',
+    'items/second.mjs': '',
+    'other.test.mjs': '',
+  })
+  counts(await run(), 2, 2)
+  counts(await run(), 2, 0)
+  await put('items/package.json', manifest('second.mjs'))
+  counts(await run(), 2, 1)
 })

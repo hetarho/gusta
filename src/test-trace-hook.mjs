@@ -20,8 +20,8 @@ if (directory) {
 function record(root, index, primary) {
   process.env.NODE_GUSTA_TRACE_FILE = index
   const output = path.join(directory, `${index}.${process.pid}.${threads.threadId}`)
-  // An interrupted process leaves an invalid record, even when its parent succeeds.
-  writeFileSync(output, '')
+  // A signal can skip exit handlers. Identify the interrupted test even without its reads.
+  writeFileSync(output, JSON.stringify({ primary, interrupted: true }))
   const reads = new Map()
   let complete = typeof Module.registerHooks === 'function', launched = 0
   const local = (value, cwd = process.cwd()) => {
@@ -50,6 +50,20 @@ function record(root, index, primary) {
       reads.set(key, { filename, kind, stamp })
     } catch { complete = false }
   }
+  // Node resolves imports, self exports and module type without calling public fs.
+  // Include absent manifests too, since adding a nearer package changes the scope.
+  const scopes = new Set()
+  function observeScope(url) {
+    if (!url?.startsWith('file:')) return
+    const filename = local(new URL(url))
+    if (!filename) return
+    let folder = path.dirname(filename)
+    while (local(folder) && !scopes.has(folder)) {
+      scopes.add(folder)
+      observe(path.join(folder, 'package.json'), 'content')
+      folder = path.dirname(folder)
+    }
+  }
   observe(process.argv[1], 'content')
   const extensions = createRequire(import.meta.url).extensions
   function observeRequire(specifier, parentURL, url) {
@@ -69,10 +83,12 @@ function record(root, index, primary) {
   }
   Module.registerHooks?.({
     load(url, context, next) {
+      observeScope(url)
       if (url.startsWith('file:')) observe(new URL(url), 'content')
       return next(url, context)
     },
     resolve(specifier, context, next) {
+      observeScope(context.parentURL)
       let resolved
       try { resolved = next(specifier, context) } catch (error) {
         // CommonJS can probe extensions and directory entries beyond the literal path.
