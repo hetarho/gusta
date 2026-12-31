@@ -71,7 +71,7 @@ function removals({ services, users, env, log }) {
   }
   return {
     async lobby() {
-      const result = await sweepFiles({ folder: path.join(webStateDir(env), 'lobby', 'files'), busy: await busy('lobby') })
+      const result = await sweepFiles({ folder: path.join(webStateDir(env), 'lobby', 'files'), busy: () => busy('lobby') })
       return { removed: { files: result.removed }, freedBytes: result.freedBytes, keptUnlanded: 0 }
     },
     async workspaces({ id }) {
@@ -80,8 +80,9 @@ function removals({ services, users, env, log }) {
     },
     async removal({ root, id }) {
       const other = await users()
-      const ids = await busy(`room:${id}`)
-      const options = { targetRoot: root, ...(ids && { busyConversations: ids }) }
+      const readBusy = () => busy(`room:${id}`)
+      const busyConversations = other ? await readBusy() : readBusy
+      const options = { targetRoot: root, ...(busyConversations && { busyConversations }) }
       const pruned = await (other ? other.invoke('./prune.mjs', 'vibePrune', options) : vibePrune(options))
       return { removed: { ...pruned.removed, records: pruned.records ?? 0, files: pruned.files ?? 0 }, freedBytes: pruned.freedBytes, keptUnlanded: pruned.keptUnlanded }
     },
