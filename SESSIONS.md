@@ -9,7 +9,6 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
 | worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:18Z | T951 | gusta-session-start-worktitl-547c9c0a | e3a54d52384b | 9870f9e9c8edfb35fcf4c299 |
-| chatfile | srv2304254 | autopilot | 2026-12-31T03:15Z | 2026-12-31T03:20Z | - | gusta-session-start-chatfile-5066dca4 | 8f104d196c29 | a494d54e6d3b626f0fb56a11 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T03:19Z | 2026-12-31T03:19Z | - | gusta-session-start-omakase-c3f156b2 | c333d63e47a5 | - |
 
 ## inbox
@@ -65,7 +64,6 @@ gusta-kind: sessions
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
 | worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
-| chatfile | 2026-12-31T03:15Z | - | T956 | - | - |
 | 50f9658e | 2026-12-31T03:19Z | omakase-host omakase-web | T941 T942 T943 T944 T945 T946 T947 T948 T949 | - | T941:src/web-contract.json,src/web-contract.mjs,web/src/api/omakase.ts,web/src/api/__fixtures__/server.json,test/web-contract-omakase.test.mjs T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,src/publish-external-allow.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/api/transport.ts,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## unlanded
@@ -80,6 +78,7 @@ gusta-kind: sessions
 | T956 | chatfile | gusta-session-start-chatfile-5066dca4 | 58fb4ad5aef1 | 2026-12-31T03:18Z |
 
 ## log
+- 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
 - 261231 T956 done
 - 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
 - 261231 T940 integrated
@@ -99,4 +98,3 @@ gusta-kind: sessions
 - 261231 T896 done
 - 261231 T935 done
 - 261231 ideation progress-one-process converted, T935
-- 261231 ended the reservation of t929 at 2026-12-31T01:49Z
