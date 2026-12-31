@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:10Z | T982 | gusta-session-start-oval-08c05ab8 | d7df56995e41 | f105438c03b0a29ad53f27e8 |
+| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:18Z | - | gusta-session-start-oval-08c05ab8 | d27d09dcada3 | f105438c03b0a29ad53f27e8 |
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T09:10Z | 2026-12-31T09:10Z | - | gusta-chat-63dd53c3 | 7dc8cee650e1 | - |
 | c541bb59 | srv2304254 | autopilot | 2026-12-31T09:17Z | 2026-12-31T09:17Z | - | gusta-chat-prod | d0474a7c7fd1 | - |
 
@@ -81,8 +81,10 @@ gusta-kind: sessions
 | T957 | work | gusta-chat-63dd53c3 | e9e91e9ae340 | 2026-12-31T08:48Z |
 | T985 | work | gusta-chat-prod | 360ed6fb973c | 2026-12-31T08:56Z |
 | T980 | work | gusta-chat-prod | 0307aff7a550 | 2026-12-31T08:58Z |
+| T982 | oval | gusta-session-start-oval-08c05ab8 | d27d09dcada3 | 2026-12-31T09:18Z |
 
 ## log
+- 261231 T982 done
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:17Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T09:09Z
 - 261231 T980 integrated
@@ -102,4 +104,3 @@ gusta-kind: sessions
 - 261231 fix engineering-eval: confirm the model and effort of a live run from the session file of Claude and Codex
 - 261231 ended the reservation of engpilot at 2026-12-31T06:14Z
 - 261231 T972 done
-- 261231 T970 done
