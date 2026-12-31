@@ -65,6 +65,7 @@ gusta-registered: true
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
 | T986 | A loop follows the work mode | ARCH | T979 | todo |
+| T988 | The check plan of this project declares what its tests read | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
