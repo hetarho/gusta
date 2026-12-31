@@ -9,6 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:10Z | T982 | gusta-session-start-oval-08c05ab8 | d7df56995e41 | f105438c03b0a29ad53f27e8 |
 | c541bb59 | srv2304254 | autopilot | 2026-12-31T08:53Z | 2026-12-31T09:00Z | - | gusta-chat-prod | 2eef86b5be6a | - |
+| fb183c37 | srv2304254 | autopilot | 2026-12-31T09:10Z | 2026-12-31T09:10Z | - | gusta-chat-63dd53c3 | 7dc8cee650e1 | - |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -71,6 +72,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|
 | oval | 2026-12-31T08:43Z | - | T982 T983 T984 | - | - |
 | c541bb59 | 2026-12-31T08:53Z | checks mode paths plan-data slots | T973 T974 T975 T977 T978 T979 T980 T985 | T973 T974 T975 T977 T978 | T973:src/verification-plan.mjs,src/vibe-check.mjs,test/check-pass-sharing.test.mjs,skills/gusta-start/references/verification.md T974:src/test-trace.mjs,src/test-trace-hook.mjs,src/verification-plan.mjs,src/vibe-check.mjs,test/test-trace.test.mjs,skills/gusta-start/references/verification.md T975:spec/checks.json,spec/ssot/ARCH.md,package.json,test/own-check-plan.test.mjs T977:src/spec-apply.mjs,src/vibe.mjs,test/spec-apply.test.mjs,test/spec-apply-faults.test.mjs T978:src/vibe-loop.mjs,src/agent-adapter.mjs,src/loop-control.mjs,skills/gusta-start/references/request.md,skills/gusta-start/references/unit.md,test/vibe-loop-one-session.test.mjs T979:src/settings.mjs,src/agent-policy.mjs,src/agent-route.mjs,src/work-providers.mjs,src/work-runner.mjs,src/work-cli.mjs,src/vibe-loop.mjs,src/vibe-cli.mjs,skills/gusta-create-architecture/assets/FORMAT.md,docs/cli.md,web/src/i18n/strings.ts,test/work-mode.test.mjs T980:src/spec-lint.mjs,src/missing-paths.mjs,test/missing-paths.test.mjs T985:src/work-runner.mjs,test/work-runner-free-slot.test.mjs |
+| fb183c37 | 2026-12-31T09:10Z | chat-files-message chat-files-rows | T958 T959 T960 T961 T962 T981 | - | T958:src/web-files.mjs,src/chat-files.mjs,src/web-server.mjs,src/web-contract.json,src/web-contract.mjs,src/host-dev.mjs,test/web-files.test.mjs T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs T981:src/vibe-files.mjs,src/vibe-cli.mjs,test/vibe-files.test.mjs |
 
 ## unlanded
 | id | tag | branch | commit | at |
