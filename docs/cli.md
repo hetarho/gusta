@@ -513,7 +513,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 | 탐색(`work scout`) | 균형(계열 순위 2) | medium |
 | 빈틈 읽기(`vibe task gaps`) | 가장 작은 계열(순위 1) | high |
 | 비교 변형·scaffold(`vibe ab run`) | 균형 | high |
-| loop 단위 | 균형보다 한 계열 위(순위 3) | high |
+| loop 단위 | 균형보다 한 계열 위(순위 3) | medium |
 | 리뷰어(`run:`이 있어도) | 워커 모델의 계열(`plan`·`write`에서 한 계열 위가 돌았으면 일에 필요한 계열), 모르면 태스크 `run:`의 계열(둘 다 균형보다 작으면 균형), 둘 다 없으면 순위 3 | high |
 
 - 난이도 이름은 `simple`(가장 작은 계열@high)·`normal`(위 표)·`hard`(순위 3@high)입니다. `work scout --difficulty <이름>`으로 넘기며 `--providers`의 모든 슬롯에 적용합니다. 비교는 `vibe ab start`·`run`의 `--difficulty <이름>`으로 넘기며 첫 세션에만 적용합니다. 다른 값은 거절합니다. 도구 자체 설정(`<도구>:own`)으로 돌게 되는 `--difficulty`는 세션을 시작하기 전에 `<도구>:difficulty`를 저장하라는 말과 함께 거절합니다(선호의 모델로 도는 경우는 제외).
