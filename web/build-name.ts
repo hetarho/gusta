@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { FILE_DRAFT_BUILD_SUFFIX } from './src/app/client-build.ts';
 
 // Everything the bundle is made of. The bundle holds its own name, so the name cannot be a hash of the bundle.
 const SOURCES = ['index.html', 'package-lock.json', 'vite.config.ts', 'public', 'src', '../src/web-contract.json', '../src/web-catalog.json',
@@ -19,5 +20,5 @@ export function buildName() {
     hash.update(`${file}\0${bytes.length}\0`).update(bytes);
   }
   const { version } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')) as { version: string };
-  return `gusta ${version} ${hash.digest('hex').slice(0, 12)}`;
+  return `gusta ${version} ${hash.digest('hex').slice(0, 12)}${FILE_DRAFT_BUILD_SUFFIX}`;
 }

@@ -1750,6 +1750,7 @@ export function create(context) {
 
   return {
     cutShown: cut.shown,
+    fileRenewals: id => rooms.get(id)?.fileUse,
     async list() {
       const all = await projects()
       // All at once, and before the rest, so that states and kits are those at the time of the answer.

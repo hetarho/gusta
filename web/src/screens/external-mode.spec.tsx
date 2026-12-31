@@ -149,13 +149,16 @@ it('keeps a room in scope with its commands and no setting', async () => {
   const line = app.host.querySelector('.conversation-heading p')!;
   expect(line.textContent).toBe('Idle');
   expect(line.querySelector('button')).toBeNull();
-  for (const name of ['Yammy now', 'Approve', 'Decline', 'The first', 'Attach photos', 'Send',
+  for (const name of ['Yammy now', 'Approve', 'Decline', 'The first', 'Attach files', 'Send',
     'Chat', 'Showcase', 'Status']) expect(buttons(), name).toContain(name);
   expect(buttons()).not.toContain('Room menu');
   // One sketch of the room waits: the word of its view carries the count.
   expect(viewTab('Sketch').textContent).toBe('Sketch1 waiting for your choice');
   expect(app.host.querySelector('textarea')).not.toBeNull();
-  expect(app.host.querySelector('input[type="file"]')).not.toBeNull();
+  expect(app.host.querySelector('input[type="file"]')?.getAttribute('accept')).toBe('image/*');
+  await app.frame({ type: 'waiting', id: 'file', text: '[File notes.zip · /files/00000000-0000-4000-8000-000000000001/notes.zip]' });
+  expect(app.host.querySelector('.waiting-message .file-row')?.textContent).toBe('notes.zip');
+  expect(app.get).not.toHaveBeenCalledWith('/api/rooms/sample/files');
   expect(text()).not.toContain('Suggested setting');
   // A rights request waits for a trusted device: nothing here answers it, and nothing failed to load.
   const card = app.host.querySelector('.rights-card')!;

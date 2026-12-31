@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:55:11.816Z",
-  "sourceCommit": "3b6f40c1a9a2672b502154ec7ba5e9c9d6c432e6",
+  "snapshotAt": "2026-12-31T10:59:04.279Z",
+  "sourceCommit": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -22,6 +22,32 @@
       "T962",
       "T981"
     ],
+    "runner": {
+      "id": "e773415c-d089-46e4-8609-af759407f391",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T10:56:09.711Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
       "adapter": "builtin",
@@ -61,35 +87,14 @@
   },
   "summary": {
     "total": 7,
-    "completed": 5,
-    "remaining": 2,
+    "completed": 7,
+    "remaining": 0,
     "running": 0,
     "review": 0,
-    "blocked": 2,
+    "blocked": 0,
     "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T960",
-      "title": "The client uploads files and keeps them with the draft",
-      "dep": [
-        "T958"
-      ],
-      "lane": "chat-files-rows",
-      "status": "blocked"
-    },
-    {
-      "id": "T961",
-      "title": "Rows of files in the box and on messages",
-      "dep": [
-        "T960",
-        "T949",
-        "T954"
-      ],
-      "lane": "chat-files-rows",
-      "status": "blocked"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "923ecddc-70d0-444e-b0a4-287b93620bdf",
@@ -681,7 +686,7 @@
         "T961"
       ],
       "lane": "chat-files-rows",
-      "owner": "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1",
+      "owner": "e773415c-d089-46e4-8609-af759407f391/worker-1",
       "contributors": [
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
@@ -691,28 +696,49 @@
         "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
         "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-2",
         "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1",
-        "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1"
+        "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1",
+        "e773415c-d089-46e4-8609-af759407f391/worker-1"
       ],
-      "status": "blocked",
-      "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-31T09:40:10.341Z",
       "startCommit": "bdef10e650aff40998b789874d7d52fab4a93ef4",
-      "submittedBase": "311889161ca0c87bba9ca5ddb7b9a2811543e4a5",
-      "submissionId": "5126fd51-1e57-4727-9c62-d7edbc8c7ac4",
-      "submittedAt": "2026-12-31T10:47:59.622Z",
+      "verifiedCommit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+      "submittedBase": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+      "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
+      "submittedAt": "2026-12-31T10:56:41.439Z",
       "risk": null,
       "dispatch": {
-        "id": "8aa7f329-4240-495d-af59-d6d8ebca4617",
-        "runner": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
-        "role": "worker",
+        "id": "a8824dee-6802-4f60-880c-0a328dc341a7",
+        "runner": "e773415c-d089-46e4-8609-af759407f391",
+        "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:54:28.348Z",
-        "finishedAt": "2026-12-31T10:55:07.506Z",
-        "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)",
-        "summary": "다른 기기에서 보낸 메시지로 보존 기간이 갱신될 때 파일 목록에 새 삭제 예정일이 반영되는 회귀 검사를 통과했습니다. 지정된 태스크 검사에서 서버 테스트 16건과 첨부 컴포넌트 테스트 15건이 통과했고, 명세 lint는 기존 경고 4건과 검토 후보 22건을 보고했습니다. 파일 한도 조회 중 수동 새로고침으로 초안이 유실될 수 있는 P3는 T960 결과에 남겼습니다. 빌드, 통합, 전체 테스트와 제출은 호스트 최종 관문에 인계합니다."
+        "startedAt": "2026-12-31T10:56:43.538Z",
+        "finishedAt": "2026-12-31T10:59:03.115Z",
+        "error": null,
+        "summary": "제출 커밋 7edaf542를 기준 커밋 6b79f00c와 비교해 T960과 T961을 승인합니다. T960은 전송 대기 메시지를 즉시 표시하고, 파일 한도 확인에 실패하면 글과 첨부를 복원합니다. T961은 다른 기기에서 메시지를 보낸 뒤 파일 목록을 읽을 때 보존 기간 갱신이 끝날 때까지 기다리므로, 갱신된 삭제 예정일을 표시합니다. 작업자가 기록한 영향 테스트와 제출 커밋의 lint 통과를 확인했습니다. 최종 통합 검증은 조정자 호스트에 맡깁니다."
+      },
+      "review": {
+        "id": "f13eadf3-662a-4080-a174-96e76fd2659e",
+        "owner": "e773415c-d089-46e4-8609-af759407f391/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "제출 커밋 7edaf542를 기준 커밋 6b79f00c와 비교해 T960과 T961을 승인합니다. T960은 전송 대기 메시지를 즉시 표시하고, 파일 한도 확인에 실패하면 글과 첨부를 복원합니다. T961은 다른 기기에서 메시지를 보낸 뒤 파일 목록을 읽을 때 보존 기간 갱신이 끝날 때까지 기다리므로, 갱신된 삭제 예정일을 표시합니다. 작업자가 기록한 영향 테스트와 제출 커밋의 lint 통과를 확인했습니다. 최종 통합 검증은 조정자 호스트에 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "web/src/app/store.ts:2742",
+            "message": "T960. 보내기를 누른 뒤 파일 한도 조회가 끝나기 전에 수동으로 새로고침하면, 서버에 아직 전송되지 않은 글과 첨부를 복원할 수 없습니다. 태스크에 기록된 후속 메모입니다."
+          }
+        ],
+        "commit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+        "baseCommit": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+        "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
+        "createdAt": "2026-12-31T10:56:42.708Z",
+        "finishedAt": "2026-12-31T10:59:03.010Z"
       },
       "reviewHistory": [
         {
@@ -944,13 +970,13 @@
         },
         {
           "taskId": "T961",
-          "commit": "2b8d3d1e99826e845dc906bcee5438df3e343749",
-          "at": "2026-12-31T10:47:59.555Z",
+          "commit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+          "at": "2026-12-31T10:56:41.375Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T10:47:59.029Z",
-              "finishedAt": "2026-12-31T10:47:59.247Z"
+              "startedAt": "2026-12-31T10:56:40.874Z",
+              "finishedAt": "2026-12-31T10:56:41.132Z"
             }
           ]
         }
@@ -958,8 +984,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T10:47:59.029Z",
-          "finishedAt": "2026-12-31T10:47:59.247Z"
+          "startedAt": "2026-12-31T10:56:40.874Z",
+          "finishedAt": "2026-12-31T10:56:41.132Z"
         }
       ]
     },
@@ -15477,6 +15503,435 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 3120,
+      "at": "2026-12-31T10:56:08.588Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 3121,
+      "at": "2026-12-31T10:56:12.054Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "e773415c-d089-46e4-8609-af759407f391",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:56:09.711Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 3122,
+      "at": "2026-12-31T10:56:12.752Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "e773415c-d089-46e4-8609-af759407f391/worker-1",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+          "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
+          "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
+          "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-2",
+          "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1",
+          "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1",
+          "e773415c-d089-46e4-8609-af759407f391/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 3123,
+      "at": "2026-12-31T10:56:17.072Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "80ae045f-ca70-4f9c-a8af-ad972b5caff7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:56:17.072Z"
+        }
+      }
+    },
+    {
+      "sequence": 3124,
+      "at": "2026-12-31T10:56:17.202Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "80ae045f-ca70-4f9c-a8af-ad972b5caff7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:56:17.072Z"
+        }
+      }
+    },
+    {
+      "sequence": 3125,
+      "at": "2026-12-31T10:56:40.037Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 3126,
+      "at": "2026-12-31T10:56:40.398Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 3127,
+      "at": "2026-12-31T10:56:40.576Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 3128,
+      "at": "2026-12-31T10:56:41.440Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+        "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
+        "submittedAt": "2026-12-31T10:56:41.439Z",
+        "steps": [
+          {
+            "taskId": "T960",
+            "commit": "0c22b12e57465cb388945cb6ffaa52a2471218fb",
+            "at": "2026-12-31T10:00:57.991Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:00:57.353Z",
+                "finishedAt": "2026-12-31T10:00:57.681Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T961",
+            "commit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+            "at": "2026-12-31T10:56:41.375Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:56:40.874Z",
+                "finishedAt": "2026-12-31T10:56:41.132Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:56:40.874Z",
+            "finishedAt": "2026-12-31T10:56:41.132Z"
+          }
+        ],
+        "verifiedCommit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1"
+      }
+    },
+    {
+      "sequence": 3129,
+      "at": "2026-12-31T10:56:41.541Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "80ae045f-ca70-4f9c-a8af-ad972b5caff7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:56:17.072Z",
+          "finishedAt": "2026-12-31T10:56:41.541Z",
+          "error": null,
+          "summary": "지정된 명령을 단일 인수로 실행했고, 호스트 검증 로그의 마지막 줄에서 명령이 정확히 일치하며 `ok: true`임을 확인했습니다. 명세 lint, 서버 테스트 16건, 첨부 컴포넌트 테스트 15건이 통과했습니다. 이번 재검증에서 파일 변경은 없었으며, 커밋과 제출은 호스트에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 3130,
+      "at": "2026-12-31T10:56:42.708Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "f13eadf3-662a-4080-a174-96e76fd2659e",
+          "owner": "e773415c-d089-46e4-8609-af759407f391/reviewer-1",
+          "status": "reviewing",
+          "commit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+          "baseCommit": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+          "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
+          "createdAt": "2026-12-31T10:56:42.708Z"
+        }
+      }
+    },
+    {
+      "sequence": 3131,
+      "at": "2026-12-31T10:56:43.538Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a8824dee-6802-4f60-880c-0a328dc341a7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:56:43.538Z"
+        }
+      }
+    },
+    {
+      "sequence": 3132,
+      "at": "2026-12-31T10:56:43.651Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a8824dee-6802-4f60-880c-0a328dc341a7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:56:43.538Z"
+        }
+      }
+    },
+    {
+      "sequence": 3133,
+      "at": "2026-12-31T10:59:03.010Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "f13eadf3-662a-4080-a174-96e76fd2659e",
+          "owner": "e773415c-d089-46e4-8609-af759407f391/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "제출 커밋 7edaf542를 기준 커밋 6b79f00c와 비교해 T960과 T961을 승인합니다. T960은 전송 대기 메시지를 즉시 표시하고, 파일 한도 확인에 실패하면 글과 첨부를 복원합니다. T961은 다른 기기에서 메시지를 보낸 뒤 파일 목록을 읽을 때 보존 기간 갱신이 끝날 때까지 기다리므로, 갱신된 삭제 예정일을 표시합니다. 작업자가 기록한 영향 테스트와 제출 커밋의 lint 통과를 확인했습니다. 최종 통합 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "web/src/app/store.ts:2742",
+              "message": "T960. 보내기를 누른 뒤 파일 한도 조회가 끝나기 전에 수동으로 새로고침하면, 서버에 아직 전송되지 않은 글과 첨부를 복원할 수 없습니다. 태스크에 기록된 후속 메모입니다."
+            }
+          ],
+          "commit": "7edaf5423d900aed677e50d6e0394a6e2e0846e1",
+          "baseCommit": "6b79f00c5231b814b4e3dc90c48c95cd335edc3e",
+          "submissionId": "1292e29a-c1b6-44c8-939a-2c627a64edb9",
+          "createdAt": "2026-12-31T10:56:42.708Z",
+          "finishedAt": "2026-12-31T10:59:03.010Z"
+        }
+      }
+    },
+    {
+      "sequence": 3134,
+      "at": "2026-12-31T10:59:03.115Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "a8824dee-6802-4f60-880c-0a328dc341a7",
+          "runner": "e773415c-d089-46e4-8609-af759407f391",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:56:43.538Z",
+          "finishedAt": "2026-12-31T10:59:03.115Z",
+          "error": null,
+          "summary": "제출 커밋 7edaf542를 기준 커밋 6b79f00c와 비교해 T960과 T961을 승인합니다. T960은 전송 대기 메시지를 즉시 표시하고, 파일 한도 확인에 실패하면 글과 첨부를 복원합니다. T961은 다른 기기에서 메시지를 보낸 뒤 파일 목록을 읽을 때 보존 기간 갱신이 끝날 때까지 기다리므로, 갱신된 삭제 예정일을 표시합니다. 작업자가 기록한 영향 테스트와 제출 커밋의 lint 통과를 확인했습니다. 최종 통합 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 3135,
+      "at": "2026-12-31T10:59:03.448Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

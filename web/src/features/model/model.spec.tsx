@@ -128,7 +128,7 @@ it('shows no control in the input box of an external session', async () => {
   expect(app.host.querySelector('.composer textarea')).not.toBeNull();
   expect(line()).toBeNull();
   expect([...app.host.querySelectorAll('.composer .tool-row > button')].map((tool) => tool.getAttribute('aria-label')))
-    .toEqual(['Attach photos', 'Voice mode', 'Send']);
+    .toEqual(['Attach files', 'Voice mode', 'Send']);
   expect(app.host.querySelector('.conversation-heading p')!.textContent).toBe('Idle');
 });
 

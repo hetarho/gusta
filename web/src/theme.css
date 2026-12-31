@@ -502,6 +502,20 @@
 @layer components {
   .home-actions { @apply mt-3 flex gap-2; }
   .home-actions button { @apply px-3 type-secondary font-medium text-ink; min-height: var(--size-control); }
+  .file-rows { @apply grid min-w-0 gap-1; }
+  .composer > .file-rows {
+    @apply overflow-y-auto overscroll-y-contain px-2 pt-2;
+    max-block-size: min(calc(var(--size-target) * 3), calc(var(--view-height, 100dvh) * 0.2));
+  }
+  .file-row { @apply flex min-w-0 items-center gap-2 rounded-lg border border-edge px-2 py-1; }
+  .file-row[data-removed] { @apply border-dashed; }
+  .file-row > .icon { @apply shrink-0; }
+  .file-row-body { @apply min-w-0 flex-1; }
+  .file-row-name { @apply truncate; }
+  .file-row-meta { @apply type-secondary text-muted; }
+  .file-row button { @apply grid size-(--size-target) shrink-0 place-items-center rounded-lg hover:bg-raised; }
+  .file-row progress { @apply block h-1 w-full; accent-color: var(--color-accent); }
+
   .attachments { @apply flex flex-wrap gap-(--space-tools) p-1; }
   .attachments li { @apply relative; width: calc(var(--size-target) + var(--space-tools)); aspect-ratio: 1; }
   .attachments img { @apply size-full rounded-lg border border-edge object-cover; }
@@ -998,7 +1012,7 @@
   .planner-message { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
   .planner-mark { @apply type-secondary font-semibold; color: var(--tone-yammy); }
   /* The muted tone does not hold on the gold tint. */
-  .owner-message :is(.waiting-mark, .passed-mark) { color: var(--color-ink); }
+  .owner-message :is(.waiting-mark, .passed-mark, .file-row-meta) { color: var(--color-ink); }
   /* How a turn without an answer ended is no quiet mark. */
   .message .ended-mark { @apply text-left font-medium; color: var(--tone-caution); }
   /* A card asks the owner for something: a denser pane than an answer's. */
