@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T04:59:12.353Z",
-  "sourceCommit": "d8836c0e99a839448da2b6fd8138378efc32e5c8",
+  "snapshotAt": "2026-12-31T04:59:37.898Z",
+  "sourceCommit": "6a40ad2f16afdbecf2ebf557140f704e2bcb922d",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -11,6 +11,23 @@
       "workers": 3,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "6a40ad2f16afdbecf2ebf557140f704e2bcb922d",
+      "at": "2026-12-31T04:59:37.103Z",
+      "verified": false,
+      "owner": {
+        "tag": "omakase",
+        "branch": "gusta-session-start-omakase-c3f156b2"
+      },
+      "checks": [],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "owning-session-working",
+      "candidate": null,
+      "verified": false,
+      "scope": null
     },
     "review": "all",
     "taskScope": [
@@ -7217,6 +7234,33 @@
           "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2036,
+      "at": "2026-12-31T04:59:37.147Z",
+      "type": "group",
+      "group": "omakase",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "6a40ad2f16afdbecf2ebf557140f704e2bcb922d",
+          "at": "2026-12-31T04:59:37.103Z",
+          "verified": false,
+          "owner": {
+            "tag": "omakase",
+            "branch": "gusta-session-start-omakase-c3f156b2"
+          },
+          "checks": [],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "owning-session-working",
+          "candidate": null,
+          "verified": false,
+          "scope": null
         }
       }
     }
