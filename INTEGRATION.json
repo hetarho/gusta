@@ -2754,10 +2754,11 @@
       "branch": "gusta-session-start-ymplace-13eb5f11",
       "head": "84f9fb8f995a19aad2dfccdba3d465561af07fb1",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T00:53:49.009Z",
+      "status": "paused",
+      "at": "2026-12-31T00:53:50.810Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "a10f3122ad11ff230ed9ef4b": {
       "id": "a10f3122ad11ff230ed9ef4b",
