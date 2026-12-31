@@ -86,6 +86,7 @@ gusta-kind: sessions
 | T952 | worktitl | gusta-session-start-worktitl-547c9c0a | c250f9ace547 | 2026-12-31T04:08Z |
 
 ## log
+- 261231 ARCH r107..r108 implemented in 7cc54ab7f
 - 261231 T952 done
 - 261231 T952 done
 - 261231 fix docs: install guide intro, tool forms and links; ab-mode tokens row
@@ -105,4 +106,3 @@ gusta-kind: sessions
 - 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
 - 261231 sketch chat-file-upload start
 - 261231 T950 done
-- 261231 running-work-by-name: WEB-68 taken by omakase, this plan is WEB-71 (T950-T955)
