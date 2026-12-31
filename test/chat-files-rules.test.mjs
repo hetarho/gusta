@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
 import { FILE_LIMITS, labelOf } from '../src/chat-files.mjs'
@@ -6,6 +7,7 @@ import { conversationTitle, openConversation } from '../src/conversations.mjs'
 import { editorChat, MESSAGE_LIMIT } from '../src/editor-chat.mjs'
 import { createConversations } from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
+import { goingOn } from '../src/web-turns.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { fixture } from './helpers/work-fixture.mjs'
 
@@ -38,7 +40,7 @@ async function chatFixture(t) {
     return session
   }
   const saved = () => openConversation(root, events.findLast(event => event.type === 'ready').conversation)
-  return { open, events, saved, calls: tool.calls }
+  return { root, open, events, saved, calls: tool.calls }
 }
 
 const frame = text => ({ type: 'send', text })
@@ -114,6 +116,42 @@ test('waiting files keep their labels and get one paragraph of rules after an en
   assert.equal(prompt.match(rules)?.length, 1)
   assert.equal(events.findLast(event => event.type === 'start').text, joined)
   assert.deepEqual(ownerMessages(await (await saved()).snapshot()), [joined])
+})
+
+test('a cut turn keeps its attachment rules when resumed or started in a new session', async t => {
+  const { root, open, events, saved, calls } = await chatFixture(t)
+  const cli = path.join(root, 'bin', 'claude')
+  const source = await readFile(cli, 'utf8')
+  // Record the resumed prompt, then exit before reporting that the session started.
+  await writeFile(cli, source.replace("console.error('private log')", "if (args.includes('missing-session')) process.exit(1)"))
+  const messages = [archive, document, 'Details follow']
+  const request = messages.join('\n\n')
+  let checkedCalls = 0
+  for (const { name, tool, id, attempts } of [
+    { name: 'native resume', tool: 'claude', id: 'old-session', attempts: [true] },
+    { name: 'refused resume', tool: 'claude', id: 'missing-session', attempts: [true, false] },
+    { name: 'changed tool', tool: 'codex', id: 'old-session', attempts: [false] },
+  ]) {
+    await t.test(name, async () => {
+      const session = await open()
+      const from = events.length
+      const going = goingOn({ request, messages, session: { tool, id } }, { resumes: tool === 'claude' })
+      await session.carry({ entries: [going.entry] })
+      const prompts = (await calls()).slice(checkedCalls)
+      checkedCalls += prompts.length
+      assert.deepEqual(prompts.map(({ args }) => args.includes('--resume')), attempts)
+      assert.deepEqual(prompts.map(({ prompt }) => prompt.match(rules)?.length ?? 0), attempts.map(() => 1))
+      for (const [index, { prompt }] of prompts.entries()) {
+        assert.ok(prompt.includes(JSON.stringify(attempts[index] ? going.entry.text : request)))
+      }
+      const shown = events.slice(from).flatMap(going.shown)
+      assert.equal(shown.find(event => event.type === 'start').text, request)
+      const conversation = await saved()
+      const history = await conversation.read(conversation.id)
+      assert.equal(history.turns.length, 1)
+      assert.doesNotMatch(JSON.stringify({ history, shown }), rules)
+    })
+  }
 })
 
 test('live and saved titles remove file labels before clipping and fall back to the first file name', async t => {

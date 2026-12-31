@@ -2,6 +2,7 @@
 // start shows them as cut. Each then goes on once by itself.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { filesIn } from './chat-files.mjs'
 import { guardText, keptTurn } from './chat.mjs'
 import { answerFacts, AUTHOR_NAMES, authorOf, openConversation, OWNER, SERVER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
@@ -241,6 +242,7 @@ export function goOnText(request, { resumes = false, interrupted = [], moved, me
  * `began()`: whether that turn has started.
  */
 export function goingOn({ request, session, moved, message, messages = [request], authors = [] }, given) {
+  const attached = messages.some(text => filesIn(text).length > 0)
   // Read now: the move has ended.
   const options = { ...given, ...(moved && { moved: moved() }), messages, authors }
   const other = otherIn(authors), named = message ? { message } : {}
@@ -251,7 +253,7 @@ export function goingOn({ request, session, moved, message, messages = [request]
   const marked = ({ author }) => author === OWNER ? {} : { author }
   let delivered = false, began = false
   return {
-    entry: { id, text, images: [], again: true, ...(other && { author: other }), ...named, ...resume },
+    entry: { id, text, images: [], again: true, ...(attached && { attached }), ...(other && { author: other }), ...named, ...resume },
     began: () => began,
     shown(frame) {
       if (began) return [frame]
