@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:48:00.051Z",
-  "sourceCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+  "snapshotAt": "2026-12-31T09:09:24.134Z",
+  "sourceCommit": "6ef9edf136a3d11388620568fec344ef2fcfb6a8",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -22,7 +22,7 @@
       "T962",
       "T981"
     ],
-    "runner": {
+    "lastRun": {
       "id": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
       "adapter": "builtin",
       "providers": {
@@ -45,44 +45,29 @@
         }
       ],
       "startedAt": "2026-12-31T08:43:13.304Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "c459aac7-cd80-4249-8f58-c1d15290888f",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        },
-        "reviewer": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      },
-      "workers": [
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      ],
-      "startedAt": "2026-12-31T08:42:18.163Z",
-      "stoppedAt": "2026-12-31T08:42:26.132Z",
-      "dispatched": 0,
+      "stoppedAt": "2026-12-31T09:09:23.461Z",
+      "dispatched": 10,
       "outcome": "needs-attention",
       "failures": [
         {
-          "attempt": "923ecddc-70d0-444e-b0a4-287b93620bdf",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+          "attempt": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+          "error": "worker retry limit"
         }
       ],
       "autopilot": true,
-      "decisionWaitMs": 900000
+      "decisionWaitMs": 900000,
+      "decisionWait": {
+        "startedAt": "2026-12-31T09:08:43.489Z",
+        "deadlineAt": "2026-12-31T09:23:40.861Z",
+        "attempts": [
+          {
+            "attempt": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+            "taskId": "T958",
+            "question": "P1 수정을 위해 T958의 변경 범위에 src/chat-files.mjs를 추가할까요?",
+            "requestedAt": "2026-12-31T09:08:41.173Z"
+          }
+        ]
+      }
     }
   },
   "summary": {
@@ -91,8 +76,8 @@
     "remaining": 6,
     "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 6
+    "blocked": 1,
+    "unassigned": 5
   },
   "tasks": [
     {
@@ -103,7 +88,7 @@
         "T945",
         "T952"
       ],
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T959",
@@ -175,6 +160,9 @@
       "submittedBase": "b0790f545668beb4d7909744caeaa42bca263a53",
       "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
       "submittedAt": "2026-12-31T08:47:00.456Z",
+      "integratedCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+      "integratedAt": "2026-12-31T08:48:03.543Z",
+      "cleanedAt": "2026-12-31T09:09:21.554Z",
       "risk": null,
       "dispatch": {
         "id": "91fc75db-53bf-4158-bf32-4e3c6fbd0b1a",
@@ -244,6 +232,147 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T08:46:59.707Z",
           "finishedAt": "2026-12-31T08:47:00.006Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T08:48:01.853Z",
+          "finishedAt": "2026-12-31T08:48:02.349Z"
+        }
+      ]
+    },
+    {
+      "id": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "group": "files",
+      "taskId": "T958",
+      "tasks": [
+        "T958"
+      ],
+      "lane": null,
+      "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1",
+      "contributors": [
+        "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "worker retry limit; inspect review findings",
+      "createdAt": "2026-12-31T08:48:11.207Z",
+      "startCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+      "submittedBase": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+      "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+      "submittedAt": "2026-12-31T09:03:26.949Z",
+      "risk": null,
+      "dispatch": {
+        "id": "09e12281-b236-4777-b8a0-ac31ba5883bd",
+        "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+        "role": "worker",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.2-sol",
+        "status": "finished",
+        "startedAt": "2026-12-31T09:06:36.709Z",
+        "finishedAt": "2026-12-31T09:08:41.242Z",
+        "error": null,
+        "summary": "P2를 수정했습니다. 401 응답 뒤에도 본문이 미완료이면 기한에 소켓을 닫습니다. Lint와 영향 검사 71개가 통과했습니다. P1은 저장소 잠금 대기 중 대화가 활성화되면 기존 첨부 파일이 삭제되는 것으로 재현했습니다. 삭제 결정 시점에 상태를 읽으려면 현재 작업 범위 밖의 src/chat-files.mjs를 수정해야 합니다. P2 수정과 재현 근거는 작업 공간에 보존했습니다."
+      },
+      "reviewHistory": [
+        {
+          "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-files.mjs:163",
+              "message": "T958에서 저장 공간이 부족할 때, 업로드 시작 후 기존 첨부 파일의 대화에 메시지가 대기하거나 턴이 시작되면 전송 완료 시 그 파일이 삭제될 수 있습니다. 업로드 시작 시점의 `busy` 목록을 전송이 끝난 뒤 용량 정리에 사용하기 때문입니다. ARCH-60에 따라 삭제를 결정하는 시점에 대기·실행 상태를 확인하고, 그 상태를 확인할 수 없으면 미전송 파일만 정리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/web-server.mjs:475",
+              "message": "T958의 제어 리스너는 Node의 기본 요청 제한인 5분을 그대로 사용합니다. 50 MiB 파일을 1 Mbps로 올리면 약 7분이 걸리므로, 데이터가 끊기지 않아도 파일이 완성되기 전에 요청이 종료됩니다. 업로드에는 60초 무수신 제한을 적용하고, 기존 JSON 요청의 시간 및 크기 제한을 유지하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/web-files.mjs:36",
+              "message": "T958에서 DELETE가 미전송 상태를 확인한 직후 같은 파일이 메시지에 연결되면, 삭제 시점에는 이미 전송된 파일의 내용이 지워질 수 있습니다. 미전송 확인과 삭제가 별도 작업이라는 동시성 메모입니다."
+            }
+          ],
+          "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+          "createdAt": "2026-12-31T08:55:38.027Z",
+          "finishedAt": "2026-12-31T08:57:53.652Z",
+          "invalidatedAt": "2026-12-31T08:57:54.921Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "526037b0-47aa-4cdb-8e5d-1d991dc265ce",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline). These failures are absent on 8e1fb38e7227976e652b15013fb318ed3df0efe5, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "2e5d144cc97dc48af8a96fe9396ce1c4d0b4ad8c",
+          "baseCommit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+          "createdAt": "2026-12-31T09:02:46.832Z",
+          "finishedAt": "2026-12-31T09:02:46.832Z",
+          "invalidatedAt": "2026-12-31T09:02:47.887Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "decd0a74-1eac-41e0-bbca-fe46ca325d5a",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T958 제출 커밋 `794ef48ca`에는 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있는 경합과 요청 본문 시간 제한의 회귀가 남아 있습니다. 워커는 같은 코드와 테스트를 담은 `2e5d144cc`에서 영향 테스트 70개와 집중 회귀 테스트 4개를 통과했고, 제출 커밋에서는 lint를 통과했습니다. 최종 통합 검증은 조정자 호스트가 담당합니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-files.mjs:104",
+              "message": "T958은 업로드가 끝날 때 대화 상태를 읽지만, 그 뒤에 저장소 잠금을 얻고 용량 정리를 시작합니다. 저장소가 가득 찬 상태에서 업로드가 잠금을 기다리는 동안 기존 첨부 파일의 대화에 새 턴이 시작되면, 이전 상태를 기준으로 사용 중인 파일을 삭제할 수 있습니다. ARCH-60에 맞게 실제 삭제를 결정할 때 대기·실행 상태를 확인하고, 확인할 수 없으면 미전송 파일만 정리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/web-server.mjs:146",
+              "message": "T958에서 JSON 요청이 본문을 다 받기 전에 401이나 403으로 응답하면, Node는 연결이 열려 있어도 응답 객체를 `destroyed`로 표시합니다. 이후 본문 타이머는 연결을 닫지 않고 종료하므로, 본문 데이터가 간헐적으로 계속 들어오면 기존 5분 제한을 넘길 수 있습니다. 응답을 이미 보냈더라도 본문이 미완료인 연결에는 절대 시간 제한을 적용하세요."
+            }
+          ],
+          "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+          "createdAt": "2026-12-31T09:03:29.429Z",
+          "finishedAt": "2026-12-31T09:06:34.971Z",
+          "invalidatedAt": "2026-12-31T09:06:36.152Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T958",
+          "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+          "at": "2026-12-31T09:03:26.896Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T09:03:26.210Z",
+              "finishedAt": "2026-12-31T09:03:26.500Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T09:03:26.210Z",
+          "finishedAt": "2026-12-31T09:03:26.500Z"
         }
       ]
     }
@@ -1350,6 +1479,1230 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2160,
+      "at": "2026-12-31T08:48:02.777Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T08:48:01.853Z",
+            "finishedAt": "2026-12-31T08:48:02.349Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2162,
+      "at": "2026-12-31T08:48:03.543Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+        "integratedAt": "2026-12-31T08:48:03.543Z"
+      }
+    },
+    {
+      "sequence": 2165,
+      "at": "2026-12-31T08:48:11.207Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+        "group": "files",
+        "taskId": "T958",
+        "tasks": [
+          "T958"
+        ],
+        "lane": null,
+        "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1",
+        "contributors": [
+          "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:48:11.207Z",
+        "startCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a"
+      }
+    },
+    {
+      "sequence": 2166,
+      "at": "2026-12-31T08:48:14.485Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2167,
+      "at": "2026-12-31T08:48:18.192Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d9761c97-0494-4d07-8053-c006e7270200",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:48:18.192Z"
+        }
+      }
+    },
+    {
+      "sequence": 2168,
+      "at": "2026-12-31T08:48:18.351Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d9761c97-0494-4d07-8053-c006e7270200",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T08:48:18.192Z"
+        }
+      }
+    },
+    {
+      "sequence": 2232,
+      "at": "2026-12-31T08:55:33.756Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2233,
+      "at": "2026-12-31T08:55:34.217Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2234,
+      "at": "2026-12-31T08:55:34.345Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2237,
+      "at": "2026-12-31T08:55:35.460Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+        "submittedBase": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+        "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+        "submittedAt": "2026-12-31T08:55:35.460Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T958",
+            "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "at": "2026-12-31T08:55:35.358Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:55:34.668Z",
+                "finishedAt": "2026-12-31T08:55:35.035Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:55:34.668Z",
+            "finishedAt": "2026-12-31T08:55:35.035Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2238,
+      "at": "2026-12-31T08:55:35.555Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d9761c97-0494-4d07-8053-c006e7270200",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:48:18.192Z",
+          "finishedAt": "2026-12-31T08:55:35.555Z",
+          "error": null,
+          "summary": "T958의 로비·방 파일 업로드, 목록 조회, 삭제를 구현했습니다. 태스크 검사 66개가 통과했습니다. 50 MiB 파일의 무결성, 1바이트 초과 시 413과 임시 파일 정리, 연결 중단, 접근 제한, 기존 JSON 본문 한도를 확인했습니다. 프로젝트 사용자 경로는 주입한 실행기로 검증했습니다. 삭제와 메시지 전송이 동시에 일어나면 경합할 수 있고, 용량 확보에는 업로드 시작 시점의 대화 상태를 사용합니다. 빌드, 통합 검사, 전체 테스트는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2242,
+      "at": "2026-12-31T08:55:38.027Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "reviewing",
+          "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+          "createdAt": "2026-12-31T08:55:38.027Z"
+        }
+      }
+    },
+    {
+      "sequence": 2245,
+      "at": "2026-12-31T08:55:38.786Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "609a9383-d10e-4736-a10f-0bcafd22b9c3",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:55:38.786Z"
+        }
+      }
+    },
+    {
+      "sequence": 2246,
+      "at": "2026-12-31T08:55:38.868Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "609a9383-d10e-4736-a10f-0bcafd22b9c3",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T08:55:38.786Z"
+        }
+      }
+    },
+    {
+      "sequence": 2258,
+      "at": "2026-12-31T08:57:53.652Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+        "review": {
+          "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-files.mjs:163",
+              "message": "T958에서 저장 공간이 부족할 때, 업로드 시작 후 기존 첨부 파일의 대화에 메시지가 대기하거나 턴이 시작되면 전송 완료 시 그 파일이 삭제될 수 있습니다. 업로드 시작 시점의 `busy` 목록을 전송이 끝난 뒤 용량 정리에 사용하기 때문입니다. ARCH-60에 따라 삭제를 결정하는 시점에 대기·실행 상태를 확인하고, 그 상태를 확인할 수 없으면 미전송 파일만 정리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/web-server.mjs:475",
+              "message": "T958의 제어 리스너는 Node의 기본 요청 제한인 5분을 그대로 사용합니다. 50 MiB 파일을 1 Mbps로 올리면 약 7분이 걸리므로, 데이터가 끊기지 않아도 파일이 완성되기 전에 요청이 종료됩니다. 업로드에는 60초 무수신 제한을 적용하고, 기존 JSON 요청의 시간 및 크기 제한을 유지하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "src/web-files.mjs:36",
+              "message": "T958에서 DELETE가 미전송 상태를 확인한 직후 같은 파일이 메시지에 연결되면, 삭제 시점에는 이미 전송된 파일의 내용이 지워질 수 있습니다. 미전송 확인과 삭제가 별도 작업이라는 동시성 메모입니다."
+            }
+          ],
+          "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+          "createdAt": "2026-12-31T08:55:38.027Z",
+          "finishedAt": "2026-12-31T08:57:53.652Z"
+        }
+      }
+    },
+    {
+      "sequence": 2259,
+      "at": "2026-12-31T08:57:53.771Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "609a9383-d10e-4736-a10f-0bcafd22b9c3",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:55:38.786Z",
+          "finishedAt": "2026-12-31T08:57:53.771Z",
+          "error": null,
+          "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2260,
+      "at": "2026-12-31T08:57:54.921Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+            "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-files.mjs:163",
+                "message": "T958에서 저장 공간이 부족할 때, 업로드 시작 후 기존 첨부 파일의 대화에 메시지가 대기하거나 턴이 시작되면 전송 완료 시 그 파일이 삭제될 수 있습니다. 업로드 시작 시점의 `busy` 목록을 전송이 끝난 뒤 용량 정리에 사용하기 때문입니다. ARCH-60에 따라 삭제를 결정하는 시점에 대기·실행 상태를 확인하고, 그 상태를 확인할 수 없으면 미전송 파일만 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-server.mjs:475",
+                "message": "T958의 제어 리스너는 Node의 기본 요청 제한인 5분을 그대로 사용합니다. 50 MiB 파일을 1 Mbps로 올리면 약 7분이 걸리므로, 데이터가 끊기지 않아도 파일이 완성되기 전에 요청이 종료됩니다. 업로드에는 60초 무수신 제한을 적용하고, 기존 JSON 요청의 시간 및 크기 제한을 유지하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/web-files.mjs:36",
+                "message": "T958에서 DELETE가 미전송 상태를 확인한 직후 같은 파일이 메시지에 연결되면, 삭제 시점에는 이미 전송된 파일의 내용이 지워질 수 있습니다. 미전송 확인과 삭제가 별도 작업이라는 동시성 메모입니다."
+              }
+            ],
+            "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+            "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+            "createdAt": "2026-12-31T08:55:38.027Z",
+            "finishedAt": "2026-12-31T08:57:53.652Z",
+            "invalidatedAt": "2026-12-31T08:57:54.921Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2261,
+      "at": "2026-12-31T08:57:55.355Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "31551329-2702-40a7-9b05-13d344e66b8c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:57:55.355Z"
+        }
+      }
+    },
+    {
+      "sequence": 2262,
+      "at": "2026-12-31T08:57:55.489Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "31551329-2702-40a7-9b05-13d344e66b8c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T08:57:55.355Z"
+        }
+      }
+    },
+    {
+      "sequence": 2281,
+      "at": "2026-12-31T09:02:42.408Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2282,
+      "at": "2026-12-31T09:02:42.839Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2283,
+      "at": "2026-12-31T09:02:43.001Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2284,
+      "at": "2026-12-31T09:02:46.880Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline)",
+        "review": {
+          "id": "526037b0-47aa-4cdb-8e5d-1d991dc265ce",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline). These failures are absent on 8e1fb38e7227976e652b15013fb318ed3df0efe5, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "2e5d144cc97dc48af8a96fe9396ce1c4d0b4ad8c",
+          "baseCommit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+          "createdAt": "2026-12-31T09:02:46.832Z",
+          "finishedAt": "2026-12-31T09:02:46.832Z"
+        }
+      }
+    },
+    {
+      "sequence": 2285,
+      "at": "2026-12-31T09:02:46.959Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "31551329-2702-40a7-9b05-13d344e66b8c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:57:55.355Z",
+          "finishedAt": "2026-12-31T09:02:46.959Z",
+          "error": null,
+          "summary": "T958의 P1·P2를 수정했습니다. 업로드가 끝날 때 사용 중인 대화를 다시 확인해 첨부 파일을 보호합니다. 용량이 부족하면 507을 반환합니다. 업로드에는 60초 무수신 제한을 적용하고, JSON 요청에는 기존 5분 본문 기한과 크기 한도를 유지했습니다. Lint와 재실행한 파일 검사 10개가 통과했습니다. P3의 전송과 삭제 간 경합은 태스크 결과에 메모로 남겼고, 빌드·통합 검사·전체 테스트는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2286,
+      "at": "2026-12-31T09:02:47.887Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+            "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-files.mjs:163",
+                "message": "T958에서 저장 공간이 부족할 때, 업로드 시작 후 기존 첨부 파일의 대화에 메시지가 대기하거나 턴이 시작되면 전송 완료 시 그 파일이 삭제될 수 있습니다. 업로드 시작 시점의 `busy` 목록을 전송이 끝난 뒤 용량 정리에 사용하기 때문입니다. ARCH-60에 따라 삭제를 결정하는 시점에 대기·실행 상태를 확인하고, 그 상태를 확인할 수 없으면 미전송 파일만 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-server.mjs:475",
+                "message": "T958의 제어 리스너는 Node의 기본 요청 제한인 5분을 그대로 사용합니다. 50 MiB 파일을 1 Mbps로 올리면 약 7분이 걸리므로, 데이터가 끊기지 않아도 파일이 완성되기 전에 요청이 종료됩니다. 업로드에는 60초 무수신 제한을 적용하고, 기존 JSON 요청의 시간 및 크기 제한을 유지하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/web-files.mjs:36",
+                "message": "T958에서 DELETE가 미전송 상태를 확인한 직후 같은 파일이 메시지에 연결되면, 삭제 시점에는 이미 전송된 파일의 내용이 지워질 수 있습니다. 미전송 확인과 삭제가 별도 작업이라는 동시성 메모입니다."
+              }
+            ],
+            "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+            "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+            "createdAt": "2026-12-31T08:55:38.027Z",
+            "finishedAt": "2026-12-31T08:57:53.652Z",
+            "invalidatedAt": "2026-12-31T08:57:54.921Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "526037b0-47aa-4cdb-8e5d-1d991dc265ce",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline). These failures are absent on 8e1fb38e7227976e652b15013fb318ed3df0efe5, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "2e5d144cc97dc48af8a96fe9396ce1c4d0b4ad8c",
+            "baseCommit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "createdAt": "2026-12-31T09:02:46.832Z",
+            "finishedAt": "2026-12-31T09:02:46.832Z",
+            "invalidatedAt": "2026-12-31T09:02:47.887Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2287,
+      "at": "2026-12-31T09:02:48.351Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "479272ce-8a57-4419-8ea1-afa18094757c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:02:48.351Z"
+        }
+      }
+    },
+    {
+      "sequence": 2288,
+      "at": "2026-12-31T09:02:48.490Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "479272ce-8a57-4419-8ea1-afa18094757c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T09:02:48.351Z"
+        }
+      }
+    },
+    {
+      "sequence": 2297,
+      "at": "2026-12-31T09:03:25.291Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2298,
+      "at": "2026-12-31T09:03:25.722Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2299,
+      "at": "2026-12-31T09:03:25.877Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2300,
+      "at": "2026-12-31T09:03:26.949Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+        "submittedAt": "2026-12-31T09:03:26.949Z",
+        "steps": [
+          {
+            "taskId": "T958",
+            "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+            "at": "2026-12-31T09:03:26.896Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:03:26.210Z",
+                "finishedAt": "2026-12-31T09:03:26.500Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:03:26.210Z",
+            "finishedAt": "2026-12-31T09:03:26.500Z"
+          }
+        ],
+        "verifiedCommit": "794ef48cafaf4803d74fd35bc99387d804c0d25e"
+      }
+    },
+    {
+      "sequence": 2301,
+      "at": "2026-12-31T09:03:27.030Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "479272ce-8a57-4419-8ea1-afa18094757c",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:02:48.351Z",
+          "finishedAt": "2026-12-31T09:03:27.029Z",
+          "error": null,
+          "summary": "호스트가 지정한 두 명령을 제출 커밋에서 그대로 다시 실행했습니다. 회귀 검사 4개와 영향 검사 70개, lint가 모두 통과했습니다. 코드 변경 없이 태스크 결과에 검증 근거를 기록했습니다. 빌드·통합 검사·전체 테스트는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2302,
+      "at": "2026-12-31T09:03:29.429Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "decd0a74-1eac-41e0-bbca-fe46ca325d5a",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "reviewing",
+          "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+          "createdAt": "2026-12-31T09:03:29.429Z"
+        }
+      }
+    },
+    {
+      "sequence": 2303,
+      "at": "2026-12-31T09:03:30.205Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ae7238ca-e494-4b37-ae04-8014b0e3ca56",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:03:30.205Z"
+        }
+      }
+    },
+    {
+      "sequence": 2304,
+      "at": "2026-12-31T09:03:30.318Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ae7238ca-e494-4b37-ae04-8014b0e3ca56",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T09:03:30.205Z"
+        }
+      }
+    },
+    {
+      "sequence": 2326,
+      "at": "2026-12-31T09:06:34.971Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T958 제출 커밋 `794ef48ca`에는 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있는 경합과 요청 본문 시간 제한의 회귀가 남아 있습니다. 워커는 같은 코드와 테스트를 담은 `2e5d144cc`에서 영향 테스트 70개와 집중 회귀 테스트 4개를 통과했고, 제출 커밋에서는 lint를 통과했습니다. 최종 통합 검증은 조정자 호스트가 담당합니다.",
+        "review": {
+          "id": "decd0a74-1eac-41e0-bbca-fe46ca325d5a",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T958 제출 커밋 `794ef48ca`에는 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있는 경합과 요청 본문 시간 제한의 회귀가 남아 있습니다. 워커는 같은 코드와 테스트를 담은 `2e5d144cc`에서 영향 테스트 70개와 집중 회귀 테스트 4개를 통과했고, 제출 커밋에서는 lint를 통과했습니다. 최종 통합 검증은 조정자 호스트가 담당합니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-files.mjs:104",
+              "message": "T958은 업로드가 끝날 때 대화 상태를 읽지만, 그 뒤에 저장소 잠금을 얻고 용량 정리를 시작합니다. 저장소가 가득 찬 상태에서 업로드가 잠금을 기다리는 동안 기존 첨부 파일의 대화에 새 턴이 시작되면, 이전 상태를 기준으로 사용 중인 파일을 삭제할 수 있습니다. ARCH-60에 맞게 실제 삭제를 결정할 때 대기·실행 상태를 확인하고, 확인할 수 없으면 미전송 파일만 정리하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "src/web-server.mjs:146",
+              "message": "T958에서 JSON 요청이 본문을 다 받기 전에 401이나 403으로 응답하면, Node는 연결이 열려 있어도 응답 객체를 `destroyed`로 표시합니다. 이후 본문 타이머는 연결을 닫지 않고 종료하므로, 본문 데이터가 간헐적으로 계속 들어오면 기존 5분 제한을 넘길 수 있습니다. 응답을 이미 보냈더라도 본문이 미완료인 연결에는 절대 시간 제한을 적용하세요."
+            }
+          ],
+          "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+          "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+          "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+          "createdAt": "2026-12-31T09:03:29.429Z",
+          "finishedAt": "2026-12-31T09:06:34.971Z"
+        }
+      }
+    },
+    {
+      "sequence": 2327,
+      "at": "2026-12-31T09:06:35.167Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "ae7238ca-e494-4b37-ae04-8014b0e3ca56",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:03:30.205Z",
+          "finishedAt": "2026-12-31T09:06:35.167Z",
+          "error": null,
+          "summary": "T958 제출 커밋 `794ef48ca`에는 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있는 경합과 요청 본문 시간 제한의 회귀가 남아 있습니다. 워커는 같은 코드와 테스트를 담은 `2e5d144cc`에서 영향 테스트 70개와 집중 회귀 테스트 4개를 통과했고, 제출 커밋에서는 lint를 통과했습니다. 최종 통합 검증은 조정자 호스트가 담당합니다."
+        }
+      }
+    },
+    {
+      "sequence": 2328,
+      "at": "2026-12-31T09:06:36.152Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "80849a5a-e0cb-4452-a91e-0234322d3692",
+            "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T958 제출 커밋 `8e1fb38e7227`에서 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있고, 데이터가 계속 들어오는 느린 업로드도 5분 제한에 걸립니다. 워커의 영향 테스트 66개는 같은 제품 코드에서 통과했습니다. 제출 커밋에서는 테스트의 임시 경로 처리와 결과 문서가 추가로 바뀌었으며, 해당 커밋에 기록된 검사는 lint입니다. 최종 통합 검증은 조정자 호스트에 남아 있습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-files.mjs:163",
+                "message": "T958에서 저장 공간이 부족할 때, 업로드 시작 후 기존 첨부 파일의 대화에 메시지가 대기하거나 턴이 시작되면 전송 완료 시 그 파일이 삭제될 수 있습니다. 업로드 시작 시점의 `busy` 목록을 전송이 끝난 뒤 용량 정리에 사용하기 때문입니다. ARCH-60에 따라 삭제를 결정하는 시점에 대기·실행 상태를 확인하고, 그 상태를 확인할 수 없으면 미전송 파일만 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-server.mjs:475",
+                "message": "T958의 제어 리스너는 Node의 기본 요청 제한인 5분을 그대로 사용합니다. 50 MiB 파일을 1 Mbps로 올리면 약 7분이 걸리므로, 데이터가 끊기지 않아도 파일이 완성되기 전에 요청이 종료됩니다. 업로드에는 60초 무수신 제한을 적용하고, 기존 JSON 요청의 시간 및 크기 제한을 유지하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "src/web-files.mjs:36",
+                "message": "T958에서 DELETE가 미전송 상태를 확인한 직후 같은 파일이 메시지에 연결되면, 삭제 시점에는 이미 전송된 파일의 내용이 지워질 수 있습니다. 미전송 확인과 삭제가 별도 작업이라는 동시성 메모입니다."
+              }
+            ],
+            "commit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+            "submissionId": "9ff415f3-63e0-449b-ae28-d27addc23827",
+            "createdAt": "2026-12-31T08:55:38.027Z",
+            "finishedAt": "2026-12-31T08:57:53.652Z",
+            "invalidatedAt": "2026-12-31T08:57:54.921Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "526037b0-47aa-4cdb-8e5d-1d991dc265ce",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/web-files.test.mjs test/web-server.test.mjs test/host-dev.test.mjs test/publish-external-listener.test.mjs` (JSON keeps an absolute body deadline and uploads use the idle deadline; test/web-files.test.mjs), `node --test --test-name-pattern=\"quota eviction|absolute body deadline\" test/web-files.test.mjs` (lobby; project worker; quota eviction uses the conversations busy at the end of the upload; JSON keeps an absolute body deadline and uploads use the idle deadline). These failures are absent on 8e1fb38e7227976e652b15013fb318ed3df0efe5, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "2e5d144cc97dc48af8a96fe9396ce1c4d0b4ad8c",
+            "baseCommit": "8e1fb38e7227976e652b15013fb318ed3df0efe5",
+            "createdAt": "2026-12-31T09:02:46.832Z",
+            "finishedAt": "2026-12-31T09:02:46.832Z",
+            "invalidatedAt": "2026-12-31T09:02:47.887Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "decd0a74-1eac-41e0-bbca-fe46ca325d5a",
+            "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T958 제출 커밋 `794ef48ca`에는 사용 중인 첨부 파일이 용량 정리로 삭제될 수 있는 경합과 요청 본문 시간 제한의 회귀가 남아 있습니다. 워커는 같은 코드와 테스트를 담은 `2e5d144cc`에서 영향 테스트 70개와 집중 회귀 테스트 4개를 통과했고, 제출 커밋에서는 lint를 통과했습니다. 최종 통합 검증은 조정자 호스트가 담당합니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-files.mjs:104",
+                "message": "T958은 업로드가 끝날 때 대화 상태를 읽지만, 그 뒤에 저장소 잠금을 얻고 용량 정리를 시작합니다. 저장소가 가득 찬 상태에서 업로드가 잠금을 기다리는 동안 기존 첨부 파일의 대화에 새 턴이 시작되면, 이전 상태를 기준으로 사용 중인 파일을 삭제할 수 있습니다. ARCH-60에 맞게 실제 삭제를 결정할 때 대기·실행 상태를 확인하고, 확인할 수 없으면 미전송 파일만 정리하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "src/web-server.mjs:146",
+                "message": "T958에서 JSON 요청이 본문을 다 받기 전에 401이나 403으로 응답하면, Node는 연결이 열려 있어도 응답 객체를 `destroyed`로 표시합니다. 이후 본문 타이머는 연결을 닫지 않고 종료하므로, 본문 데이터가 간헐적으로 계속 들어오면 기존 5분 제한을 넘길 수 있습니다. 응답을 이미 보냈더라도 본문이 미완료인 연결에는 절대 시간 제한을 적용하세요."
+              }
+            ],
+            "commit": "794ef48cafaf4803d74fd35bc99387d804c0d25e",
+            "baseCommit": "e9e91e9ae34028d042699dff25d496c4ef76a55a",
+            "submissionId": "7cfedef3-fda2-47a5-ab3d-a041df6141c1",
+            "createdAt": "2026-12-31T09:03:29.429Z",
+            "finishedAt": "2026-12-31T09:06:34.971Z",
+            "invalidatedAt": "2026-12-31T09:06:36.152Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2329,
+      "at": "2026-12-31T09:06:36.709Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e12281-b236-4777-b8a0-ac31ba5883bd",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:06:36.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 2330,
+      "at": "2026-12-31T09:06:36.792Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e12281-b236-4777-b8a0-ac31ba5883bd",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T09:06:36.709Z"
+        }
+      }
+    },
+    {
+      "sequence": 2331,
+      "at": "2026-12-31T09:08:41.173Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "decision: P1 수정을 위해 T958의 변경 범위에 src/chat-files.mjs를 추가할까요?"
+      }
+    },
+    {
+      "sequence": 2332,
+      "at": "2026-12-31T09:08:41.242Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "09e12281-b236-4777-b8a0-ac31ba5883bd",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:06:36.709Z",
+          "finishedAt": "2026-12-31T09:08:41.242Z",
+          "error": null,
+          "summary": "P2를 수정했습니다. 401 응답 뒤에도 본문이 미완료이면 기한에 소켓을 닫습니다. Lint와 영향 검사 71개가 통과했습니다. P1은 저장소 잠금 대기 중 대화가 활성화되면 기존 첨부 파일이 삭제되는 것으로 재현했습니다. 삭제 결정 시점에 상태를 읽으려면 현재 작업 범위 밖의 src/chat-files.mjs를 수정해야 합니다. P2 수정과 재현 근거는 작업 공간에 보존했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2333,
+      "at": "2026-12-31T09:08:43.529Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:43:13.304Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-31T09:08:43.489Z",
+            "deadlineAt": "2026-12-31T09:23:40.861Z",
+            "attempts": [
+              {
+                "attempt": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+                "taskId": "T958",
+                "question": "P1 수정을 위해 T958의 변경 범위에 src/chat-files.mjs를 추가할까요?",
+                "requestedAt": "2026-12-31T09:08:41.173Z"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "sequence": 2334,
+      "at": "2026-12-31T09:09:13.335Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2335,
+      "at": "2026-12-31T09:09:18.676Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+      "taskId": "T958",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "worker retry limit; inspect review findings"
+      }
+    },
+    {
+      "sequence": 2336,
+      "at": "2026-12-31T09:09:20.917Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2337,
+      "at": "2026-12-31T09:09:21.555Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T09:09:21.554Z"
+      }
+    },
+    {
+      "sequence": 2338,
+      "at": "2026-12-31T09:09:23.461Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:43:13.304Z",
+          "stoppedAt": "2026-12-31T09:09:23.461Z",
+          "dispatched": 10,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+              "error": "worker retry limit"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000,
+          "decisionWait": {
+            "startedAt": "2026-12-31T09:08:43.489Z",
+            "deadlineAt": "2026-12-31T09:23:40.861Z",
+            "attempts": [
+              {
+                "attempt": "7af69951-08b7-425c-a93b-8ab2ea10773a",
+                "taskId": "T958",
+                "question": "P1 수정을 위해 T958의 변경 범위에 src/chat-files.mjs를 추가할까요?",
+                "requestedAt": "2026-12-31T09:08:41.173Z"
+              }
+            ]
+          }
+        }
       }
     }
   ]
