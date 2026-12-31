@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| c541bb59 | srv2304254 | autopilot | 2026-12-31T10:06Z | 2026-12-31T10:06Z | - | gusta-chat-prod | bcfe2882e0a5 | - |
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T10:14Z | 2026-12-31T10:14Z | - | gusta-chat-63dd53c3 | 1293c96b3637 | - |
 
 ## inbox
@@ -70,7 +69,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| c541bb59 | 2026-12-31T10:06Z | loop-mode | T986 | T986 | T986:src/vibe-loop.mjs,skills/gusta-start/SKILL.md,skills/gusta/SKILL.md,docs/cli.md,test/loop-work-mode.test.mjs,test/settings.test.mjs |
 | fb183c37 | 2026-12-31T10:14Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T959 T960 T961 T962 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
 
 ## unlanded
@@ -95,6 +93,7 @@ gusta-kind: sessions
 | T981 | work | gusta-chat-63dd53c3 | 0adb42b620c0 | 2026-12-31T10:06Z |
 
 ## log
+- 261231 ended the reservation of c541bb59 at 2026-12-31T10:20Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:14Z
 - 261231 T981 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:03Z
@@ -114,4 +113,3 @@ gusta-kind: sessions
 - 261231 T983 done
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:18Z
 - 261231 T982 done
-- 261231 ended the reservation of c541bb59 at 2026-12-31T09:17Z
