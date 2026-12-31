@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkappr | srv2304254 | autopilot | 2026-12-31T22:31Z | 2026-12-31T23:23Z | T1006 | gusta-session-start-omkappr-3d61f360 | a82016b13f6f | 54eab3b04a129734c7cde431 |
+| omkappr | srv2304254 | autopilot | 2026-12-31T22:31Z | 2026-12-31T23:25Z | - | gusta-session-start-omkappr-3d61f360 | a82016b13f6f | 54eab3b04a129734c7cde431 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -99,8 +99,10 @@ gusta-kind: sessions
 | T1009 | omkappr | gusta-session-start-omkappr-3d61f360 | 5822780888b2 | 2026-12-31T23:04Z |
 | T1011 | omkappr | gusta-session-start-omkappr-3d61f360 | c69a8d111b3c | 2026-12-31T23:13Z |
 | T1014 | omkappr | gusta-session-start-omkappr-3d61f360 | 4abcf7041564 | 2026-12-31T23:21Z |
+| T1006 | omkappr | gusta-session-start-omkappr-3d61f360 | a82016b13f6f | 2026-12-31T23:25Z |
 
 ## log
+- 261231 T1006 done
 - 261231 T1014 done
 - 261231 T1011 done
 - 261231 T1009 done
@@ -120,4 +122,3 @@ gusta-kind: sessions
 - 261231 T1000 done
 - 261231 T0999 done
 - 261231 sketch omakase-idea-worth: ARCH-59 r115, WEB-69 r125, T1001-T1003
-- 261231 ended the reservation of exthold at 2026-12-31T17:57Z
