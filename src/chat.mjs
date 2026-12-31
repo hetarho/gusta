@@ -67,6 +67,73 @@ export function withoutEnd(text, ending) {
   const bare = value => value.replace(/\s/gu, ''), end = bare(ending)
   return bare(text).endsWith(end) ? cut(text, end.length) : undefined
 }
+// What `openText` found in the working turn, so that its next look reads only what was written since. It holds nothing that
+// a look needs: every use compares the texts first, and a look that cannot be sure reads all of them again (WEB-25).
+// Without a terminal sequence every view of a text goes letter by letter: that of its end can follow that of its beginning.
+const EMPTY = { length: 0, tail: '', whole: [] }
+const TERMINAL = /[\x1b\x9b]/
+// What `text` has behind `known`, as a copy: a slice would keep the whole text of its look in memory for as long as it is held.
+const added = (text, known) => Buffer.from(text.slice(known.length), 'utf16le').toString('utf16le')
+function turnMemo(guard) {
+  const readers = [guard.reader(unspaced), guard.reader(letters)], asIs = guard.reader(value => value), grown = new Map()
+  let pieces = [], checks = [], off = false
+  // The states behind each text, from those of the last look. undefined: one of them is not sure.
+  // `begin(states)`: what stands before a text that goes on from the one before it. `views`: what each reader reads of it.
+  function follow(saved, texts, begin, views, readers) {
+    const states = []
+    let same = true
+    for (const [index, text] of texts.entries()) {
+      const was = same || !begin ? saved[index] : undefined, goesOn = was && text.startsWith(was.text)
+      if (goesOn && text.length === was.text.length) { states.push(was); continue }
+      same = false
+      const more = goesOn ? added(text, was.text) : text
+      const from = goesOn ? was.read : begin?.(states) ?? views.map(() => EMPTY)
+      const read = TERMINAL.test(more) ? [] : views.map((view, kind) => readers[kind].next(from[kind], view(more)))
+      if (!read.length || read.includes(undefined)) return undefined
+      states.push({ text, read })
+    }
+    return states
+  }
+  // Drops what it holds. The rest of the turn is read whole: what no reader is sure of stays in the text.
+  function stop() {
+    off = true
+    pieces = checks = []
+    grown.clear()
+  }
+  return {
+    get off() { return off },
+    // As `findSecrets` needs it: whether each of `texts` passes `guardText`, and the readings of `written`. undefined: not sure.
+    // `ends`: the places in `written` where a part ends.
+    look(texts, written, ends) {
+      if (off) return undefined
+      const nextChecks = follow(checks, texts, undefined, [value => value, clean], [asIs, asIs])
+      const nextPieces = nextChecks && follow(pieces, written, states => states.at(-1)?.read, [unspaced, letters], readers)
+      if (!nextPieces) return stop()
+      checks = nextChecks
+      pieces = nextPieces
+      const readings = readers.map((reader, kind) => [kind, pieces.map(({ read }) => read[kind].length), ends.map(index => {
+        const state = pieces[index].read[kind]
+        return { index, length: state.length, whole: state.whole, begun: state.begun ??= reader.begun(state) }
+      })])
+      if (readings.some(([, , ends]) => ends.some(({ begun }) => begun === undefined))) return undefined
+      return { passed: checks.map(({ read }) => read.every(({ whole }) => !whole.length)), readings }
+    },
+    // `view` of a text that is seen under `name` at each look. `view` goes letter by letter.
+    grow(name, text, view) {
+      const was = grown.get(name), goesOn = was && text.startsWith(was.text)
+      const value = goesOn ? was.value + view(added(text, was.text)) : view(text)
+      if (!off) grown.set(name, { text, value })
+      return value
+    },
+  }
+}
+// `withoutEnd` of the text a turn holds and the end of it that is shown.
+function restBefore(text, open, memo) {
+  const bare = value => value.replace(/\s/gu, ''), all = memo.grow('held', text, bare), end = memo.grow('open', open, bare)
+  if (!all.endsWith(end)) return undefined
+  // Most often both are the same: only blanks can stand before them.
+  return all.length === end.length && end ? text.slice(0, text.search(/\S/u)) : cut(text, end.length)
+}
 // Where the parts of a turn hold letters of a secret. A part is { text, texts } as src/tui-coordinator.mjs holds it: `texts`
 // has all that was written, also what an answer replaced in `text`. The texts of all parts are read in that order as one
 // text, so a secret is found wherever a read message, a tool call or a finished answer split it.
@@ -75,22 +142,20 @@ export function withoutEnd(text, ending) {
 // What may have begun where a part ends is held for good, as it was when the text was told with a read.
 // `tail`: how many at the end of them all may be the beginning of a secret.
 // `split`: whether an answer has a letter of a whole secret that goes over the end of a part.
-function findSecrets(parts, guard) {
-  const held = parts.map(({ text }) => { try { guardText(text, guard); return [0, 0] } catch { return [Infinity, Infinity] } }), tail = [0, 0]
+// `memo`: that of the working turn, for a look at text that is still being written. All other checks read everything.
+function findSecrets(parts, guard, memo) {
   const pieces = parts.flatMap(({ text, texts }, part) => (texts?.length ? texts : [{ text }]).map((piece, index, all) => ({ ...piece, part, ends: index === all.length - 1 })))
   const texts = pieces.map(({ text }) => text)
-  let raw = '', apart = '', split = false
-  const joined = texts.map(text => raw += text)
-  // Each reading: the index of its count, the text up to the end of each one, and what a secret goes through to be found.
-  const readings = [[0, joined.map(unspaced), unspaced], [1, texts.map(text => apart += letters(text)), letters]]
-  // A terminal sequence that a text leaves open takes its end from the next one, or was never one. Both can show a secret.
-  if (texts.slice(0, -1).some(text => openSequence.test(text))) readings.push([1, joined.map(letters), letters])
-  for (const [kind, streams, view] of texts.length ? readings : []) {
-    const ends = streams.flatMap((stream, index) => pieces[index].ends ? [{ index, length: stream.length, ...guard.find(stream, view) }] : [])
+  const known = memo?.look(parts.map(({ text }) => text), texts, pieces.flatMap(({ ends }, index) => ends ? [index] : []))
+  const passes = text => { try { guardText(text, guard); return true } catch { return false } }
+  const held = (known?.passed ?? parts.map(({ text }) => passes(text))).map(passed => passed ? [0, 0] : [Infinity, Infinity]), tail = [0, 0]
+  let split = false
+  // Each reading: the index of its count, how long the text is up to the end of each piece, and what is found where a part ends.
+  for (const [kind, lengths, ends] of texts.length ? known?.readings ?? wholeReadings(pieces, texts, guard) : []) {
     const { whole, begun } = ends.at(-1), counts = parts.map(() => 0)
-    tail[kind] = Math.max(tail[kind], streams.at(-1).length - begun)
-    streams.forEach(({ length: end }, index) => {
-      const { part, answer, replaced } = pieces[index], start = streams[index - 1]?.length ?? 0
+    tail[kind] = Math.max(tail[kind], lengths.at(-1) - begun)
+    lengths.forEach((end, index) => {
+      const { part, answer, replaced } = pieces[index], start = lengths[index - 1] ?? 0
       if (replaced) return
       const touching = whole.filter(([from, to]) => from < end && to > start)
       if (touching.length) held[part] = [Infinity, Infinity]
@@ -102,9 +167,23 @@ function findSecrets(parts, guard) {
   }
   return { held, tail, split }
 }
+// The readings of all that a turn wrote, from its first letter.
+function wholeReadings(pieces, texts, guard) {
+  let raw = '', apart = ''
+  const joined = texts.map(text => raw += text)
+  // The index of the count, the text up to the end of each piece, and what a secret goes through to be found.
+  const readings = [[0, joined.map(unspaced), unspaced], [1, texts.map(text => apart += letters(text)), letters]]
+  // A terminal sequence that a text leaves open takes its end from the next one, or was never one. Both can show a secret.
+  if (texts.slice(0, -1).some(text => openSequence.test(text))) readings.push([1, joined.map(letters), letters])
+  return readings.map(([kind, streams, view]) => [kind, streams.map(({ length }) => length),
+    streams.flatMap((stream, index) => pieces[index].ends ? [{ index, length: stream.length, ...guard.find(stream, view) }] : [])])
+}
 // A text as the views show it, without the letters at its end that `count` gives as written and as shown.
-function withoutLetters(text, [written, seen]) {
-  const [one, other] = [spoken(cut(closed(text), written)), cut(openShown(text), seen)]
+// `shown`: the text as shown, of one without a terminal sequence.
+function withoutLetters(text, [written, seen], shown) {
+  if (written === Infinity || seen === Infinity) return ''
+  const [one, other] = shown === undefined ? [spoken(cut(closed(text), written)), cut(openShown(text), seen)]
+    : [shown.slice(0, shown.length - spoken(text.slice(cut(text, written).length)).length), cut(shown, seen)]
   return one.length < other.length ? one : other
 }
 // The answers of a turn: [{ messages, text, at }], the messages its session read together, what it wrote next and when
@@ -167,6 +246,8 @@ export function createChat({ root, project = root, guarded, whole = false, provi
   let parts, starts
   // The check for secrets of the last turn that went to the coordinator.
   let checked
+  // What `openText` found so far, for `checked` and the turn that works: { guard, all, own }.
+  let looked
   // The native session the next turn goes on in, as `resume` got it.
   let resuming
   const t = translator(language)
@@ -352,12 +433,15 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     // The coordinator holds all that the session wrote so far, unchecked (src/tui-coordinator.mjs). `open` stands for the
     // last part there. A view of agy or Codex has only the end of that part: the rest of it stands before `open`.
     const before = [...coordinator?.parts ?? []], last = before.pop()
-    const rest = withoutEnd((last?.texts ?? []).map(({ text }) => text).join('\n\n'), open)
+    if (looked?.guard !== checked) looked = { guard: checked, all: turnMemo(checked), own: turnMemo(checked) }
+    const { all, own } = looked
+    const rest = restBefore((last?.texts ?? []).map(({ text }) => text).join('\n\n'), open, all)
     if (rest) before.push({ text: rest })
-    const { held, tail } = findSecrets([...before, { text: open }], checked)
-    if (text === open) return withoutLetters(text, held.at(-1))
-    const [own] = findSecrets([{ text }], checked).held
-    return withoutLetters(text, own.map((count, kind) => held.flat().includes(Infinity) ? Infinity : Math.max(tail[kind], count)))
+    const { held, tail } = findSecrets([...before, { text: open }], checked, all)
+    const shown = memo => memo.off ? undefined : memo.grow('shown', text, spoken)
+    if (text === open) return withoutLetters(text, held.at(-1), shown(all))
+    const [counts] = findSecrets([{ text }], checked, own).held
+    return withoutLetters(text, counts.map((count, kind) => held.flat().includes(Infinity) ? Infinity : Math.max(tail[kind], count)), shown(own))
   }
 
   // Images go only with a message to the coordinator, never with a command.
@@ -425,7 +509,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     try {
       intent = input.startsWith('/') && !share && !yammy ? localAction(input, options) : await ask(request, shared, signal, yammy, images, running, onReady, by)
     } finally {
-      taking = undefined
+      taking = looked = undefined
     }
     if (intent.action === 'reply' && expectedDecision) intent.expectedDecision = expectedDecision
     const answer = intent.message ? whole ? spoken(intent.message) : visible(intent.message, t) : ''
