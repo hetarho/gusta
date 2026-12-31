@@ -76,12 +76,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T995 | eff990 | gusta-chat-894b23e6-3 | c448ac45025b | 2026-12-31T13:00Z |
-| T990 | omklang | gusta-session-start-omklang-51f75460 | 97c83a1f9a24 | 2026-12-31T13:06Z |
-| T991 | omklang | gusta-session-start-omklang-51f75460 | ed6ab66e9e8f | 2026-12-31T13:09Z |
-| T992 | omklang | gusta-session-start-omklang-51f75460 | 3902af9900c6 | 2026-12-31T13:13Z |
-| T993 | omklang | gusta-session-start-omklang-51f75460 | 40104457530f | 2026-12-31T13:16Z |
-| T994 | omklang | gusta-session-start-omklang-51f75460 | f48e63ed8423 | 2026-12-31T13:18Z |
 | T996 | omkrept | gusta-session-start-omkrept-5d943b9d | 9fc95dad7c0a | 2026-12-31T13:41Z |
 | T997 | omkrept | gusta-session-start-omkrept-5d943b9d | 1e60fdfe5be6 | 2026-12-31T13:48Z |
 
