@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:46Z | T928 | gusta-session-start-ymplace-13eb5f11 | 9bc0a2432609 | 485c17d3b53f0a6393f4afde |
+| ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:50Z | - | gusta-session-start-ymplace-13eb5f11 | 08ba7d2e9e78 | 485c17d3b53f0a6393f4afde |
 | t929 | srv2304254 | autopilot | 2026-12-31T00:46Z | 2026-12-31T00:46Z | T929 | gusta-session-start-t929-1cdf8a67 | 2176b7624428 | b6e6fd6ecc3516aba6a5b308 |
 
 ## inbox
@@ -72,8 +72,10 @@ gusta-kind: sessions
 | T925 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 6cf1496c9369 | 2026-12-31T00:32Z |
 | T926 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | 2026-12-31T00:38Z |
 | T927 | ymplace | gusta-session-start-ymplace-13eb5f11 | 2e13e8677fed | 2026-12-31T00:43Z |
+| T928 | ymplace | gusta-session-start-ymplace-13eb5f11 | 08ba7d2e9e78 | 2026-12-31T00:50Z |
 
 ## log
+- 261231 T928 done
 - 261231 gusta-create-task T929 (adopted Yammy proposal)
 - 261231 fix web: the conversation scrollbar ends above the input box
 - 261231 T927 done
@@ -92,5 +94,4 @@ gusta-kind: sessions
 - 261231 ansmodel: corrected duplicate refs after plan collision. Answer details are WEB-67 r113 T924 T925 T926.
 - 261231 gusta-create-task WEB r112 T924 T925 T926. All three gap readings resolved, including placement after choices.
 - 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
-- 261231 gusta-create-task WEB start
 - 261231 gusta-create-task WEB start
