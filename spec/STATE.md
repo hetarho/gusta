@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T957 | `gusta vibe files`, and the removal runs with prune | ARCH | T956 T939 | todo |
+| T957 | The removal of attached files runs with prune | ARCH | T956 T939 | todo |
 | T958 | The server takes a file as a stream | WEB ARCH | T957 T945 T952 | todo |
 | T959 | The session gets the rules of attached files beside the message | WEB ARCH | T958 | todo |
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
@@ -64,6 +64,7 @@ gusta-registered: true
 | T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
 | T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
 | T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
+| T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -141,7 +142,7 @@ gusta-registered: true
 - gusta-implement-task T932 (after T924)
 - gusta-implement-task T934 (after T931)
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
-- gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
 - gusta-implement-task T982 (open environment values: T982, then T983 and T984)
 - gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
+- gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 after T960; T981 `gusta vibe files` after T957, when no session holds src/vibe-cli.mjs)
