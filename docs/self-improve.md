@@ -1,113 +1,140 @@
-# 자가 개선
+<a id="yammy로-제안-받기"></a>
 
-[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · **자가 개선** · [CLI](cli.md)
+# How a Yammy run works
 
-## Yammy로 제안 받기
+[한국어](self-improve.ko.md) · [README](../README.md) · [Workflow](workflow.md)
 
-`/gusta`는 요청한 기능을 기획하거나 구현합니다. Yammy는 기획 에이전트가 소유자의 자리에서 조정자와 대화해, 볼 만한 제안을 동작하는 결과까지 만들게 합니다. 웹 클라이언트에서는 정한 시간 안에 제안을 하나씩 이어 만들고, VS Code와 터미널(`/gusta-yammy`, Codex는 `$gusta-yammy`)에서는 첫 제안으로 끝납니다.
+Curious what an agent would change about your product? Start a Yammy run with no brief, or point it at a rough spot. A planning agent takes your seat in a conversation with the coordinator. Together they explore an idea and build something you can try. You can watch them work or come back when they have a proposal.
 
-### 바로 시작하기
+**Nothing is adopted until you say so.** You can try Yammy whenever you like. It’s optional.
 
-- **웹 클라이언트**(`gusta vps`): 방의 입력창 위 **Yammy now**를 누르고 시간, 범위, 살펴볼 것(선택)을 확인하세요. 한 마감 시각 아래에서 제안마다 새 대화를 열어 하나씩 이어 만듭니다. 방에 `/gusta-yammy <초점>`을 입력해도 같습니다.
-- **VS Code**: GUSTA Chat 입력창의 **Yammy**를 누르고 보내세요. 조정자에는 편집이나 바이패스 권한을 선택하세요. 프로젝트에 스킬이 없으면 **기능 → 스킬 설치**로 설치하세요.
-- **Claude Code·Codex·agy**: `/gusta-yammy`를 입력한 그 대화에서 실행합니다.
+## Start a run
+
+- **Claude Code and Codex.** Enter `/gusta-yammy` in Claude Code or `$gusta-yammy` in Codex. In Antigravity (`agy`) and other tools that read [shared skills](install.md), invoke `gusta-yammy` in the current conversation.
+- **VS Code and GUSTA terminal chat.** Choose a coordinator with **Edit** or **Bypass** access. In VS Code, click **Yammy** in GUSTA Chat and send. In terminal chat, enter `/gusta-yammy`.
+- **Web client.** Click **Yammy now** in a room. Check the time limit and scope, and add a focus if you like. You can also send `/gusta-yammy <focus>` in the room.
+
+For example, in Claude Code, try either of these requests.
 
 ```text
 /gusta-yammy
-/gusta-yammy 30m level:ux 로딩 지연을 살펴봐 줘
+/gusta-yammy 2h level:ux Look at the wait while a page loads
 ```
 
-시간과 범위를 말하지 않으면 `yammy-hours`(기본 2시간)와 `yammy-level`(기본 `product`)을 씁니다. 말한 값은 이번 실행에만 적용합니다. 마감 시각은 시작할 때 한 번 정하며, 웹 클라이언트에서는 그 마감까지 여러 제안을 이어 만들고 VS Code와 터미널에서는 시간이 남아도 첫 제안으로 끝납니다. 시간을 길게 잡을수록 그만큼 도구 사용량을 더 씁니다. 프로젝트에서는 한 번에 한 실행만 돕니다.
+A project can have one run at a time. The defaults are `yammy-hours` (2 hours) and `yammy-level` (`product`). Overrides apply to this run alone. Each run uses provider quota for up to its time limit.
 
-### 간격 정하기
+The web client starts a fresh conversation for each proposal. All proposals share the deadline set at the start. Elsewhere the run ends after the first proposal, even if there’s time left.
 
-`yammy-interval`은 `off`(기본) 또는 `6h`·`3d`처럼 시간이나 날짜의 정수입니다. 웹 클라이언트의 **프로젝트 설정**에서 고르거나 다음처럼 정합니다.
+## Schedule runs
 
-```text
-/gusta config yammy-interval 1d
-/gusta config yammy-interval off
+`yammy-interval` defaults to `off`. Scheduled runs require the always-on server (`gusta vps`). Without it you can still start a run yourself.
+
+Set a positive whole number of hours or days, such as `6h` or `3d`, in the web client’s project settings or with `gusta config`. Enabling an interval authorizes each scheduled run to use provider quota for up to `yammy-hours`. Use the first command to run daily and the second to stop scheduling.
+
+```sh
+gusta config set yammy-interval 1d
+gusta config set yammy-interval off
 ```
 
-- 간격에 따른 시작은 늘 켜진 서버(`gusta vps`)가 합니다. 서버 없이는 바로 시작하기만 됩니다.
-- 간격을 정하면 그 간격으로 시작하는 모든 실행의 도구 사용량을 승인한 것입니다. 실행마다 시간 상한까지 쓰므로, `yammy-hours`를 길게 잡을수록 간격 실행도 도구 사용량을 더 씁니다.
-- 실행 중이거나, 기다리는 제안이 있거나, 지난 실행이 아무것도 찾지 못한 뒤 land 브랜치가 그대로이거나, 한도가 남은 허용 계정이 없으면 건너뜁니다. 서버가 꺼져 놓친 실행은 여러 번이어도 한 번만 시작합니다.
+The server skips a start if a run is active, a proposal awaits your reply, or no allowed account has quota left. If the last run found nothing, it waits for the `land` branch to change. After downtime it starts at most one overdue run.
 
-### 실행과 결과
+## Review a proposal
 
-대화는 평소 기획처럼 이야기, 와이어프레임, Showcase, 고치기 순서로 갑니다. 화면이 없는 개선은 고치기 전후의 측정값을 담은 브랜치로 끝납니다. 결과가 완성되면 무엇을 왜 만들었는지, 어디서 보는지, 아직 안 되는 것을 알리고 봐 달라고 합니다. 제안할 것이 없었거나 도중에 멈추면 그 이유를 알립니다.
+For a screen, the agents discuss the idea and compare two wireframes. If a question needs a working prototype, the planning agent can ask for a Showcase with two variants and request revisions. For changes without a screen, you get a branch and measurements from the same command before and after the change.
 
-웹 클라이언트의 실행은 앞 제안이 끝나면 소유자의 답을 기다리지 않고 새 대화에서 다음 제안을 시작합니다(같은 프로젝트에서 두 제안을 동시에 진행하지는 않습니다). 실행이 끝나도 기다리는 제안이나 넘겨받은 대화는 바뀌지 않습니다. 시간 제한 전이라도 아래 경우에는 실행이 끝납니다.
+A finished proposal tells you what changed, why, where to try it and what still needs work. If the agents find nothing worth proposing or have to stop, they explain why.
 
-- 제안할 것이 없음(억지로 결과를 만들지 않음)
-- 허용된 모든 계정이 사용량 한도에 닿았거나 오류가 남
-- 소유자가 **전체 멈춤**으로 실행을 멈춤
-- 다음 제안에 남은 시간이 20분 미만임
-- 소유자만 답할 수 있는 질문이나 되풀이·긴 대화로 끝난 제안이 셋 이어짐
+The planning agent’s choices are provisional. Until you adopt a proposal, the project’s decisions, tasks and code on `land` stay untouched. Ask for changes in the conversation, or adopt a proposal to continue planning. A change without a screen becomes a task that references the branch. If you decline, GUSTA records your reason. The agent needs new evidence to propose the same idea again.
 
-기획 에이전트의 말은 소유자의 말이 아닙니다. 기획 에이전트가 고른 와이어프레임이나 변형은 임시이며, 채택하기 전에는 결정·태스크·land 브랜치의 코드를 쓰지 않습니다. 채택하면 평소 기획을 이어 갑니다. 거절하면 이유를 기록하고, 새 근거 없이 같은 제안을 다시 하지 않습니다.
+On the web, the next proposal can start while you consider the last one. The run ends at the deadline or earlier if any of these apply.
 
-### 넘겨받기와 멈추기
+- The planning agent has nothing to propose.
+- All allowed accounts run out of quota, or an error stops the run.
+- You click **Stop all**.
+- Less than 20 minutes remain for the next proposal.
+- Three proposals in a row end because the agents need your answer or the conversation repeats itself or runs too long.
 
-실행의 대화에 글을 쓰면 그 제안을 넘겨받습니다. 그 대화에서는 기획 에이전트가 돌아오지 않고 시간 상한도 끝나며 그때부터 보통 대화입니다. 웹 클라이언트의 실행은 그 제안만 넘겨받은 것으로 끝내고, 남은 시간으로 새 대화에서 다음 제안을 이어 갑니다. 대화·시안·Showcase를 읽기만 하면 넘겨받지 않습니다. 웹 클라이언트에서 멈추려면 진행 중인 제안 대화의 **이 제안 멈춤**(이 제안만 멈추고 다음 제안으로 이어감)이나 **전체 멈춤**(실행 전체를 멈춤, 기다리는 제안은 유지)을 누르세요. 진행 현황 시트에서도 **전체 멈춤**을 누를 수 있습니다. VS Code와 터미널에서는 멈추라고 쓰거나 **Stop**을 누르세요. 넘겨받으려고 먼저 멈출 필요는 없습니다. VS Code 대화에서는 글을 보내는 즉시 넘겨받으며, 글 자체는 도는 응답이 끝날 때까지 대기할 수 있습니다. 터미널 대화는 응답이 도는 동안 글을 받지 않습니다. 응답이 끝난 뒤에 쓰거나, 그 전에 써야 하면 Esc로 응답을 중단하세요. 중단하면 하던 작업이 끊깁니다.
-### 어디까지 바꿀 수 있나요?
+## Take over or stop
 
-`yammy-level`은 실행이 찾아볼 수 있는 범위입니다. 아래로 갈수록 앞 단계의 권한을 포함합니다.
+Send a message in a proposal’s conversation to take it over. The planning agent leaves that conversation for good and the deadline no longer applies to that conversation. Reading the conversation, wireframes or Showcase leaves the agents in control.
 
-| 단계 | 추가로 허용하는 변경 | 확인할 근거 |
+- **Web.** After you take over, the run can continue in a new conversation. **Stop this proposal** skips to the next one if time allows. **Stop all** ends the run from the active conversation or the progress panel. Proposals awaiting review and conversations you’ve taken over stay available.
+- **VS Code.** Sending a message gives you control immediately, even if delivery waits for the current response to finish. To interrupt, click **Stop**.
+- **GUSTA terminal chat.** The terminal ignores typing during a response. Wait for it to finish or press **Esc** to interrupt the work before you type.
+
+You can also tell the coordinator to stop in the conversation.
+
+## Choose the scope
+
+Each `yammy-level` includes the levels above it.
+
+| Level | What it adds | What to check |
 |---|---|---|
-| `performance` | 동작을 보존하는 성능·비용 개선 | 같은 조건에서 시간·자원 사용량과 결과 비교 |
-| `quality` | 버그 수정, 테스트·유지보수 개선 | 재현 사례와 회귀 검사 |
-| `design` | 화면 배치, 색상, 서체 등 시각 디자인 | 변경 전후 화면과 비교 방법 |
-| `ux` | 사용 순서, 안내, 오류·빈 상태 등 흐름 | 사용자 시나리오와 성공 조건 |
-| `product` 기본 | 기능과 기획 변경, 관련 SSOT 초안 | 해결할 문제, 기대 효과, 대안과 위험 |
+| `performance` | Speed and resource use, with behavior and appearance unchanged | Time, resources and results under the same conditions |
+| `quality` | Code structure, tests and internal error handling, with no visible change | A reproduction and regression checks |
+| `design` | Layout, color, type and motion on existing screens | Before and after views |
+| `ux` | Steps, copy, feedback and states in existing features | A user scenario and its success criteria |
+| `product` (default) | New or changed features that serve the product’s purpose | The problem, expected benefit, alternatives and risks |
 
-예를 들어 `design`에서는 필터의 위치를 바꿀 수 있습니다. 필터 적용 단계를 없애려면 `ux`, 필터에 새로운 제품 규칙을 추가하려면 `product`가 필요합니다. 민감한 정책, 공개 계약, 저장 형식 변경이나 되돌리기 어려운 일은 어느 단계에서도 보류합니다.
+Moving a filter takes `design`. Removing a step to apply it takes `ux`. Adding a new rule for what it filters takes `product`. No level lets the planning agent authorize a deployment, delete data or decide privacy or security policy.
 
-## 이전 실행이 저장한 후보
+## Candidates saved by earlier versions
 
-이전 버전의 개선 실행이 저장한 후보는 그대로 남아 있고, 전처럼 비교해 고릅니다.
-
-```text
-/gusta-yammy 후보 보여줘
-/gusta-yammy 방금 본 2번과 4번만 반영해줘
-```
-
-터미널이나 VS Code의 **Choices**에서도 선택을 저장할 수 있습니다. 다른 기기에서는 같은 저장소를 열고 **Refresh**로 갱신하세요. 요청한 후보만 별도 작업 폴더에서 검증하고, 대상 브랜치에 반영된 후보의 사본만 정리합니다. [선택과 정리 방법](choices.md)
-
-### 선택과 배포
-
-후보 목록에서 효과, 확인한 근거, 위험과 SHA를 비교합니다. 선택한 SHA가 바뀌면 다시 확인합니다. 선택한 변경분만 현재 land 기준의 새 작업 공간에 옮깁니다. 충돌하면 그 지점에서 중단합니다. 제외한 변경을 함께 가져오지 않습니다.
-
-`pick`이 연 작업 공간도 하나의 세션입니다. 후보는 land에서 옮기고, 반영을 요청하면 `vibe integration finish --tag <새 tag>`가 통합 브랜치에 합칩니다. 다른 세션이 작업 중이면 마지막에 끝나는 세션의 마감에서 함께 land에 반영됩니다. 작업 중인 세션이 있어도 선택을 바로 반영하려면 `--now`를 붙입니다. 이때 통합 브랜치에 이미 합쳐진 다른 작업도 함께 반영됩니다. 고르지 않은 후보는 통합 브랜치에 들어가지 않습니다. `land-via: pr`이면 PR, `push: false`인 merge 방식이면 로컬 통합이며, 원격이 있으면 `finish`에 `--no-push`를 붙여야 반영됩니다. 별도 deploy 브랜치는 배포를 요청했을 때에만 움직입니다. 배포 직전의 deploy가 선택 당시의 기준과 다르거나 land가 검증한 커밋에서 바뀌었다면, 다른 작업까지 배포될 수 있어 멈춥니다. deploy를 따로 두지 않으면 land가 릴리스 브랜치입니다.
-
-세부 명령은 [CLI](cli.md#yammy), 진행 지침은 [Yammy 실행](../skills/gusta-yammy/SKILL.md)과 [후보 선택](../skills/gusta-self-improve/SKILL.md)에 있습니다.
-
-## PR까지 위임하는 별도 운영 방식 — `/gusta self-improve-remote`
-
-`/gusta self-improve-remote`는 느린 엔진·과도한 테스트 비용·반복 실패·재작업을 기록과 코드에서 찾아 개선합니다. 먼저 한 번 범위와 예산을 위임하면, 그 안의 동작 보존 개선은 후보마다 다시 묻지 않고 측정·태스크·구현·별도 세션 검토·PR 작성으로 이어집니다. 일반 `gusta-review-code`에서는 사용자가 제안을 채택합니다.
+A candidate is a result saved by an earlier version. Asking to see or choose candidates opens the saved work without starting a new run.
 
 ```text
-/gusta self-improve-remote 지속 개선 켜줘. 내가 따로 시키지 않아도 실행 기록과 코드를 보고
-성능·테스트 비용·반복 작업의 문제를 찾아줘. 동작을 보존하는 작은 개선은
-별도 세션에서 검토하고 개선 브랜치의 PR로 만들어줘.
-정확도·결과 의미·공개 계약·검증 범위를 바꾸는 큰 변화는 근거와 대안을 갖춰 보고해줘.
+/gusta-yammy Show saved candidates
+/gusta-yammy Apply only candidates 2 and 4 from the list I just saw
 ```
 
-정책은 대상 프로젝트의 ARCH 결정에, 자동 진입 조건은 그 프로젝트의 에이전트 지침에 연결합니다. 기본은 24시간마다 문제 하나, 사이클 60분·하루 누적 120분·단일 명령 15분이며 사용자가 준 예산이 우선합니다. 테스트 개수를 줄이는 것이 목표가 아니고, 정확도·샘플을 줄여 얻은 속도는 동작 보존 개선으로 치지 않습니다. 기본 종료점은 PR이고 자동 merge는 별도 사전 위임과 모든 보호 규칙·필수 관문을 충족할 때만입니다. 측정·실험 규칙은 [운영 정책](../skills/gusta-self-improve-remote/references/operation.md)과 [실험 도구](../skills/gusta-self-improve-remote/references/experiments.md)에 있습니다. 한 문제의 실험 기록(JSONL)은 다음 시도의 기준선을 정하므로 `vibe yammy journal --file <기록>`이 원격 `refs/gusta/journal/<파일 이름>`과 맞춥니다. 이 기기의 새 시도는 올리고 다른 기기의 시도는 받으며, 양쪽에 서로 없는 시도가 있으면 어느 쪽도 바꾸지 않습니다.
+Open [Choices](choices.md) in the terminal or VS Code to save a selection. On another device, open the same repository and click **Refresh**. Saving a selection leaves the project unchanged. Ask separately to verify or apply it. GUSTA cleans up copies only for candidates that reached the target branch.
 
-**스킬 설치만으로 백그라운드 실행이 생기지는 않습니다.** 활성화 후 일반 조정자 세션에서 사용자 작업이 끝나거나 유휴 상태일 때 기한을 확인해 한 사이클을 실행합니다. 세션이 없어도 계속 돌리려면 실제 스케줄러/CI/에이전트 실행기를 연결해야 합니다. 스킬은 연결 가능 여부를 확인하고, 연결하지 못했으면 미연결이라고 보고합니다. 내장 `vibe loop`는 기존 태스크가 소진되면 끝나며 개선 스케줄러로 바뀌지 않습니다. 독립 검토자·권한·예산이 없으면 검토 패킷/초안을 남기고 완료로 가장하지 않습니다.
+### Apply or deploy a selection
 
-## 큰 개선을 측정해 고르기 — `/gusta improve`
+Compare the effect, evidence, risks and commit SHA of each candidate. If a SHA changes, confirm the selection again. `gusta vibe yammy pick` prepares only the selected changes in a fresh worktree based on the current tip of `land`. A conflict stops the process. GUSTA checks the changes there.
 
-Yammy는 설정 범위 안에서 제안을 만들어 보입니다. `/gusta improve`는 영향이 크거나 불분명한 일이나 사용자가 지시한 개선(대규모 리팩터링 등)을 토큰·시간 여유가 있을 때 직접 불러 진행합니다.
+When you ask to apply them, `gusta vibe integration finish --tag <new-tag>` merges the session into the integration branch. If other sessions are active, the last one handles final checks and landing. Request `--now` only if you also want to land other work already merged there.
 
-1. 대상을 고르고(지시, 없으면 `vibe observe show`·보류 review finding·parked) 실행 수(변형 × 반복)와 시간 상한을 정합니다.
-2. 가설 2~3개를 세우고, 모델 없이 재는 지표(대표 작업이 읽을 파일·바이트, 검사 시간)로 먼저 거릅니다.
-3. 기준선(a)과 가설 변형을 worktree로 만들고, 같은 대표 작업을 `vibe ab bench`로 번갈아 반복 실행해 토큰·시간·acceptance 통과를 잽니다. 처음에는 기준선만 돌려 흔들림(cv)부터 봅니다 — 흔들림보다 작은 차이는 개선이라 하지 않습니다.
-4. 비교표를 보고 사용자가 고르면, 근거와 함께 review 문서에 적고 gusta-sketch가 태스크로 만듭니다(큰 변경은 lane으로).
+With `land-via: pr`, GUSTA opens a pull request. In merge mode with `push: false`, use `--no-push` for a local merge. If there’s a separate `deploy` branch, it moves only on request. Deployment stops if the deployment base differs from the selection’s base or `land` has moved past the verified commit. Without a separate `deploy` branch, `land` is the release branch.
 
-### 평소 작업에서 재료 모으기 — SETTINGS `observe`
+See the [CLI commands (Korean)](cli.md#yammy), [Yammy skill (Korean)](../skills/gusta-yammy/SKILL.md) and [candidate selection skill (Korean)](../skills/gusta-self-improve/SKILL.md).
 
-`observe: true`이면 세션은 작업하다 이상한 점(유난히 느린 검사, 반복되는 헛걸음, 코드와 다른 문서, 나눠 읽기 어려운 큰 파일)을 만날 때 `vibe observe add --text '…'`로 한 줄만 남기고 계속합니다. CLI는 자기가 띄운 loop 단위·work 세션의 시간과 토큰을 로컬에 기록합니다. 조사나 실험은 하지 않으므로 추가 비용은 지시 한 줄과 메모 몇 줄입니다. `vibe observe show`가 메모·비싼 세션·튀는 세션·느린 task 검사를 요약하고, gusta-improve의 대상 고르기가 이것부터 봅니다. 기록은 Git 디렉터리의 로컬 runtime에만 남고 프롬프트·코드 본문은 담지 않습니다. `vibe observe show`는 Claude loop 단위의 요청 대기도 보여 주며, 이 대기는 `observe` 설정과 관계없이 기록됩니다.
+## Delegate pull requests with `/gusta self-improve-remote`
 
-기존 프로젝트의 FORMAT 이관은 [기존 프로젝트 이관](cli.md#기존-프로젝트-이관)을 따릅니다.
+Use this separate workflow to find slow code, costly tests, repeated failures or rework in code and run logs. For example, you can give the coordinator this request.
+
+```text
+/gusta self-improve-remote Look for slow tests and repeated work.
+Measure small fixes that preserve behavior, have a separate session review them,
+and open a pull request on an improvement branch.
+Bring changes to accuracy, public contracts or test coverage back to me with evidence and alternatives.
+```
+
+The project’s ARCH decision records the scope and budget. Its agent instructions say when to start. Within that delegation, the coordinator can measure, create a task, implement, get an independent review and open a PR without asking again for each fix. Reducing accuracy or sample size to gain speed doesn’t qualify. Automatic merging requires separate authorization and all branch protections and required checks.
+
+By default the coordinator looks for one new problem at least 24 hours after the last discovery cycle ends, when your work finishes or an idle session starts. The default limits are 60 minutes per cycle, 120 minutes per day and 15 minutes per command. Your budget takes precedence. If review, permissions or time are missing, the coordinator leaves a draft or review notes.
+
+Installing the skill starts no background process. Running outside a session requires a connected scheduler, CI job or agent runner. The coordinator reports if none is connected. `gusta vibe loop` exits when it runs out of tasks.
+
+Each problem has a JSONL experiment log. `gusta vibe yammy journal --file <name.jsonl>` syncs it with `refs/gusta/journal/<name.jsonl>` on the remote. If each copy has attempts missing from the other, both stay unchanged. See the [operating policy (Korean)](../skills/gusta-self-improve-remote/references/operation.md) and [experiments (Korean)](../skills/gusta-self-improve-remote/references/experiments.md).
+
+<a id="큰-개선을-측정해-고르기--gusta-improve"></a>
+
+## Measure a larger change with `/gusta improve`
+
+Call this skill yourself when a change is broad or its benefits are uncertain. Allow time and provider quota for repeated runs.
+
+1. Name a target or choose from `gusta vibe observe show`, pending review findings and parked items. Set the run count (variants × repetitions) and time limit.
+2. The agent tests two or three hypotheses against one representative task. It first screens them with measurements that need no model, such as bytes read or check duration.
+3. The agent puts the baseline and variants in separate worktrees. It measures baseline variation first, then uses `gusta vibe ab bench` to alternate runs of the same task. Compare token use, elapsed time and acceptance results. Differences smaller than baseline variation and results with failed or incomplete checks are inconclusive.
+4. Choose from the comparison table. The agent records the evidence in a review document. `gusta-sketch` turns your choice into tasks. The experiment itself applies no changes.
+
+<a id="평소-작업에서-재료-모으기--settings-observe"></a>
+
+### Collect observations during everyday work
+
+`observe` defaults to `false`. With `observe: true`, a session records a slow check, repeated dead end, misleading document or hard-to-read file with `gusta vibe observe add --text '…'` and continues. The CLI records time and tokens for the loop units and work sessions it starts. These records stay in the local Git runtime directory and omit prompts and source code.
+
+`gusta vibe observe show` summarizes notes, costly or unusual sessions and slow task checks. It also shows waits between requests in Claude loop units. Those waits are recorded even when `observe` is off.
+
+For older projects, see [FORMAT migration (Korean)](cli.md#기존-프로젝트-이관).

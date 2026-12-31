@@ -61,7 +61,7 @@ VS Code의 **Config** 또는 터미널 UI의 **설정**에서 **`ab-mode`**를 �
 - **간격 정하기:** `yammy-interval`을 `6h`, `3d`처럼 시간이나 날짜의 정수로 정하세요. 기본은 `off`입니다. 늘 켜진 서버(`gusta vps`)가 필요하고, 실행마다 `yammy-hours`까지 도구 사용량을 씁니다.
 - **넘겨받기:** 실행의 대화에 글을 쓰세요. 기획 에이전트는 떠나고 돌아오지 않습니다. 응답을 먼저 멈출 필요는 없습니다. 다만 터미널 대화는 응답이 도는 동안 글을 받지 않습니다.
 
-[Yammy 실행 방법](docs/self-improve.md#yammy로-제안-받기)
+[Yammy 실행 방법](docs/self-improve.ko.md#yammy로-제안-받기)
 
 <details>
 <summary>Claude Code와 Codex에서 스킬 직접 사용하기</summary>
@@ -137,6 +137,6 @@ systemd가 있는 Linux 서버에 Node.js 20 이상과 GUSTA를 설치하고 `gu
 
 ## 더 알아보기
 
-[개발 흐름](docs/workflow.md) · [브랜치와 검증](docs/branching.md) · [오래 맡기기](docs/autopilot.md) · [병렬 작업](docs/parallel-work.md) · [Yammy](docs/self-improve.md) · [CLI](docs/cli.md) · [툴킷](docs/cli.md#툴킷) · [사용량 측정](docs/usage-measurement.md)
+[개발 흐름](docs/workflow.md) · [브랜치와 검증](docs/branching.md) · [오래 맡기기](docs/autopilot.md) · [병렬 작업](docs/parallel-work.md) · [Yammy](docs/self-improve.ko.md) · [CLI](docs/cli.md) · [툴킷](docs/cli.md#툴킷) · [사용량 측정](docs/usage-measurement.md)
 
 [변경 이력](CHANGELOG.md) · [기여하기](CONTRIBUTING.md) · [MIT 라이선스](LICENSE)

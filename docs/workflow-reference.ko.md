@@ -1,6 +1,6 @@
 # 개발 흐름
 
-[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · **상세 안내** · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · [CLI](cli.md)
+[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · **상세 안내** · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.ko.md) · [CLI](cli.md)
 
 GUSTA는 제품을 만드는 프로덕트 엔지니어를 위한 kit입니다. 이 문서는 그 개발 흐름인 **요구사항 → 설계 → 작업 계획 → 구현 → 검증**을 설명합니다. AI 도구가 바로 코드를 작성하기 전에 목표, 범위, 제약, 결정 사항, 완료 조건을 먼저 명확히 하고 각 단계의 결과를 다음 단계의 입력으로 이어 가도록 돕습니다. 핵심은 라이브러리 API가 아니라 AI 에이전트가 필요할 때 불러 쓰는 스킬이며, npm 패키지는 여러 프로젝트에 그 스킬을 안전하게 설치하고 동기화하기 위한 배포 수단입니다. Claude Code와 Codex, Antigravity(`agy`)를 비롯해 공용 스킬을 읽는 Copilot, Gemini, OpenCode, Cursor에서도 쓸 수 있습니다.
 
@@ -19,7 +19,7 @@ GUSTA는 제품을 만드는 프로덕트 엔지니어를 위한 kit입니다. �
 사용자 명령은 `/gusta`와 `/gusta-yammy` 두 개입니다(Codex는 `$gusta`·`$gusta-yammy`).
 
 - `/gusta`와 `/gusta 남은 작업 해줘`는 남은 구현을 찾습니다. “남은 작업 알아서 해줘”도 기존 작업을 실행합니다.
-- `/gusta-yammy`는 [기획 에이전트가 제안을 만드는 실행](self-improve.md)을 바로 시작합니다(웹 클라이언트에서는 정한 시간 동안 하나씩 이어 만들고, 그 밖에서는 첫 제안으로 끝납니다). 기존 `/gusta 알아서 해줘`도 같은 흐름입니다. 간격은 `yammy-interval`(기본 `off`)로 정하고, 실행의 대화에 글을 쓰면 넘겨받습니다. 사용자가 채택한 것만 반영합니다.
+- `/gusta-yammy`는 [기획 에이전트가 제안을 만드는 실행](self-improve.ko.md)을 바로 시작합니다(웹 클라이언트에서는 정한 시간 동안 하나씩 이어 만들고, 그 밖에서는 첫 제안으로 끝납니다). 기존 `/gusta 알아서 해줘`도 같은 흐름입니다. 간격은 `yammy-interval`(기본 `off`)로 정하고, 실행의 대화에 글을 쓰면 넘겨받습니다. 사용자가 채택한 것만 반영합니다.
 - 새 요구사항은 함께 기획해 결정과 태스크까지 만듭니다. “지금 바로 구현해줘”를 덧붙이면 필요한 기획을 첫 단위에 맡기고 이어서 구현합니다.
 - 목적이 갈릴 때만 `vibe status --section route`로 맥락을 확인하고 원하는 결과를 한 번 묻습니다. 스킬 이름을 직접 지정해도 됩니다.
 
@@ -272,7 +272,7 @@ auto도 검토가 거절을 되풀이하면 다시 사람에게 묻습니다. �
 
 ### 설정 — `/gusta config`
 
-설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 없는 키는 [전역 설정](cli.md#설정-확인하기)과 패키지 기본값 순으로 상속합니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`과 [Yammy 설정](self-improve.md)의 `yammy-hours`·`yammy-level`이 있습니다.
+설정은 `spec/SETTINGS.md`에 한 줄씩 남고, 없는 키는 [전역 설정](cli.md#설정-확인하기)과 패키지 기본값 순으로 상속합니다. [브랜치 전략](branching.md#브랜치-전략)과 [자동 버전](branching.md#자동-버전)(`version`), [조정 브랜치](branching.md#조정-브랜치)(`coord`·`coord-push` — 묻지 않고 기본값을 씁니다) 말고는 `permission-mode`·`headless-mcp`·`prune-branches`·`agent-block`·`auto-call`과 [Yammy 설정](self-improve.ko.md)의 `yammy-hours`·`yammy-level`이 있습니다.
 
 `agent-block`(기본 `?` — `/gusta init`이 한 번 묻습니다)은 이 프로젝트의 에이전트 지침 파일에 gusta 안내 블록을 둘지입니다. `true`면 `gusta agent-block`이 `<!-- gusta:begin … -->`와 `<!-- gusta:end -->` 사이에 짧은 안내(spec 우선, 진입점 `/gusta`·`/gusta-yammy`와 각 Codex 표기, 하위 브랜치에서 구현, 브랜치 동작은 `spec/SETTINGS.md`, 이 세션에서 E2E를 실행하지 않는다는 규칙)를 쓰고, 마커 밖은 한 글자도 바꾸지 않습니다. 대상은 Claude 설치면 루트 `CLAUDE.md`(없으면 `.claude/CLAUDE.md`), Codex 설치면 `AGENTS.md`입니다. `AGENTS.md`만 있는 프로젝트에는 `CLAUDE.md`를 새로 만들지 않고 `AGENTS.md`에만 씁니다 — Claude Code는 `CLAUDE.md`가 없을 때만 `AGENTS.md`를 읽기 때문입니다. `CLAUDE.md`가 `AGENTS.md`의 링크이거나 `@AGENTS.md`를 import해도 `AGENTS.md`에만 씁니다. `/gusta update`가 새 버전 문구로 갱신하고, `gusta check`는 블록이 없거나 낡았거나 마커가 훼손됐으면 실패합니다. 훼손된 마커는 추측해서 고치지 않습니다. `false`면 그 파일들을 쓰지 않으며, 이미 넣은 블록은 `gusta agent-block --remove`로 지웁니다. 맡김 실행은 미정이면 묻지도 쓰지도 않습니다.
 

@@ -61,7 +61,7 @@ In the mood for something special? **Yammy** has a planning agent take your seat
 - **Set an interval:** set `yammy-interval` to `6h`, `3d` or another whole number of hours or days. It is `off` by default, needs the always-on server (`gusta vps`), and each run uses provider quota for up to `yammy-hours`.
 - **Take over:** write a message in the run's conversation. The planning agent leaves and does not return. You do not need to stop a response first, but the terminal chat takes no input while one works.
 
-[How a Yammy run works](docs/self-improve.md#yammy로-제안-받기) (Korean)
+[How a Yammy run works](docs/self-improve.md#how-a-yammy-run-works)
 
 <details>
 <summary>Use the skills directly in Claude Code and Codex</summary>

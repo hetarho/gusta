@@ -1,6 +1,6 @@
 # 오래 맡기기
 
-[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · **오래 맡기기** · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · [CLI](cli.md)
+[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · **오래 맡기기** · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.ko.md) · [CLI](cli.md)
 
 `/gusta start`가 맡긴 실행의 결정·주차 규칙은 [개발 흐름의 실행하기](workflow-reference.ko.md#실행하기--gusta-start)를, 검증·반영 규칙은 [검증과 push](branching.md#검증과-push)를 따릅니다. 실행은 이미 만든 태스크만 합니다 — 기획과 태스크 만들기는 그 전에 [`/gusta sketch`](workflow-reference.ko.md#기획하기--gusta-sketch)에서 끝냅니다. `/gusta start <요청>`은 요청을 `--request-file`로 넘겨 첫 단위 세션이 SSOT·태스크로 옮기고, 이어지는 단위가 그 태스크만 구현합니다([요청 실행](workflow-reference.ko.md#실행하기--gusta-start)).
 

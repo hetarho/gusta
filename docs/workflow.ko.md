@@ -55,4 +55,4 @@ Claude Code에서는 `/gusta`, Codex에서는 `$gusta`를 씁니다. Antigravity
 
 - [개발 흐름 상세 안내](workflow-reference.ko.md)에서 전체 폴더 구조와 명령, 설정을 확인할 수 있습니다.
 - [오래 맡기기](autopilot.md)에서 실행 한도를 정하고 작업을 이어 가는 방법을 설명합니다.
-- [Yammy](self-improve.md)는 개선안을 제안하고 사용자가 채택한 것만 반영합니다.
+- [Yammy](self-improve.ko.md)는 개선안을 제안하고 사용자가 채택한 것만 반영합니다.

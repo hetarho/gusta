@@ -1,6 +1,6 @@
 # CLI와 설치
 
-[홈페이지](https://gusta.haeram.me/ko/) · [README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
+[홈페이지](https://gusta.haeram.me/ko/) · [README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.ko.md) · **CLI**
 
 ## 터미널 화면
 
@@ -560,7 +560,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 
 `--force`는 로컬 수정 내용을 덮어쓸 수 있으므로 충돌 내용을 확인한 뒤 사용하세요.
 
-그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow-reference.ko.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow-reference.ko.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
+그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow-reference.ko.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow-reference.ko.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.ko.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.ko.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
 ### 상시 서버의 외부 접속
 
@@ -611,7 +611,7 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-Yammy에서는 기획 에이전트가 제안을 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.md#yammy로-제안-받기)
+Yammy에서는 기획 에이전트가 제안을 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.ko.md#yammy로-제안-받기)
 
 터미널에서 `orchestrator`를 `claude` 또는 `codex`로 설정하고 프로젝트에 스킬을 설치했다면 다음처럼 요청할 수 있습니다. `gusta run`은 요청을 기본 진입 스킬에 전달하고, 이 스킬은 첫 단어 `yammy`를 보고 나머지 요청을 Yammy에 넘깁니다.
 

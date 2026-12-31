@@ -1,6 +1,6 @@
 # 병렬 작업
 
-[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · **병렬 작업** · [자가 개선](self-improve.md) · [CLI](cli.md)
+[README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · **병렬 작업** · [자가 개선](self-improve.ko.md) · [CLI](cli.md)
 
 ## 채팅에서 구현 맡기기
 

@@ -55,4 +55,4 @@ With the app open, enter `/gusta design-mode` and describe the change. For examp
 
 - The [workflow reference (Korean)](workflow-reference.ko.md) covers the full directory tree, commands and settings.
 - [Unattended runs (Korean)](autopilot.md) explains how to set limits and resume work.
-- [Yammy (Korean)](self-improve.md) proposes improvements and applies only the ones you adopt.
+- [Yammy](self-improve.md) proposes improvements and applies only the ones you adopt.
