@@ -10,7 +10,7 @@ gusta-kind: sessions
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
 | worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:26Z | T952 | gusta-session-start-worktitl-547c9c0a | 479b41b1e6d9 | 9870f9e9c8edfb35fcf4c299 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T03:19Z | 2026-12-31T03:26Z | - | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | - |
-| guides01 | srv2304254 | autopilot | 2026-12-31T03:27Z | 2026-12-31T03:27Z | T963 | gusta-session-start-guides01-37eebeb9 | 51ada5557659 | 7b54a6d4078d35a612948838 |
+| guides01 | srv2304254 | autopilot | 2026-12-31T03:27Z | 2026-12-31T03:30Z | - | gusta-session-start-guides01-37eebeb9 | 66767b3eaaf1 | 7b54a6d4078d35a612948838 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -81,8 +81,10 @@ gusta-kind: sessions
 | T956 | chatfile | gusta-session-start-chatfile-5066dca4 | 58fb4ad5aef1 | 2026-12-31T03:18Z |
 | T951 | worktitl | gusta-session-start-worktitl-547c9c0a | 6fedb19091a2 | 2026-12-31T03:24Z |
 | T941 | work | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | 2026-12-31T03:26Z |
+| T963 | guides01 | gusta-session-start-guides01-37eebeb9 | 66767b3eaaf1 | 2026-12-31T03:30Z |
 
 ## log
+- 261231 T963 done
 - 261231 T941 integrated
 - 261231 T951 done
 - 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
@@ -102,4 +104,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot VISION ARCH WEB start
 - 261231 ideation yammy-omakase: two wireframes wait for the choice
 - 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
-- 261231 T896 done
