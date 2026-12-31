@@ -432,7 +432,7 @@ test('work run --provider: run: 없는 태스크의 워커와 리뷰어도 난�
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line))
   const ran = (role) => Object.fromEntries(calls.filter((call) => call.role === role).map(({ taskId, tool, model, effort }) => [taskId, [tool, model, effort]]))
-  assert.deepEqual(ran('worker'), { T001: ['claude', 'opus', 'high'], T002: ['claude', 'sonnet', 'low'] })
+  assert.deepEqual(ran('worker'), { T001: ['claude', 'opus', 'medium'], T002: ['claude', 'sonnet', 'low'] })
   // The reviewer takes the class of its worker, at least the balanced one, with high effort whatever the run: names.
   assert.deepEqual(ran('reviewer'), { T001: ['codex', 'sol', 'model_reasoning_effort=high'], T002: ['codex', 'terra', 'model_reasoning_effort=high'] })
 })
@@ -508,7 +508,7 @@ test('맡김 work run: 사용량 한도는 max-task-runs를 쓰지 않고 같은
   const result = await runWork({ ...setup, targetRoot: group.path, work: group.id, env, autopilot: true, pollMs: 20, maxTaskRuns: 1 }, { catalog })
   assert.equal(result.outcome, 'completed', JSON.stringify(result))
   assert.deepEqual(result.failures, [])
-  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude/opus@high']])
+  assert.deepEqual(result.limitHits.map(({ taskId, role, kind, target, route }) => [taskId, role, kind, target, route]), [['T001', 'worker', 'usage-limit', 'claude', 'claude/opus@medium']])
   const calls = (await readFile(log, 'utf8')).trim().split('\n').map((line) => JSON.parse(line)).filter((call) => call.role === 'worker' && call.taskId === 'T001')
   // The default route is the first tool at a worker's start; after the limit, Codex at the same start in a new session with the note.
   assert.deepEqual(calls.map(({ tool, model, resume }) => [tool, model, resume]), [['claude', 'opus', null], ['codex', 'sol', null]])
@@ -668,7 +668,7 @@ test('work run keeps the preference of the run whose unfinished units it takes o
     for (const own of [{}, { prefer: 'claude/sonnet@high' }, { provider: 'auto' }, { provider: 'claude' }]) seen.push(await runWork({ ...options, ...own, dryRun: true }, clocked))
     return seen.map((dry) => [dry.prefer, dry.routing?.map(({ run }) => run)])
   }
-  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, ['claude/opus@low', 'claude/opus@high']], pinned = [undefined, ['claude/opus@low', 'claude/opus@high']]
+  const named = ['claude/sonnet@high', ['claude/sonnet@high', 'claude/sonnet@high']], none = [undefined, ['claude/opus@low', 'claude/opus@medium']], pinned = [undefined, ['claude/opus@low', 'claude/opus@medium']]
   assert.deepEqual(await previews(), [[prefer, ['codex/terra@low', 'codex/terra@low']], named, none, pinned])
   await pulledRun(runtime, options.work)
   assert.deepEqual((await previews())[0], [prefer, ['codex/terra@low', 'codex/terra@low']])
