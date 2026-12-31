@@ -14,7 +14,7 @@ import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { nextOmakase, readOmakase } from './omakase.mjs'
+import { nextOmakase, omakaseLanguage, readOmakase } from './omakase.mjs'
 import { LIMIT_KINDS, limitsRuntime } from './provider-limits.mjs'
 import { YAMMY_LEVELS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
@@ -386,8 +386,11 @@ export function create(context) {
 
   // The work of a proposal of an omakase project has landed. Nobody is asked: the proposal waits for no answer.
   async function close(entry, run) {
-    const t = await words(), text = t(`Done: ${run.title}`, `마쳤습니다: ${run.title}`)
-    if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
+    // The language as it is recorded now (WEB-68). One that cannot be read never holds the end of the proposal.
+    const record = await call(readOmakase, './omakase.mjs', entry.runtime).catch(() => null), language = await omakaseLanguage(record).catch(() => 'en')
+    const lines = { en: `Done: ${run.title}`, ko: `마쳤습니다: ${run.title}` }, text = lines[language]
+    // The language can have changed since a restart cut this step.
+    if (!await wasTold(entry, lines.en) && !await wasTold(entry, lines.ko)) await rooms.tell(entry.project.id, text, entry.conversation)
     await change(entry, 'close', { id: run.id })
     await change(entry, 'note', { told: true })
     return END
@@ -691,7 +694,7 @@ export function create(context) {
   }
 
   // The one proposal of an omakase project for its step `omakase`, see `propose` below.
-  async function proposeFor(project, { omakase, title, text, provider, changed }) {
+  async function proposeFor(project, { omakase, title, text, provider, language, changed }) {
     const { id } = project, runtime = await runtimeOf(project)
     let entry = find(id)
     if (entry) entry.changed = changed
@@ -704,7 +707,7 @@ export function create(context) {
       if (!begun.ok) throw refuse(409, begun.message, { reason: begun.reason })
       tabs.set(conversation, true)
       // The first turn gives the tab its title.
-      await rooms.write(id, conversation, { message: begun.run.series, messages: [title], answer: text, provider })
+      await rooms.write(id, conversation, { message: begun.run.series, messages: [title], answer: text, provider, language })
         .catch(error => process.emitWarning(`The title of an omakase proposal was not written: ${oneLine(error)}`))
       if (disposed) return null
       entry = follow(project, runtime, begun.run, tool, changed)
@@ -781,7 +784,7 @@ export function create(context) {
     },
     // Carries out the step `omakase` of an omakase project (ARCH-59), by the name that `run-start --omakase` takes, as one
     // proposal in a marked conversation of its own. One that works already, after a restart, is followed to its end.
-    // `title`, `text` and `provider`: its first turn, see `write` of web-rooms.mjs. `changed` is called whenever the omakase
+    // `title`, `text`, `provider` and `language`: its first turn, see `write` of web-rooms.mjs. `changed` is called whenever the omakase
     // record can have changed. Resolves to the record of the proposal in the run file once its last message stands, or to
     // null when the server stops. The owner is not asked. Refuses with a `reason`: `held`, `quota` or one of run-start.
     propose: proposeFor,

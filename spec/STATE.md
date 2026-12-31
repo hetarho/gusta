@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T998 | Use the Omakase project language for three conversation texts | WEB ARCH | - | todo |
+| T998 | Use the Omakase project language for three conversation texts | WEB ARCH | - | doing@261231.omkthree |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

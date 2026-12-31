@@ -40,8 +40,10 @@ const END = null
 const TIMER_MS = 2 ** 31 - 1
 
 const NAME_LENGTH = 40
-// The server's own words for the owner, in the recorded language of the work (WEB-68).
-const wordsOf = async record => translator(await omakaseLanguage(record))
+// The recorded language of the work (WEB-68), and English where the display language in its place cannot be read.
+const languageOf = record => omakaseLanguage(record).catch(() => 'en')
+// The server's own words for the owner in it.
+const wordsOf = async record => translator(await languageOf(record))
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
 const newFolder = () => `omakase-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`
 
@@ -542,9 +544,9 @@ export async function create(context) {
     work.refusal = null
     if (name === 'release' && !await readyToPublish(work, record)) return undefined
     // The language can have changed while an earlier publishing ended.
-    const t = await wordsOf(await recordIn(work.project.root))
+    const language = await languageOf(await recordIn(work.project.root))
     try {
-      work.building = services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, t), provider, changed: () => lookNow(work) })
+      work.building = services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, translator(language)), provider, language, changed: () => lookNow(work) })
       run = await Promise.race([work.over, work.building])
     } catch (error) {
       if (error.data?.reason === 'held') return OMAKASE_LOOP.heldMs
@@ -636,10 +638,11 @@ export async function create(context) {
   const missing = async () => Object.assign(new Error(translator(await readUiLanguage())('There is no such omakase project.', '이런 오마카세 프로젝트가 없습니다.')), { statusCode: 404 })
   // What the owner writes goes to the sessions of other providers, as a message does.
   async function readable(root, text) {
-    const t = translator(await readUiLanguage())
-    if ([...text].length > CONTRACT.omakaseTextLength) throw await refusal('value', t(`Advice can contain up to ${CONTRACT.omakaseTextLength} characters.`, `조언은 ${CONTRACT.omakaseTextLength}자까지 쓸 수 있습니다.`))
+    // The display language is read for a refusal alone.
+    const no = async (english, korean) => refusal('value', translator(await readUiLanguage())(english, korean))
+    if ([...text].length > CONTRACT.omakaseTextLength) throw await no(`Advice can contain up to ${CONTRACT.omakaseTextLength} characters.`, `조언은 ${CONTRACT.omakaseTextLength}자까지 쓸 수 있습니다.`)
     const guard = await agentGuard([root], env)
-    try { guardText(text, guard) } catch { throw await refusal('value', t('The text holds a secret value, so it was not taken.', '비밀 값이 들어 있어 받지 않았습니다.')) }
+    try { guardText(text, guard) } catch { throw await no('The text holds a secret value, so it was not taken.', '비밀 값이 들어 있어 받지 않았습니다.') }
   }
   const changeOf = (project, step, input) => change(works.get(project.id) ?? { project }, step, input)
   // The record after an answer. An answer that the state left nothing to do for has changed nothing, and the record says so.
@@ -731,7 +734,8 @@ export async function create(context) {
       return Boolean(room) && room.state !== 'asking'
     },
     // A message of the owner while the project works is advice (WEB-70): the orchestrator reads it before its next message, and
-    // it starts and stops nothing. Answers { provider, rests }, or null once the owner was asked or has the project.
+    // it starts and stops nothing. Answers { provider, rests, language }, all as they
+    // were when the advice was kept, or null once the owner was asked or has the project.
     async advise(id, text) {
       const project = await projectOf(id)
       if (!atWorkIn(await read(project))) return null
@@ -739,7 +743,7 @@ export async function create(context) {
       const { ok, message, record } = await changeOf(project, 'advice', { text })
       if (!ok) throw await refusal('failed', message)
       await answered(project)
-      return { provider: seatOf(record).tool, rests: record.state === 'resting' }
+      return { provider: seatOf(record).tool, rests: record.state === 'resting', language: await languageOf(record) }
     },
     // What works ends, and the work rests until `goOn` or `take`.
     async stop(id, { external = false } = {}) {
