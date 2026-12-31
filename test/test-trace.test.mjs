@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import Module from 'node:module'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
@@ -28,7 +28,7 @@ async function project(t, sources) {
     const { result } = await runCheck({ targetRoot: root, tier: 'task', plan: 'plan.json', env: { NODE_OPTIONS: '--no-warnings' }, ...options })
     return result.checks[0]
   }
-  return { run, put }
+  return { root, run, put }
 }
 
 function counts(result, total, ran, untraceable = 0) {
@@ -113,4 +113,33 @@ test('concurrent runs keep independent environments isolated', traced, async t =
   const both = () => Promise.all([run(), run({ env: { NODE_OPTIONS: '--no-deprecation' } })])
   for (const result of await both()) counts(result, 1, 1)
   for (const result of await both()) counts(result, 1, 0)
+})
+
+test('embedded project paths disqualify external programs even outside the checkout', traced, async t => {
+  const spawn = "import {spawnSync} from 'node:child_process'; const root = process.cwd(); "
+  const { run } = await project(t, {
+    'flag.test.mjs': spawn + "spawnSync('git', ['--git-dir=' + root + '/.git', 'status'], {cwd:'..'})",
+    'shell.test.mjs': spawn + "spawnSync('sh', ['-c', 'cat ' + root + '/plan.json'], {cwd:'..'})",
+    'env.test.mjs': spawn + "spawnSync('git', ['--version'], {cwd:'..', env:{...process.env, SAMPLE:'prefix=' + root + '/file'}})",
+    'inherited.test.mjs': spawn + "process.env.SAMPLE = root; spawnSync('git', ['--version'], {cwd:'..', env:{...process.env}})",
+  })
+  counts(await run(), 4, 4, 3)
+  counts(await run(), 4, 3, 3)
+})
+
+test('stat and lstat track file bytes and readlink tracks a changed target with identical bytes', traced, async t => {
+  const { root, run, put } = await project(t, {
+    'stat.test.mjs': "import {statSync} from 'node:fs'; statSync('data')",
+    'lstat.test.mjs': "import {lstat} from 'node:fs/promises'; await lstat('data')",
+    'link.test.mjs': "import {readlinkSync} from 'node:fs'; readlinkSync('link')",
+    data: 'a', first: 'same', second: 'same',
+  })
+  const link = path.join(root, 'link')
+  await symlink('first', link)
+  counts(await run(), 3, 3)
+  await put('data', 'b')
+  counts(await run(), 3, 2)
+  await unlink(link)
+  await symlink('second', link)
+  counts(await run(), 3, 1)
 })

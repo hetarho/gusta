@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { mkdir, mkdtemp, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, readdir, readlink, rename, rm, stat, writeFile } from 'node:fs/promises'
 import Module from 'node:module'
 import path from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -7,6 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
+const cacheVersion = 2
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
@@ -23,7 +24,7 @@ async function testFiles(root, specs) {
 async function load(file) {
   try {
     const cache = JSON.parse(await readFile(file, 'utf8'))
-    if (cache.version === 1 && cache.entries && typeof cache.entries === 'object') return cache.entries
+    if (cache.version === cacheVersion && cache.entries && typeof cache.entries === 'object') return cache.entries
   } catch {}
   return {}
 }
@@ -46,7 +47,7 @@ async function merge(file, updates) {
       delete entries[key]
       if (pass) entries[key] = pass
     }
-    await writeFile(temp, JSON.stringify({ version: 1, entries: Object.fromEntries(Object.entries(entries).slice(-limit)) }))
+    await writeFile(temp, JSON.stringify({ version: cacheVersion, entries: Object.fromEntries(Object.entries(entries).slice(-limit)) }))
     await rename(temp, file)
   } finally {
     await rm(temp, { force: true })
@@ -60,12 +61,13 @@ function snapshot(root) {
   async function inspect(relative, kind) {
     const filename = path.resolve(root, relative)
     if (path.relative(root, filename) !== relative || relative === '..' || relative.startsWith('..' + path.sep)
-      || !['content', 'listing', 'existence'].includes(kind)) throw new Error('Invalid trace input')
+      || !['content', 'listing', 'existence', 'link'].includes(kind)) throw new Error('Invalid trace input')
     try {
-      const info = await stat(filename, { bigint: true })
+      const info = await (kind === 'link' ? lstat : stat)(filename, { bigint: true })
       let value
       if (kind === 'listing' && info.isDirectory()) value = hash(JSON.stringify((await readdir(filename)).sort()))
-      else if (kind === 'content' && info.isFile()) value = hash(await readFile(filename))
+      else if (info.isSymbolicLink()) value = 'link:' + hash(await readlink(filename, { encoding: 'buffer' }))
+      else if ((kind === 'content' || kind === 'link') && info.isFile()) value = hash(await readFile(filename))
       else value = String(info.mode)
       return { stamp: String(info.ctimeNs), value }
     } catch (error) {

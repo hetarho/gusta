@@ -2,21 +2,23 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, readdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { readVerification } from '../src/vibe-brief.mjs'
+import { readVerificationPlan } from '../src/verification-plan.mjs'
 import { git } from '../src/workspace.mjs'
 
 const root = fileURLToPath(new URL('../', import.meta.url))
 const settings = 'XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_STATE_HOME="$PWD/node_modules/.gusta-check/state"'
 
-test('the default batch plan covers the unchanged manual and CI check in order', async () => {
+test('the batch plan covers the unchanged manual and CI check in order', async () => {
   const { scripts, files } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
-  const { prepare, task, batch, plan } = await readVerification(root)
+  const plan = await readVerificationPlan(root, 'spec/checks.json')
+  const arch = await readFile(new URL('../spec/ssot/ARCH.md', import.meta.url), 'utf8')
+  const task = plan.checks.filter(check => check.tier === 'task').map(check => check.command)
   assert.equal(plan.source, 'spec/checks.json')
-  assert.deepEqual(prepare, ['node ./bin/gusta.mjs check'])
+  assert.ok(arch.includes('  - prepare: `node ./bin/gusta.mjs check`'))
   assert.deepEqual(task, ['node ./bin/gusta.mjs lint'])
   const checks = plan.checks.filter(check => check.tier === 'batch')
   assert.deepEqual(checks.map(check => check.id), ['web', 'tests', 'validate', 'package'])
-  assert.deepEqual(batch, checks.map(check => check.command))
+  const batch = checks.map(check => check.command)
   for (const check of checks) assert.deepEqual(check.env, [])
 
   assert.equal(scripts.check, 'npm run build:web && npm test && npm run validate && npm run pack:check')
@@ -29,7 +31,7 @@ test('the default batch plan covers the unchanged manual and CI check in order',
 })
 
 test('the traced Git selection covers every test file under test/', async () => {
-  const { plan } = await readVerification(root)
+  const plan = await readVerificationPlan(root, 'spec/checks.json')
   const tests = plan.checks.find(check => check.id === 'tests')
   assert.equal(tests.trace, 'node')
   assert.deepEqual(tests.inputs, ['package-lock.json', 'package.json', 'test/helpers/'])

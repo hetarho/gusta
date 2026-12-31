@@ -8,7 +8,7 @@ import Module, { syncBuiltinESMExports } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const { readFileSync, writeFileSync, statSync } = fs
+const { readFileSync, writeFileSync, statSync, lstatSync } = fs
 const directory = process.env.GUSTA_TRACE_DIR
 if (directory) {
   const { root, files } = JSON.parse(readFileSync(path.join(directory, 'manifest'), 'utf8'))
@@ -42,7 +42,7 @@ function record(root, index, primary) {
       if (reads.has(key)) return
       let stamp = null
       try {
-        const stat = statSync(filename, { bigint: true })
+        const stat = (kind === 'link' ? lstatSync : statSync)(filename, { bigint: true })
         stamp = String(stat.ctimeNs)
       } catch (error) {
         if (!['ENOENT', 'ENOTDIR'].includes(error.code)) complete = false
@@ -80,8 +80,9 @@ function record(root, index, primary) {
     wrap(fs, name + 'Sync', before)
     wrap(promises, name, before)
   }
-  for (const name of ['readFile', 'createReadStream', 'openAsBlob']) watch(name, file => observe(file, 'content'))
-  for (const name of ['access', 'exists', 'stat', 'lstat', 'realpath', 'readlink']) watch(name, file => observe(file, 'existence'))
+  for (const name of ['readFile', 'createReadStream', 'openAsBlob', 'stat']) watch(name, file => observe(file, 'content'))
+  for (const name of ['lstat', 'readlink']) watch(name, file => observe(file, 'link'))
+  for (const name of ['access', 'exists', 'realpath']) watch(name, file => observe(file, 'existence'))
   for (const name of ['readdir', 'opendir']) watch(name, (file, options) => {
     if (options?.recursive && local(file)) complete = false
     observe(file, 'listing')
@@ -101,13 +102,17 @@ function record(root, index, primary) {
 
   const hasHook = env => env.GUSTA_TRACE_DIR === directory && env.GUSTA_TRACE_FILE === index
     && env.NODE_OPTIONS?.includes(import.meta.url)
+  const containsRoot = value => String(value).includes(root)
   function launch(program, args, options) {
     const cwd = path.resolve(options?.cwd instanceof URL ? fileURLToPath(options.cwd) : options?.cwd ?? process.cwd())
     if (options?.shell) { complete = false; return }
     if (program === process.execPath || program === 'node' || program === 'node.exe') {
       if (!hasHook(options?.env ?? process.env)) complete = false
       launched++
-    } else if (local(cwd) || [program, ...args].some(arg => local(arg, cwd))) complete = false
+    } else if (local(cwd) || [program, ...args].some(arg => containsRoot(arg) || local(arg, cwd))
+      || Object.entries(options?.env ?? {}).some(([key, value]) => value !== process.env[key] && containsRoot(value))) {
+      complete = false
+    }
   }
   // The prototype also covers promisified execFile and fork.
   wrap(children.ChildProcess.prototype, 'spawn', options => {
