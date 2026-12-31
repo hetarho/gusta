@@ -32,14 +32,13 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| chat-file-upload | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| ARCH | 105 | 105 | - | 0 |
-| WEB | 116 | 116 | - | 0 |
+| ARCH | 106 | 106 | - | 0 |
+| WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -74,6 +73,13 @@ gusta-registered: true
 | T953 | A link in an answer shows a conversation of the room | WEB | - | todo |
 | T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | todo |
 | T955 | The client reads the running work of a room | WEB | T951 | todo |
+| T956 | The store of attached files with its limits and its removal | ARCH | - | todo |
+| T957 | `gusta vibe files`, and the removal runs with prune | ARCH | T956 T939 | todo |
+| T958 | The server takes a file as a stream | WEB ARCH | T957 T945 T952 | todo |
+| T959 | The session gets the rules of attached files beside the message | WEB ARCH | T958 | todo |
+| T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
+| T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
+| T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -150,3 +156,4 @@ gusta-registered: true
 - gusta-implement-task T932 (after T924)
 - gusta-implement-task T934 (after T931)
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
+- gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)

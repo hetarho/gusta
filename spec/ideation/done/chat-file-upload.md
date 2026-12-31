@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION chat-file-upload
-> st:open@261231 | stage:2 | Files such as zip and pdf can be attached in chat for the agent's work, and their storage cleans itself up
+> st:converted@261231 | stage:2 | Files such as zip and pdf can be attached in chat for the agent's work, and their storage cleans itself up
 
 ## vision
 The web client's chat takes images only. The owner wants to give the agent files it can work from, such as a zip or a pdf, without uploads filling the server's disk.
@@ -27,8 +27,8 @@ The web client's chat takes images only. The owner wants to give the agent files
 - -
 
 ## domains
-- [o] WEB: attaching files, limits and what the message shows (WEB-11, WEB-23)
-- [o] ARCH: storage of uploaded files and their automatic removal (ARCH-33)
+- [o] WEB: attaching files, limits and what the message shows (WEB-11, WEB-23) →WEB
+- [o] ARCH: storage of uploaded files and their automatic removal (ARCH-33) →ARCH
 
 ## open
 - -
