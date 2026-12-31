@@ -3189,10 +3189,11 @@
       "branch": "gusta-session-start-omkrept-5d943b9d",
       "head": "153ac136718379ba25ce0126e4136934e4f017e6",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T13:51:51.935Z",
+      "status": "paused",
+      "at": "2026-12-31T13:51:54.222Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
