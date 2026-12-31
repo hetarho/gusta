@@ -38,8 +38,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 114 | 114 | - | 0 |
-| WEB | 124 | 124 | - | 0 |
+| ARCH | 115 | 115 | - | 0 |
+| WEB | 125 | 125 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,9 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T1000 | Name the holding conversations in the warning and close them with one press | WEB ARCH | T0999 | todo |
+| T1001 | Record the revision round and the rejections of an omakase discussion | ARCH | - | todo |
+| T1002 | Ask the omakase participants for a product somebody would miss | ARCH | T1001 | todo |
+| T1003 | Show the revision round and the rejected ideas on the omakase stage | WEB ARCH | T1001 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -139,3 +142,4 @@ gusta-registered: true
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
 - gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
 - gusta-implement-task T982 (open environment values: T982, then T983 and T984)
+- gusta-implement-task T1001 (an omakase discussion that asks for a product somebody would miss: one lane, T1001 first, then T1002, T1003)
