@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:13Z | - | gusta-session-start-backkey-b02f5e5a | db7c73530165 | 59d6525f49f01783c515c8f3 |
+| backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:17Z | - | gusta-session-start-backkey-b02f5e5a | 6af0bb51038c | 59d6525f49f01783c515c8f3 |
 | ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:13Z | - | gusta-session-start-ansmodel-0db5c496 | db7c73530165 | d80e6e1ac09696ebe8160e7c |
 
 ## inbox
@@ -51,6 +51,11 @@ gusta-kind: sessions
 
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
+
+## reserved
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| backkey | 2026-12-31T00:17Z | - | T923 |
 
 ## log
 - 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
