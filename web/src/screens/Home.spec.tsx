@@ -2,6 +2,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { conversationId, conversationServer } from '../api/conversations.fake';
 import { CONVERSATION_READ_KEY } from '../app/conversation-read';
+import omakase from '../api/__fixtures__/omakase.json';
 import { mount } from '../test/harness';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
@@ -143,4 +144,22 @@ it.each([
   expect(lobbyRow()).toEqual(expected);
   expect(app.get.mock.calls.filter(([path]) => path.startsWith('/api/lobby/conversations')).map(([path]) => path))
     .toEqual(lobby ? ['/api/lobby/conversations?open=1'] : []);
+});
+
+const omakaseRows = () => [...app!.host.querySelectorAll('.room-row:not(.lobby-row)')].map((row) => [
+  row.getAttribute('data-mark'), row.querySelector('.room-mark')!.textContent, row.querySelector('strong')!.textContent, row.querySelector('small')?.textContent,
+]);
+
+it.each([
+  ['en', 'C', 'Choosing a name', 'Omakase · Discussing', 'Omakase · Building · 1/3 features', 'Idle'],
+  ['ko', '이', '이름을 정하는 중', '오마카세 · 토의 중', '오마카세 · 만드는 중 · 기능 1/3', '대기 중'],
+])('marks the row of an omakase project in words too and leaves it in its order, in %s', async (language, initial, unnamed, discussing, building, idle) => {
+  const { rooms: steps } = omakase;
+  app = await mount({ language, rooms: [
+    { ...room('omakase-ab12cd', chattedAt(20, 12)), omakase: steps.discussing }, { ...room('Sound map', chattedAt(19, 9)), omakase: steps.building },
+    { ...room('taken', chattedAt(18, 9)), omakase: null }, room('newest', chattedAt(20, 15)),
+  ] });
+  expect(omakaseRows().slice(0, 4)).toEqual([
+    [null, 'N', 'newest', idle], ['omakase', initial, unnamed, discussing], ['omakase', 'S', 'Sound map', building], [null, 'T', 'taken', idle],
+  ]);
 });

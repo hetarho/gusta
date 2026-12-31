@@ -465,7 +465,8 @@
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply relative z-10 shrink-0 bg-panel; }
   .yammy-line { @apply flex shrink-0 items-center; }
-  .yammy-button, .omakase-button { @apply inline-flex shrink-0 items-center gap-1 border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
+  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
+  .omakase-button { @apply inline-flex shrink-0 items-center border px-2 type-secondary font-semibold; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
   .yammy-runs { @apply divide-y divide-edge; }
   .yammy-runs .yammy-run-focus { @apply font-semibold line-clamp-2; }
   .yammy-next { @apply flex items-center gap-2; }
@@ -478,6 +479,7 @@
   .run-band { @apply flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-1 py-1.5 type-secondary; flex: 1 1 15rem; }
   .run-band-open { @apply flex min-w-0 items-center gap-2.5 text-left; flex: 1 1 12rem; min-height: var(--size-touch); }
   .run-band [role="status"] { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
+  .omakase-line-text { @apply min-w-0; flex: 1 1 8rem; overflow-wrap: anywhere; }
   .run-band strong { @apply flex items-center gap-1 font-semibold; }
   .run-band p, .run-band-detail { @apply block type-caption text-muted; }
   .run-band .error { @apply basis-full; }
@@ -733,6 +735,13 @@
   .conversation-tab[data-mark="yammy"] { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
   .conversation-tab[data-mark="yammy"][data-shown="true"] { border-color: var(--tone-yammy); background-color: var(--yammy-lit); }
   @media (hover: hover) { .conversation-tab[data-mark="yammy"]:not([data-shown="true"]):hover { background-color: var(--yammy-lit); } }
+  /* The room of an omakase project, on home and in its header, until the owner takes it over. */
+  .room-row[data-mark="omakase"] { @apply border; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
+  .room-row[data-mark="omakase"]:is(:hover, :focus-visible) { border-color: var(--tone-yammy); }
+  .room-row[data-mark="omakase"] small { color: var(--tone-yammy); }
+  .conversation-heading[data-mark="omakase"] { @apply border-b; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
+  /* The word beside the name takes nothing from the name's least width. */
+  @container shell (width >= 20rem) { .conversation-heading[data-mark="omakase"] .heading-name { flex-basis: calc(var(--name-least) + 4rem); } }
   .tab-word { @apply mr-1 shrink-0 type-caption font-semibold; color: var(--tone-yammy); }
   /* A thin line between two that are recessed. */
   .conversation-tab:not([data-shown="true"]) + .conversation-tab:not([data-shown="true"])::before {

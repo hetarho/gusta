@@ -1,4 +1,5 @@
 import type { SignInSide, UsageReason } from '../api/accounts';
+import { readOmakaseRoom, type OmakaseStep } from '../api/omakase';
 import type { Room } from '../api/transport';
 
 const en = {
@@ -711,6 +712,23 @@ const en = {
   omakaseNoAnswer: 'No answer came. It may have started: look for its room before you start again.',
   omakaseStartError: 'It could not be started. Try again.',
   omakaseReadError: 'Could not check whether one can start.',
+  omakaseWord: 'Omakase',
+  omakaseCount: '{landed}/{planned} features',
+  omakaseDiscussing: 'Discussing',
+  omakasePlanning: 'Planning',
+  omakaseFoundation: 'Laying the foundation',
+  omakaseBuilding: 'Building',
+  omakaseChecking: 'Checking before publishing',
+  omakasePublishing: 'Publishing',
+  omakaseWaiting: 'Waiting for a usage limit',
+  omakaseResting: 'Resting',
+  omakaseAsking: 'Waiting for your answer',
+  omakaseUntil: 'until {time}',
+  omakaseLeftDays: '{n}d',
+  omakaseLeftHours: '{n}h',
+  omakaseGoOn: 'Go on',
+  omakaseTake: 'Take over',
+  omakaseTakeQuestion: 'The agents stop, and this becomes an ordinary room of yours. What has not landed stays on its branches. The project cannot be given back to them.',
   ownerReturned: 'Returned to the previous state',
   screenSkipped: 'Screen left out',
   toolBehind: 'Tool behind',
@@ -1543,6 +1561,23 @@ const ko: Record<Key, string> = {
   omakaseNoAnswer: '응답이 오지 않았습니다. 이미 시작되었을 수 있으니, 다시 맡기기 전에 작업방이 생겼는지 확인하세요.',
   omakaseStartError: '시작하지 못했습니다. 다시 시도하세요.',
   omakaseReadError: '지금 맡길 수 있는지 확인하지 못했습니다.',
+  omakaseWord: '오마카세',
+  omakaseCount: '기능 {landed}/{planned}',
+  omakaseDiscussing: '토의 중',
+  omakasePlanning: '기획 중',
+  omakaseFoundation: '기초를 만드는 중',
+  omakaseBuilding: '만드는 중',
+  omakaseChecking: '배포 전 검토 중',
+  omakasePublishing: '배포하는 중',
+  omakaseWaiting: '사용 한도가 풀리기를 기다리는 중',
+  omakaseResting: '멈춤',
+  omakaseAsking: '답을 기다림',
+  omakaseUntil: '{time}까지',
+  omakaseLeftDays: '{n}일',
+  omakaseLeftHours: '{n}시간',
+  omakaseGoOn: '이어 가기',
+  omakaseTake: '넘겨받기',
+  omakaseTakeQuestion: '에이전트들이 멈추고, 이곳은 보통 작업방이 됩니다. 아직 반영되지 않은 작업은 그 브랜치에 남습니다. 다시 에이전트들에게 돌려줄 수는 없습니다.',
   ownerReturned: '이전 상태로 되돌림',
   screenSkipped: '표시하지 않은 화면',
   toolBehind: '도구 뒤처짐',
@@ -1825,7 +1860,24 @@ export function resetLabel(lang: Language, resetAt: string | undefined, now = Da
   return [reset, until].filter(Boolean).join(' · ');
 }
 
-export function roomStatusLabel(lang: Language, room: Room) {
+const omakaseSteps: Record<OmakaseStep, Key> = {
+  discussing: 'omakaseDiscussing', planning: 'omakasePlanning', foundation: 'omakaseFoundation', building: 'omakaseBuilding',
+  checking: 'omakaseChecking', publishing: 'omakasePublishing', waiting: 'omakaseWaiting', resting: 'omakaseResting', asking: 'omakaseAsking',
+};
+export const omakaseStep = (lang: Language, step: OmakaseStep) => t(lang, omakaseSteps[step]);
+
+/** The name of a room. An omakase project without a settled one has words in its place (WEB-68). */
+export const roomName = (lang: Language, room: Room) =>
+  readOmakaseRoom(room.omakase)?.named === false ? t(lang, 'omakaseUnnamed') : room.name;
+
+/** `marked`: the word Omakase stands beside it already. */
+export function roomStatusLabel(lang: Language, room: Room, marked = false) {
+  const omakase = readOmakaseRoom(room.omakase);
+  if (omakase) {
+    const { step, landed, planned } = omakase;
+    return [!marked && t(lang, 'omakaseWord'), omakaseStep(lang, step), planned > 0 && fill(t(lang, 'omakaseCount'), { landed, planned })]
+      .filter(Boolean).join(' · ');
+  }
   if (room.state === 'question' || room.state === 'stopped') return t(lang, room.state);
   return room.status || t(lang, room.state);
 }
