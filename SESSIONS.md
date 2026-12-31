@@ -59,30 +59,6 @@ gusta-kind: sessions
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T936 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
-| T937 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
-| T938 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
-| T939 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
-| T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
-| T941 | work | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | 2026-12-31T03:26Z |
-| T946 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
-| T947 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
-| T948 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
-| T949 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
-| T942 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
-| T943 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
-| T944 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
-| T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
-| T967 | engpilot | gusta-session-start-engpilot-8879c509 | a371a7d16a53 | 2026-12-31T05:41Z |
-| T968 | engpilot | gusta-session-start-engpilot-8879c509 | 141d4af42805 | 2026-12-31T05:47Z |
-| T969 | engpilot | gusta-session-start-engpilot-8879c509 | 7990e06fb9e3 | 2026-12-31T05:51Z |
-| T971 | engpilot | gusta-session-start-engpilot-8879c509 | 13707f90ef68 | 2026-12-31T05:57Z |
-| T970 | engpilot | gusta-session-start-engpilot-8879c509 | dc153a37fbf8 | 2026-12-31T06:03Z |
-| T972 | engpilot | gusta-session-start-engpilot-8879c509 | 021e25c13fcf | 2026-12-31T06:13Z |
-
 ## log
 - 261231 T972 effort: an unconfirmed effort stays unknown and unranked (EVAL-6); Claude and Codex record it in their session files, and the pilot now reads it there
 - 261231 fix engineering-eval: confirm the model and effort of a live run from the session file of Claude and Codex
