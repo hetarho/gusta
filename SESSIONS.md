@@ -92,6 +92,7 @@ gusta-kind: sessions
 | T1000 | exthold | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 2026-12-31T18:08Z |
 
 ## log
+- 261231 fix web: external mark warning layout and two lines (review notes of T1000)
 - 261231 ended the reservation of exthold at 2026-12-31T18:11Z
 - 261231 T1000 done
 - 261231 T0999 done
@@ -111,4 +112,3 @@ gusta-kind: sessions
 - 261231 T997 done
 - 261231 T996 done
 - 261231 gusta-create-task ARCH WEB T996 then T997. Both gap readings completed. The card and notice precede optional writing. No task beyond the two handover tasks.
-- 261231 gusta-create-task ARCH WEB start
