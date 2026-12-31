@@ -1,0 +1,122 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildCatalog, familyTier } from '../src/agent-catalog.mjs'
+import { routeAgent, routeRecord, runLabel } from '../src/agent-route.mjs'
+import { workModeFromSettings } from '../src/agent-policy.mjs'
+import { SETTINGS, RUN_KEYS } from '../src/settings.mjs'
+import { workerRetry, workRouteRow } from '../src/work-runner.mjs'
+import { runWorkCLI } from '../src/work-cli.mjs'
+
+const agents = ['claude', 'codex']
+const probe = names => ({ installed: true, loggedIn: true, models: names.map(model => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'] })) })
+const catalog = buildCatalog({ claude: probe(['haiku', 'sonnet', 'opus', 'fable']), codex: probe(['luna-mini', 'terra', 'sol', 'astra']) }, agents)
+const route = options => routeAgent({ agents, catalog, ...options })
+const modes = ['speed', 'economy']
+
+test('worker starts by mode and difficulty, leaving the default route unchanged', () => {
+  for (const [difficulty, auto, speed, economy] of [
+    ['simple', 'haiku@high', 'fable@low', 'haiku@medium'],
+    [null, 'opus@high', 'fable@medium', 'sonnet@medium'],
+    ['hard', 'opus@high', 'fable@high', 'opus@medium'],
+  ]) {
+    assert.deepEqual(route({ difficulty, mode: 'auto' }), route({ difficulty }))
+    for (const [mode, expected] of Object.entries({ auto, speed, economy })) {
+      const result = route({ difficulty, mode })
+      assert.equal(runLabel(result.chosen), 'claude/' + expected)
+      assert.equal(routeRecord(result).mode, mode === 'auto' ? undefined : mode)
+    }
+  }
+})
+
+test('explicit choices and non-worker starts take precedence', () => {
+  for (const options of [
+    { explicit: { tool: 'codex' } }, { explicit: { model: 'sonnet' } }, { explicit: { effort: 'low' } },
+    { models: { claude: 'sonnet' } }, { efforts: { worker: 'low' } }, { preferred: [{ tool: 'codex' }] },
+    { recommended: 'claude/haiku@medium' }, { role: 'reviewer' }, { role: 'scout' }, { role: 'gaps' },
+  ]) for (const mode of modes) assert.deepEqual(route({ mode, ...options }).chosen, route(options).chosen)
+})
+
+test('retry starts at hard and passes even an equal option on another tool when a higher one runs', () => {
+  // A retry may switch tools. Compare the class and effort the work needs across catalogs.
+  const level = ({ chosen: { tool, model, effort } }) => [familyTier(tool, model).tier, effort]
+  const hard = level(route({ mode: 'auto', difficulty: 'hard' }))
+  for (const mode of modes) {
+    const retry = { mode, difficulty: 'simple', recovery: true }
+    assert.deepEqual(level(route(retry)), hard)
+    for (const difficulty of [null, 'hard']) {
+      const failed = route({ mode, difficulty })
+      const next = route({ ...retry, avoid: [failed.chosen] })
+      assert.ok(next.score > failed.score)
+      if (mode === 'economy') assert.deepEqual(level(next), hard)
+    }
+  }
+})
+
+test('work retries preserve higher-priority starts in every mode', () => {
+  for (const choice of [
+    { recommended: 'claude/haiku@medium' }, { efforts: { worker: 'low' } }, { models: { claude: 'sonnet' } },
+    { preferred: [{ tool: 'claude' }] }, { explicit: { tool: 'claude' } },
+  ]) {
+    const options = { policy: { tools: ['claude'] }, ...choice }
+    const workerRoute = routeRecord(route(options))
+    const retry = { ...options, ...workerRetry({ workerRoute }, 1) }
+    for (const mode of modes) assert.deepEqual(route({ ...retry, mode }).chosen, route(retry).chosen)
+  }
+})
+
+test('unlisted and out-of-policy model choices leave mode starts intact', () => {
+  for (const mode of modes) {
+    const options = { mode, policy: { tools: ['claude'] } }
+    const stale = route({ ...options, models: { claude: 'retired' } })
+    assert.match(stale.warning, /retired/)
+    assert.deepEqual(stale.chosen, route(options).chosen)
+    assert.deepEqual(route({ ...options, models: { codex: 'sol' } }).chosen, route(options).chosen)
+  }
+})
+
+test('answered work resumes at its start, failures escalate and result rows report non-default modes', () => {
+  for (const mode of modes) {
+    const first = route({ mode })
+    const workerRoute = routeRecord(first)
+    const resumed = route({ mode, ...workerRetry({ workerRoute, directive: { note: 'Plan updated' } }, 1) })
+    assert.deepEqual(resumed.chosen, first.chosen)
+    const retry = route({ mode, ...workerRetry({ workerRoute }, 1) })
+    assert.ok(retry.score > first.score)
+    assert.equal(workRouteRow('task', retry).mode, mode)
+  }
+  assert.deepEqual(workRouteRow('task', route({})), { task: 'task', run: 'claude/opus@high' })
+})
+
+test('worker setting, one-run override and refusal before dispatch', async () => {
+  const settings = [{ key: 'work-mode', value: 'economy' }]
+  assert.ok(RUN_KEYS.includes('work-mode'))
+  assert.equal(workModeFromSettings([]), SETTINGS['work-mode'].default)
+  assert.equal(runLabel(route({ mode: workModeFromSettings(settings) }).chosen), 'claude/sonnet@medium')
+  assert.equal(runLabel(route({ mode: workModeFromSettings(settings, 'speed') }).chosen), 'claude/fable@medium')
+  assert.equal(workModeFromSettings(settings, 'auto'), 'auto')
+  assert.equal(SETTINGS['work-mode'].accepts('unknown'), false)
+  await assert.rejects(runWorkCLI(['run', '--work-mode', 'unknown']), /auto.*speed.*economy/)
+})
+
+test('agents lists the effective work mode without saving the override', t => {
+  const root = mkdtempSync(join(tmpdir(), 'work-mode-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'spec'))
+  writeFileSync(join(root, 'spec', 'SETTINGS.md'), '# SETTINGS\n- work-mode: economy\n')
+  // Isolate the listing from installed tools, accounts and user settings.
+  const env = { HOME: root, USERPROFILE: root, PATH: root, XDG_CONFIG_HOME: root, XDG_STATE_HOME: root }
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const list = (...args) => spawnSync(process.execPath, [cli, 'agents', ...args], { cwd: root, env, encoding: 'utf8' })
+  const preview = list('--work-mode', 'speed', '--json')
+  assert.equal(preview.status, 0, preview.stderr)
+  assert.equal(JSON.parse(preview.stdout).workMode, 'speed')
+  assert.match(list().stdout, /work-mode: economy/)
+  const invalid = list('--work-mode=unknown')
+  assert.equal(invalid.status, 1)
+  assert.match(invalid.stderr, /auto.*speed.*economy/)
+})

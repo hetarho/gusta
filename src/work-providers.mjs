@@ -7,7 +7,7 @@ import { readSettings, AGENT_TOOLS } from './settings.mjs'
 import { PROVIDERS } from './providers.mjs'
 import { agentCatalog, capability, costOrder, familyTier, modelFamily } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
-import { BY_DIFFICULTY, OWN, effortsFromSettings, minPaceFromSettings, modelChoice, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
+import { BY_DIFFICULTY, OWN, effortsFromSettings, minPaceFromSettings, workModeFromSettings, modelChoice, modelsFromSettings, parsePreferences, policyFromSettings } from './agent-policy.mjs'
 import { scoreRows } from './route-score.mjs'
 import { claudeEffort } from './agent-adapter.mjs'
 import { agyEffort } from './agy.mjs'
@@ -153,6 +153,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   startOf(role, options.difficulty)
   const preferred = options.prefer === undefined ? [] : parsePreferences(options.prefer)
   const { settings } = await readSettings({ root })
+  const mode = workModeFromSettings(settings, options.workMode)
   const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
   const inspection = await inspect(options)
@@ -177,7 +178,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const [listing, ranks] = await Promise.all([read(), ranking?.() ?? null]), minPace = minPaceFromSettings(settings)
   const figures = (at) => { const { held: _, ...read } = routingLimits(limits ?? { entries: [] }, policy.tools, at); return read }
   // One route while these limits hold, by the usage at that time.
-  const routeOn = (holding, at, more) => routeAgent({ role, difficulty: options.difficulty, kind: options.kind ?? null, ranking: ranks, minPace, policy, ...figures(at), catalog: listing, models, ...more,
+  const routeOn = (holding, at, more) => routeAgent({ role, mode, difficulty: options.difficulty, kind: options.kind ?? null, ranking: ranks, minPace, policy, ...figures(at), catalog: listing, models, ...more,
     blocked: [...incompatible, ...(more.blocked ?? []), ...limitBlocks(holding)] })
   // What a tool can run then without the pinned effort: past the switch only when nothing is under it.
   const openOn = (tool, holding, at) => {
@@ -240,7 +241,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   if (routed.warning) process.stderr.write(`경고: ${routed.warning}\n`)
   if (routed.source !== 'preference' || !routed.chosen.model) refuseUnapplied(routed.chosen)
   const scores = fixed || options.model ? [] : scoreRows(routed)
-  return { ...given(routed.chosen), source: routed.source, ...(routed.kind ? { kind: routed.kind } : {}), ...(scores.length ? { scores } : {}), ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
+  return { ...given(routed.chosen), ...(routed.mode ? { mode: routed.mode } : {}), source: routed.source, ...(routed.kind ? { kind: routed.kind } : {}), ...(scores.length ? { scores } : {}), ...(routed.preference ? { preference: routed.preference } : {}), ...(routed.warning ? { warning: routed.warning } : {}) }
 }
 
 export async function workDoctor(options = {}) {

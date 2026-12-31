@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:48:30.178Z",
-  "sourceCommit": "394a745a8c2c42f34f3c988b99007537c08eb220",
+  "snapshotAt": "2026-12-31T09:54:43.969Z",
+  "sourceCommit": "b582eeb64722992737eb95dece359f91c4a64ae8",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -96,11 +96,11 @@
   },
   "summary": {
     "total": 11,
-    "completed": 7,
-    "remaining": 4,
-    "running": 2,
-    "review": 1,
-    "blocked": 0,
+    "completed": 8,
+    "remaining": 3,
+    "running": 0,
+    "review": 0,
+    "blocked": 2,
     "unassigned": 1
   },
   "tasks": [
@@ -109,7 +109,7 @@
       "title": "`vibe plan-apply` writes decisions, tasks and STATE from data",
       "dep": [],
       "lane": "plan-data",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T978",
@@ -118,14 +118,7 @@
         "T977"
       ],
       "lane": "plan-data",
-      "status": "doing"
-    },
-    {
-      "id": "T979",
-      "title": "A work mode moves the start of delegated sessions",
-      "dep": [],
-      "lane": "mode",
-      "status": "ready"
+      "status": "blocked"
     },
     {
       "id": "T986",
@@ -555,8 +548,8 @@
         "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1",
         "9a0a530e-c863-4502-a557-89350455af45/worker-1"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
       "submittedBase": "81eeaf8000137b28062a4f803f57270fde27a6b6",
@@ -570,8 +563,11 @@
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
-        "status": "running",
-        "startedAt": "2026-12-31T09:42:27.757Z"
+        "status": "finished",
+        "startedAt": "2026-12-31T09:42:27.757Z",
+        "finishedAt": "2026-12-31T09:49:51.139Z",
+        "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+        "summary": "T978 수정 완료. 요청 단위가 선점한 태스크의 검사와 리뷰 기록을 유지하고, 주차·대기·계속 상태의 미완료 구현이 병합되지 않도록 수정했습니다. 계획 스키마와 요청 명령어도 바로잡았습니다. 영향 검사 27개와 문서 린트가 통과했습니다. 기존 경고 5건과 검토 후보 25건은 결과에 기록했습니다. 빌드·통합·전체 검사는 호스트의 최종 관문에 맡겼습니다."
       },
       "reviewHistory": [
         {
@@ -985,43 +981,121 @@
         "T979"
       ],
       "lane": "mode",
-      "owner": "9a0a530e-c863-4502-a557-89350455af45/worker-2",
+      "owner": "9a0a530e-c863-4502-a557-89350455af45/worker-1",
       "contributors": [
         "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2",
-        "9a0a530e-c863-4502-a557-89350455af45/worker-2"
+        "9a0a530e-c863-4502-a557-89350455af45/worker-2",
+        "9a0a530e-c863-4502-a557-89350455af45/worker-1"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-31T09:40:56.434Z",
       "startCommit": "b68c27ab09c19c6b92dd1aea4af299233738434e",
-      "verifiedCommit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
-      "submittedBase": "394a745a8c2c42f34f3c988b99007537c08eb220",
-      "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
-      "submittedAt": "2026-12-31T09:48:24.657Z",
+      "verifiedCommit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+      "submittedBase": "b582eeb64722992737eb95dece359f91c4a64ae8",
+      "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
+      "submittedAt": "2026-12-31T09:52:51.405Z",
       "risk": null,
       "dispatch": {
-        "id": "8c12a398-c974-4ad2-b0db-990579b23d1a",
+        "id": "ec8faebb-afb2-48af-b9b5-c800c64fefb4",
         "runner": "9a0a530e-c863-4502-a557-89350455af45",
-        "role": "worker",
-        "slot": 2,
+        "role": "reviewer",
+        "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T09:45:43.275Z",
-        "finishedAt": "2026-12-31T09:46:52.133Z",
-        "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
-        "summary": "T979의 완료 기준 4개를 모두 충족했습니다. `gusta agents`에 `--work-mode`와 일반·JSON 출력을 추가하고 설정 우선순위와 잘못된 값 거부를 검증했습니다. 이번 변경 범위의 테스트 11개와 린트가 통과했습니다. 기존 경고 5건은 작업 범위 밖입니다. 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        "startedAt": "2026-12-31T09:52:56.352Z",
+        "finishedAt": "2026-12-31T09:54:41.526Z",
+        "error": null,
+        "summary": "T979 커밋 fa26eaf8을 승인합니다. 모드별 배정과 우선순위, 실패 후 상향 배정, CLI 설정 전달을 확인했습니다. 작업자는 관련 테스트 98개와 린트·스킬 검사 통과를 기록했습니다. 전체 검증은 조정자에게 맡깁니다."
       },
+      "review": {
+        "id": "6e1f4d5b-2eb2-4a4d-920a-b31fa94a4980",
+        "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T979 커밋 fa26eaf8을 승인합니다. 모드별 배정과 우선순위, 실패 후 상향 배정, CLI 설정 전달을 확인했습니다. 작업자는 관련 테스트 98개와 린트·스킬 검사 통과를 기록했습니다. 전체 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T979 · src/work-runner.mjs:55-60",
+            "message": "수정 요청에 --status 없이 --note만 추가하면 workerRetry가 이를 기획 결정 답변으로 간주합니다. 격리 검사에서 economy 재시도가 opus@high로 올라가지 않고 sonnet@medium을 반복했습니다. 실제 결정 답변과 수정 지시를 구분하면 이 예외를 방지할 수 있습니다."
+          }
+        ],
+        "commit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+        "baseCommit": "b582eeb64722992737eb95dece359f91c4a64ae8",
+        "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
+        "createdAt": "2026-12-31T09:52:55.120Z",
+        "finishedAt": "2026-12-31T09:54:41.372Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "c2cdcc8b-fdea-4d85-a8ee-76ad8102efd2",
+          "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:312-315, src/agent-route.mjs:276-290",
+              "message": "재시도에서 speed와 economy만 이전 workerRoute를 avoid에 넣어 우선순위가 있는 배정까지 바꿉니다. 단일 도구에서 run:claude/haiku@medium은 auto에서 그대로 재시도하지만 두 모드에서는 high로 바뀌었습니다. worker:low 설정도 opus에서 fable로 바뀌었습니다. 우선순위가 적용되는 경우 재시도 경로도 모든 모드에서 동일하게 유지하고 해당 조건을 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/agent-route.mjs:166-167",
+              "message": "namesModel(models)가 모델의 유효성과 정책 범위를 확인하기 전에 모드를 비활성화합니다. 카탈로그에 없는 claude:retired를 설정하면 무시한다는 경고와 함께 speed와 economy 모두 opus@high로 시작합니다. ARCH-15에 따라 무시되는 선택과 정책 밖 도구의 선택은 모드 적용을 막지 않도록 수정하고 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:567,598,642",
+              "message": "같은 실행에서 워커가 기획 결정을 요청하고 답변 후 재개하면 첫 배정의 counts가 남아 있어 실패한 작업으로 처리됩니다. economy에서는 정상적인 재개만으로도 hard 수준으로 올라가고 기존 도구를 피할 수 있습니다. 배정 전에 답변 후 재개 여부를 구분해 실패에만 상향 규칙을 적용하고, 결정 후 재개와 실제 실패를 각각 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:637,1161",
+              "message": "실제 work run의 최종 routing 행은 mode를 누락합니다. --dry-run과 내부 routeRecord에는 모드가 남지만 실행 결과에서는 speed와 economy를 확인할 수 없습니다. ARCH-65에 맞게 실제 실행의 routing에도 비기본 모드를 포함하고 auto의 기존 출력은 유지하세요."
+            }
+          ],
+          "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+          "baseCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+          "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
+          "createdAt": "2026-12-31T09:48:39.030Z",
+          "finishedAt": "2026-12-31T09:50:11.848Z",
+          "invalidatedAt": "2026-12-31T09:50:12.817Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "c482b2a5-481f-47fd-bf75-a676c87962db",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs). These failures are absent on e699f1baffa67a351cffa10770ddc76a1babab9b, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "cfcaad5ea502e7db1efffd0e1cdcdfa939eaadd4",
+          "baseCommit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+          "createdAt": "2026-12-31T09:51:53.015Z",
+          "finishedAt": "2026-12-31T09:51:53.015Z",
+          "invalidatedAt": "2026-12-31T09:51:55.020Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T979",
-          "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
-          "at": "2026-12-31T09:48:24.574Z",
+          "commit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+          "at": "2026-12-31T09:52:51.299Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T09:48:24.002Z",
-              "finishedAt": "2026-12-31T09:48:24.394Z"
+              "startedAt": "2026-12-31T09:52:50.237Z",
+              "finishedAt": "2026-12-31T09:52:50.701Z"
             }
           ]
         }
@@ -1029,8 +1103,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T09:48:24.002Z",
-          "finishedAt": "2026-12-31T09:48:24.394Z"
+          "startedAt": "2026-12-31T09:52:50.237Z",
+          "finishedAt": "2026-12-31T09:52:50.701Z"
         }
       ]
     },
@@ -1054,6 +1128,8 @@
       "submittedBase": "394a745a8c2c42f34f3c988b99007537c08eb220",
       "submissionId": "b44f90ef-d69f-4357-ab7c-b7acafb83435",
       "submittedAt": "2026-12-31T09:47:43.680Z",
+      "integratedCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+      "integratedAt": "2026-12-31T09:48:32.335Z",
       "risk": null,
       "dispatch": {
         "id": "9230adbb-7141-46c6-89cc-22db145d94a5",
@@ -1106,6 +1182,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T09:47:42.432Z",
           "finishedAt": "2026-12-31T09:47:42.910Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T09:48:30.839Z",
+          "finishedAt": "2026-12-31T09:48:31.514Z"
         }
       ]
     }
@@ -13292,6 +13375,798 @@
       "group": "prod",
       "attemptId": "ef9882f1-d6c9-4871-bab4-8409c3d27b2a",
       "taskId": "T988",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2628,
+      "at": "2026-12-31T09:48:31.902Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "ef9882f1-d6c9-4871-bab4-8409c3d27b2a",
+      "taskId": "T988",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T09:48:30.839Z",
+            "finishedAt": "2026-12-31T09:48:31.514Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2629,
+      "at": "2026-12-31T09:48:32.335Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "ef9882f1-d6c9-4871-bab4-8409c3d27b2a",
+      "taskId": "T988",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+        "integratedAt": "2026-12-31T09:48:32.335Z"
+      }
+    },
+    {
+      "sequence": 2630,
+      "at": "2026-12-31T09:48:39.030Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "c2cdcc8b-fdea-4d85-a8ee-76ad8102efd2",
+          "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+          "status": "reviewing",
+          "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+          "baseCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+          "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
+          "createdAt": "2026-12-31T09:48:39.030Z"
+        }
+      }
+    },
+    {
+      "sequence": 2631,
+      "at": "2026-12-31T09:48:40.021Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "da82ca37-1ec5-4d05-95c2-e463664d1858",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:48:40.021Z"
+        }
+      }
+    },
+    {
+      "sequence": 2632,
+      "at": "2026-12-31T09:48:40.172Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "da82ca37-1ec5-4d05-95c2-e463664d1858",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:48:40.021Z"
+        }
+      }
+    },
+    {
+      "sequence": 2634,
+      "at": "2026-12-31T09:49:50.721Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2635,
+      "at": "2026-12-31T09:49:50.964Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+      }
+    },
+    {
+      "sequence": 2636,
+      "at": "2026-12-31T09:49:51.139Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "039aa064-52d5-4112-8f2f-955ee4f8155c",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:42:27.757Z",
+          "finishedAt": "2026-12-31T09:49:51.139Z",
+          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+          "summary": "T978 수정 완료. 요청 단위가 선점한 태스크의 검사와 리뷰 기록을 유지하고, 주차·대기·계속 상태의 미완료 구현이 병합되지 않도록 수정했습니다. 계획 스키마와 요청 명령어도 바로잡았습니다. 영향 검사 27개와 문서 린트가 통과했습니다. 기존 경고 5건과 검토 후보 25건은 결과에 기록했습니다. 빌드·통합·전체 검사는 호스트의 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2637,
+      "at": "2026-12-31T09:50:11.848Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다.",
+        "review": {
+          "id": "c2cdcc8b-fdea-4d85-a8ee-76ad8102efd2",
+          "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:312-315, src/agent-route.mjs:276-290",
+              "message": "재시도에서 speed와 economy만 이전 workerRoute를 avoid에 넣어 우선순위가 있는 배정까지 바꿉니다. 단일 도구에서 run:claude/haiku@medium은 auto에서 그대로 재시도하지만 두 모드에서는 high로 바뀌었습니다. worker:low 설정도 opus에서 fable로 바뀌었습니다. 우선순위가 적용되는 경우 재시도 경로도 모든 모드에서 동일하게 유지하고 해당 조건을 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/agent-route.mjs:166-167",
+              "message": "namesModel(models)가 모델의 유효성과 정책 범위를 확인하기 전에 모드를 비활성화합니다. 카탈로그에 없는 claude:retired를 설정하면 무시한다는 경고와 함께 speed와 economy 모두 opus@high로 시작합니다. ARCH-15에 따라 무시되는 선택과 정책 밖 도구의 선택은 모드 적용을 막지 않도록 수정하고 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:567,598,642",
+              "message": "같은 실행에서 워커가 기획 결정을 요청하고 답변 후 재개하면 첫 배정의 counts가 남아 있어 실패한 작업으로 처리됩니다. economy에서는 정상적인 재개만으로도 hard 수준으로 올라가고 기존 도구를 피할 수 있습니다. 배정 전에 답변 후 재개 여부를 구분해 실패에만 상향 규칙을 적용하고, 결정 후 재개와 실제 실패를 각각 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T979 · src/work-runner.mjs:637,1161",
+              "message": "실제 work run의 최종 routing 행은 mode를 누락합니다. --dry-run과 내부 routeRecord에는 모드가 남지만 실행 결과에서는 speed와 economy를 확인할 수 없습니다. ARCH-65에 맞게 실제 실행의 routing에도 비기본 모드를 포함하고 auto의 기존 출력은 유지하세요."
+            }
+          ],
+          "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+          "baseCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+          "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
+          "createdAt": "2026-12-31T09:48:39.030Z",
+          "finishedAt": "2026-12-31T09:50:11.848Z"
+        }
+      }
+    },
+    {
+      "sequence": 2638,
+      "at": "2026-12-31T09:50:11.949Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "da82ca37-1ec5-4d05-95c2-e463664d1858",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:48:40.021Z",
+          "finishedAt": "2026-12-31T09:50:11.949Z",
+          "error": null,
+          "summary": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다."
+        }
+      }
+    },
+    {
+      "sequence": 2639,
+      "at": "2026-12-31T09:50:12.817Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "9a0a530e-c863-4502-a557-89350455af45/worker-1",
+        "contributors": [
+          "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2",
+          "9a0a530e-c863-4502-a557-89350455af45/worker-2",
+          "9a0a530e-c863-4502-a557-89350455af45/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "c2cdcc8b-fdea-4d85-a8ee-76ad8102efd2",
+            "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:312-315, src/agent-route.mjs:276-290",
+                "message": "재시도에서 speed와 economy만 이전 workerRoute를 avoid에 넣어 우선순위가 있는 배정까지 바꿉니다. 단일 도구에서 run:claude/haiku@medium은 auto에서 그대로 재시도하지만 두 모드에서는 high로 바뀌었습니다. worker:low 설정도 opus에서 fable로 바뀌었습니다. 우선순위가 적용되는 경우 재시도 경로도 모든 모드에서 동일하게 유지하고 해당 조건을 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/agent-route.mjs:166-167",
+                "message": "namesModel(models)가 모델의 유효성과 정책 범위를 확인하기 전에 모드를 비활성화합니다. 카탈로그에 없는 claude:retired를 설정하면 무시한다는 경고와 함께 speed와 economy 모두 opus@high로 시작합니다. ARCH-15에 따라 무시되는 선택과 정책 밖 도구의 선택은 모드 적용을 막지 않도록 수정하고 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:567,598,642",
+                "message": "같은 실행에서 워커가 기획 결정을 요청하고 답변 후 재개하면 첫 배정의 counts가 남아 있어 실패한 작업으로 처리됩니다. economy에서는 정상적인 재개만으로도 hard 수준으로 올라가고 기존 도구를 피할 수 있습니다. 배정 전에 답변 후 재개 여부를 구분해 실패에만 상향 규칙을 적용하고, 결정 후 재개와 실제 실패를 각각 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:637,1161",
+                "message": "실제 work run의 최종 routing 행은 mode를 누락합니다. --dry-run과 내부 routeRecord에는 모드가 남지만 실행 결과에서는 speed와 economy를 확인할 수 없습니다. ARCH-65에 맞게 실제 실행의 routing에도 비기본 모드를 포함하고 auto의 기존 출력은 유지하세요."
+              }
+            ],
+            "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+            "baseCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+            "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
+            "createdAt": "2026-12-31T09:48:39.030Z",
+            "finishedAt": "2026-12-31T09:50:11.848Z",
+            "invalidatedAt": "2026-12-31T09:50:12.817Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2640,
+      "at": "2026-12-31T09:50:13.605Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a868629b-3447-4ae0-a8b2-fc21b3a8154b",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:50:13.605Z"
+        }
+      }
+    },
+    {
+      "sequence": 2641,
+      "at": "2026-12-31T09:50:13.710Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "a868629b-3447-4ae0-a8b2-fc21b3a8154b",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:50:13.605Z"
+        }
+      }
+    },
+    {
+      "sequence": 2642,
+      "at": "2026-12-31T09:51:39.464Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2643,
+      "at": "2026-12-31T09:51:40.369Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2644,
+      "at": "2026-12-31T09:51:40.762Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2655,
+      "at": "2026-12-31T09:51:53.128Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs)",
+        "review": {
+          "id": "c482b2a5-481f-47fd-bf75-a676c87962db",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs). These failures are absent on e699f1baffa67a351cffa10770ddc76a1babab9b, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "cfcaad5ea502e7db1efffd0e1cdcdfa939eaadd4",
+          "baseCommit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+          "createdAt": "2026-12-31T09:51:53.015Z",
+          "finishedAt": "2026-12-31T09:51:53.015Z"
+        }
+      }
+    },
+    {
+      "sequence": 2656,
+      "at": "2026-12-31T09:51:53.317Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "a868629b-3447-4ae0-a8b2-fc21b3a8154b",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:50:13.605Z",
+          "finishedAt": "2026-12-31T09:51:53.317Z",
+          "error": null,
+          "summary": "T979 리뷰 지적 4건을 수정했습니다. 재시도 시 명시된 배정 우선순위를 유지하고, 무효 모델 설정을 무시하며, 결정 답변 후 재개와 실패를 구분합니다. 최종 실행 결과에도 적용된 모드를 표시합니다. 단위 테스트 92개와 린트가 통과했습니다. 기존 경고 5건은 범위 밖이며, 실제 워커 실행과 통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2657,
+      "at": "2026-12-31T09:51:55.020Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "c2cdcc8b-fdea-4d85-a8ee-76ad8102efd2",
+            "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T979 제출 커밋 e699f1b의 기본 모드별 배정과 CLI 검증 근거를 확인했습니다. 격리 검사에서 재시도 시 우선순위 위반과 유효하지 않은 모델 설정의 영향을 재현했습니다. 결정 후 재개 처리와 실행 결과의 모드 표시도 수정이 필요합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:312-315, src/agent-route.mjs:276-290",
+                "message": "재시도에서 speed와 economy만 이전 workerRoute를 avoid에 넣어 우선순위가 있는 배정까지 바꿉니다. 단일 도구에서 run:claude/haiku@medium은 auto에서 그대로 재시도하지만 두 모드에서는 high로 바뀌었습니다. worker:low 설정도 opus에서 fable로 바뀌었습니다. 우선순위가 적용되는 경우 재시도 경로도 모든 모드에서 동일하게 유지하고 해당 조건을 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/agent-route.mjs:166-167",
+                "message": "namesModel(models)가 모델의 유효성과 정책 범위를 확인하기 전에 모드를 비활성화합니다. 카탈로그에 없는 claude:retired를 설정하면 무시한다는 경고와 함께 speed와 economy 모두 opus@high로 시작합니다. ARCH-15에 따라 무시되는 선택과 정책 밖 도구의 선택은 모드 적용을 막지 않도록 수정하고 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:567,598,642",
+                "message": "같은 실행에서 워커가 기획 결정을 요청하고 답변 후 재개하면 첫 배정의 counts가 남아 있어 실패한 작업으로 처리됩니다. economy에서는 정상적인 재개만으로도 hard 수준으로 올라가고 기존 도구를 피할 수 있습니다. 배정 전에 답변 후 재개 여부를 구분해 실패에만 상향 규칙을 적용하고, 결정 후 재개와 실제 실패를 각각 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T979 · src/work-runner.mjs:637,1161",
+                "message": "실제 work run의 최종 routing 행은 mode를 누락합니다. --dry-run과 내부 routeRecord에는 모드가 남지만 실행 결과에서는 speed와 economy를 확인할 수 없습니다. ARCH-65에 맞게 실제 실행의 routing에도 비기본 모드를 포함하고 auto의 기존 출력은 유지하세요."
+              }
+            ],
+            "commit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+            "baseCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
+            "submissionId": "9de47db8-4063-452c-a6a0-e7bd7f7b911a",
+            "createdAt": "2026-12-31T09:48:39.030Z",
+            "finishedAt": "2026-12-31T09:50:11.848Z",
+            "invalidatedAt": "2026-12-31T09:50:12.817Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "c482b2a5-481f-47fd-bf75-a676c87962db",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node --test test/work-mode.test.mjs test/agent-route.test.mjs test/agent-policy.test.mjs && node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check` (retry starts at hard and passes even an equal option on another tool when a higher one runs). These failures are absent on e699f1baffa67a351cffa10770ddc76a1babab9b, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "cfcaad5ea502e7db1efffd0e1cdcdfa939eaadd4",
+            "baseCommit": "e699f1baffa67a351cffa10770ddc76a1babab9b",
+            "createdAt": "2026-12-31T09:51:53.015Z",
+            "finishedAt": "2026-12-31T09:51:53.015Z",
+            "invalidatedAt": "2026-12-31T09:51:55.020Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2658,
+      "at": "2026-12-31T09:51:55.876Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5d1394e0-17ef-4005-be4a-e89cde644429",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:51:55.876Z"
+        }
+      }
+    },
+    {
+      "sequence": 2659,
+      "at": "2026-12-31T09:51:56.060Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5d1394e0-17ef-4005-be4a-e89cde644429",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:51:55.876Z"
+        }
+      }
+    },
+    {
+      "sequence": 2660,
+      "at": "2026-12-31T09:52:48.606Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2661,
+      "at": "2026-12-31T09:52:49.416Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2662,
+      "at": "2026-12-31T09:52:49.671Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2663,
+      "at": "2026-12-31T09:52:51.405Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "b582eeb64722992737eb95dece359f91c4a64ae8",
+        "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
+        "submittedAt": "2026-12-31T09:52:51.405Z",
+        "steps": [
+          {
+            "taskId": "T979",
+            "commit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+            "at": "2026-12-31T09:52:51.299Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:52:50.237Z",
+                "finishedAt": "2026-12-31T09:52:50.701Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:52:50.237Z",
+            "finishedAt": "2026-12-31T09:52:50.701Z"
+          }
+        ],
+        "verifiedCommit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348"
+      }
+    },
+    {
+      "sequence": 2664,
+      "at": "2026-12-31T09:52:51.555Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5d1394e0-17ef-4005-be4a-e89cde644429",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:51:55.876Z",
+          "finishedAt": "2026-12-31T09:52:51.555Z",
+          "error": null,
+          "summary": "재시도 테스트가 도구 전환을 허용하면서 모델 계열과 추론 강도를 직접 검증하도록 보강했습니다. 지정된 명령을 그대로 실행해 테스트 98개와 린트, 스킬 동기화 검사를 모두 통과했습니다. 기존 경고 5건은 수정 범위 밖이며 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2665,
+      "at": "2026-12-31T09:52:55.120Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "6e1f4d5b-2eb2-4a4d-920a-b31fa94a4980",
+          "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+          "status": "reviewing",
+          "commit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+          "baseCommit": "b582eeb64722992737eb95dece359f91c4a64ae8",
+          "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
+          "createdAt": "2026-12-31T09:52:55.120Z"
+        }
+      }
+    },
+    {
+      "sequence": 2666,
+      "at": "2026-12-31T09:52:56.352Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ec8faebb-afb2-48af-b9b5-c800c64fefb4",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:52:56.352Z"
+        }
+      }
+    },
+    {
+      "sequence": 2667,
+      "at": "2026-12-31T09:52:56.493Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ec8faebb-afb2-48af-b9b5-c800c64fefb4",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:52:56.352Z"
+        }
+      }
+    },
+    {
+      "sequence": 2668,
+      "at": "2026-12-31T09:54:41.372Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "6e1f4d5b-2eb2-4a4d-920a-b31fa94a4980",
+          "owner": "9a0a530e-c863-4502-a557-89350455af45/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T979 커밋 fa26eaf8을 승인합니다. 모드별 배정과 우선순위, 실패 후 상향 배정, CLI 설정 전달을 확인했습니다. 작업자는 관련 테스트 98개와 린트·스킬 검사 통과를 기록했습니다. 전체 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T979 · src/work-runner.mjs:55-60",
+              "message": "수정 요청에 --status 없이 --note만 추가하면 workerRetry가 이를 기획 결정 답변으로 간주합니다. 격리 검사에서 economy 재시도가 opus@high로 올라가지 않고 sonnet@medium을 반복했습니다. 실제 결정 답변과 수정 지시를 구분하면 이 예외를 방지할 수 있습니다."
+            }
+          ],
+          "commit": "fa26eaf8f348ee3a9fc77a5daf5ad0a0047c7348",
+          "baseCommit": "b582eeb64722992737eb95dece359f91c4a64ae8",
+          "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
+          "createdAt": "2026-12-31T09:52:55.120Z",
+          "finishedAt": "2026-12-31T09:54:41.372Z"
+        }
+      }
+    },
+    {
+      "sequence": 2669,
+      "at": "2026-12-31T09:54:41.527Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "ec8faebb-afb2-48af-b9b5-c800c64fefb4",
+          "runner": "9a0a530e-c863-4502-a557-89350455af45",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:52:56.352Z",
+          "finishedAt": "2026-12-31T09:54:41.526Z",
+          "error": null,
+          "summary": "T979 커밋 fa26eaf8을 승인합니다. 모드별 배정과 우선순위, 실패 후 상향 배정, CLI 설정 전달을 확인했습니다. 작업자는 관련 테스트 98개와 린트·스킬 검사 통과를 기록했습니다. 전체 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2670,
+      "at": "2026-12-31T09:54:42.129Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

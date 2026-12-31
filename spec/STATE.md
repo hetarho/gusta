@@ -63,7 +63,6 @@ gusta-registered: true
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
 | T977 | `vibe plan-apply` writes decisions, tasks and STATE from data | ARCH | - | todo |
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
-| T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
 | T986 | A loop follows the work mode | ARCH | T979 | todo |
 
 ## work
@@ -81,7 +80,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 11 | 7 | 4 | 2 | 1 | 0 | 2026-12-31T09:48:30.178Z | [history](work/prod.json) |
+| prod | 5 | 11 | 8 | 3 | 0 | 0 | 2 | 2026-12-31T09:54:43.969Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957
