@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { after, describe, test } from 'node:test'
@@ -108,6 +108,42 @@ describe('live dispatch', () => {
     assert.ok(comparability(plan, rows[0]).reasons.includes('confirmed-unknown'))
     assert.deepEqual(rows[0].decision.evidence, ['a', 'b'])
     assert.deepEqual(await replayCoordination(plan, plan.trials[0], caseFor(plan.trials[0]), JSON.parse(JSON.stringify(transcripts[0]))), { ...rows[0], source: 'replay' })
+  })
+
+  test('the model and the effort come from the session file of each tool', async () => {
+    const plan = planOf(), base = folder()
+    // The rows both tools really write. Each stream names its session and no effort.
+    const rowOf = {
+      claude: (model, effort) => ({ type: 'assistant', effort, message: { model } }),
+      codex: (model, effort) => ({ type: 'turn_context', payload: { model, effort } }),
+    }
+    let count = 0
+    const run = async (rowsFor) => {
+      const execute = async (request) => {
+        const id = `0a1b-${++count}`, claude = request.provider === 'claude'
+        const directory = path.join(base, request.provider, claude ? '-tmp-reader' : '2026/12/31')
+        mkdirSync(directory, { recursive: true })
+        const model = claude ? `claude-${request.model}-5-6` : request.model
+        const written = rowsFor(rowOf[request.provider], model, request.effort)
+        if (written) writeFileSync(path.join(directory, claude ? `${id}.jsonl` : `rollout-2026-12-31T00-00-00-${id}.jsonl`), `not a row\n${written.map((row) => JSON.stringify(row)).join('\n')}\n`)
+        request.log(`${JSON.stringify(claude ? { type: 'system', subtype: 'init', model, session_id: id } : { type: 'thread.started', thread_id: id })}\n`)
+        return answerTo(request)
+      }
+      return (await live(plan, { execute }, { sessions: (tool) => path.join(base, tool) })).rows
+    }
+    const kept = await run((row, model, effort) => [row(model, effort), row(model, effort)])
+    assert.deepEqual(kept.map((row) => row.sessions[0].confirmed), [{ tool: 'claude', model: 'claude-sonnet-5-6', effort: 'medium' }, { tool: 'claude', model: 'claude-opus-5-6', effort: 'high' }])
+    assert.deepEqual(kept[0].sessions.find((session) => session.role === 'expert').confirmed, { tool: 'codex', model: 'gpt-6.3-astra', effort: 'high' })
+    assert.deepEqual(kept.map((row) => comparability(plan, row).reasons), [[], []])
+
+    // A lowered effort is a changed run. Two settings, no effort or no file confirm none.
+    const lowered = await run((row, model) => [row(model, 'low')])
+    assert.ok(comparability(plan, lowered[0]).reasons.includes('confirmed-changed'))
+    for (const unknown of [(row, model, effort) => [row(model, effort), row(model, 'low')], (row, model) => [row(model)], () => null]) {
+      const [first] = await run(unknown)
+      assert.deepEqual(first.sessions[0].confirmed, { tool: 'claude', model: 'claude-sonnet-5-6', effort: null })
+      assert.ok(comparability(plan, first).reasons.includes('confirmed-unknown'))
+    }
   })
 
   test('missing bounds and an unavailable combination call nobody', async () => {

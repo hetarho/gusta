@@ -177,7 +177,7 @@ Export packets after the last trial. `report` prints the outcome of each compari
 ## Limits
 
 - Small synthetic cases and few repetitions describe these runs, not a general rate. A plan with fewer than three repetitions is never ranked.
-- A provider that does not confirm the model and the effort leaves its rows unmatched, and the report says so. The live driver keeps an effort only when the tool's stream reports one, so expect such a comparison to stay inconclusive.
+- A provider that does not confirm the model and the effort leaves its rows unmatched, and the report says so. The live driver reads both from the session file that Claude or Codex writes under the account that ran. The file shows the setting the tool applied, not what the provider did with it. For `agy`, a missing file or two settings in one session the effort stays unknown and the comparison inconclusive.
 - Session files are written by the maintainer. The checks find missing evidence, not a false statement.
 - Blind packets mask known names. The files a workflow leaves behind can still show how the work was done.
 - A result changes no route, setting or skill. A change to the product is a separate decision.

@@ -2,10 +2,11 @@
 // the coordination comparison, its replay, and the import of sessions a maintainer ran elsewhere.
 // Models, routes, clock and folders arrive in deps, so a test or the offline example starts no provider.
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import path from 'node:path'
-import { claudeEffort, executeAgentAdapter } from '../../src/agent-adapter.mjs'
+import { accountEnvironment } from '../../src/accounts.mjs'
+import { claudeEffort, codexSession, executeAgentAdapter } from '../../src/agent-adapter.mjs'
 import { agyEffort } from '../../src/agy.mjs'
 import { BLOCKING, limitsRuntime } from '../../src/provider-limits.mjs'
 import { STRICT_MCP } from '../../src/providers.mjs'
@@ -65,9 +66,42 @@ export function readCoordinator(answer) {
 
 // ---- one provider call ----
 
+// Where the session files of an account are.
+export function sessionFolder(tool, account) {
+  const env = accountEnvironment(tool, account)
+  return tool === 'claude' ? path.join(env.CLAUDE_CONFIG_DIR || path.join(homedir(), '.claude'), 'projects')
+    : tool === 'codex' ? path.join(env.CODEX_HOME || path.join(homedir(), '.codex'), 'sessions') : null
+}
+const SESSION_FILE = {
+  claude: (folder, id) => readdirSync(folder).map((name) => path.join(folder, name, `${id}.jsonl`)).find((file) => existsSync(file)),
+  codex: (folder, id) => readdirSync(folder, { recursive: true }).filter((name) => name.endsWith(`-${id}.jsonl`)).map((name) => path.join(folder, name))[0],
+}
+// The settings one row of a session file names. Claude writes its own notices under a name in angle brackets.
+const SETTINGS_OF = {
+  claude: (row) => row.type === 'assistant' && !row.message?.model?.startsWith('<') ? { model: row.message?.model, effort: row.effort } : null,
+  codex: (row) => row.type === 'turn_context' ? { model: row.payload?.model, effort: row.payload?.effort } : null,
+}
+// The one model and effort the tool recorded in its own files of these sessions. The stream carries no
+// effort, and Codex no model either. A missing file, a missing value or two settings confirm nothing.
+function recordedSettings(tool, ids, folder) {
+  const found = new Map()
+  try {
+    for (const id of ids) {
+      if (!/^[\w-]+$/.test(id)) return null
+      for (const line of readFileSync(SESSION_FILE[tool](folder, id), 'utf8').split('\n')) {
+        let settings = null
+        try { settings = SETTINGS_OF[tool](JSON.parse(line)) } catch { /* not a row */ }
+        if (settings) found.set(digest([settings.model ?? null, settings.effort ?? null]), settings)
+      }
+    }
+  } catch { return null }
+  const [settings] = found.values()
+  return found.size === 1 && text(settings.model) && text(settings.effort) ? { tool, model: settings.model, effort: settings.effort } : null
+}
+
 // Counters and the names the tool itself reported; no transcript is kept.
-function observer(tool, model) {
-  const usage = usageCollector(tool, model), efforts = new Set()
+function observer(tool, model, folder) {
+  const usage = usageCollector(tool, model), ids = new Set()
   let partial = ''
   return {
     push(chunk) {
@@ -75,15 +109,15 @@ function observer(tool, model) {
       const lines = (partial + chunk).split('\n')
       partial = lines.pop()
       for (const line of lines) {
-        if (!line.includes('"effort"')) continue
-        try { const { effort } = JSON.parse(line); if (text(effort)) efforts.add(effort) } catch { /* not an event */ }
+        const id = /"(session|thread)_id"/.test(line) ? codexSession(line) : null
+        if (id) ids.add(id)
       }
     },
     finish(ok) {
       const { tokens, models } = usage.finish({ ok })
       const counts = Object.fromEntries(['input', 'cacheWrite', 'cacheRead', 'output'].map((part) => [part, tokens[part] ?? null]))
-      // Several names confirm none, and an effort the stream does not carry stays unknown.
-      return { confirmed: models.length === 1 ? { tool, model: models[0], effort: efforts.size === 1 ? [...efforts][0] : null } : null,
+      // Without a readable session file the stream names the model at most, and the effort stays unknown.
+      return { confirmed: recordedSettings(tool, ids, folder) ?? (models.length === 1 ? { tool, model: models[0], effort: null } : null),
         usage: Object.values(counts).every((value) => value === null) ? null : counts }
     },
   }
@@ -138,7 +172,7 @@ const measured = (plan, record, measurement, host) => validateRecord(plan, { ...
 // Runs every trial without a record, in plan order, inside the plan-wide bounds. save(record, transcript)
 // gets a row for every trial, also for one that never started. Returns why it stopped early, or null.
 export async function runCoordination(plan, { caseFor, done = new Set(), journaled = [], source = 'live-coordination', signal, save, journal = () => {}, deps = {} }) {
-  const { route = pinnedRoute, flags = providerFlags, execute = executeAgentAdapter, clock = () => performance.now(), host = hostInfo, graceMs = STOP_GRACE_MS,
+  const { route = pinnedRoute, flags = providerFlags, execute = executeAgentAdapter, clock = () => performance.now(), host = hostInfo, graceMs = STOP_GRACE_MS, sessions = sessionFolder,
     makeWorkspace = () => mkdtempSync(path.join(tmpdir(), 'reader-')) } = deps
   if (plan?.study !== 'coordination') fail('only a coordination plan runs live')
   const pending = plan.trials.filter((trial) => !done.has(trial.key))
@@ -200,7 +234,7 @@ export async function runCoordination(plan, { caseFor, done = new Set(), journal
       const timeoutMs = left().elapsedMs
       if (timeoutMs <= 0) end('time limit')
       if (halt) throw new Error(halt.reason)
-      collector = observer(pin.tool, dispatched.model)
+      collector = observer(pin.tool, dispatched.model, sessions(pin.tool, options.account))
       launches = 1
       const log = (chunk) => { if (String(chunk).startsWith(REPAIR_NOTE)) launches = WORST_LAUNCHES; else collector.push(String(chunk)) }
       let answer
