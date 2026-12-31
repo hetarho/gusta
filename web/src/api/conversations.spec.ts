@@ -51,8 +51,8 @@ const asked = [
 
 it('shows a turn read again in the order of its saved parts', () => {
   const answered = { id: 'a', request: 'First\n\nSecond\n\nThird', provider: 'claude', answer: 'To both.\n\nWhich one?', parts };
-  expect(turnMessages([answered])).toEqual([...asked, { who: 'claude', text: 'Which one?' }]
-    .map((message) => message.who === 'assistant' ? { ...message, who: 'claude' } : message));
+  expect(turnMessages([answered])).toEqual([...asked, { who: 'assistant', text: 'Which one?' }]
+    .map((message) => message.who === 'assistant' ? { ...message, who: 'claude', answerDetails: { tool: 'claude' } } : message));
   const { answer: _answer, provider: _provider, ...ended } = answered;
   expect(read([{ ...ended, ended: 'stopped', written: answered.answer }],
     [{ id: 8, data: { type: 'answer', error: true, text: 'Request stopped.', stopped: true, written: answered.answer, parts } }]))
@@ -84,12 +84,13 @@ it('shows each answer of a turn read again by itself with its time, also one tha
   const [first, second] = ['2026-01-01T10:00:00.000Z', '2026-01-01T10:05:00.000Z'];
   const split = [{ messages: ['First'], text: 'Started.', at: first }, { messages: [], text: 'It is done.', at: second }];
   const saved = { id: 'a', request: 'First', provider: 'claude', answer: 'Started.\n\nIt is done.', parts: split };
-  const shown = [{ who: 'user', text: 'First' }, { who: 'claude', text: 'Started.', at: first }];
+  const answerDetails = { tool: 'claude' };
+  const shown = [{ who: 'user', text: 'First' }, { who: 'claude', text: 'Started.', at: first, answerDetails }];
   // The turn's record alone, as a room reads an earlier turn.
-  expect(read([saved])).toEqual([...shown, { who: 'claude', text: 'It is done.', at: second }]);
+  expect(read([saved])).toEqual([...shown, { who: 'claude', text: 'It is done.', at: second, answerDetails }]);
   // The last turn comes with its answer once more: its buttons stand under the last answer alone.
   expect(read([saved], [{ id: 8, data: { type: 'answer', text: saved.answer, choices: ['Yes', 'No'], parts: split } }]))
-    .toEqual([...shown, { who: 'assistant', text: 'It is done.', choices: ['Yes', 'No'], at: second }]);
+    .toEqual([...shown, { who: 'assistant', text: 'It is done.', choices: ['Yes', 'No'], at: second, answerDetails }]);
   // A turn cut after its background work keeps the earlier answer, and what it was writing has the mark.
   const { answer: _answer, provider: _provider, ...ended } = saved;
   expect(read([{ ...ended, ended: 'cut', written: 'Started.\n\nIt is', parts: [split[0], { messages: [], text: 'It is' }] }]))
@@ -183,4 +184,23 @@ it('takes nothing of the planning agent as the owner\'s word (ARCH-51)', () => {
   const asked = ask('planner').messages;
   expect(questionOpen([...asked, { who: 'user', text: 'A', author: 'planner' }], 1)).toBe(true);
   expect(questionOpen([...asked, { who: 'user', text: 'A' }], 1)).toBe(false);
+});
+
+it('restores only the facts of each answer, preferring the saved turn to the standing answer and legacy tool', () => {
+  const saved = { id: 'a', request: 'Ask', answer: 'Choose', provider: 'openrouter' };
+  const frame = { id: 8, data: { type: 'answer', text: 'Choose', choices: ['A'], answerDetails: { tool: 'codex' } } };
+  expect(read([saved]).at(-1)?.answerDetails).toEqual({ tool: 'openrouter' });
+  expect(read([saved], [frame]).at(-1)?.answerDetails).toEqual({ tool: 'codex' });
+  const messages = read([{ ...saved, provider: 'assistant' }, { ...saved, id: 'b', told: ['Notice'],
+    answerDetails: { tool: ' ', model: ' opus 5.6 [1m] ', effort: 7 } }], [frame]);
+  expect(messages.map(message => message.answerDetails)).toEqual([undefined, undefined, undefined, undefined, { model: 'opus 5.6 [1m]' }]);
+  expect(messages.at(-1)?.choices).toEqual(['A']);
+});
+
+it('counts only retained texts when a turn ends, including a final completed answer with no tail', () => {
+  const answerDetails = { tool: 'agy' };
+  const turn = { id: 'a', request: 'Ask', ended: 'cut', completedAnswers: 1, answerDetails,
+    parts: [{ messages: ['Ask'] }, { messages: ['Next'], text: 'Done' }, { messages: [], text: 'Partial' }] };
+  expect(read([turn]).map(message => message.answerDetails)).toEqual([undefined, undefined, answerDetails, undefined]);
+  expect(read([{ ...turn, parts: undefined, written: 'Done' }]).at(-1)).toMatchObject({ text: 'Done', ended: 'cut', answerDetails });
 });

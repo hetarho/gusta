@@ -296,6 +296,31 @@ test('conversations and turns are read by page, newest first, without touching a
   assert.deepEqual(await state(), before)
 })
 
+test('answer details keep independent valid fields and stay out of session context', async t => {
+  const { root, file } = await project(t)
+  const store = await openConversation(root)
+  const history = oldTurn('one')
+  await store.append({ user: history.request, answer: history.answer, provider: history.provider, history,
+    answerDetails: { tool: 'unknown', model: 'gpt-5.4', effort: 'high', account: 'private' } })
+  await store.appendEnded({ request: 'two', ended: 'stopped', written: 'done', completedAnswers: 1,
+    answerDetails: { tool: 'openrouter', model: 'opus 5.6 [1m]', effort: 'invalid' } })
+  await store.appendEnded({ request: 'three', ended: 'failed', written: 'half', completedAnswers: 2,
+    answerDetails: { tool: 'claude' } })
+  const saved = await file(store.id)
+  assert.doesNotMatch(await readFile(saved, 'utf8'), /private|invalid/)
+  for (const model of ['auto', 'bad\nname', '']) {
+    await appendFile(saved, JSON.stringify({ ...oldTurn('old'), answerDetails: { model } }) + '\n')
+  }
+  const reopened = await openConversation(root, store.id)
+  const [first, second, ...rest] = (await reopened.read(store.id)).turns
+  assert.deepEqual(first.answerDetails, { model: 'gpt-5.4', effort: 'high' })
+  assert.deepEqual(second.answerDetails, { tool: 'openrouter', model: 'opus 5.6 [1m]' })
+  assert.equal(second.completedAnswers, 1)
+  assert.equal(rest.length, 4)
+  assert.ok(rest.every(turn => !('answerDetails' in turn || 'completedAnswers' in turn)))
+  assert.doesNotMatch(JSON.stringify(await reopened.context(root)), /answerDetails|completedAnswers/)
+})
+
 test('a turn without a whole answer is kept with how it ended and reaches no provider and no snapshot', async t => {
   const { root } = await project(t)
   const conversation = await openConversation(root)

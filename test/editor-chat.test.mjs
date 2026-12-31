@@ -312,12 +312,16 @@ test('only a client that accepts the model gets the one a turn ran, when it is k
   // Its first event names the model, unless the turn is told to keep it to itself.
   await writeFile(path.join(root, 'bin/claude'), `#!${process.execPath}
 const prompt = ${claudePrompt}
-if (!prompt.endsWith('silent')) console.log(JSON.stringify({ type: 'system', subtype: 'init', model: 'reported' }))
+if (!prompt.endsWith('silent')) console.log(JSON.stringify({ type: 'system', subtype: 'init', model: prompt.endsWith('version') ? 'claude-opus-5-6[1m]' : 'reported' }))
 console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 'error', is_error: true } : { type: 'result', subtype: 'success', session_id: 'example-session', result: 'ok' }))
 `, { mode: 0o755 })
   let choice = null
   const open = async (provider, accepts) => {
-    const session = await editorChat({ ...setup, env, provider, accepts, conversation: 'new', modelChoice: async () => ({ [provider]: choice }) })
+    const session = await editorChat({ ...setup, env: { ...env, CLAUDE_CODE_EFFORT_LEVEL: undefined }, provider, accepts, conversation: 'new',
+      modelChoice: async () => ({ [provider]: choice }), deps: {
+        effortChoice: () => choice === 'opus' ? 'ultra' : null,
+        modelCatalog: () => ({ tools: [{ tool: 'claude', models: [{ model: 'opus', efforts: ['medium', 'high'] }] }] }),
+      } })
     t.after(() => session.dispose())
     return async (text, model) => {
       choice = model
@@ -326,17 +330,31 @@ console.log(JSON.stringify(prompt.endsWith('fail') ? { type: 'result', subtype: 
     }
   }
   const send = await open('claude', ['model'])
-  assert.equal((await send('one', null)).model, 'reported')
+  const automatic = await send('one', null)
+  assert.equal(automatic.model, 'reported')
+  assert.deepEqual(automatic.answerDetails, { tool: 'claude', model: 'reported' })
+  const version = await send('version', 'opus')
+  assert.equal(version.model, 'opus')
+  assert.deepEqual(version.answerDetails, { tool: 'claude', model: 'opus 5.6 [1m]', effort: 'high' })
+  assert.deepEqual((await send('silent', 'opus')).answerDetails, { tool: 'claude', model: 'opus', effort: 'high' })
+  const { conversation } = events.find(event => event.type === 'ready')
+  assert.deepEqual((await turnsOf(root, conversation))[1].answerDetails, version.answerDetails)
   assert.equal((await send('two', 'model-a')).model, 'model-a')
   assert.ok(!Object.hasOwn(await send('/config', 'model-a'), 'model'), 'a command runs no model')
   const failed = await send('fail', 'model-b')
   assert.deepEqual([failed.error, failed.model], [true, 'model-b'])
+  assert.ok(!('answerDetails' in failed))
   assert.ok(!Object.hasOwn(await send('silent', null), 'model'))
   const codex = await open('codex', ['model'])
-  assert.ok(!Object.hasOwn(await codex('one', null), 'model'))
+  const unreported = await codex('one', null)
+  assert.ok(!Object.hasOwn(unreported, 'model'))
+  assert.deepEqual(unreported.answerDetails, { tool: 'codex' })
   assert.equal((await codex('two', 'model-c')).model, 'model-c')
   const plain = await open('claude', undefined)
-  assert.ok(!Object.hasOwn(await plain('one', 'model-a'), 'model'))
+  const legacy = await plain('one', 'model-a')
+  assert.ok(!('model' in legacy || 'answerDetails' in legacy))
+  const other = events.findLast(event => event.type === 'ready').conversation
+  assert.deepEqual((await turnsOf(root, other))[0].answerDetails, automatic.answerDetails)
 })
 
 test('the answer names the lifetime of the prompt cache beside its model, when it is known (WEB-65)', async t => {
@@ -388,9 +406,10 @@ test('a model chosen after a turn has started is for the next turn', async t => 
   // The route settles the tool after the turn has started.
   tool = 'codex'
   assert.deepEqual(await turn({ moment: 'route', models: { ...models, codex: 'model-y' } }), ['codex', 'model-x'])
-  const { model, tool: ran } = setup.events.findLast(event => event.type === 'answer')
+  const { model, tool: ran, answerDetails } = setup.events.findLast(event => event.type === 'answer')
   assert.deepEqual([ran, model], ['codex', 'model-x'], 'the answer names the tool that ran, not the first one')
   assert.deepEqual(await turn(), ['codex', 'model-y'])
+  assert.deepEqual(answerDetails, { tool: 'codex', model: 'model-x' })
 })
 
 test('an own model that cannot be read is told in the conversation once, and never to an external session', async t => {
@@ -2148,6 +2167,9 @@ test('each answer of a turn is sent and saved with the messages it followed (ARC
   assert.deepEqual([second.request, second.ended, second.written, untimed(second.parts)], ['one\n\ntwo\n\nthree', 'stopped', stopped.at(-1).written, parts])
   assert.ok(first.parts.every(({ at }) => Number.isFinite(Date.parse(at))))
   assert.ok(!('parts' in third))
+  assert.equal(second.completedAnswers, 2)
+  assert.equal(second.answerDetails.tool, 'claude')
+  assert.ok(!('completedAnswers' in stopped.at(-1) || 'answerDetails' in stopped.at(-1)))
   session.dispose()
   await open(conversation, { accepts: ['passed'], whole: true, env })
   const said = events.findLast(event => event.type === 'history').messages
@@ -2183,7 +2205,9 @@ const answer = text => {
 require('node:readline').createInterface({ input: process.stdin }).once('line', line => {
   send({ type: 'user', isReplay: true, message: JSON.parse(line).message })
   tasks('a')
+  send({ type: 'system', subtype: 'init', model: 'claude-sonnet-4-5' })
   answer('Started.\\n\\n\`\`\`choices\\nwait\\nstop\\n\`\`\`')
+  if (line.includes('fail while waiting')) return process.exit(1)
   setTimeout(() => {
     tasks()
     send({ type: 'system', subtype: 'init', model: 'test' })
@@ -2198,7 +2222,7 @@ require('node:readline').createInterface({ input: process.stdin }).once('line', 
 test('an answer before the end of background work and the one after it are sent, saved and listed one by one with their times (ARCH-13)', async t => {
   const { root, events, open } = await reportingChat(t)
   const env = await twiceAnsweringBin(root)
-  const session = await open('new', { accepts: ['passed', 'choices'], whole: true, env })
+  const session = await open('new', { accepts: ['passed', 'choices', 'model'], whole: true, env })
   const { conversation } = events.find(event => event.type === 'ready')
   const from = events.length
   await session.send('one')
@@ -2210,10 +2234,14 @@ test('an answer before the end of background work and the one after it are sent,
   const after = frames.slice(frames.indexOf(told) + 1).filter(event => event.type === 'progress')
   assert.ok(after.length && after.every(event => !event.text.includes('Started')))
   const answer = frames.findLast(event => event.type === 'answer')
+  assert.equal(told.answerDetails.model, 'sonnet 4.5')
+  assert.deepEqual(answer.answerDetails, told.answerDetails)
   assert.deepEqual(answer.choices, ['yes', 'no'])
   assert.deepEqual(answer.parts.map(({ messages, text }) => [messages, text]), [[['one'], 'Started.\n\n1. wait\n2. stop'], [[], 'It is done.']])
   assert.equal(answer.parts[0].at, told.at)
   const [turn] = await turnsOf(root, conversation)
+  assert.deepEqual(turn.answerDetails, told.answerDetails)
+  assert.ok(turn.parts.every(part => !('answerDetails' in part)))
   assert.deepEqual(turn.parts.map(({ messages, text }) => [messages, text.split('\n')[0]]), [[['one'], 'Started.'], [[], 'It is done.']])
   assert.ok(turn.parts.every(({ at }) => Number.isFinite(Date.parse(at))) && turn.parts[0].at <= turn.parts[1].at)
   assert.ok(!turn.parts[0].text.includes('It is done.') && !turn.parts[1].text.includes('Started.'))
@@ -2222,6 +2250,23 @@ test('an answer before the end of background work and the one after it are sent,
   const said = events.findLast(event => event.type === 'history').messages
   assert.deepEqual(said, [{ who: 'user', text: 'one' }, { who: 'claude', text: 'Started.\n\n1. wait\n2. stop', at: turn.parts[0].at },
     { who: 'claude', text: 'It is done.', at: turn.parts[1].at, choices: ['yes', 'no'] }])
+})
+
+test('a failure behind a completed answer leaves that answer finished even without a tail', async t => {
+  const { root, events, open } = await reportingChat(t)
+  const session = await open('new', { accepts: ['passed', 'model'], whole: true, env: await twiceAnsweringBin(root) })
+  await session.send('fail while waiting')
+  const { conversation } = events.find(event => event.type === 'ready')
+  const [turn] = await turnsOf(root, conversation)
+  const told = events.find(event => event.type === 'answered')
+  const answer = events.findLast(event => event.type === 'answer')
+  assert.equal(answer.error, true)
+  assert.equal(turn.ended, 'failed')
+  for (const item of [answer, turn]) {
+    assert.equal(item.written, told.text)
+    assert.equal(item.completedAnswers, 1)
+    assert.deepEqual(item.answerDetails, told.answerDetails)
+  }
 })
 
 // T488

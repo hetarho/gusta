@@ -96,6 +96,12 @@ it('opens on a press only, takes the focus and returns it whichever way it close
     () => press(document.querySelector('.notice-scrim')),
     () => key(document.activeElement!, 'Escape'),
   ];
+  // Escape is taken by the panel: the browser makes no close request of it.
+  await press(line());
+  const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  await act(async () => { document.activeElement!.dispatchEvent(escape); });
+  expect(escape.defaultPrevented).toBe(true);
+  expect(panel()).toBeNull();
   for (const close of ways) {
     await press(line());
     expect(panel()!.getAttribute('aria-modal')).toBe('true');

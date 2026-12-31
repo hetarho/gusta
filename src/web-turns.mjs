@@ -3,7 +3,7 @@
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { guardText, keptTurn } from './chat.mjs'
-import { AUTHOR_NAMES, authorOf, openConversation, OWNER, SERVER, withAuthors, WRITTEN } from './conversations.mjs'
+import { answerFacts, AUTHOR_NAMES, authorOf, openConversation, OWNER, SERVER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import { languageFile, translator } from './ui-language.mjs'
@@ -51,6 +51,9 @@ function turnsOf(journal, belongs) {
       // An answer ended and the turn went on: the next text is a part of its own, with or without a message.
       const turn = open.get(key)
       if (turn && data.text) {
+        // A snapshot replaces earlier facts as a whole. A read with unfinished text breaks the finished prefix.
+        Object.assign(turn, answerFacts(data.answerDetails))
+        if ((turn.completedAnswers ?? 0) === turn.parts.length - 1) turn.completedAnswers = turn.parts.length
         Object.assign(turn.parts.at(-1), { text: data.text, at: data.at })
         turn.parts.push({ messages: 0, text: '', start: data.at })
       }
@@ -70,8 +73,10 @@ function turnsOf(journal, belongs) {
       }
     }
   }
-  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, message, messages, authors, times, parts }]) => ({ stream, conversation, at, again, message, session: sessions.get(key),
-    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, authors, times, parts }))
+  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, message, messages, authors, times, parts, answerDetails, completedAnswers }]) => ({
+    stream, conversation, at, again, message, session: sessions.get(key),
+    request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, authors, times, parts,
+    ...(answerDetails && { answerDetails }), ...(completedAnswers && { completedAnswers }) }))
   return { open: listed(open), promised: listed(promised) }
 }
 
@@ -145,9 +150,10 @@ function endAndSave(journal, ends, { env, foldersOf }) {
   for (const { turn, cut, again } of ends) {
     const { stream, request, messages, [WRITTEN]: written } = turn
     const text = again ? goes : stays
-    const end = ({ [WRITTEN]: kept, parts } = {}) => journal.append(stream, 'frame',
-      { type: 'answer', error: true, cut: true, ...(again && { goesOn: cut.conversation }), text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}) }, turn.conversation)
-    // Only text and parts have to wait for the check for secrets. A local command's are not kept.
+    const end = ({ [WRITTEN]: kept, parts, answerDetails, completedAnswers } = {}) => journal.append(stream, 'frame',
+      { type: 'answer', error: true, cut: true, ...(again && { goesOn: cut.conversation }), text, ...(kept ? { [WRITTEN]: kept } : {}), ...(parts ? { parts } : {}),
+        ...(completedAnswers && { completedAnswers }), ...(answerDetails && { answerDetails }) }, turn.conversation)
+    // Text, parts and answer details wait for the check for secrets. A local command's are not kept.
     const waits = request !== null && (Boolean(written) || messages.length > 1)
     if (!waits) end()
     const checking = (async () => {
@@ -266,7 +272,7 @@ export function goingOn({ request, session, moved, message, messages = [request]
 }
 
 // The turn as it may be kept, or null. The engine may not have come to refuse a message that holds a secret.
-async function checkedTurn(folders, env, { conversation, at, request, message, messages = [request], authors = [], times, parts = [] }) {
+async function checkedTurn(folders, env, { conversation, at, request, message, messages = [request], authors = [], times, parts = [], answerDetails, completedAnswers = 0 }) {
   if (request === null) return null
   let guard
   try {
@@ -274,17 +280,24 @@ async function checkedTurn(folders, env, { conversation, at, request, message, m
     guardText(request, guard)
   } catch { return null }
   const kept = keptTurn(messages, parts, guard, times)
-  return { conversation, at, request, message, ...kept, parts: withAuthors(kept.parts, authors, { messages, text: kept[WRITTEN] }) }
+  // Only count complete texts that survived the guard. Without parts, written is a single text.
+  const texts = kept.parts ? kept.parts.map(part => part.text).filter(Boolean) : [kept[WRITTEN]]
+  let retained = 0
+  for (const part of parts.slice(0, completedAnswers)) {
+    if (texts[retained] === part.text) retained++
+  }
+  const details = retained ? { completedAnswers: retained, ...answerFacts(answerDetails) } : {}
+  return { conversation, at, request, message, ...kept, ...details, parts: withAuthors(kept.parts, authors, { messages, text: kept[WRITTEN] }) }
 }
 
 // The engine leaves a turn that ended with its server to the next one (WEB-25).
-async function store(root, { conversation, at, request, message, [WRITTEN]: written, parts, starts }) {
+async function store(root, { conversation, at, request, message, [WRITTEN]: written, parts, starts, answerDetails, completedAnswers }) {
   if (!conversation) return
   const chat = await openConversation(root, conversation, { keepId: true })
   const last = (await chat.read(conversation))?.turns.at(-1)
   // Its answer was saved just before the server ended.
   if (last && !last.ended && last.at >= at) return
-  await chat.appendEnded({ request, at, ended: 'cut', written, parts, starts, message })
+  await chat.appendEnded({ request, at, ended: 'cut', written, parts, starts, message, answerDetails, completedAnswers })
 }
 
 // Saves a turn that no engine ran. `folders`: the folder with the history first, then the workspace of the conversation

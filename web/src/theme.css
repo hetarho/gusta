@@ -480,6 +480,12 @@
   .run-band .chat-actions { @apply ml-auto shrink-0 flex-wrap; }
   .run-band .chat-actions button { @apply justify-center whitespace-nowrap; min-height: var(--size-small); }
   .passed-mark { @apply text-right type-secondary text-muted; }
+  .answer-time { @apply flex min-w-0 justify-end whitespace-nowrap; }
+  .answer-time span { @apply min-w-0 truncate; }
+  .answer-time > div { @apply shrink-0 whitespace-pre; }
+  /* Keep the reading order of a time alone, but place it below the buttons too. */
+  .message:has(> time.answer-time + .choices) { display: flex; flex-direction: column; }
+  .message > time.answer-time { order: 1; }
   .waiting-mark { @apply flex items-center justify-end gap-2 type-secondary text-muted; }
   /* Stop has one mark wherever it stands, and is no filled action: nothing asks the owner to press it. */
   .chat-actions .stop-button { @apply gap-1.5; }

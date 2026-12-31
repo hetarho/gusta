@@ -213,6 +213,9 @@ test('an event of a room out of scope does not exist', () => {
   for (const id of ['b', null]) assert.equal(filterEvent(event('lobby', 'notice', noticeData('done', id)), GRANT), null)
 })
 
+const answerDetails = { tool: 'codex', model: 'gpt-5.4', effort: 'high' }
+const answered = { type: 'answered', text: 'Done.', at: 'T' }
+
 test('a list and a page of a conversation carry named fields only', () => {
   const list = { conversations: [{ ...record('c'), root: '/secret' }, record('d', { open: false })], next: 'n', last: 'old', at: 7, extra: 1 }
   assert.deepEqual(filterAnswer('roomConversations', list, GRANT), { conversations: [record('c'), record('d', { open: false })], next: 'n', last: 'old', at: 7 })
@@ -220,14 +223,14 @@ test('a list and a page of a conversation carry named fields only', () => {
   const parts = [{ messages: ['q'], text: 'Half' }]
   const page = open => ({
     conversation: { ...record('c', { open }), root: '/secret' }, next: null, at: 9, extra: 1, told: ['y'],
-    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', account: 'secret' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, account: 'secret' }],
-    standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' })],
-    frames: [frame(3, { type: 'notice', text: 'x', private: true }), frame(4, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
+    turns: [{ id: 't', at: 'T', request: 'q', provider: 'secret', answer: 'a', answerDetails, account: 'secret' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts, answerDetails, completedAnswers: 1, account: 'secret' }],
+    standing: [frame(1, { type: 'ready', waiting: true, model: 'secret' }), frame(2, { type: 'models' }), frame(3, { ...answered, answerDetails })],
+    frames: [frame(4, { type: 'notice', text: 'x', private: true }), frame(5, { type: 'notice', text: 'x', account: 'secret' }, { conversation: 'c' })],
   })
   const shown = open => ({
     conversation: record('c', { open }), next: null, at: 9, told: ['y'],
     turns: [{ id: 't', at: 'T', request: 'q', answer: 'a' }, { id: 'u', request: 'q', ended: 'cut', told: ['x'] }, { id: 'v', request: 'q', ended: 'stopped', written: 'Half', parts }],
-    standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' })], frames: [frame(4, { type: 'notice', text: 'x' }, { conversation: 'c' })],
+    standing: [frame(1, { type: 'ready', waiting: true }, { conversation: 'c' }), frame(3, answered, { conversation: 'c' })], frames: [frame(5, { type: 'notice', text: 'x' }, { conversation: 'c' })],
   })
   for (const open of [true, false]) assert.deepEqual(filterAnswer('roomConversation', page(open), GRANT), shown(open))
   // The lobby gives nothing of a closed one.
@@ -276,7 +279,8 @@ test('the lobby conversation needs the grant, and no frame shows accounts or set
     assert.deepEqual(cut(stream, { type: 'answer', text: 't', error: true, approval: null, setting: { key: 'agents' }, learned: { id: 'c', line: 'l', days: [] }, model: 'm', tool: 'codex', cache: { at: 1, minutes: 60 }, failure: { account: 'secret' } }),
       { type: 'answer', text: 't', error: true, approval: null })
     const ended = { type: 'answer', text: 'Request stopped.', error: true, stopped: true, written: 'Half', parts: [{ messages: ['q'], text: 'Half' }] }
-    assert.deepEqual(cut(stream, { ...ended, model: 'secret' }), ended)
+    assert.deepEqual(cut(stream, { ...answered, answerDetails }), answered)
+    assert.deepEqual(cut(stream, { ...ended, model: 'secret', answerDetails, completedAnswers: 1 }), ended)
     assert.deepEqual(cut(stream, { type: 'ready', images: { count: 4 }, waiting: true, provider: 'x', model: 'm', access: 'bypass' }),
       { type: 'ready', images: { count: 4 }, waiting: true })
     assert.deepEqual(cut(stream, { type: 'plan', snapshot: { plan: { steps: ['s'], completed: 0 }, work: null, check: null, setting: { key: 'agents' } } }),

@@ -334,3 +334,19 @@ it('keeps the candidate an answer asked about through later turns, until the eng
   expect(reduceConversation(state, { type: 'ready' }).learned).toBeUndefined();
   expect(reduceConversation(emptyConversation, { type: 'answer', text: 'Noted.', learned: { id: 'c1', line: 7 } }).learned).toBeUndefined();
 });
+
+it('keeps completed answer facts through reconstruction, ignoring speaker, cache and later turns', () => {
+  const answerDetails = { tool: 'codex', model: 'gpt-5.4', effort: 'high' };
+  const live = shown([{ type: 'start', text: 'Ask', speaker: 'agy' }, { type: 'answered', text: 'Done', answerDetails },
+    { type: 'progress', text: 'Next' }]);
+  expect(live.messages.at(-1)?.answerDetails).toEqual(answerDetails);
+  const parts = [{ messages: ['Ask'], text: 'Done' }, { messages: [], text: 'Next' }];
+  const final = { type: 'answer' as const, text: 'Done\n\nNext', parts };
+  const details = (frames: ChatFrame[]) => shown(frames, live).messages.map(message => message.answerDetails);
+  expect(details([final])).toEqual([undefined, answerDetails, undefined]);
+  const snapshot = { tool: 'claude' };
+  expect(details([{ ...final, answerDetails: snapshot }, { type: 'start', text: '/local' },
+    { type: 'answer', text: 'Local', model: 'other', tool: 'agy' }])).toEqual([undefined, snapshot, snapshot, undefined, undefined]);
+  expect(details([{ ...final, error: true, stopped: true, completedAnswers: 1, answerDetails }]))
+    .toEqual([undefined, answerDetails, undefined]);
+});

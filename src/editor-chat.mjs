@@ -9,14 +9,14 @@ import { typedText } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
 import { checkCoordinatorEnvironment, coordinatorSkill } from './orchestrator.mjs'
 import { AGENT_TOOLS, validChatModel } from './providers.mjs'
-import { agentCatalog } from './agent-catalog.mjs'
+import { agentCatalog, modelName } from './agent-catalog.mjs'
 import { agentList, readSettings } from './settings.mjs'
 import { readSetup, saveSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { translator } from './ui-language.mjs'
-import { authorOf, CONVERSATION_LIMITS, openConversation, OWNER, WRITTEN } from './conversations.mjs'
+import { answerFacts, authorOf, CONVERSATION_LIMITS, openConversation, OWNER, validAnswerModel, WRITTEN } from './conversations.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { inspectProviders } from './work-providers.mjs'
 import { runState, stopRun, runSummary, failureReason, RUN_POLL_MS } from './chat-yammy.mjs'
@@ -117,6 +117,23 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   const { skill } = provider && !instructions ? await coordinatorSkill(root, provider) : {}
   let active, approval, suggestion = null, disposed = false
   let painted = 0, shown, ranModel, ranCache, turnModels
+  let route, reportedModel, facts, finished
+  // Freeze the evidence at the first answer. The picker has its own model and can keep an alias.
+  function answerInfo() {
+    if (!route) return {}
+    const { tool, effort } = route
+    const model = modelName(tool, reportedModel ?? ranModel)
+    return facts ??= answerFacts({ tool, model, effort })
+  }
+  // Only checked texts that actually survived in the ended turn count. Its open tail may have vanished entirely.
+  function endedInfo(parts, written) {
+    const texts = parts ? parts.map(part => part.text).filter(Boolean) : [written]
+    let completedAnswers = 0
+    for (const text of finished) {
+      if (texts[completedAnswers] === text) completedAnswers++
+    }
+    return completedAnswers ? { ...answerInfo(), completedAnswers } : {}
+  }
   const send = event => { if (!disposed) emit(event) }
   const shows = name => Array.isArray(accepts) && accepts.includes(name)
   const buttons = shows('choices'), ticks = shows('several'), passes = shows('passed'), namesModel = shows('model')
@@ -174,7 +191,11 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   function answered() {
     const answer = chat.endedAnswer()
     const text = answer && listed(answer.text)
-    if (text) send({ type: 'answered', text, ...(answer.at ? { at: answer.at } : {}) })
+    if (!text) return
+    const completed = route?.previousAnswered()
+    const details = completed ? answerInfo() : {}
+    if (completed) finished.push(text)
+    send({ type: 'answered', text, ...(answer.at ? { at: answer.at } : {}), ...(namesModel ? details : {}) })
   }
   function paint(text, activity, open) {
     painted = clock.now()
@@ -229,6 +250,9 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     send({ type: 'plan', snapshot })
   }
   const chat = embeddedChat({ root, project: home, guarded, whole, orchestrator: provider, model, modelChoice: modelChoice && (() => turnModels), account, selectRoute, lobby, limitsDirectory, storedLimits, launcher, access, env, skill, instructions, progress, onPlan: instructions ? undefined : onPlan,
+    effortChoice: deps.effortChoice, modelCatalog: deps.modelCatalog,
+    onTurn: selected => { route = selected },
+    onReportedModel: name => { if (validAnswerModel(name)) reportedModel = name },
     onModel: name => { ranModel = name }, onCache: cache => { ranCache = cache }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
@@ -489,6 +513,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
         // The read frame has the text before it. What is held was written before the read too.
         if (whole && held) held[2] = ''
         const written = whole && before ? listed(before) : ''
+        if (written && route?.previousAnswered()) finished.push(written)
         send({ type: 'passed', id: entry.id, read: true, ...(written ? { [WRITTEN]: written } : {}) })
       }, entry.line)
       if (!taken) return false
@@ -650,7 +675,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
     painted = 0
-    shown = ranModel = ranCache = undefined
+    shown = ranModel = ranCache = route = reportedModel = facts = undefined
+    finished = []
     suggestion = null
     reported = null
     interrupted = false
@@ -663,7 +689,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     // The caller names the authors and the id of a cut turn that goes on (`goingOn` in src/web-turns.mjs).
     send({ type: 'start', text: line, speaker, ...(goingOn ? {} : { ...(author === OWNER ? {} : { author }), ...(message ? { message } : {}) }) })
-    let text, setting, card, failure, started, followed, ended, written, parts, error = false
+    let text, setting, card, failure, started, followed, ended, written, parts, error = false, details = {}
     try {
       if (fromCoordinator && locked()) {
         // The status as of this message. Stop does not wait for a slow read.
@@ -673,9 +699,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       // The session of the cut turn belongs to this turn alone.
       if (whole && delivered[0]?.resume) chat.resume(delivered[0].resume)
       text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, author === OWNER ? undefined : { author, again: goingOn }).finally(dropHeld)
+      if (fromCoordinator && text) details = answerInfo()
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
-        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at, message })
+        else await conversation.append({ user: chat.history?.request ?? line, answer: text, provider: chat.provider, history: chat.history, at, message, ...details })
         send({ type: 'history', updated: true, ...await history() })
       }
       if (whole) parts = answeredParts(chat.parts)
@@ -683,18 +710,20 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       if (fromCoordinator) card = await asked(at)
     } catch (reason) {
       error = true
+      details = {}
       ended = disposed ? null : signal.aborted ? 'stopped' : 'failed'
       failure = signal.aborted ? null : reason.failure
       if (whole && ended) {
         if (chat.written) written = listed(chat.written)
         parts = viewParts(chat.parts, listed)
+        details = endedInfo(parts, written)
       }
       text = signal.aborted ? t('Request stopped.', '요청을 중단했습니다.') : plain(reason.message).slice(0, 2400)
     } finally {
       started = await startedRun(followed)
       takeBack()
       goingOn = false
-      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts, message })
+      if (whole && ended && chat.unanswered) await conversation.appendEnded({ request: chat.unanswered, at, ended, written, parts, starts: chat.starts, message, ...details })
       active = null
     }
     // Keep the run before anything else can arrive. Without a new run, a message moves past an ended one
@@ -705,7 +734,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     // A button is bound to one particular preview in one live process.
     approval = chat.pending ? (!approved && approval) || { id: randomUUID(), ...chat.proposal } : null
     // `tool` is the one that answered: the lobby's route can leave the one this engine started with.
-    send({ type: 'answer', ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, tool: chat.provider, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
+    send({ type: 'answer', ...(namesModel ? details : {}), ...(fromCoordinator && !error ? showChoices(text, buttons, ticks) : { text }), error, ...(written ? { [WRITTEN]: written } : {}), ...(parts ? { parts } : {}), approval, canShare: chat.canShare, ...(namesModel && ranModel ? { model: ranModel, tool: chat.provider, ...(ranCache ? { cache: ranCache } : {}) } : {}), ...(setting ? { setting } : {}), ...(card ? { learned: card } : {}),
       // Why the tool failed, for a client that acts on it. The message of the tool stays out.
       ...(failure ? { failure: { kind: failure.kind, tool: failure.tool, account: failure.account, resetAt: failure.resetAt } } : {}),
       ...(!error && approved ? { completed: { action: approved.action, work: approved.work } } : {}) })

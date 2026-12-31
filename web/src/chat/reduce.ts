@@ -1,6 +1,35 @@
 import { readAsked, type AskedDefault } from '../api/asked.ts';
 import type { Attachment, ImageLimit } from '../features/attach/image';
 
+type AnswerDetails = { tool?: string; model?: string; effort?: string };
+
+// Match the core's answerFacts. A display name may already include its version and context window.
+export function readAnswerDetails(value: unknown): AnswerDetails | undefined {
+  if (!value || typeof value !== 'object') return;
+  const field = (item: unknown) => typeof item === 'string' ? item.trim() : '';
+  const raw = value as Record<string, unknown>;
+  const tool = field(raw.tool), model = field(raw.model), effort = field(raw.effort);
+  const details: AnswerDetails = {};
+  if (['claude', 'codex', 'agy', 'openrouter'].includes(tool)) details.tool = tool;
+  if (model.length <= 128 && !/^(?:sk-|(?:auto|automatic|default|unknown)$)/i.test(model)
+    && /^[a-z0-9][\w.:-]*(?: \d+(?:\.\d+)*)?(?: ?\[[\w-]+\])?$/i.test(model)) details.model = model;
+  if (['low', 'medium', 'high', 'xhigh', 'max', 'ultra'].includes(effort)) details.effort = effort;
+  return Object.keys(details).length ? details : undefined;
+}
+
+// A cut may leave empty parts among the retained texts. Only texts count toward the finished prefix.
+export function partDetails(parts: Pick<TurnPart, 'text'>[], details: AnswerDetails | undefined,
+  ended: boolean, completed = 0, interim: Message[] = []) {
+  const texts = parts.filter(({ text }) => text?.trim());
+  const limit = !ended ? texts.length : Number.isSafeInteger(completed) && completed <= texts.length ? completed : 0;
+  let index = 0;
+  return parts.map(({ text }) => {
+    if (!text?.trim() || index >= limit) return undefined;
+    const earlier = interim[index++];
+    return details ?? (earlier?.text === text ? earlier.answerDetails : undefined);
+  });
+}
+
 type Other = 'planner' | 'server';
 /** The author of a message as the server names it: absent for the owner, and what is not known is the planning agent. */
 export const authorOf = (author: unknown): { author?: Other } => author === undefined || author === 'owner' ? {} : { author: author === 'server' ? author : 'planner' };
@@ -12,6 +41,7 @@ export type Message = {
    * `who` is `user`, and it is never the owner's word. */
   author?: Other;
   choices?: string[]; several?: boolean;
+  answerDetails?: AnswerDetails;
   /** When an answer was written, where a turn has several (ARCH-13). */
   at?: string;
   /** Passed to the working turn (ARCH-13). Marked until that turn ends. */
@@ -116,11 +146,11 @@ export type ChatFrame =
   | { type: 'notice' | 'fatal'; text: string }
   | { type: 'progress'; text: string; activity?: string }
   /** An answer that ended while the turn goes on (ARCH-13). Later `progress` has only what follows. */
-  | { type: 'answered'; text: string; at?: string }
+  | { type: 'answered'; text: string; at?: string; answerDetails?: AnswerDetails }
   | { type: 'plan'; snapshot: Plan }
   /** A turn without a whole answer: `written` is its kept text. `stopped` comes from a room, `cut` from a restart. */
   | { type: 'answer'; text: string; choices?: string[]; several?: boolean; error?: boolean; written?: string; stopped?: boolean; cut?: boolean;
-    parts?: TurnPart[]; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string;
+    parts?: TurnPart[]; answerDetails?: AnswerDetails; completedAnswers?: number; approval?: Approval | null; setting?: Omit<SettingSuggestion, 'request'>; learned?: unknown; model?: string;
     /** The tool that ran `model`. The `start` frame of a lobby can name an earlier one. */
     tool?: string; cache?: PromptCache }
   | ({ type: 'setup' } & SetupReply)
@@ -170,21 +200,21 @@ export function firstUnread(messages: Message[]) {
   return at < 0 ? messages.length : at;
 }
 
-export const answerMessage = (text = '', choices?: string[], at?: string, several?: boolean): Message[] =>
+export const answerMessage = (text = '', choices?: string[], at?: string, several?: boolean, answerDetails?: AnswerDetails): Message[] =>
   text.trim() || choices?.length ? [{ who: 'assistant', text, choices: choices?.length ? choices : undefined,
-    ...(choices?.length && several ? { several } : {}), ...(at ? { at } : {}) }] : [];
+    ...(answerDetails && { answerDetails }), ...(choices?.length && several ? { several } : {}), ...(at ? { at } : {}) }] : [];
 
 // The turn's messages with the text of each part but the last below them. Notices stay where they are. Undefined when
 // this page did not see every message of the turn.
-function withEarlierTexts(messages: Message[], parts: TurnPart[]): Message[] | undefined {
+function withEarlierTexts(messages: Message[], parts: TurnPart[], details: Message['answerDetails'][]): Message[] | undefined {
   const start = messages.findLastIndex(({ who, passed }) => who === 'user' && !passed);
   const own = messages.flatMap(({ who }, index) => who === 'user' && index >= start ? [index] : []);
   // By the place among `own` of the message the answers stand above. Those after the last message stand at the end.
   const answers = new Map<number, Message[]>();
   let count = 0;
-  for (const part of parts.slice(0, -1)) {
+  for (const [index, part] of parts.slice(0, -1).entries()) {
     count += part.messages.length;
-    answers.set(count, [...answers.get(count) ?? [], ...answerMessage(part.text, undefined, part.at)]);
+    answers.set(count, [...answers.get(count) ?? [], ...answerMessage(part.text, undefined, part.at, undefined, details[index])]);
   }
   count += parts.at(-1)?.messages.length ?? 0;
   if (start < 0 || own.length !== count) return undefined;
@@ -257,7 +287,7 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       if (!state.active || !frame.text.trim()) return state;
       // It stands where the text being written stood: above the messages not read yet.
       return { ...state, partial: '', messages: state.messages.toSpliced(firstUnread(state.messages), 0,
-        { who: 'assistant', text: frame.text, interim: true, ...(frame.at ? { at: frame.at } : {}) }) };
+        { ...answerMessage(frame.text, undefined, frame.at, undefined, readAnswerDetails(frame.answerDetails))[0], interim: true }) };
     case 'plan':
       return { ...state, plan: frame.snapshot };
     case 'answer': {
@@ -266,14 +296,22 @@ export function reduceConversation(state: Conversation, frame: ChatFrame, at = 0
       const shown = Boolean(frame.text.trim() || choices) && !frame.error;
       // The unread ones were returned before this frame, except by a turn that was cut.
       const unread = firstUnread(state.messages);
-      const turn = state.messages.slice(0, unread).filter(({ interim }) => !interim);
+      const retained = state.messages.slice(0, unread);
+      const turn = retained.filter(({ interim }) => !interim);
+      const snapshot = readAnswerDetails(frame.answerDetails);
+      const joined = frame.error ? frame.written : frame.text;
+      const details = partDetails(frame.parts?.length ? frame.parts : [{ text: joined }], snapshot,
+        !!frame.error, frame.completedAnswers, retained.filter(({ interim }) => interim));
       // A page read from the server tells the end of its last turn once more: that turn is not active here.
-      const split = state.active && frame.parts?.length ? withEarlierTexts(turn, frame.parts) : undefined;
+      const split = state.active && frame.parts?.length ? withEarlierTexts(turn, frame.parts, details) : undefined;
       let messages = split ?? turn;
       // In place of the streamed text, which leaves with `partial`. Without the parts it is the joined text.
-      const last = split ? frame.parts?.at(-1)?.text : frame.error ? frame.written : frame.text;
-      if (!frame.error) messages = [...messages, ...answerMessage(last, choices, split ? frame.parts?.at(-1)?.at : undefined, frame.several)];
-      else if (last) messages = [...messages, { who: 'assistant', text: last, ended: endOf(frame) }];
+      const end = split ? frame.parts?.at(-1) : undefined;
+      const last = split ? end?.text : joined;
+      const final = split || !frame.parts?.length ? details.at(-1) : undefined;
+      if (!frame.error) messages = [...messages, ...answerMessage(last, choices, end?.at, frame.several, snapshot ?? final)];
+      else if (last) messages = [...messages, { who: 'assistant', text: last, ended: endOf(frame),
+        ...(final && { answerDetails: final }), ...(end?.at && { at: end.at }) }];
       else if (state.active) messages = endedWithoutText(messages, endOf(frame));
       messages = unmarked([...messages, ...state.messages.slice(unread)], 'keep');
       // What voice mode reads: the options follow the text as a list.

@@ -175,6 +175,24 @@ it('marks the planning agent\'s provisional pick apart from the recommendation, 
   expect(buttons()).toContain('Say what to change');
 });
 
+it('takes the focus back from a preview that loads another page and from one that goes, for the phone’s Back key', async () => {
+  await start({ made: true });
+  await press(tab('Sketch'));
+  const frame = host().querySelector<HTMLIFrameElement>('iframe.exhibit-frame')!;
+  const load = () => act(async () => { frame.dispatchEvent(new Event('load')); });
+  // The first page leaves the focus where the owner put it: the preview stays usable.
+  frame.focus();
+  await load();
+  expect(document.activeElement).toBe(frame);
+  await load();
+  const exhibit = host().querySelector('.exhibit');
+  expect(document.activeElement).toBe(exhibit);
+  frame.focus();
+  await press(marks()[1]);
+  expect(host().querySelector('iframe')).toBeNull();
+  expect(document.activeElement).toBe(exhibit);
+});
+
 it('exhibits the newest waiting topic, one option in a frame of its address, with what its session wrote', async () => {
   await start({ made: true });
   await press(tab('Sketch'));
