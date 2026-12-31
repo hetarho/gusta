@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | t929 | srv2304254 | autopilot | 2026-12-31T01:15Z | 2026-12-31T01:17Z | - | gusta-session-start-t929-1cdf8a67 | 1a59e15a5c92 | b6e6fd6ecc3516aba6a5b308 |
-| jstart | srv2304254 | autopilot | 2026-12-31T01:27Z | 2026-12-31T01:29Z | T934 | gusta-session-start-jstart-86a2ee07 | 0736aba7677b | 2208aa6f28eef65c43e5af41 |
+| jstart | srv2304254 | autopilot | 2026-12-31T01:27Z | 2026-12-31T01:29Z | - | gusta-session-start-jstart-86a2ee07 | 0736aba7677b | 2208aa6f28eef65c43e5af41 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -78,8 +78,10 @@ gusta-kind: sessions
 | T931 | jread | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | 2026-12-31T01:10Z |
 | T932 | listread | gusta-session-start-listread-86d56372 | 800ecd779e05 | 2026-12-31T01:13Z |
 | T933 | t929 | gusta-session-start-t929-1cdf8a67 | e2830dd2569f | 2026-12-31T01:16Z |
+| T934 | jstart | gusta-session-start-jstart-86a2ee07 | 0736aba7677b | 2026-12-31T01:29Z |
 
 ## log
+- 261231 T934 done
 - 261231 ideation journal-start-read converted
 - 261231 sketch journal-start-read: branch gusta-chat-a90bfb00 measured, waits for the owner
 - 261231 T933 done
@@ -99,4 +101,3 @@ gusta-kind: sessions
 - 261231 T928 done
 - 261231 gusta-create-task T929 (adopted Yammy proposal)
 - 261231 fix web: the conversation scrollbar ends above the input box
-- 261231 T927 done
