@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T03:26:27.208Z",
-  "sourceCommit": "c333d63e47a5671e622909f66226faa4eb689f0d",
+  "snapshotAt": "2026-12-31T03:34:30.711Z",
+  "sourceCommit": "5714de05efcf6f98dfc7dc7620bc49722ff60b58",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -29,7 +29,7 @@
       "T948",
       "T949"
     ],
-    "runner": {
+    "lastRun": {
       "id": "025a6918-7936-43b6-8a88-3645de24c75d",
       "adapter": "builtin",
       "providers": {
@@ -52,42 +52,10 @@
         }
       ],
       "startedAt": "2026-12-31T03:19:20.186Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "00374820-b31b-4033-9dd5-24251c819438",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-31T02:42:19.840Z",
-      "stoppedAt": "2026-12-31T03:18:31.466Z",
-      "dispatched": 12,
-      "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `sh -c 'for v in $(env | grep -o \"^GUSTA_[A-Z_]*\"); do unset $v; done; node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/web-server.test.mjs test/web-defaults.test.mjs test/publish-live.test.mjs && npm --prefix web test -- src/api && (cd web && npx --no-install tsc --noEmit) && node ./bin/gusta.mjs lint'` (the workspace of the earlier commit does not have the command)"
-        }
-      ],
+      "stoppedAt": "2026-12-31T03:34:30.072Z",
+      "dispatched": 2,
+      "outcome": "held-by-others",
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -199,6 +167,9 @@
       "submittedBase": "c333d63e47a5671e622909f66226faa4eb689f0d",
       "submissionId": "f2123fb8-ecd1-44c1-8c89-59029646f832",
       "submittedAt": "2026-12-31T03:25:13.620Z",
+      "integratedCommit": "5714de05efcf6f98dfc7dc7620bc49722ff60b58",
+      "integratedAt": "2026-12-31T03:26:28.439Z",
+      "cleanedAt": "2026-12-31T03:34:28.332Z",
       "risk": null,
       "dispatch": {
         "id": "53be1f0e-e7db-41d9-944e-309094516363",
@@ -251,6 +222,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T03:25:13.168Z",
           "finishedAt": "2026-12-31T03:25:13.384Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T03:26:27.605Z",
+          "finishedAt": "2026-12-31T03:26:27.960Z"
         }
       ]
     },
@@ -3381,6 +3359,108 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1912,
+      "at": "2026-12-31T03:26:28.177Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+      "taskId": "T941",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T03:26:27.605Z",
+            "finishedAt": "2026-12-31T03:26:27.960Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1913,
+      "at": "2026-12-31T03:26:28.439Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+      "taskId": "T941",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "5714de05efcf6f98dfc7dc7620bc49722ff60b58",
+        "integratedAt": "2026-12-31T03:26:28.439Z"
+      }
+    },
+    {
+      "sequence": 1914,
+      "at": "2026-12-31T03:34:27.507Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+      "taskId": "T941",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1915,
+      "at": "2026-12-31T03:34:28.332Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+      "taskId": "T941",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T03:34:28.332Z"
+      }
+    },
+    {
+      "sequence": 1916,
+      "at": "2026-12-31T03:34:30.072Z",
+      "type": "group",
+      "group": "omakase",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "025a6918-7936-43b6-8a88-3645de24c75d",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-31T03:19:20.186Z",
+          "stoppedAt": "2026-12-31T03:34:30.072Z",
+          "dispatched": 2,
+          "outcome": "held-by-others",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]

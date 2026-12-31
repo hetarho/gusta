@@ -90,7 +90,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
-| omakase | 3 | 14 | 6 | 8 | 0 | 0 | 0 | 2026-12-31T03:26:27.208Z | [history](work/omakase.json) |
+| omakase | 3 | 14 | 6 | 8 | 0 | 0 | 0 | 2026-12-31T03:34:30.711Z | [history](work/omakase.json) |
 
 ## next
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
