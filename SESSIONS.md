@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit |
 |---|---|---|---|---|---|---|---|
-| fb183c37 | srv2304254 | autopilot | 2026-12-31T10:56Z | 2026-12-31T10:56Z | - | gusta-chat-63dd53c3 | 6b79f00c5231 |
+| fb183c37 | srv2304254 | autopilot | 2026-12-31T10:56Z | 2026-12-31T10:59Z | - | gusta-chat-63dd53c3 | 18bc986b2bb4 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -69,7 +69,7 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| fb183c37 | 2026-12-31T10:56Z | chat-files-rows | T960 T961 | T960 T961 | T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css |
+| fb183c37 | 2026-12-31T10:56Z | chat-files-rows | T960 T961 | - | T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## unlanded
 | id | tag | branch | commit | at |
