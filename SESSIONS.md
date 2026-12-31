@@ -62,13 +62,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | t929 | 2026-12-31T01:16Z | - | T933 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T931 | jread | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | 2026-12-31T01:10Z |
-| T932 | listread | gusta-session-start-listread-86d56372 | 800ecd779e05 | 2026-12-31T01:13Z |
-| T934 | jstart | gusta-session-start-jstart-86a2ee07 | 0736aba7677b | 2026-12-31T01:29Z |
-
 ## log
 - 261231 sketch progress-one-process: stage 1, branch and measurement ready
 - 261231 ended the reservation of jstart at 2026-12-31T01:30Z
