@@ -56,7 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T934 | The server reads and parses its event log once while it starts | ARCH | T931 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
