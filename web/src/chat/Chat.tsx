@@ -97,9 +97,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   // The line above the messages about the earlier ones.
   const above = earlier === 'loading' || earlier === 'failed' ? earlier : undefined;
   // The conversation where the agents of an omakase project discussed has their stage (WEB-69): in place of its messages until the plan of the
-  // first cycle is settled, and above them afterwards.
+  // first cycle is settled, and above them afterwards. After a take-over the room says nothing of it, and the record names the conversation.
   const omakase = readOmakaseRoom(room?.omakase);
-  const discussed = Boolean(omakase && view.id && omakase.conversation === splitKey(view.stream).id);
+  const discussedIn = omakase ? omakase.conversation : parts?.held.record?.conversation;
+  const discussed = Boolean(room && view.id && discussedIn && discussedIn === splitKey(view.stream).id);
   const discussion = discussed ? parts?.held : undefined;
   const staged = Boolean(discussion && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
     && (['discussing', 'planning'].includes(omakase.step) || (['resting', 'waiting'].includes(omakase.step) && !omakase.named)));

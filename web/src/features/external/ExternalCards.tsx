@@ -3,13 +3,16 @@
 import { useState } from 'react';
 import type { ExternalRight, ExternalScope, ExternalSession } from '../../api/external';
 import type { Room } from '../../api/transport';
-import { clockLabel, fill, type Language, lengthLabel, t } from '../../i18n/strings';
+import { clockLabel, fill, type Language, lengthLabel, roomName, t } from '../../i18n/strings';
 import { Chevron } from '../../components/Chevron';
 import { PendingButton } from '../../ui/PendingButton';
 
 export function scopeName(lang: Language, scope: ExternalScope, rooms: Room[]) {
   if (scope === 'all') return t(lang, 'externalEveryProject');
-  return scope.map((id) => rooms.find((room) => room.id === id)?.name ?? id).join(', ');
+  return scope.map((id) => {
+    const found = rooms.find((room) => room.id === id);
+    return found ? roomName(lang, found) : id;
+  }).join(', ');
 }
 
 export const lobbyName = (lang: Language, readable: boolean) => t(lang, readable ? 'externalLobbyShown' : 'externalLobbyHidden');

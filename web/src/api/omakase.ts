@@ -66,6 +66,8 @@ export type OmakaseAsk = {
 /** Every text of it was written by a session or the owner and is shown as plain text. */
 export type OmakaseRecord = {
   state: OmakaseState; step: OmakaseStep; deadline: string; hours: number; direction: string; cycle: number; waitUntil: string | null;
+  /** Where the stage stands, after a take-over too. '' from a server that does not tell it. */
+  conversation: string;
   participants: OmakaseParticipant[]; orchestrator: string | null; messages: OmakaseMessage[]; ideas: OmakaseIdea[];
   product: { name: string; purpose: string }; features: OmakaseFeature[]; decisions: OmakaseDecision[]; advice: OmakaseAdvice[];
   end: { reason: OmakaseEndReason; at: string } | null; ask: OmakaseAsk | null;
@@ -170,7 +172,7 @@ export function readOmakaseRecord(data: unknown): OmakaseRecord | undefined {
   const product = fields(record.product), end = fields(record.end), reason = endOf(end.reason);
   return {
     state, step, deadline: text(record.deadline), hours: count(record.hours), direction: text(record.direction),
-    cycle: count(record.cycle), waitUntil: orNull(record.waitUntil),
+    cycle: count(record.cycle), waitUntil: orNull(record.waitUntil), conversation: text(record.conversation),
     participants: list(record.participants, (item) => {
       const { id, number, tool, model, replaces } = fields(item);
       return text(id) ? { id: text(id), number: count(number), tool: orNull(tool), model: orNull(model), replaces: orNull(replaces) } : undefined;

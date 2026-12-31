@@ -218,6 +218,7 @@ it('lists the decisions in the menu of the room after a take-over, and no row fo
   await close!();
   const app = await mount({ ...taken, decisions: DECISIONS }, { step: null });
   expect(app.decided()).toBeNull();
+  expect(app.card()).toBeNull();
   const row = await menu(app);
   await act(async () => row!.click());
   expect(app.rows().map((one) => one[1])).toEqual(['Order', 'Wireframe']);

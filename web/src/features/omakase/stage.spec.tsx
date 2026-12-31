@@ -38,14 +38,15 @@ const record = (messages: number, more: Fields = {}) => ({
     .filter(({ message }) => talk.slice(0, messages).some(({ id }) => id === message)), ...more,
 });
 
-async function mount(first: Fields | null, { step = 'discussing', named = false, external = false } = {}) {
+async function mount(first: Fields | null, { step = 'discussing', named = false, external = false, taken = false } = {}) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   MotionGlobalConfig.skipAnimations = true;
   const server = conversationServer([lobbyStream, ROOM.stream]);
   const conversation = server.add(ROOM.stream, [['Asked in the room', 'Answered in the room']]);
   const other = server.add(ROOM.stream, [['Another request', 'Another answer']]);
-  const room = { id: 'sample', name: 'Sample', state: 'working', status: '', omakase: { ...fixture.rooms.discussing, step, named, conversation } };
-  const now = { record: first, reads: 0, broken: false };
+  const room = { id: 'sample', name: 'Sample', state: 'working', status: '',
+    omakase: taken ? null : { ...fixture.rooms.discussing, step, named, conversation } as Fields | null };
+  const now = { record: first && { ...first, conversation } as Fields, reads: 0, broken: false };
   let connect: (state: Connection) => void = () => {};
   const get = (async (path: string) => {
     if (path === '/api/session') return external
@@ -91,10 +92,14 @@ async function mount(first: Fields | null, { step = 'discussing', named = false,
     // An event has the text of its newest message alone.
     tell: (data: Fields) => act(async () => {
       const { messages } = data as { messages: { text: string }[] };
-      server.tell(ROOM.stream, 'omakase', { ...data, messages: messages.map((one, at) => at === messages.length - 1 ? one : { ...one, text: undefined }) });
+      server.tell(ROOM.stream, 'omakase', { ...data, conversation, messages: messages.map((one, at) => at === messages.length - 1 ? one : { ...one, text: undefined }) });
     }),
     step: (next: string, settled = named) => act(async () => {
-      Object.assign(room.omakase, { step: next, named: settled });
+      Object.assign(room.omakase!, { step: next, named: settled });
+      server.tell('lobby', 'rooms', { id: 'sample' });
+    }),
+    takeOver: () => act(async () => {
+      room.omakase = null;
       server.tell('lobby', 'rooms', { id: 'sample' });
     }),
     connection: (state: Connection) => act(async () => connect(state)),
@@ -180,6 +185,32 @@ it('ends with the name, the purpose and the orchestrator, and then stands closed
   expect(app.line()).toContain('Leave sounds on a map.');
   await act(async () => app.store.showConversation(ROOM.stream, app.other));
   expect(app.all('.stage-part')).toEqual([]);
+});
+
+it('stays closed in its own conversation after a take-over, while the room is open and when it is opened afterwards', async () => {
+  const product = { name: 'Sound map', purpose: 'Leave sounds on a map.' };
+  const taken = record(4, { product, state: 'taken' });
+  const check = async (app: Awaited<ReturnType<typeof mount>>) => {
+    expect(app.stage()).toBeNull();
+    expect(app.host.textContent).toContain('Answered in the room');
+    await app.press('Discussion · Sound map');
+    expect(app.line()).toContain('Leave sounds on a map.');
+    await act(async () => app.store.showConversation(ROOM.stream, app.other));
+    expect(app.all('.stage-part')).toEqual([]);
+  };
+  const open = await mount(record(4, { product, state: 'building', step: 'building' }), { step: 'building', named: true });
+  await open.takeOver();
+  expect(open.all('.stage-part')).toHaveLength(1);
+  await open.tell(taken);
+  await check(open);
+  await close!();
+  await check(await mount(taken, { taken: true }));
+});
+
+it('has no stage in an ordinary room', async () => {
+  const app = await mount(null, { taken: true });
+  expect(app.all('.stage-part, .omakase-stage')).toEqual([]);
+  expect(app.host.textContent).toContain('Answered in the room');
 });
 
 it('stays while the work rests or waits before the plan is settled', async () => {

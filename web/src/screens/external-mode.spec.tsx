@@ -1,6 +1,7 @@
 import { act } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { conversationServer } from '../api/conversations.fake';
+import { roomOmakasePath } from '../api/omakase';
 import { openTabsPath, setOpenPath } from '../api/conversations';
 import { externalRoutes, lobbyStream, routes } from '../api/transport';
 import { createClientBuild } from '../app/client-build';
@@ -349,6 +350,8 @@ it('requests nothing outside the external routes and writes nothing on the devic
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
     ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
+    // An external session reads the omakase record of a room in its scope (WEB-68).
+    ['get', roomOmakasePath(project.id)],
   ].map((entry) => entry.join(' '));
   const sent = [
     ...app.get.mock.calls.map(([path]) => `get ${path}`), ...app.post.mock.calls.map(([path]) => `post ${path}`),

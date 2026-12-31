@@ -189,10 +189,11 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
   source: ReturnType<typeof createStore>['omakase']; calls: Pick<OmakaseCalls, 'post'>;
   online: boolean; external: boolean; dev: boolean; home: () => void;
 }): OmakaseParts {
-  // Read on after a take-over too, for the line that the card leaves.
+  // Read in every room: only the record tells one that was taken over from an ordinary one, which answers 404.
+  const held = useOmakaseRecord(source, project, online);
+  // The line that an answered card leaves stands until the room is opened anew.
   const [marked, mark] = useState(Boolean(room));
   if (room && !marked) mark(true);
-  const held = useOmakaseRecord(source, marked ? project : undefined, online);
   const [answered, setAnswered] = useState<{ answer: Choice; cycle: number; hours?: number } | null>(null);
   const [text, setText] = useState('');
   const mounted = useRef(true);
@@ -229,7 +230,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
 
   const waits = record.state === 'asking' && Boolean(record.ask) && answered?.cycle !== record.cycle;
   // Another device can have taken over.
-  const done = answered ?? (record.state === 'taken' && record.ask ? { answer: 'take' as const, hours: undefined } : null);
+  const done = answered ?? (marked && record.state === 'taken' && record.ask ? { answer: 'take' as const, hours: undefined } : null);
   return {
     held,
     request: waits ? {

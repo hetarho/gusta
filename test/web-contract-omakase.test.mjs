@@ -40,6 +40,7 @@ test('the fixture has every state and step, in the words of the contract', () =>
   }
   for (const [state, record] of Object.entries(fixture.records)) {
     assert.equal(record.state, state)
+    assert.equal(record.conversation, fixture.started.conversation, state)
     assert.ok(CONTRACT.omakaseSteps.includes(record.step), state)
     for (const { round } of record.messages) assert.ok(CONTRACT.omakaseRounds.includes(round), round)
     for (const feature of record.features) assert.ok(CONTRACT.omakaseFeatureStates.includes(feature.state), feature.state)

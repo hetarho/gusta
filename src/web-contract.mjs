@@ -148,6 +148,8 @@ import { ENV } from './env-names.mjs'
  * @property {string} direction '' when none was given
  * @property {number} cycle from 1; `more` begins the next one
  * @property {string | null} waitUntil
+ * @property {string} conversation that of OmakaseRoom, here too because the stage stays in it after a take-over (WEB-69). It is
+ *   the one the server keeps, never a value of the project's own file, and an external session reads it too
  * @property {{id: string, tool: string, model: string | null, effort: string | null, account: string | null, replaces?: string}[]} participants
  *   `replaces`: the id of the one whose place it took
  * @property {string | null} orchestrator a participant id
