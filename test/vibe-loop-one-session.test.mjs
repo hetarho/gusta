@@ -91,7 +91,7 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
       id = plan.tasks[0].id
     } else events.push(['implement', id])
     const options = { targetRoot: root, tag, task: id }
-    if (!partial || job.recovery?.reason === 'request') await vibeTask({ ...options, step: 'start' })
+    if (!partial || handoff === 'parked' || job.recovery?.reason === 'request') await vibeTask({ ...options, step: 'start' })
     const taskFile = path.join(root, 'spec/tasks', id + '.item-' + (Number(id.slice(1)) - 1) + '.md')
     if (partial && job.recovery?.reason === 'request') {
       await writeFile(path.join(root, 'first.txt'), 'first part')
@@ -123,7 +123,7 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
   if (handoff === 'restart') assert.equal((await run()).reason, 'signal')
   const result = await run()
   assert.ok(!result.error, result.error)
-  return { result: JSON.parse(await readFile(result.manifest, 'utf8')), events, base, reviewed, check, root }
+  return { result: JSON.parse(await readFile(result.manifest, 'utf8')), events, base, reviewed, check, root, run }
 }
 
 test('one request unit plans and closes, compares its checks, gets reviewed and merges once', async t => {
@@ -174,8 +174,8 @@ for (const [mode, config] of [['published', {}], ['local', { local: true }], ['l
   })
 }
 
-test('parking a self-claimed implementation releases it and retains checks and review history', async t => {
-  const { result, events, root, base, check } = await runRequest(t, { handoff: 'parked' })
+test('parking a self-claimed implementation releases the claim but holds the commits out of integration', async t => {
+  const { result, events, root, base, check, reviewed, run } = await runRequest(t, { handoff: 'parked' })
   assert.deepEqual(events, ['request'])
   assert.equal(result.reason, 'parked-only')
   assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /T001 .*todo/)
@@ -187,6 +187,15 @@ test('parking a self-claimed implementation releases it and retains checks and r
   assert.equal(result.checkGates.T001.base, base)
   assert.deepEqual(result.checkGates.T001.runs, [check])
   assert.equal(result.taskParts.T001.parts.at(-1).head, result.dispatches[0].head)
+  assert.equal(result.integration, null)
+
+  // Once runnable again, the same tag must judge the earlier work before landing it.
+  const resumed = await run()
+  assert.equal(resumed.reason, 'scope-done', resumed.error)
+  assert.deepEqual(events.slice(1, 3), [['implement', 'T001'], ['compare', base, [check]]])
+  assert.deepEqual(events.slice(3).map(event => Array.isArray(event) ? event[0] : event), ['review', 'merge'])
+  assert.ok(reviewed.has(result.dispatches[0].head))
+  assert.ok(reviewed.has(resumed.integration.landed))
 })
 
 test('a cut before publication resumes the original plan before implementation', async t => {

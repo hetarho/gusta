@@ -884,7 +884,11 @@ export async function vibeLoop(options = {}, injected = {}) {
   // It survives a restart and goes with the session to another device.
   const checkGates = new Map(Object.entries(previous?.checkGates ?? {}).filter(([id, entry]) => TASK_ID.test(id) && typeof entry?.base === 'string')
     .map(([id, entry]) => [id, { base: entry.base, code: Boolean(entry.code), runs: Array.isArray(entry.runs) ? entry.runs : [], repairs: Number.isSafeInteger(entry.repairs) ? entry.repairs : 0,
+      ...(entry.parkedRequest ? { parkedRequest: entry.parkedRequest } : {}),
       broken: typeof entry.broken?.commit === 'string' && typeof entry.broken.failures === 'string' ? { ...entry.broken, unknown: typeof entry.broken.unknown === 'string' ? entry.broken.unknown : '' } : null }]))
+  // Releasing a parked request removes its doing claim before its checks have
+  // been judged. Its gate holds the branch across runs until settleClose.
+  const requestHeld = () => [...checkGates.values()].some(gate => gate.parkedRequest)
   const startChecks = (id, base) => {
     if (!TASK_ID.test(id ?? '') || checkGates.has(id)) return false
     checkGates.set(id, { base, code: false, runs: [], repairs: 0, broken: null })
@@ -1662,7 +1666,10 @@ export async function vibeLoop(options = {}, injected = {}) {
     recovery = null
     await event('request-planned', { unit: count, tasks: [...scope] })
     const task = plan.closed ?? (plan.tasks.size === 1 && plan.tasks.has(created[0]) && result?.kind !== 'planning' ? created[0] : null)
-    if (task) startChecks(task, from)
+    if (task) {
+      startChecks(task, from)
+      if (parkedTask) checkGates.get(task).parkedRequest = { review: options.review ?? null }
+    }
     return { adopted: { task, closed: plan.closed } }
   }
   // A cut unit had closed its task: settleCut looks at the close. left: the recovery that unit worked on. The repair of a
@@ -1764,6 +1771,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     for (const snapshot of snapshots) if (snapshot.task === id && snapshot.handed && !snapshot.dropped) { await git(root, ['update-ref', '-d', snapshot.ref]); snapshot.dropped = true }
     // The unit stays on record until its review is: a host that vanishes before that leaves the close to settleCut.
     if (options.review) await reviewTask(id, { worker, brief })
+    else if (checked?.parkedRequest?.review) await holdReview(id, checked.parkedRequest.review, worker)
     openUnit = null
     turn.finish(id); lastFinished = id; finishedTasks.add(id)
     unmerged.set(id, head)
@@ -2135,7 +2143,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // gets its merge unit there. A spec error goes the way of a rejected task close, once per finding.
   // What does not merge now stays due: later commits, or the close, take it along.
   const mergeFinished = async () => {
-    if (!mergeDue || recovery || secretLeak || !deps.integration || !context.branches.integration || !await syncReviews()) return
+    if (!mergeDue || recovery || secretLeak || requestHeld() || !deps.integration || !context.branches.integration || !await syncReviews()) return
     // A repair stays on its candidate: this branch takes no newer work in, and the integration branch
     // gets the repair from here. Anything else of this session merges when the closing is over.
     if (openRepair(gateRepair)) {
@@ -2254,8 +2262,9 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A batch boundary only saves the record. Batch suites, the push and the CI wait run when
   // the work runs out or in the closing window. The work copy is no part of a batch: it leaves after
   // each unit on its own (copyOut).
-  // Returns false when the gate failed and a repair was queued (closing throws instead).
+  // Returns false for a held submission or a failed gate with a queued repair.
   const flush = async (closing = false, publish = closing) => {
+    if (publish && requestHeld()) return false
     if (publish) await ensureActive()
     await assertClean()
     if (deps.integration && publish) {
@@ -2621,7 +2630,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         const head = (await git(root, ['rev-parse', 'HEAD'])).trim()
         const sameFailedGate = failedGate && failedGate.plan === batchIdentity() && (batchPlan() ? failedGate.inputIdentity === await batchInputs() : !(await codeChanged(root, failedGate.head, head)))
         // The shared gate runs once, at the close (finally); before it the window runs only a queued repair.
-        if (!deps.integration && head !== base && head !== lintBlocked && !sameFailedGate) { await flush(false, true); continue }
+        if (!deps.integration && head !== base && head !== lintBlocked && !sameFailedGate && !requestHeld()) { await flush(false, true); continue }
         repairMs = repairRoom()
         if (!repairTask || refused.has(repairTask) || !status.runnable?.includes(repairTask) || repairMs <= 0) {
           if (heldByOthers.length && !runnable.length && !recovery) reason = 'held-by-others'
