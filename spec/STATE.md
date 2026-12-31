@@ -65,7 +65,6 @@ gusta-registered: true
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
 | T986 | A loop follows the work mode | ARCH | T979 | todo |
-| T988 | The check plan of this project declares what its tests read | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -82,7 +81,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 10 | 6 | 4 | 0 | 0 | 3 | 2026-12-31T09:42:12.503Z | [history](work/prod.json) |
+| prod | 5 | 11 | 7 | 4 | 2 | 1 | 0 | 2026-12-31T09:48:30.178Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957
