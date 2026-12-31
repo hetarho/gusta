@@ -78,8 +78,10 @@ gusta-kind: sessions
 | T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
 | T956 | chatfile | gusta-session-start-chatfile-5066dca4 | 58fb4ad5aef1 | 2026-12-31T03:18Z |
 | T951 | worktitl | gusta-session-start-worktitl-547c9c0a | 6fedb19091a2 | 2026-12-31T03:24Z |
+| T941 | work | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | 2026-12-31T03:26Z |
 
 ## log
+- 261231 T941 integrated
 - 261231 T951 done
 - 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
 - 261231 T956 done
@@ -99,4 +101,3 @@ gusta-kind: sessions
 - 261231 ideation yammy-omakase: two wireframes wait for the choice
 - 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
 - 261231 T896 done
-- 261231 T935 done
