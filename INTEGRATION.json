@@ -3199,7 +3199,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "22c8fb83-3152-4168-85cc-9eb21629669b",
+    "owner": "chat-894b23e6",
+    "ownerId": "a3c2494dc1c222f37c268d18",
+    "via": "merge",
+    "land": "develop",
+    "base": "1895ecb888aa9133d7a2599381496931d6fbd697",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "0b329979db8de2d271202c4306fd72a9afef4948"
+    },
+    "at": "2026-12-31T14:04:41.435Z",
+    "deadline": "2026-12-31T14:50:38.535Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 273348
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T14:04:41.435Z",
+    "cohort": [
+      {
+        "id": "0c9aa9c95657717cfbb0f624",
+        "tag": "omkrept",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omkrept-5d943b9d",
+        "head": "153ac136718379ba25ce0126e4136934e4f017e6",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "c8caa278-6984-4a3b-a80b-32654738d3c5",
