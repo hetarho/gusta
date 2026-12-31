@@ -1,8 +1,8 @@
 ---
 name: gusta-yammy
 description: >-
-  Yammy 진입점. 사용자가 명시하거나 gusta가 위임할 때만, 기획 에이전트와 대화해 볼 만한 제안 하나를 동작하는 결과까지 만들거나 저장된 후보를 고르게 한다.
-argument-hint: "[시간·범위·초점 | 후보 보기 | 선택한 후보 반영]"
+  Yammy entry point. Only when the user names it or gusta delegates to it: talk with the planning agent until one worthwhile proposal is a working result, or let the user choose among saved candidates.
+argument-hint: "[time, scope, focus | show candidates | adopt the chosen candidates]"
 ---
 
 # gusta-yammy

@@ -3,6 +3,7 @@ import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { executeAgentAdapter, compactUsage } from './agent-adapter.mjs'
+import { conversationOfEnv } from './env-names.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { atomicJSON, processAlive, readJSON } from './loop-control.mjs'
@@ -237,7 +238,9 @@ async function runScout({ provider, model, effort, account, flags, workspace, pr
   const measuredWorkspace = settings['usage-measurement'] ? inspected : null
   const measurementRun = measuredWorkspace ? usageRun(true, measuredWorkspace.git ? runtimeRoot(measuredWorkspace) : path.join(workspace, '.tmp/gusta/v1')) : null
   const job = { schemaVersion: 1, role: 'scout', workspace, ...(account ? { account } : {}), prompt, timeoutMs: budget, headlessMcp: settings['headless-mcp'], ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const conversation = conversationOfEnv({ ...process.env, ...env })
   const ended = inspected.git ? await announceScout(runtimeRoot(inspected), {
+    ...(conversation ? { conversation } : {}),
     question: prompt.split('\n').map(line => line.replace(/^#+\s*/, '').trim()).find(Boolean)?.slice(0, QUESTION_CHARS) ?? null,
     tool: provider, model: model ?? null, account: account ?? null,
     startedAt: new Date(started).toISOString(), until: new Date(started + budget).toISOString(),

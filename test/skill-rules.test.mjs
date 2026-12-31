@@ -40,17 +40,22 @@ test('진입점은 gusta와 gusta-yammy 두 개이며 나머지 스킬은 내부
     assert.equal(/^user-invocable: false$/m.test(head), !['gusta', 'gusta-yammy'].includes(name), `${name}: user-invocable`)
     assert.doesNotMatch(head, /^disable-model-invocation:/m, name)
     // Triggers live in the router: an internal skill's description names no typed command.
+    // What a person reads of the two public skills in a list or a menu is English (ARCH-3).
+    if (['gusta', 'gusta-yammy'].includes(name)) {
+      const listed = await readFile(new URL(`${name}/agents/openai.yaml`, skillsRoot), 'utf8')
+      assert.doesNotMatch(head + listed.match(/^  short_description: .+$/m)[0], /\p{Script=Hangul}/u, `${name}: 목록에 보이는 글은 영어`)
+    }
     if (name !== 'gusta') assert.doesNotMatch(head, /\/gusta /, `${name}: description에 /gusta 명령`)
     // The whole list is in the model's context: this sentence in the entry's description is what keeps a plain
     // request from going straight to the internal skill that reads closest (measured: 3 of 10 through gusta without it, 10 of 10 with it).
     else {
-      assert.match(head, /`gusta-\*` 스킬은 직접 부르지 않고 이 스킬이 넘긴다/, 'gusta description: 내부 스킬을 직접 부르지 않는다는 문장')
+      assert.match(head, /never call a `gusta-\*` skill directly: this skill hands off to it\./, 'gusta description: 내부 스킬을 직접 부르지 않는다는 문장')
       // The same list decides whether the skill is invoked at all, so the two limits live here too: a question
       // is answered without it, and SETTINGS auto-call false turns automatic use off — by the token the managed
       // block opens with, which this description must quote exactly. It comes first: placed after any other
       // sentence, the balanced model tier invoked the skill far more often with the setting off (docs/design-notes.md).
-      assert.match(head, /질문은 이 스킬 없이 답한다\./, 'gusta description: 질문은 거치지 않는다')
-      assert.match(head, /description: >-\n  gusta 기획·구현 진입점\. 지침에 `auto-call: off`가 있으면 사용자 메시지에 gusta가 있을 때만 쓴다\./, 'gusta description: auto-call false를 맨 앞에서 따른다')
+      assert.match(head, /Answer questions without this skill\./, 'gusta description: 질문은 거치지 않는다')
+      assert.match(head, /description: >-\n  gusta entry point for planning and building\. If the instructions contain `auto-call: off`, use it only when the user's message contains gusta\./, 'gusta description: auto-call false를 맨 앞에서 따른다')
       assert.ok(renderBlock('\n', false).includes('- `auto-call: off`. ') && !renderBlock('\n', true).includes('auto-call: off'), 'agent block: auto-call 토큰')
     }
   }

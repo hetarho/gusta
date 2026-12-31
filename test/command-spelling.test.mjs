@@ -34,7 +34,7 @@ const SOURCE = ['bin/gusta.mjs', ...readdirSync(path.join(ROOT, 'src'), { recurs
   .filter(entry => entry.isFile()).map(entry => path.relative(ROOT, path.join(entry.parentPath, entry.name)))]
 const READERS = {
   session: { never: [/gusta vps/, FORMER], files: SESSION },
-  owner: { never: [FORMER], files: ['docs/vps-setup.md', 'docs/cli.md', ...SOURCE.filter(file => !SESSION.includes(file))] },
+  owner: { never: [FORMER], files: ['docs/vps-setup.md', 'docs/cli.md', 'docs/install.md', 'docs/install.ko.md', ...SOURCE.filter(file => !SESSION.includes(file))] },
 }
 
 // Every text that keeps the word, in its one file and with its reason. The rest of its line counts.

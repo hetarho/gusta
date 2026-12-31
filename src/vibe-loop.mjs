@@ -59,6 +59,7 @@ import { portable, publishLoopCopy, fetchLoopCopy, sawCopy, withRecord, withSnap
 import { hostWaits, waitOver, WAIT_POLL_MS } from './external-wait.mjs'
 import { openSecretGuard } from './secret-guard.mjs'
 import { delegatedReporter, reportIntegrated } from './chat-progress.mjs'
+import { conversationOfEnv, underBothNames, ENV } from './env-names.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 // The owner ended the run: no repair follows on its own.
@@ -697,10 +698,13 @@ export async function vibeLoop(options = {}, injected = {}) {
     const config = path.join(directory, `config-${randomUUID()}.json`)
     await writeFile(config, JSON.stringify({ ...options, ...(namedKind ? { kind: namedKind } : {}), targetRoot: root, detach: false, runId }), { mode: 0o600 })
     const logPath = path.join(directory, 'host.log'), log = await open(logPath, 'a')
+    // A caller's own env need not name the conversation that starts this run: the detached host gets it all the same (ARCH-8).
+    const starter = conversationOfEnv({ ...process.env, ...options.env })
+    const hostEnv = options.env ? { ...(starter ? underBothNames({ [ENV.conversation]: starter }) : {}), ...options.env } : process.env
     // Where this run's events start: a host waits with --run <runId> --after <cursor>.
     const cursor = (await readFile(path.join(directory, 'events.jsonl'), 'utf8').catch(() => '')).split('\n').filter(Boolean).length
     try {
-      const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/gusta-vibe-loop.mjs', import.meta.url)), config], { cwd: root, detached: true, stdio: ['ignore', log.fd, log.fd], env: options.env ?? process.env })
+      const child = spawn(process.execPath, [fileURLToPath(new URL('../bin/gusta-vibe-loop.mjs', import.meta.url)), config], { cwd: root, detached: true, stdio: ['ignore', log.fd, log.fd], env: hostEnv })
       await new Promise((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject) })
       child.unref()
       const readyUntil = Date.now() + 10000
@@ -892,6 +896,10 @@ export async function vibeLoop(options = {}, injected = {}) {
   // with no session and no model. openTasks: the scope's open tasks at the last boundary or after the last unit.
   const turnEnv = { ...process.env, ...options.env }
   const turn = delegatedReporter('loop', turnEnv)
+  // The record keeps what the turn's plan loses when the turn ends: the conversation that started or resumed this run,
+  // and the task and phase it is at (ARCH-8). A gate before the first finished task has no task.
+  const conversation = conversationOfEnv(turnEnv)
+  let step = null
   // Closed tasks the turn has not heard of as integrated: ID → the commit that holds its close. A merge
   // of this branch takes them all; after the close's own merge, tip says which ones it holds.
   const unmerged = new Map()
@@ -1010,18 +1018,27 @@ export async function vibeLoop(options = {}, injected = {}) {
     const result = continuation()
     return { objectiveComplete: result.objectiveComplete, continuation: result, ...(stopSignal ? { signal: stopSignal } : {}) }
   }
-  const snapshot = () => ({ ...plan, verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
+  const snapshot = () => ({ ...plan, ...(conversation ? { conversation } : {}), ...(step ? { step } : {}), verify, batchVerify, requiredVerificationTiers, limits: { ...plan.limits, maxHours: hours }, runId, host: os.hostname(), pid: process.pid, startedAt: new Date(start).toISOString(), deadline: new Date(deadline).toISOString(), workDeadline: new Date(deadline - reserve.ms).toISOString(), reserve, heartbeatAt,
     status: closing ? error || operationalErrors.length || reason === 'session-failures' ? 'failed' : controller.signal.aborted ? 'cancelled' : 'stopped' : phase,
     // rerun: what goes on with this run when the host vanishes, and until when a unit can start.
     ...(closing ? { endedAt: new Date(closedAt).toISOString() } : { rerun: { command: rerunLine(), until: new Date(deps.now() + unitRoom(deps.now())).toISOString() } }), ...(openUnit && (!closing || openUnit.cut) ? { openUnit } : {}), ...(cutClose ? { cutClose } : {}),
     ...(prefer || kind ? { openTasks } : {}), report: null, startedFrom, batchBase: base, sharedBatch: Boolean(deps.integration), finished: [...finishedTasks], pruned, publication, integration: integrationState, ...(sessionBranch ? { sessionBranch } : {}), ...(continued ? { continued } : {}), sessionWorkspace, units: count, dispatches: dispatches.map((entry) => ({ ...entry, outcome: unitOutcome(entry) })), batches, ...(closing && taskChecks().runs ? { taskChecks: taskChecks() } : {}), time: timeBreakdown({ dispatches, batches, totalMs: deps.now() - start }), ...(measurement ? { measurement } : {}), priorityTask, recovery, stalled: Object.fromEntries(stalled), specRepairs: Object.fromEntries(specRepairs), specRejected: Object.fromEntries(specRejected), checkGates: Object.fromEntries(checkGates), taskParts: Object.fromEntries(taskParts), ...(openReviews.size ? { openReviews: Object.fromEntries(openReviews) } : {}), ...(reviewFixes.size ? { reviewFixes: Object.fromEntries(reviewFixes) } : {}), ...(gateRepairs.length ? { gateRepairs } : {}), refused: [...refused].map(([task, { seen, lost, ...held }]) => ({ task, ...held })), gate: gateState(), ...receipt(), scope: scope ? [...scope] : null, ...(requestDigest ? { request: { digest: requestDigest, planned: requestPlanned } } : {}), snapshots, ...(options.review ? { review: options.review, reviews } : {}), usageLimits: limitHits, ...(limitWait ? { limitWait } : {}), ...(externalWait ? { externalWait } : {}), ...(heldWait ? { heldWait } : {}), ...(heldByOthers.length ? { heldByOthers } : {}), ...(heldSeen.size ? { heldSeen: [...heldSeen.values()] } : {}), ...(unpublished ? { unpublished } : {}), ...(unreleased ? { unreleased } : {}), ...(secretLeak ? { secretLeak } : {}), ...(secretLeaks.length ? { secretLeaks } : {}), reason, ...(hintFor(reason) ? { hint: hintFor(reason) } : {}), ...(landConflict ? { landConflict } : {}), stopReason, error, operationalErrors, requestedConfig, appliedConfig, configHistory, supervisor, running: !closing })
   let saving = Promise.resolve()
+  const writeManifest = () => controlTransaction(path.join(directory, 'state'), () => atomicJSON(manifest, redacted(snapshot())))
+  // Each change of phase goes to the turn's plan and to the record. The record's copy is only shown: a write that fails
+  // is left to the next save and never fails the run.
+  const tell = (task, phase, openTasks) => {
+    step = { task: task ?? null, phase, at: new Date(deps.now()).toISOString() }
+    turn.tell(task, phase, openTasks)
+    saving = saving.catch(() => {}).then(writeManifest).catch(() => {})
+    return saving
+  }
   const save = () => {
     saving = saving.catch(() => {}).then(async () => {
       for (let attempt = 1; attempt <= 2; attempt++) {
         try {
           await deps.fault('manifest-write')
-          await controlTransaction(path.join(directory, 'state'), () => atomicJSON(manifest, redacted(snapshot())))
+          await writeManifest()
           return
         } catch (caught) {
           if (attempt === 2) { operationalErrors.push({ operation: 'manifest-write', error: caught.message }); await event('metadata-error', { operation: 'manifest-write', error: caught.message }); throw caught }
@@ -1343,7 +1360,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       reviewRefs.add(suffix)
       const job = { schemaVersion: 1, role: 'reviewer', mode: 'autopilot', workspace: root, tag: options.tag, attempt: `loop-${options.tag}-${runId.slice(0, 8)}-${count}`, taskId, tasks: [taskId],
         baseCommit, commit, ...ranges, ...(reasons.length ? { risk: { reasons } } : {}), brief, route, cliCommand: [process.execPath, cli], permissionMode: 'acceptEdits', headlessMcp: mcp, hostManaged: true }
-      turn.tell(taskId, 'review')
+      await tell(taskId, 'review')
       // A repeated try ends with the work window. The first one can use the time up to the deadline.
       const receipt = await deps.execute({ ...options, ...appliedConfig }, job, directory, { stopFile, deadline, signal: controller.signal, timeoutMs: Math.min(timeoutMs, Math.max(1, again || n > 1 ? room() : deadline - deps.now())) })
       await tellSignIn(receipt, route, started)
@@ -2048,14 +2065,14 @@ export async function vibeLoop(options = {}, injected = {}) {
       const held = await repairHold(context, {}, { view: deps.view })
       if (held) { await event('repair-merge-waits', { unit: count, task: mergeDue, ok: false, reason: 'held', held }); return }
       const { advanceBranch } = await import('./vibe.mjs')
-      turn.tell(mergeDue, 'integration')
+      await tell(mergeDue, 'integration')
       const brought = await takeLanding(context, (await git(root, ['rev-parse', 'HEAD'])).trim(), { advance: (name, commit) => advanceBranch(context, name, commit), message: `Merge the closing repair ${mergeDue} into ${context.branches.integration}` })
       await event(brought.ok ? 'repair-merged' : 'repair-merge-waits', { unit: count, task: mergeDue, ...brought })
       if (brought.ok) { mergeDue = null; await tellIntegrated() }
       return
     }
     const task = mergeDue, prior = (await git(root, ['rev-parse', 'HEAD'])).trim()
-    turn.tell(task, 'integration')
+    await tell(task, 'integration')
     const result = await deps.merge({ ...options, targetRoot: root, agentChecks: unitChecks(dispatches) }).catch((caught) => ({ ok: false, reason: 'error', error: caught.message }))
     await tookIn(result.took ?? [], prior)
     if (result.ok) {
@@ -2096,7 +2113,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     const declared = verify.task.map(oneSpaced)
     if (code && runs.every(({ command }) => recordedCheck(command).plan || declared.includes(oneSpaced(command)))) notes.push('changed files outside spec/ with no task check besides the declared command')
     if (!failed.length) return { held: false, notes }
-    turn.tell(id, 'verification')
+    await tell(id, 'verification')
     const compared = await deps.compare({ targetRoot: root, runs: failed, before: from, signal: controller.signal, timeoutMs: Math.min(3600000, Math.max(MIN_UNIT_MS, deadline - reserve.ms - deps.now())) })
       .catch((caught) => ({ added: [], older: [], notCompared: failed.map(({ command }) => ({ command, reason: caught.message })) }))
     const { added, older, notCompared } = compared
@@ -2196,7 +2213,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         await event('shared-integration', { reason: result.reason ?? 'landed', candidate: result.gate?.candidate ?? null, ...(result.working?.length ? { working: result.working.map(({ tag, host }) => `${tag}@${host}`) } : {}) })
         return result
       }
-      turn.tell(lastFinished, 'verification')
+      await tell(lastFinished, 'verification')
       integrationState = await finish()
       // The close can merge what no boundary did, and its answer does not always say so.
       if (unmerged.size) {
@@ -2296,7 +2313,7 @@ export async function vibeLoop(options = {}, injected = {}) {
         return false
       }
       gateAttempts++
-      turn.tell(lastFinished, 'verification')
+      await tell(lastFinished, 'verification')
       const round = []
       const planned = batchPlan(), runs = planned ? [{ plan: planned.source }] : batchVerify.map((command) => ({ command }))
       for (const [index, run] of runs.entries()) {
@@ -2681,7 +2698,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       for (;;) {
         const dispatch = randomUUID(), subject = dispatched?.reason === 'request' ? { subject: 'request', digest: requestDigest } : merging ? { subject: 'land-conflict' } : {}
         phase = 'unit'; openUnit = { task: selected, head: subject.digest ? dispatched.from ?? before.head : before.head, start: before.head, dispatch, lint: lintBefore, route: heldRoute(route, prefer), ...subject }; await save()
-        turn.tell(selected, 'implementation', openTasks)
+        await tell(selected, 'implementation', openTasks)
         const scores = scoresOf(routed)
         await event('unit-route', { unit: count + 1, task: selected, route, ...(scores.length ? { scores } : {}) })
         await tellScores(selected ?? (planning ? 'request' : 'merge'), routed, scores)

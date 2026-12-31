@@ -32,6 +32,7 @@ const ROUTES = {
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
   roomProgress: { ...quiet, answer: progress => roomProgress(progress) },
+  roomWork: { ...quiet, answer: work => roomWork(work) },
   roomExhibits: { ...quiet, answer: exhibits => roomExhibits(exhibits) },
   roomReleases: { ...quiet, answer: releases => roomReleases(releases) },
   lobbyConversations: { ...quiet, lobby: true, answer: list => openOnly(conversationList(list)) },
@@ -136,6 +137,10 @@ function roomReleases(value) {
     releases: value.releases.map(release => ({ ...name(release), entries: entries(release.entries) })),
   }
 }
+
+// Without the tags of the runs (WEB-71).
+const roomWork = value => ({ ...pick(value, ['at']),
+  work: (Array.isArray(value.work) ? value.work : []).map(row => pick(row, ['conversation', 'title', 'finished', 'total', 'phase', 'startedAt'])) })
 
 // Only the named fields. A part that an older production server, asked by a development one, leaves out is empty.
 function roomProgress(value) {

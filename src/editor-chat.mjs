@@ -98,7 +98,7 @@ export async function checkChatFolder(requested, cwd) {
 // is told at once with the frame `answered` { text, at }, and later `progress` frames have only the text after it.
 // Who wrote a message (ARCH-51): the caller alone says so, with the second argument of `receive`, and with `author` of an
 // entry of `carry`. The frames, `parts` and `history` name the author of a message that is not the owner's.
-export async function editorChat({ targetRoot, project, guarded, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], deps = {} }) {
+export async function editorChat({ targetRoot, project, guarded, whole = false, env = process.env, emit, provider: choice, model, modelChoice, mayDeliver, paused = () => false, account, selectRoute, lobby = false, limitsDirectory, storedLimits, launcher, access, instructions, onSession, language = 'en', learned, conversation: requested, keepId, accepts = [], otherWork, deps = {} }) {
   checkCoordinatorEnvironment(env)
   const t = translator(() => language)
   const inspect = async folder => instructions ? { targetRoot: await realpath(folder), git: null } : inspectWorkspace({ targetRoot: folder })
@@ -254,6 +254,8 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     onTurn: selected => { route = selected },
     onReportedModel: name => { if (validAnswerModel(name)) reportedModel = name },
     onModel: name => { ranModel = name }, onCache: cache => { ranCache = cache }, onSession: whole ? onSession : undefined, notify: text => send({ type: 'notice', text, private: true }), inlinePreview: false, language: () => language, conversation })
+  // A cut turn that goes on is the server's, not a message of the owner.
+  if (otherWork) chat.hearOtherWork(() => goingOn ? [] : otherWork())
   const initial = await history()
   const stored = await conversation.runs(conversation.id)
   if (stored) run = { ...stored, state: 'working' }
