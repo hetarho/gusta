@@ -3045,10 +3045,15 @@
       "branch": "gusta-chat-prod",
       "head": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T08:24:27.587Z",
+      "status": "withdrawn",
+      "at": "2026-12-31T11:25:07.758Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "adopted without the work mode through gusta-chat-894b23e6-2",
+      "withdrawn": {
+        "at": "2026-12-31T11:25:07.758Z",
+        "from": "working"
+      }
     },
     "cea42d94a9b3a436a6dcdc51": {
       "id": "cea42d94a9b3a436a6dcdc51",
