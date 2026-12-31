@@ -23,8 +23,7 @@ The warning of an externally commanded room tells the owner to close the marked 
 - -
 
 ## domains
-- [o] WEB-33: what the room shows of its mark
-- [o] WEB-39: a tab carries the external sign
+- [o] WEB: what the room shows of its external mark (WEB-33) and the external sign on a tab (WEB-39)
 
 ## open
 - Which wireframe stays: a-marked-tabs (a sign and a word on the tab, closed one by one) or b-close-from-warning (the warning names them and closes them with one press)?
