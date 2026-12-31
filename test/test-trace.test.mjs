@@ -1,0 +1,116 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdir, writeFile } from 'node:fs/promises'
+import Module from 'node:module'
+import path from 'node:path'
+import { fixture } from './helpers/vibe-fixture.mjs'
+import { parseVerificationPlan } from '../src/verification-plan.mjs'
+import { runCheck } from '../src/vibe-check.mjs'
+
+const traced = { skip: typeof Module.registerHooks !== 'function' }
+const check = { id: 'unit', tier: 'task', command: 'node --test {files}', env: ['NODE_OPTIONS'],
+  inputs: ['common'], files: ['*.test.mjs'], trace: 'node' }
+const plan = overrides => ({ schemaVersion: 1, checks: [{ ...check, ...overrides }] })
+test('tracing requires file pathspecs, a single placeholder and declared environment', () => {
+  for (const bad of [{ files: [] }, { trace: 'other' }, { files: ['../escape'] }, { files: undefined },
+    { trace: undefined }, { env: undefined }, { command: 'node --test' }, { command: '{files} {files}' }]) {
+    assert.throws(() => parseVerificationPlan(plan(bad)), /invalid verification plan/)
+  }
+})
+
+async function project(t, sources) {
+  const { root } = await fixture(t, 0)
+  const put = (file, value = '') => writeFile(path.join(root, file), value)
+  await mkdir(path.join(root, 'items'))
+  await put('plan.json', JSON.stringify(plan()))
+  for (const [file, content] of Object.entries(sources)) await put(file, content)
+  const run = async (options = {}) => {
+    const { result } = await runCheck({ targetRoot: root, tier: 'task', plan: 'plan.json', env: { NODE_OPTIONS: '--no-warnings' }, ...options })
+    return result.checks[0]
+  }
+  return { run, put }
+}
+
+function counts(result, total, ran, untraceable = 0) {
+  assert.equal(result.ok, true, result.tail.join('\n'))
+  assert.deepEqual(result.testFiles, { total, ran, reused: total - ran, untraceable }, result.tail.join('\n'))
+}
+
+test('only direct and child module readers rerun, including new tests and quoted paths', traced, async t => {
+  const { run, put } = await project(t, {
+    'one.test.mjs': "import './shared.mjs'",
+    'two.test.mjs': "import {execFileSync} from 'node:child_process'; execFileSync(process.execPath, ['child.mjs'])",
+    'child.mjs': "import './shared.mjs'",
+    'other space.test.mjs': "if (!process.env.NODE_OPTIONS.includes('--no-warnings')) throw Error()",
+    'shared.mjs': '',
+  })
+  counts(await run(), 3, 3)
+  await put('unrelated')
+  counts(await run(), 3, 0)
+  await put('shared.mjs', 'export const value = 1')
+  counts(await run(), 3, 2)
+  await put('new.test.mjs')
+  counts(await run(), 4, 1)
+  counts(await run({ noCache: true }), 4, 4)
+})
+
+test('ignored contents, listings, missing paths and common inputs invalidate their readers', traced, async t => {
+  const { run, put } = await project(t, {
+    '.gitignore': 'data\n', data: 'a',
+    'read.test.mjs': "import {readFile} from 'node:fs/promises'; await readFile('data')",
+    'list.test.mjs': "import {readdirSync} from 'node:fs'; readdirSync('items')",
+    'missing.test.mjs': "import {existsSync} from 'node:fs'; existsSync('missing')",
+  })
+  counts(await run(), 3, 3)
+  for (const file of ['data', 'items/new', 'missing', 'common']) {
+    await put(file, 'b')
+    counts(await run(), 3, file === 'common' ? 3 : 1)
+  }
+})
+
+test('external Git is reusable, project programs and unrecorded children are not', traced, async t => {
+  const spawn = "import {spawnSync} from 'node:child_process'; "
+  const { run } = await project(t, {
+    'project.test.mjs': spawn + "spawnSync('git', ['status'])",
+    'child.test.mjs': spawn + "spawnSync(process.execPath, ['-e', '0'], {env:{}})",
+    'outside.test.mjs': spawn + "spawnSync('git', ['--version'], {cwd:'..'})",
+    'worker.test.mjs': "import {Worker} from 'node:worker_threads'; new Worker('0', {eval:true, execArgv:[]})",
+  })
+  counts(await run(), 4, 4, 3)
+  counts(await run(), 4, 3, 3)
+})
+
+test('a failure and a signal leave the successful sibling reusable', traced, async t => {
+  const { run, put } = await project(t, {
+    'pass.test.mjs': '',
+    'fail.test.mjs': "import test from 'node:test'; test('fails', () => {throw Error()})",
+    'signal.test.mjs': "process.kill(process.pid, 'SIGKILL')",
+  })
+  assert.equal((await run()).ok, false)
+  const again = await run()
+  assert.equal(again.ok, false)
+  assert.equal(again.testFiles.ran, 2)
+  await put('fail.test.mjs')
+  await put('signal.test.mjs')
+  counts(await run(), 3, 2)
+})
+
+test('a changed file and missing or broken records cannot supply a pass', traced, async t => {
+  const { run, put } = await project(t, {
+    'writer.test.mjs': "import {writeFileSync} from 'node:fs'; writeFileSync('input','changed')",
+    'missing.test.mjs': "process.removeAllListeners('exit')",
+    'broken.test.mjs': `import fs from 'node:fs'
+      process.on('exit', () => fs.writeFileSync(process.env.GUSTA_TRACE_DIR + '/' + process.env.GUSTA_TRACE_FILE + '.' + process.pid + '.0', '{'))`,
+  })
+  for (let i = 0; i < 2; i++) {
+    await put('input', 'original')
+    counts(await run(), 3, 3, 3)
+  }
+})
+
+test('concurrent runs keep independent environments isolated', traced, async t => {
+  const { run } = await project(t, { 'pass.test.mjs': '' })
+  const both = () => Promise.all([run(), run({ env: { NODE_OPTIONS: '--no-deprecation' } })])
+  for (const result of await both()) counts(result, 1, 1)
+  for (const result of await both()) counts(result, 1, 0)
+})

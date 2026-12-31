@@ -39,7 +39,7 @@ export function parseVerificationPlan(value, { source = null } = {}) {
   const checks = raw.checks.map((check, index) => {
     const label = `checks[${index}]`
     if (!object(check)) fail(`${label} must be an object`)
-    allowedKeys(check, ['id', 'tier', 'command', 'inputs', 'env'], label)
+    allowedKeys(check, ['id', 'tier', 'command', 'inputs', 'env', 'files', 'trace'], label)
     if (typeof check.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(check.id)) fail(`${label}.id must be a stable identifier`)
     if (ids.has(check.id)) fail(`duplicate check id ${check.id}`)
     ids.add(check.id)
@@ -49,7 +49,13 @@ export function parseVerificationPlan(value, { source = null } = {}) {
     if (!Array.isArray(inputs) || !inputs.length) fail(`${label}.inputs must be a nonempty array`)
     if (check.env !== undefined && (!Array.isArray(check.env)
       || check.env.some((name) => typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)))) fail(`${label}.env must be an array of variable names`)
+    const traced = check.files !== undefined || check.trace !== undefined
+    if (traced && (check.trace !== 'node' || !Array.isArray(check.files) || !check.files.length
+      || check.env === undefined || check.command.split('{files}').length !== 2)) {
+      fail(`${label} needs files, trace "node", env and exactly one {files} in its command`)
+    }
     return { id: check.id, tier: check.tier, command: check.command.trim(),
+      ...(traced ? { trace: check.trace, files: [...new Set(check.files.map((file) => inputPath(file, `${label}.files`)))].sort() } : {}),
       ...(check.env === undefined ? {} : { env: [...new Set(check.env)].sort() }),
       inputs: [...new Set(inputs.map((input) => inputPath(input, `${label}.inputs`)))].sort() }
   })
@@ -222,7 +228,7 @@ export async function fingerprintVerificationCheck(root, plan, check, { scope = 
   const inputFingerprint = snapshot.verifiable ? digest({ files: snapshot.files,
     links: await linkInputs(base, snapshot.files, snapshot.deps), literals: await literalInputs(base, inputs, snapshot.deps) }) : null
   const definitionFingerprint = digest({ schemaVersion: plan.schemaVersion, source: plan.source ?? null,
-    id: check.id, tier: check.tier, command: check.command, inputs, env: check.env })
+    id: check.id, tier: check.tier, command: check.command, inputs, env: check.env, files: check.files, trace: check.trace })
   // The inherited environment can affect any shell command. Only its digest is
   // persisted or returned, including when values contain credentials.
   const executionFingerprint = check.env === undefined

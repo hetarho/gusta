@@ -15,6 +15,7 @@ import { checkEnvironment, readVerificationPlan, fingerprintVerificationCheck } 
 import { vibeSession } from './vibe-session.mjs'
 import { assertIntegrationCandidate } from './integration-gate.mjs'
 import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN } from './e2e-policy.mjs'
+import { prepareTestTrace } from './test-trace.mjs'
 import { addTestPreload } from './test-preload.mjs'
 
 // A task check is the affected unit tests: minutes, not the suite. Longer runs are flagged.
@@ -180,13 +181,13 @@ export async function runCheck(options = {}, command, injected = {}) {
       // Legacy commands retain their conservative whole-tree identity.
       const identity = plan ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env })
         : { key: `${checkKey(tree, preloaded[index].command, scope)}\u0000${JSON.stringify(scope)}` }
-      prepared.push({ check, identity, verdict: verdicts[index], hit: !options.noCache && await cachedPass(runtime, identity.key) })
+      prepared.push({ check, identity, verdict: verdicts[index], hit: !plan && !options.noCache && await cachedPass(runtime, identity.key) })
     }
     const directory = path.join(runtime, 'logs')
     await mkdir(directory, { recursive: true })
     const start = Date.now()
     const results = []
-    const observed = new Map()
+    const observed = new Map(), traces = new Map()
     let stopped = null
     for (const [index, preparedCheck] of prepared.entries()) {
       const { check } = preparedCheck
@@ -208,8 +209,11 @@ export async function runCheck(options = {}, command, injected = {}) {
       // An earlier check may generate files another check consumes. Consult the current input
       // boundary at execution time instead of reusing a hit prepared before that generator ran.
       const identity = plan ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env }) : preparedCheck.identity
-      const hit = plan ? !options.noCache && await cachedPass(runtime, identity.key) : preparedCheck.hit
+      const trace = check.trace && await prepareTestTrace({ root, runtime, check: running(index), identity, noCache: options.noCache, commit })
+      if (trace) traces.set(check.id, trace)
+      const hit = trace ? trace.hit : plan ? !options.noCache && await cachedPass(runtime, identity.key) : preparedCheck.hit
       const metadata = plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}
+      if (trace) metadata.testFiles = trace.counts
       if (hit) {
         if (plan) observed.set(check.id, identity.key)
         results.push({ ...metadata, ok: true, status: 'cached', ...(plan && hit.commit ? { provenCommit: hit.commit } : {}), exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...added, ...e2e })
@@ -226,17 +230,20 @@ export async function runCheck(options = {}, command, injected = {}) {
         const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
         const progress = checkProgress({ GUSTA_CHAT_PROGRESS, GUSTA_TIER: scope.TIER }, results.length + 1, checks.length)
         const commandEnv = checkEnvironment(check, { ...env, ...extra })
-        const ran = await executeCheck({ command: preloaded[index].command, root, env: commandEnv, timeout: timeoutMs, signal: options.signal, log, progress })
-          .finally(() => progress?.close())
-        const ms = Date.now() - stepStart
-        const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
-        const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
-        // A declared rerun variable can change the execution key without changing the inputs.
-        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env: check.env ? commandEnv : env }) : null
-        const sameInputs = plan ? inspect && identity.inputFingerprint === current.inputFingerprint : sameTree
-        const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
-        const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
-        return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, pass: current ?? identity, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
+        const execute = async (command, childEnv) => {
+          const ran = await executeCheck({ command, root, env: childEnv, timeout: timeoutMs, signal: options.signal, log, progress })
+            .finally(() => progress?.close())
+          const ms = Date.now() - stepStart
+          const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
+          const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
+          // A declared rerun variable can change the execution key without changing the inputs.
+          const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env: check.env ? commandEnv : env }) : null
+          const sameInputs = plan ? inspect && identity.inputFingerprint === current.inputFingerprint : sameTree
+          const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
+          const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
+          return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, stable: inspect && sameInputs && sameTree, pass: current ?? identity, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
+        }
+        return trace ? trace.run(commandEnv, execute, Boolean(extra.GUSTA_RERUN)) : execute(preloaded[index].command, commandEnv)
       }
       let run = await attempt(remaining), flaky = null, reran = false
       if ((final || (scope.TIER === 'task' && !e2e)) && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? 'final' : 'task', check.command), run.ms)
@@ -255,7 +262,7 @@ export async function runCheck(options = {}, command, injected = {}) {
       if (!ok) failedNames = [...new Set([...failedNames, ...ran.failedNames])]
       if (plan && reran) metadata.executionFingerprint = pass.executionFingerprint
       if (plan && ok) observed.set(check.id, identity.key)
-      if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, pass.key, {
+      if (!trace && ok && sameInputs && (!final || sameTree)) await recordPass(runtime, pass.key, {
         command: check.command, commit, tree, scope, log, ms,
         ...(plan ? { id: check.id, inputs: pass.inputs, inputFingerprint: pass.inputFingerprint, executionFingerprint: pass.executionFingerprint } : {}),
       })
@@ -271,7 +278,7 @@ export async function runCheck(options = {}, command, injected = {}) {
     if (plan && !stopped && !options.signal?.aborted) for (const [index, check] of checks.entries()) {
       if (!observed.has(check.id)) continue
       const current = await fingerprintVerificationCheck(root, plan, running(index), { scope, env })
-      if (current.key !== observed.get(check.id)) Object.assign(results.find((entry) => entry.id === check.id), { ok: false, status: 'failed', stale: true, exitCode: 1 })
+      if (current.key !== observed.get(check.id) || (traces.has(check.id) && !await traces.get(check.id).current())) Object.assign(results.find((entry) => entry.id === check.id), { ok: false, status: 'failed', stale: true, exitCode: 1 })
     }
     if (plan && !stopped && !options.signal?.aborted) {
       // A task command can change the plan itself without touching any declared code input.

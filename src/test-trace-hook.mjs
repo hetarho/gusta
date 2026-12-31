@@ -1,0 +1,137 @@
+// Imported by NODE_OPTIONS in the launcher, each test and its descendants.
+// Keep the recorder's own I/O off the public methods we instrument.
+import fs from 'node:fs'
+import promises from 'node:fs/promises'
+import children from 'node:child_process'
+import threads from 'node:worker_threads'
+import Module, { syncBuiltinESMExports } from 'node:module'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const { readFileSync, writeFileSync, statSync } = fs
+const directory = process.env.GUSTA_TRACE_DIR
+if (directory) {
+  const { root, files } = JSON.parse(readFileSync(path.join(directory, 'manifest'), 'utf8'))
+  const inherited = process.env.GUSTA_TRACE_FILE
+  const index = inherited ?? files.indexOf(path.resolve(process.argv[1] ?? ''))
+  if (index >= 0 && (inherited !== undefined || process.env.NODE_TEST_CONTEXT)) record(root, String(index), inherited === undefined)
+}
+
+function record(root, index, primary) {
+  process.env.GUSTA_TRACE_FILE = index
+  const output = path.join(directory, `${index}.${process.pid}.${threads.threadId}`)
+  // An interrupted process leaves an invalid record, even when its parent succeeds.
+  writeFileSync(output, '')
+  const reads = new Map()
+  let complete = typeof Module.registerHooks === 'function', launched = 0
+  const local = (value, cwd = process.cwd()) => {
+    if (value instanceof URL) value = fileURLToPath(value)
+    if (Buffer.isBuffer(value)) value = value.toString()
+    if (typeof value !== 'string') return null
+    const filename = path.resolve(cwd, value), relative = path.relative(root, filename)
+    if (relative === '..' || relative.startsWith('..' + path.sep) || path.isAbsolute(relative)
+      || relative.split(path.sep).includes('node_modules')) return null
+    return filename
+  }
+  const observe = (value, kind) => {
+    try {
+      const filename = local(value)
+      if (!filename) return
+      if (kind === 'write') { complete = false; return }
+      const key = kind + ':' + filename
+      if (reads.has(key)) return
+      let stamp = null
+      try {
+        const stat = statSync(filename, { bigint: true })
+        stamp = String(stat.ctimeNs)
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR'].includes(error.code)) complete = false
+      }
+      reads.set(key, { filename, kind, stamp })
+    } catch { complete = false }
+  }
+  observe(process.argv[1], 'content')
+  Module.registerHooks?.({
+    load(url, context, next) {
+      if (url.startsWith('file:')) observe(new URL(url), 'content')
+      return next(url, context)
+    },
+    resolve(specifier, context, next) {
+      try { return next(specifier, context) } catch (error) {
+        if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('file:')) {
+          observe(new URL(specifier, context.parentURL), 'existence')
+        } else complete = false
+        throw error
+      }
+    },
+  })
+  function wrap(api, name, before) {
+    const original = api[name]
+    if (!original) return
+    api[name] = new Proxy(original, {
+      apply(target, receiver, args) {
+        try { before(...args) } catch { complete = false }
+        return Reflect.apply(target, receiver, args)
+      },
+    })
+  }
+  const watch = (name, before) => {
+    wrap(fs, name, before)
+    wrap(fs, name + 'Sync', before)
+    wrap(promises, name, before)
+  }
+  for (const name of ['readFile', 'createReadStream', 'openAsBlob']) watch(name, file => observe(file, 'content'))
+  for (const name of ['access', 'exists', 'stat', 'lstat', 'realpath', 'readlink']) watch(name, file => observe(file, 'existence'))
+  for (const name of ['readdir', 'opendir']) watch(name, (file, options) => {
+    if (options?.recursive && local(file)) complete = false
+    observe(file, 'listing')
+  })
+  watch('open', (file, flags = 'r') => {
+    const writing = typeof flags === 'string' ? /[wa+]/.test(flags) : flags & (fs.constants.O_WRONLY | fs.constants.O_RDWR | fs.constants.O_CREAT | fs.constants.O_TRUNC)
+    observe(file, writing ? 'write' : 'content')
+  })
+  for (const name of ['writeFile', 'appendFile', 'createWriteStream', 'unlink', 'truncate', 'mkdir', 'mkdtemp',
+    'rmdir', 'rm', 'chmod', 'chown', 'utimes']) watch(name, file => observe(file, 'write'))
+  watch('rename', (from, to) => { observe(from, 'write'); observe(to, 'write') })
+  for (const name of ['copyFile', 'cp', 'link', 'symlink']) watch(name, (from, to) => {
+    observe(from, 'content')
+    observe(to, 'write')
+  })
+  for (const name of ['glob', 'watch', 'watchFile']) watch(name, () => { complete = false })
+
+  const hasHook = env => env.GUSTA_TRACE_DIR === directory && env.GUSTA_TRACE_FILE === index
+    && env.NODE_OPTIONS?.includes(import.meta.url)
+  function launch(program, args, options) {
+    const cwd = path.resolve(options?.cwd instanceof URL ? fileURLToPath(options.cwd) : options?.cwd ?? process.cwd())
+    if (options?.shell) { complete = false; return }
+    if (program === process.execPath || program === 'node' || program === 'node.exe') {
+      if (!hasHook(options?.env ?? process.env)) complete = false
+      launched++
+    } else if (local(cwd) || [program, ...args].some(arg => local(arg, cwd))) complete = false
+  }
+  // The prototype also covers promisified execFile and fork.
+  wrap(children.ChildProcess.prototype, 'spawn', options => {
+    const env = Object.fromEntries(options.envPairs.map(pair => {
+      const split = pair.indexOf('=')
+      return [pair.slice(0, split), pair.slice(split + 1)]
+    }))
+    launch(options.file, options.args, { ...options, env })
+  })
+  wrap(children, 'execSync', () => { complete = false })
+  for (const name of ['spawnSync', 'execFileSync']) wrap(children, name, (program, args, options) => {
+    if (!Array.isArray(args)) { options = args; args = [] }
+    launch(program, args, options)
+  })
+  threads.Worker = class extends threads.Worker {
+    constructor(file, options) {
+      if (!hasHook(options?.env === threads.SHARE_ENV ? process.env : options?.env ?? process.env)
+        || (options?.execArgv && !options.execArgv.includes(import.meta.url))) complete = false
+      launched++
+      super(file, options)
+    }
+  }
+  syncBuiltinESMExports()
+  process.on('exit', code => {
+    writeFileSync(output, JSON.stringify({ primary, code, complete, launched, reads: [...reads.values()] }))
+  })
+}
