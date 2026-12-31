@@ -44,15 +44,17 @@ export async function removeDeadFolders(dir = os.tmpdir(), deps = {}) {
   return removed
 }
 
-const LABELS = { workspace: 'conversation workspaces', session: 'sessions', candidate: 'integration candidates', yammy: 'Yammy candidates', variant: 'comparison variants', records: 'run records' }
+const LABELS = { workspace: 'conversation workspaces', session: 'sessions', candidate: 'integration candidates', yammy: 'Yammy candidates', variant: 'comparison variants', records: 'run records', files: 'attached files' }
 const sized = bytes => bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
 
 // What one pass took from a project, as the room reads it: counts by kind, the space freed and how many stay for work
 // not landed. Null when nothing went.
 export function sweepLine({ removed, freedBytes, keptUnlanded }) {
-  const counts = Object.entries(removed).filter(([, count]) => count > 0)
-  if (!counts.length) return null
-  return `Removed after landing: ${counts.map(([kind, count]) => `${LABELS[kind] ?? kind} ${count}`).join(', ')} · ${sized(freedBytes)} freed · ${keptUnlanded} kept for work not landed.`
+  const counts = Object.entries(removed).filter(([kind, count]) => kind !== 'files' && count > 0)
+  const files = removed.files > 0 ? `attached files kept 7 days without use: ${removed.files}` : null
+  if (!counts.length && !files) return null
+  const landing = counts.length ? `Removed after landing: ${counts.map(([kind, count]) => `${LABELS[kind] ?? kind} ${count}`).join(', ')}` : null
+  return `${landing ?? 'Removed '}${landing && files ? ' · ' : ''}${files ?? ''} · ${sized(freedBytes)} freed${landing ? ` · ${keptUnlanded} kept for work not landed` : ''}.`
 }
 
 // The room serializes workspace removal with incoming messages and runs it as the project user.
@@ -65,9 +67,10 @@ function removals({ services, users }) {
     },
     async removal({ root }) {
       const other = await users()
-      const options = { targetRoot: root }
+      // Until the room exposes its send queue, even an unsent file can be sent during this pass.
+      const options = { targetRoot: root, skipFiles: true }
       const pruned = await (other ? other.invoke('./prune.mjs', 'vibePrune', options) : vibePrune(options))
-      return { removed: { ...pruned.removed, records: pruned.records ?? 0 }, freedBytes: pruned.freedBytes, keptUnlanded: pruned.keptUnlanded }
+      return { removed: { ...pruned.removed, records: pruned.records ?? 0, files: pruned.files ?? 0 }, freedBytes: pruned.freedBytes, keptUnlanded: pruned.keptUnlanded }
     },
   }
 }

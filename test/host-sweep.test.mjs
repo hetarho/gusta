@@ -80,6 +80,8 @@ test('a pass that removed something tells the room in one line', async t => {
   assert.deepEqual(told, [['p1', 'Removed after landing: conversation workspaces 2, sessions 1, run records 5 · 4.5 MB freed · 3 kept for work not landed.']])
   assert.equal(told[0][1].includes('\n'), false)
   assert.equal(sweepLine({ removed: { session: 0 }, freedBytes: 0, keptUnlanded: 7 }), null)
+  assert.equal(sweepLine({ removed: { files: 2 }, freedBytes: 1024, keptUnlanded: 0 }), 'Removed attached files kept 7 days without use: 2 · 1 KB freed.')
+  assert.equal(sweepLine({ removed: { session: 1, files: 2 }, freedBytes: 1024, keptUnlanded: 1 }), 'Removed after landing: sessions 1 · attached files kept 7 days without use: 2 · 1 KB freed · 1 kept for work not landed.')
 })
 
 test('the start removes the agent folders of dead owners and keeps those of live ones', async t => {
@@ -167,7 +169,7 @@ test('the default steps use the room lock and the project user, counting records
   assert.deepEqual(calls, [
     ['./host-sweep.mjs', 'removeDeadFolders'],
     ['room', 'p1'],
-    ['./prune.mjs', 'vibePrune', { targetRoot: PROJECTS[0].root }],
+    ['./prune.mjs', 'vibePrune', { targetRoot: PROJECTS[0].root, skipFiles: true }],
   ])
   assert.deepEqual(told, [['p1', 'Removed after landing: conversation workspaces 1, sessions 2, run records 3 · 3 KB freed · 3 kept for work not landed.']])
   refused = true
