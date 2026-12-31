@@ -2788,11 +2788,11 @@
       "branch": "gusta-session-start-t929-1cdf8a67",
       "head": "da714ddade237e25acd7010dea5b93ad44b62c04",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T01:14:55.579Z",
+      "status": "paused",
+      "at": "2026-12-31T01:14:57.478Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "fc560216b90f5ee015e405c2": {
       "id": "fc560216b90f5ee015e405c2",
