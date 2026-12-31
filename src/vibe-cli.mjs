@@ -219,6 +219,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 오마카세 시작: 에이전트들이 무엇을 만들지 제안하고, 소유자가 승인하면 첫 배포까지 간다. 기간은
                                                 승인부터 센다. 프로젝트에 기록은 하나다.
                                                 --language는 소유자가 읽을 글의 언어. 생략하면 이 계정의 표시 언어
+  vibe omakase look --port <n> [--paths '/ /a'] --out <folder>
+                                                이 기기에서 실행 중인 제품의 화면을 390·1280 너비의 PNG로 찍는다(이 기기의 Chrome·Chromium). 경로는 8개까지
   vibe omakase status | next                    기록과 다음 단계 확인 | 다음 단계가 토론·기획·리뷰면 실행하고, 그 밖의 단계는 이름만 알린다
   vibe omakase talk --text <text>               기다리는 제안에 대해 묻거나 바꿀 점을 말한다. 제안의 버전은 status --json에 모두 있다
   vibe omakase approve --version <n>            소유자가 가장 새 버전을 승인한다. 이때부터 만든다
@@ -327,7 +329,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 `
 
 const allowed = {
-  omakase: ['hours', 'direction', 'started', 'text', 'version', 'language', 'remote'],
+  omakase: ['hours', 'direction', 'started', 'text', 'version', 'language', 'remote', 'port', 'paths', 'out'],
   yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail', 'omakase'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
@@ -350,9 +352,20 @@ const checkChoices = async (options) => {
   preferencesOf(options)
   workKindOf(options)
 }
+// Pictures of a running product, outside any Git project. A delegated session never starts a browser.
+const omakaseLook = async ({ step: _, json: __, port, paths = '/', out, ...rest }, env = process.env) => {
+  if (env.GUSTA_VIBE_UNIT || env.GUSTA_CHAT_TASK || env.GUSTA_ROLE) throw new SkillPackageError('맡긴 세션은 브라우저를 띄우지 않습니다: vibe omakase look은 호스트나 사용자가 실행합니다.')
+  if (Object.keys(rest).length || !/^\d+$/.test(port ?? '') || !out) throw new SkillPackageError('vibe omakase look --port <n> [--paths \'/ /a\'] --out <folder>')
+  const { takePictures } = await import('./page-pictures.mjs')
+  return { schemaVersion: 1, ...await takePictures({ origin: `http://localhost:${port}`, paths: paths.split(/\s+/).filter(Boolean), out }) }
+}
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
-  omakase: async options => (await import('./vibe.mjs')).vibeOmakase(options),
+  omakase: async options => {
+    if (options.step === 'look') return omakaseLook(options)
+    if (['port', 'paths', 'out'].some((key) => options[key] !== undefined)) throw new SkillPackageError('--port·--paths·--out은 vibe omakase look에서만 씁니다.')
+    return (await import('./vibe.mjs')).vibeOmakase(options)
+  },
   yammy: async options => {
     const { isRunStep, refuseRunOptions, vibeYammyRun } = await import('./yammy-run.mjs')
     if (isRunStep(options.step)) return vibeYammyRun(options)
