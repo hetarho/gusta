@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| engpilot | hq-dev1-pve2-vm2 | autopilot | 2026-12-31T05:37Z | 2026-12-31T05:48Z | T969 | gusta-session-start-engpilot-8879c509 | 7990e06fb9e3 | ba94878141a12d76d9cdb057 |
+| engpilot | hq-dev1-pve2-vm2 | autopilot | 2026-12-31T05:37Z | 2026-12-31T05:51Z | - | gusta-session-start-engpilot-8879c509 | 7990e06fb9e3 | ba94878141a12d76d9cdb057 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -88,8 +88,10 @@ gusta-kind: sessions
 | T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
 | T967 | engpilot | gusta-session-start-engpilot-8879c509 | a371a7d16a53 | 2026-12-31T05:41Z |
 | T968 | engpilot | gusta-session-start-engpilot-8879c509 | 141d4af42805 | 2026-12-31T05:47Z |
+| T969 | engpilot | gusta-session-start-engpilot-8879c509 | 7990e06fb9e3 | 2026-12-31T05:51Z |
 
 ## log
+- 261231 T969 done
 - 261231 T968 done
 - 261231 T967 done
 - 261231 fix installed skills: refresh the copies of gusta and gusta-yammy from the current sources
@@ -109,4 +111,3 @@ gusta-kind: sessions
 - 261231 fix web: tests for the reads of other work (WEB-71)
 - 261231 T946 T947 T948 T949 integrated
 - 261231 ended the reservation of worktitl at 2026-12-31T04:44Z
-- 261231 T954 done
