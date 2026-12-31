@@ -82,8 +82,13 @@ gusta-kind: sessions
 | T947 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
 | T948 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
 | T949 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
+| T942 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
+| T943 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
+| T944 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
+| T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
 
 ## log
+- 261231 T942 T943 T944 T945 integrated
 - 261231 fix web: tests for the reads of other work (WEB-71)
 - 261231 T946 T947 T948 T949 integrated
 - 261231 ended the reservation of worktitl at 2026-12-31T04:44Z
@@ -103,4 +108,3 @@ gusta-kind: sessions
 - 261231 T941 integrated
 - 261231 T951 done
 - 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
-- 261231 T956 done
