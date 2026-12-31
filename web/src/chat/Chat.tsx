@@ -416,6 +416,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div ref={input} layout={!reduceMotion} layoutDependency={banded} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+        {state.draftStorageError && <p className="error" role="alert">{t(lang, 'draftStorageError')}</p>}
         {(boxTaken || kitHeld) && boxError && <p className="error" role="alert">
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}

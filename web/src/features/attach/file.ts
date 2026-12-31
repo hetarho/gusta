@@ -10,7 +10,13 @@ type FileRecord = Omit<UploadedFile, 'label'> & { removesAt: string | null; remo
 type Limits = { bytes: number; count: number };
 
 export const isPhoto = (item: Attachment): item is Photo => 'mediaType' in item;
-export const isPhotoMime = (type: string) => type.startsWith('image/') && type !== 'image/svg+xml';
+// Raster formats the picker can send through photo preparation. Source documents go through the file uploader.
+const PHOTO_MIMES = new Set([
+  'image/apng', 'image/avif', 'image/bmp', 'image/gif', 'image/heic', 'image/heic-sequence',
+  'image/heif', 'image/heif-sequence', 'image/jpeg', 'image/jpg', 'image/jxl', 'image/png',
+  'image/tiff', 'image/webp', 'image/x-ms-bmp', 'image/x-png',
+]);
+export const isPhotoMime = (type: string) => PHOTO_MIMES.has(type);
 export const isUploaded = (item: Attachment): item is UploadedFile => 'label' in item;
 export const isReady = (item: Attachment): item is ReadyAttachment => isPhoto(item) || isUploaded(item);
 

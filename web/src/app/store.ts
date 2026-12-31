@@ -159,6 +159,7 @@ export type State = {
   attachments: Record<string, Photo[]>;
   /** By conversation, the ordered rows in its draft. */
   draftAttachments: Record<string, Attachment[]>;
+  draftStorageError: boolean;
   /** Images of a conversation that are still being fitted. */
   preparing: Record<string, number>;
   imageIssues: Record<string, ImageIssue | undefined>;
@@ -441,7 +442,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {},
-    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
+    pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, draftAttachments: {}, draftStorageError: false, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -645,7 +646,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const attachments = draftAttachments && Object.fromEntries(Object.entries(draftAttachments)
       .map(([key, rows]) => [key, rows.filter(isPhoto)]));
     state = { ...state, ...patch, ...(attachments && { attachments }) };
-    if (edited && saveDraft && state.phase === 'home' && !state.external) keepFileDrafts();
+    if (edited && saveDraft && state.phase === 'home' && !state.external) {
+      state.draftStorageError = !keepFileDrafts();
+    }
     if (changed) client?.hand(handover());
     if (awaitedBuild !== undefined && !renewCheck) {
       renewCheck = true;
@@ -790,7 +793,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
-      attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
+      attachments: {}, draftAttachments: {}, draftStorageError: false, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
@@ -1200,7 +1203,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const hasFiles = wholeDrafts().some(([, { photos }]) => photos.some((item) => !isPhoto(item)));
       if (hasFiles || (state.phase !== 'home' && keptFileDrafts().size)) return false;
     }
-    if (handsOver && !keepFileDrafts()) return false;
+    if (handsOver && !keepFileDrafts()) {
+      if (!state.draftStorageError) set({ draftStorageError: true });
+      return false;
+    }
     const early = state.phase !== 'home' && !isTyped;
     if (!client.renew(awaitedBuild, handsOver && !early ? typed : undefined)) {
       tooLarge = state.draftAttachments;
@@ -1226,8 +1232,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   function handover(): Handover {
-    // The build handover carries text and photos, including for clients with no file draft storage.
-    const whole = wholeDrafts();
+    // Mixed drafts are already kept together in file draft storage. Older clients can reload only after those drafts are gone.
+    const whole = wholeDrafts().filter(([, draft]) => !hasFileRows(draft));
     return {
       view: state.view,
       drafts: Object.fromEntries(whole.flatMap(([key, { text }]) => text ? [[key, text]] : [])),
@@ -1238,13 +1244,17 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     };
   }
 
+  function hasFileRows({ photos }: Draft) {
+    return photos.some((row) => !isPhoto(row));
+  }
+
   function forgetFileDrafts() {
     hasFileDrafts = false;
     try { fileDraftStorage?.removeItem(FILE_DRAFTS_KEY); } catch { /* Storage may be unavailable. */ }
   }
 
   function keepFileDrafts() {
-    const drafts = wholeDrafts().filter(([, { photos }]) => photos.some((row) => !isPhoto(row)));
+    const drafts = wholeDrafts().filter(([, draft]) => hasFileRows(draft));
     if (!drafts.length) {
       if (hasFileDrafts) forgetFileDrafts();
       return true;
@@ -1293,7 +1303,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         } }),
       }, false);
     }
-    keepFileDrafts();
+    const draftStorageError = !keepFileDrafts();
+    if (draftStorageError !== state.draftStorageError) set({ draftStorageError });
     const view = kept?.view as View | null;
     if (view && !state.view && (view.id === undefined || rooms.some(({ id }) => id === view.id))) navigate(view);
   }

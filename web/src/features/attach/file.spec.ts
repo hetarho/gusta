@@ -29,23 +29,27 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function tabStorage() {
+function tabStorage(quota = Infinity) {
   const entries = new Map<string, string>();
   return {
     getItem: (key: string) => entries.get(key) ?? null,
-    setItem: (key: string, value: string) => { entries.set(key, value); },
+    setItem: (key: string, value: string) => {
+      const used = [...entries].reduce((sum, [name, stored]) => sum + (name === key ? 0 : stored.length), 0);
+      if (used + value.length > quota) throw new Error('QuotaExceededError');
+      entries.set(key, value);
+    },
     removeItem: (key: string) => { entries.delete(key); },
   };
 }
 
-function fixture() {
+function fixture(quota?: number) {
   const stream = 'room:one';
   const server = conversationServer(['lobby', stream]);
   const first = server.add(stream, [['Earlier', 'Saved']]);
   const second = server.add(stream, [['Another', 'Saved']]);
   const key = conversationKey(stream, first);
   const view = { stream: key, id: 'one' };
-  const storage = tabStorage();
+  const storage = tabStorage(quota);
   const session: { paired: true; build?: string } = { paired: true };
   const getFiles = vi.fn(() => ({ limits: { bytes: 3, count: 1 }, files: [record] }));
   const del = vi.fn(async () => undefined);
@@ -238,9 +242,10 @@ it('leaves a waiting file message in place when an external session tries to wit
   expect(await store.postFrame(f.view, { type: 'withdraw', id: 'text' })).toBe(true);
 });
 
-it('uploads the original SVG while preparing a picked raster photo as before', async () => {
+it.each([['drawing.svg', 'image/svg+xml'], ['drawing.psd', 'image/vnd.adobe.photoshop']])(
+  'uploads %s as an original and prepares a picked raster photo as before', async (filename, type) => {
   const f = fixture();
-  const svg = new File(['<svg/>'], 'drawing.svg', { type: 'image/svg+xml' });
+  const svg = new File(['source'], filename, { type });
   const svgLabel = labelOf({ name: svg.name, path: `/files/${id}/${svg.name}` });
   const svgFile = { id, name: svg.name, bytes: svg.size, label: svgLabel };
   f.getFiles.mockReturnValue({ limits: { bytes: svg.size, count: 1 }, files: [record] });
@@ -298,4 +303,42 @@ it.each([false, true])('reloads with file drafts only to a compatible build (com
     store.removeAttachment(f.key, 0);
     await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
   }
+});
+
+it('reloads a mixed draft under a shared quota that fits one copy of the photos', async () => {
+  const f = fixture(1300);
+  const build = `gusta 1.2.0 aaaaaaaaaaaa${FILE_DRAFT_BUILD_SUFFIX}`;
+  const reload = vi.fn();
+  f.session.build = build;
+  const client = createClientBuild({ build, storage: f.storage, reload, reloaded: false });
+  const upload = vi.fn<FileUploader>().mockResolvedValue(uploaded);
+  const store = await f.open(upload, false, client);
+  const picture = { ...photo, data: 'A'.repeat(650) };
+  f.prepare.mockResolvedValue({ image: picture });
+  store.editDraft(f.key, 'Keep both');
+  await store.addImages(f.key, [pdf, new File(['photo'], 'pic.png', { type: 'image/png' })]);
+  f.session.build = `gusta 1.2.0 bbbbbbbbbbbb${FILE_DRAFT_BUILD_SUFFIX}`;
+  const renewed = vi.spyOn(client, 'renew');
+  f.server.connect('lost');
+  f.server.connect('online');
+  await vi.waitFor(() => expect(renewed).toHaveBeenCalled());
+  expect(reload).toHaveBeenCalledOnce();
+
+  store.stop();
+  const next = createClientBuild({ build: f.session.build, storage: f.storage, reload, reloaded: true });
+  const restored = await f.open(upload, false, next);
+  expect(restored.getState().drafts[f.key]).toBe('Keep both');
+  expect(restored.getState().draftAttachments[f.key]).toEqual(expect.arrayContaining([picture, uploaded]));
+  expect(restored.getState().draftAttachments[f.key]).toHaveLength(2);
+});
+
+it('reports when a file draft edit exceeds the storage quota and clears the warning on recovery', async () => {
+  const f = fixture(550);
+  const store = await f.open(vi.fn<FileUploader>().mockResolvedValue(uploaded));
+  await store.addImages(f.key, [pdf]);
+  const longText = 'A'.repeat(600);
+  store.editDraft(f.key, longText);
+  expect(store.getState()).toMatchObject({ draftStorageError: true, drafts: { [f.key]: longText } });
+  store.editDraft(f.key, 'Fits');
+  expect(store.getState()).toMatchObject({ draftStorageError: false });
 });
