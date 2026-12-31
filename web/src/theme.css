@@ -465,10 +465,14 @@
   .chat-scroll { @apply min-h-0 flex-1 overflow-y-auto pb-3; }
   .chat-input { @apply relative z-10 shrink-0 bg-panel; }
   .yammy-line { @apply flex shrink-0 items-center; }
-  .yammy-button { @apply inline-flex shrink-0 items-center gap-1 border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
+  .yammy-button, .omakase-button { @apply inline-flex shrink-0 items-center gap-1 border px-2 type-secondary font-semibold text-ink aria-disabled:text-muted; border-radius: var(--radius-control); white-space: nowrap; min-height: var(--size-small); }
   .yammy-runs { @apply divide-y divide-edge; }
   .yammy-runs .yammy-run-focus { @apply font-semibold line-clamp-2; }
   .yammy-next { @apply flex items-center gap-2; }
+  .omakase-agents { @apply my-1 flex flex-wrap gap-1.5; }
+  .omakase-agents li { @apply border px-2 py-0.5 type-secondary text-muted; border-color: var(--edge-mid); border-radius: var(--radius-control); }
+  .omakase-agents li[data-ready="true"] { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); color: var(--tone-yammy); }
+  .omakase-allows { @apply border p-3; border-color: var(--edge-mid); border-radius: var(--radius-well); }
   .approval-preview { white-space: pre-wrap; }
   /* A resting warning stands beside it. The status, which is wider, takes a line of its own. */
   .run-band { @apply flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 px-1 py-1.5 type-secondary; flex: 1 1 15rem; }
@@ -840,8 +844,8 @@
     background-color: var(--fill-button);
   }
   /* A button is drawn lower than a finger is wide. What is pressed reaches past its edge to that size, which is half the gap to the next one. */
-  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
-  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before, .code-copy::before {
+  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .omakase-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
+  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .omakase-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before, .code-copy::before {
     content: ""; @apply absolute;
     inset: min(0px, (100% - var(--size-touch)) / 2);
   }
@@ -1170,6 +1174,7 @@
   .yammy-button { border-color: var(--edge-gold); background-color: var(--fill-button); }
   /* It cannot start now: no gold, and still readable. */
   .yammy-button[aria-disabled="true"] { border-color: var(--edge-mid); background-color: transparent; }
+  .omakase-button { border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); color: var(--tone-yammy); }
   /* The field is cut into it. */
   .composer {
     border-color: rgb(255 240 214 / 0.1) rgb(255 240 214 / 0.12) rgb(255 240 214 / 0.2);

@@ -2,7 +2,7 @@ import { PendingButton } from './ui/PendingButton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { heldKit } from './api/kit';
-import { lobbyStream, roomStream } from './api/transport';
+import { createTransport, lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
 import { browserWatcher, watchBack } from './app/phoneBack';
 import { conversationRoom, lastConversation, openTabs, shownKey } from './app/places';
@@ -25,6 +25,7 @@ import { ModelControl } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import { OmakaseDialog, OmakaseStart, type OmakaseCalls } from './features/omakase/OmakaseStart';
 import { newExhibitMemory, type ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
@@ -39,7 +40,11 @@ const EDGE_WIDTH = 24;
 const BACK_DISTANCE = 72;
 const SLIDE = { type: 'spring', visualDuration: 0.22, bounce: 0 } as const;
 
-export function App({ store, speech }: { store: ReturnType<typeof createStore>; speech?: Speech }) {
+export function App({ store, speech, calls }: {
+  store: ReturnType<typeof createStore>; speech?: Speech;
+  /** What the sheet of Yammy Omakase asks the server through. Without it, the browser's own. */
+  calls?: OmakaseCalls;
+}) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const { lang, view, external } = state;
   useLayoutEffect(() => applyTheme(state.theme), [state.theme]);
@@ -59,6 +64,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const [lateAnswers, tellLate] = useState<string[]>([]);
   // Where "Stop all" was pressed last, so an error stands in the sheet or in the band (WEB-28).
   const [yammyStopFrom, setYammyStopFrom] = useState<{ room: string; where: 'band' | 'sheet' } | null>(null);
+  const [omakaseCalls] = useState(() => calls ?? createTransport());
+  // The view the sheet of Yammy Omakase is open over, and its direction, which stays while the client is open (WEB-68).
+  const [omakaseOver, openOmakase] = useState<View | null>(null);
+  const [omakaseDirection, setOmakaseDirection] = useState('');
   // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
   const [switchPlace, setSwitchPlace] = useState<HTMLElement | null>(null);
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
@@ -499,8 +508,20 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         </ConversationPanel>
                       ) : viewOnly(<ConversationPanel state={state} stream={lobbyStream} reading={reading}>
                         <Chat store={store} state={state} view={chatView ?? view} speech={speech} secure={secure}
-                          model={modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} />
+                          model={modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
+                          yammy={<OmakaseStart lang={lang} open={() => openOmakase(view)} />} />
                       </ConversationPanel>)}
+                      {!external && omakaseOver === view && (
+                        <OmakaseDialog lang={lang} online={state.connection === 'online'} calls={omakaseCalls}
+                          direction={omakaseDirection} setDirection={setOmakaseDirection} close={() => openOmakase(null)}
+                          started={({ room: id, conversation }) => {
+                            setOmakaseDirection('');
+                            openOmakase(null);
+                            // The owner may have gone elsewhere meanwhile.
+                            if (store.getState().view !== view) return;
+                            openView({ stream: roomStream(id), id, title: t(lang, 'omakaseUnnamed'), conversation });
+                          }} />
+                      )}
                     </>
                   )}
                 </motion.section>
