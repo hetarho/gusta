@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION live-open-values
-> st:open@261231 | stage:2 | The project's coordinator reads and changes the environment values that are not secret
+> st:converted@261231 | stage:4 | The project's coordinator reads and changes the environment values that are not secret
 
 ## vision
 The owner said on 261231: the agent cannot adjust environment values at all now. Let it change them unless they are private, like an API key.
