@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | fb183c37 | srv2304254 | pair | 2026-12-31T11:40Z | 2026-12-31T11:40Z | - | gusta-chat-63dd53c3 | 40d025ecf7ef | 311d18dcfbb623f010e2104d |
-| omklang | srv2304254 | autopilot | 2026-12-31T12:51Z | 2026-12-31T12:51Z | - | gusta-session-start-omklang-51f75460 | 4aee8a7a94a4 | 76d44af717327077f67ccd73 |
+| omklang | srv2304254 | autopilot | 2026-12-31T12:51Z | 2026-12-31T13:03Z | - | gusta-session-start-omklang-51f75460 | 3f55f0f6e371 | 76d44af717327077f67ccd73 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -70,6 +70,11 @@ gusta-kind: sessions
 
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
+
+## reserved
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| omklang | 2026-12-31T13:03Z | omakase-host | T990 T991 T992 T993 T994 |
 
 ## unlanded
 | id | tag | branch | commit | at |
