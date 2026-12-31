@@ -27,6 +27,11 @@ export type RoomRecord = {
 export type ReportRow = { name: string; title: string; at: string; summary: string };
 /** `count`: every report of the room, null from a server that does not say. */
 export type ReportPage = { count: number | null; reports: ReportRow[]; next: string | null };
+export const workPhases = ['implementation', 'review', 'integration', 'verification', 'waiting', 'search'] as const;
+export type WorkRow = {
+  conversation: string | null; title: string | null; finished: number | null; total: number | null;
+  phase: typeof workPhases[number] | null; startedAt: string | null;
+};
 
 type Fields = Record<string, unknown>;
 const fields = (value: unknown): Fields | undefined =>
@@ -74,6 +79,20 @@ export function readReportPage(data: unknown): ReportPage | undefined {
   };
 }
 
+/** A malformed row is not work; null fields are valid when the server does not know them. */
+export function readWork(data: unknown): WorkRow[] | undefined {
+  const answer = fields(data);
+  if (!answer || !Array.isArray(answer.work)) return undefined;
+  const nullableText = (value: unknown) => value === null || typeof value === 'string';
+  const nullableCount = (value: unknown) => value === null || isCount(value);
+  return rows(answer.work, (row) => {
+    if (!nullableText(row.conversation) || !nullableText(row.title) || !nullableText(row.startedAt)
+      || !nullableCount(row.finished) || !nullableCount(row.total)
+      || !(row.phase === null || workPhases.some((phase) => phase === row.phase))) return undefined;
+    return row as WorkRow;
+  });
+}
+
 /**
  * A newly read first page over the rows that are shown. The older rows that were loaded stay, with their cursor. When the
  * page shares no report with them, reports can lie between the two: the page stands alone.
@@ -96,6 +115,7 @@ export function appendReports(shown: ReportPage, page: ReportPage): ReportPage {
 
 const roomPath = (path: string, roomId: string) => path.replace(':id', encodeURIComponent(roomId));
 export const progressPath = (roomId: string) => roomPath(routes.roomProgress.path, roomId);
+export const workPath = (roomId: string) => roomPath(routes.roomWork.path, roomId);
 export const reportsPath = (roomId: string, before?: string) =>
   roomPath(routes.roomReports.path, roomId) + (before === undefined ? '' : `?before=${encodeURIComponent(before)}`);
 
@@ -104,10 +124,12 @@ export type ReadFailure = { timeout: boolean; detail: string };
 /** `absent`: the server has no such route or no such room, so there is nothing to list. */
 export type RecordAnswer = { record: RoomRecord } | { absent: true } | { failure: ReadFailure };
 export type ReportsAnswer = { page: ReportPage } | { absent: true } | { failure: ReadFailure };
+export type WorkAnswer = { work: WorkRow[] } | { absent: true } | { failure: ReadFailure };
 export type RecordReads = {
   progress(roomId: string): Promise<RecordAnswer>;
   reports(roomId: string, before?: string): Promise<ReportsAnswer>;
 };
+export type WorkRead = (roomId: string) => Promise<WorkAnswer>;
 
 function failureOf(error: unknown): ReadFailure {
   const data = error instanceof HttpError ? error.data as { error?: unknown; reason?: unknown } | undefined : undefined;
@@ -115,7 +137,7 @@ function failureOf(error: unknown): ReadFailure {
 }
 
 /** `refused`: takes a mark before a request; the returned call tells the page that the session was refused. */
-export function createRecordReads(transport: Transport, refused: () => () => void): RecordReads {
+export function createRecordReads(transport: Transport, refused: () => () => void): RecordReads & { work: WorkRead } {
   async function read<T>(path: string, parse: (data: unknown) => T | undefined) {
     const refuse = refused();
     try {
@@ -135,6 +157,10 @@ export function createRecordReads(transport: Transport, refused: () => () => voi
     async reports(roomId, before) {
       const { value, ...rest } = await read(reportsPath(roomId, before), readReportPage);
       return value ? { page: value } : rest as ReportsAnswer;
+    },
+    async work(roomId) {
+      const { value, ...rest } = await read(workPath(roomId), readWork);
+      return value ? { work: value } : rest as WorkAnswer;
     },
   };
 }
