@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION external-mark-tabs
-> st:open@261231 | stage:2 | The owner sees which conversations hold a room's external mark, and is warned only when always allow really is paused
+> st:converted@261231 | stage:3 | The owner sees which conversations hold a room's external mark, and is warned only when always allow really is paused
 
 ## vision
 The warning of an externally commanded room tells the owner to close the marked conversations, but no tab shows which ones they are. It also stands in a room where nothing is always allowed, so nothing is paused.
@@ -24,7 +24,7 @@ The warning of an externally commanded room tells the owner to close the marked 
 - -
 
 ## domains
-- [o] WEB: what the room shows of its external mark (WEB-33) and the external sign on a tab (WEB-39)
+- [o] WEB: what the room shows of its external mark (WEB-33) and the external sign on a tab (WEB-39) →WEB
 
 ## open
-- Does the sign on the tabs also go away while the room has no always-allowed kind? → yes, chosen with the wireframe
+- -

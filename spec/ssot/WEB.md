@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r123 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r124 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -432,11 +432,14 @@ gusta-first: [1, 2, 5]
   - The room's mark covers every conversation of the room: their turns, their runs and every session they start.
   - An external session sees a waiting request as waiting for a trusted device. It cannot answer it.
   - The mark is the room's, not a message's. Every session of a project asks through one channel as one user →=ARCH-18, so the server cannot tell whose work a request comes from. Work that a trusted device sent into a marked room is limited the same way.
-  - The room's mark ends only when a trusted device starts a new conversation in the room →=WEB-27 while every marked conversation is closed and nothing in one works. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
+  - The room's mark ends only when a trusted device starts a new conversation in the room →=WEB-27 while every marked conversation is closed and nothing in one works or waits for the owner's answer. Starting one earlier leaves the mark. ← the marked conversations go on beside the new one
   - An empty marked conversation that is open does not hold the mark. When a trusted device starts a new conversation, an open marked one that is idle, holds no message and has none waiting is closed, and the device gets an empty one without a mark. What it had typed in the empty one it was on goes along. ← a press goes to the open empty conversation and closing the last tab leaves it →=WEB-39, so the mark could never end
   - A conversation keeps its own mark for good. Opening it again as a tab, or a message into it, marks the room again. ← the text typed outside is still in it
   - The end of the external session and a restart of the server keep both marks.
-  - On a trusted device the room shows the mark and how to end it, as a resting warning →=WEB-49.
+  - On a trusted device the room shows its mark only while something is always allowed there →=WEB-18. Without such a kind neither the warning nor the sign on a tab is shown, and the mark itself stays in force. ← a warning with nothing paused reads as an external session that is still active
+  - It is shown as a resting warning →=WEB-49 and as a sign on the tabs →=WEB-39. Told in full, the warning names every conversation that holds the mark, a closed one that still works included, and says of each whether it rests, works or needs an answer. A stopped one rests.
+  - One press in the warning closes the conversations that hold the mark and starts a new one, which ends the mark. While one of them works or needs an answer the button is dimmed and says what has to happen first. ← the owner had to find them among tabs out of sight
+    - The press stops nothing. When one cannot be closed, no new conversation is started and the warning says so.
 - WEB-34 [o] A paired device that the owner turned notifications on for shows a system notification when a project needs the owner or work it was given ends, also while the client is closed.
   - Notifications are off until the owner turns them on in Settings on that device. The browser's permission is asked only by that press. The same place turns them off for that device alone.
   - A notification is sent when:
@@ -521,6 +524,7 @@ gusta-first: [1, 2, 5]
   - They look like the tabs of a browser: the shown one is lit and opens into the conversation without a line between them, the others are recessed. ← a row of buttons was not read as tabs
   - The tabs stand in one line under the header of the lobby and of a room's Chat view. The line is scrolled sideways and never wraps. It is always in sight, also right after a new conversation is started and while the text field has the focus or the phone's keyboard is open, as the Yammy line is →~WEB-28.
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
+  - While the room shows its external mark →=WEB-33, the tab of every conversation that an external session commanded carries a globe and an edge in the caution tone, beside its state. The sign has a text for a screen reader.
   - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~WEB-10 it stands still. It is a state and not part of the staging →~WEB-15. ← a mark that stands still reads as stuck
   - The title is the start of the first message, made without a model call →~WEB-4. An empty conversation is called new conversation.
   - Tabs stand in the order they were opened, the newest last, except when the first Yammy proposal takes the place of an empty tab →=WEB-64. The shown one is emphasised and scrolled into view.
@@ -1215,6 +1219,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r124 261231 WEB-33✎ WEB-39✎ The external mark warned in every marked room and named no conversation → shown only while something is always allowed, with the holding conversations named, closed by one press and signed on their tabs.
 - r123 261231 WEB-68✎ Omakase proposal completion lines, replies to advice and first-message secret placeholders used the server's display language → use the recorded language when available.
 - r122 261231 WEB-69✎ WEB-70✎ Discussion stage and a facts card → stage presentation with a full text view, the facts and persistent answers, falling back to the card.
 - r121 261231 WEB-68✎ The screen language stayed on the device → a trusted device sends it on start, change and Give more. · WEB-34✎ All notifications used the device language → the omakase request uses the recorded language when present.
