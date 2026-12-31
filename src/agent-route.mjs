@@ -58,6 +58,8 @@ export const DEFAULT_SCORE = capability(2, 'high')
 
 // The kind of work of each scored role while its caller names none. A reviewer and a gap reading are always review.
 const KINDS = Object.freeze({ worker: 'code', scout: 'search', variant: 'screen', reviewer: 'review', gaps: 'review' })
+// A failed unit retries from the hard auto start, even in economy.
+const scoresAbove = (role, kind, mode, retry) => TWO_CLASS_KINDS.includes(kind) && !(role === 'worker' && mode === 'economy' && !retry)
 const DELEGATED_KINDS = WORK_KINDS.filter((kind) => kind !== 'orchestrate')
 // null: the score does not choose the tool for the role (a probe, a coordinator).
 function kindOf(role, kind = null) {
@@ -166,14 +168,14 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const listedTools = policy?.tools ?? agents ?? []
   const tools = new Map((catalog?.tools ?? []).map((entry) => [entry.tool, entry]))
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
-  const fixedStart = pinned || pin.account || rec || preferred.length || efforts[role] || listedTools.some(tool => {
-    const choice = modelChoice(models, tool)
-    return choice !== OWN && choice !== BY_DIFFICULTY && (!catalog || listed(tool, choice))
-  })
+  // Selecting a tool or account leaves its class open. Role effort and per-tool models
+  // are applied by settle after the mode has supplied the other choices.
+  const fixedStart = pin.model || pin.effort || rec || preferred.some(option => option.model || option.effort)
   const modeStart = role === 'worker' && mode !== 'auto' && !fixedStart
   // A work retry raises only a mode-selected start. Explicit exclusions from other callers still apply.
   if (modeStart && recovery && worker) avoid = [...avoid, worker]
-  const roleStart = startOf(role, difficulty, modeStart ? mode : 'auto', recovery || avoid.length > 0)
+  const retry = recovery || avoid.length > 0
+  const roleStart = startOf(role, difficulty, modeStart ? mode : 'auto', retry)
   const start = reviewed ? reviewStart(reviewed) : roleStart
   // The effort of a session whose run: names none, and of every reviewer. Without a catalog it cannot be fitted to a model.
   const startEffort = catalog ? start?.effort : null
@@ -188,11 +190,12 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const leavesRun = (tool) => own(tool) && (reviewing || Boolean(pin.model && pin.model !== rec?.model))
   // The effort of a model that was named without one.
   const openEffort = (reviewing ? startEffort : null) ?? rec?.effort ?? startEffort
+  const chosenEffort = modeStart && catalog ? startOf(role, difficulty).effort : openEffort
   const chosenModels = new Map(), stale = []
   if (role !== 'probe' && !pin.model) for (const [tool, model] of Object.entries(models)) {
     if (model === BY_DIFFICULTY || model === OWN) continue
     const entry = listed(tool, model)
-    if (!catalog || entry) chosenModels.set(tool, { model, effort: pin.effort ?? fitEffort(entry?.efforts, openEffort) })
+    if (!catalog || entry) chosenModels.set(tool, { model, effort: pin.effort ?? fitEffort(entry?.efforts, chosenEffort) })
     // A tool that cannot run anyway has no model list to compare with.
     else if ((pin.tool ? pin.tool === tool : listedTools.includes(tool)) && !toolState(tools.get(tool))) stale.push(`${tool}:${model}`)
   }
@@ -301,7 +304,7 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const withAccount = option => option.account ? option : onAccount(option, pick(option)?.label)
   // The models of a tool one class above the one the work needs, at the effort of the work and at no other. None where the
   // model is fixed: pinned, the owner's one for the tool, or the tool's own setting.
-  const twoClasses = TWO_CLASS_KINDS.includes(work) && !pin.model
+  const twoClasses = scoresAbove(role, work, mode, retry) && !pin.model
   const oneAbove = (tool, effort) => twoClasses && !stateOf(tool) && !own(tool) && !chosenModels.has(tool)
     ? offered(tool).filter((entry) => familyTier(tool, entry.model).tier === askedTier + 1 && entry.efforts.includes(effort)).map(({ model }) => ({ tool, model, effort })) : []
   const offClass = ({ tool, model }) => Number(twoClasses && Boolean(model) && familyTier(tool, model).tier !== askedTier)
@@ -666,7 +669,7 @@ export async function routeNamed(options, read) {
   // The pin leaves the run: on this tool its model at another effort, or hands its effort to another model.
   const onRun = role !== 'reviewer' && planned?.tool === explicit.tool
   const refitted = onRun && (explicit.model ? !atOwn && !explicit.effort && explicit.model !== planned.model : explicit.effort && explicit.effort !== planned.effort)
-  const twoClasses = !explicit.model && modelChoice(models, explicit.tool) === BY_DIFFICULTY && TWO_CLASS_KINDS.includes(kindOf(role, kind))
+  const twoClasses = !explicit.model && modelChoice(models, explicit.tool) === BY_DIFFICULTY && scoresAbove(role, kindOf(role, kind), options.mode, options.recovery || options.avoid?.length)
   const written = (planned && role !== 'reviewer' && (onRun || !twoClasses)) || atOwn || (explicit.model && explicit.effort)
   const catalog = written && !roleEffort && !refitted && !twoClasses ? null : await read()
   const filled = catalog ? routeAgent({ ...options, catalog }) : null, listed = catalog?.tools.find((entry) => entry.tool === explicit.tool)

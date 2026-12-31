@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog, familyTier } from '../src/agent-catalog.mjs'
-import { routeAgent, routeRecord, runLabel } from '../src/agent-route.mjs'
+import { routeAgent, routeNamed, routeRecord, runLabel } from '../src/agent-route.mjs'
 import { workModeFromSettings } from '../src/agent-policy.mjs'
 import { SETTINGS, RUN_KEYS } from '../src/settings.mjs'
 import { workerRetry, workRouteRow } from '../src/work-runner.mjs'
@@ -35,10 +35,38 @@ test('worker starts by mode and difficulty, leaving the default route unchanged'
 
 test('explicit choices and non-worker starts take precedence', () => {
   for (const options of [
-    { explicit: { tool: 'codex' } }, { explicit: { model: 'sonnet' } }, { explicit: { effort: 'low' } },
-    { models: { claude: 'sonnet' } }, { efforts: { worker: 'low' } }, { preferred: [{ tool: 'codex' }] },
+    { explicit: { model: 'sonnet' } }, { explicit: { effort: 'low' } },
+    { models: { claude: 'sonnet' } }, { preferred: [{ tool: 'codex', model: 'terra' }] },
     { recommended: 'claude/haiku@medium' }, { role: 'reviewer' }, { role: 'scout' }, { role: 'gaps' },
   ]) for (const mode of modes) assert.deepEqual(route({ mode, ...options }).chosen, route(options).chosen)
+})
+
+test('a named planning worker takes its class from the mode and economy scores no class above', async () => {
+  const request = { role: 'worker', kind: 'plan', explicit: { tool: 'codex' }, agents }
+  for (const [mode, expected] of [['auto', 'sol@high'], ['speed', 'astra@medium'], ['economy', 'terra@medium']]) {
+    const options = { ...request, mode }
+    const named = await routeNamed(options, () => catalog)
+    assert.equal(runLabel(named.chosen), 'codex/' + expected)
+    assert.deepEqual(named.chosen, route(options).chosen)
+    assert.equal(named.candidates.some(candidate => candidate.neededTier), mode === 'auto')
+  }
+  const writing = route({ ...request, kind: 'write', mode: 'economy' })
+  assert.equal(writing.candidates.some(candidate => candidate.neededTier), false)
+})
+
+test('account, preference, role effort and another tool’s model leave the worker class open', () => {
+  const accounts = { ...catalog, tools: catalog.tools.map(tool => ({ ...tool, accounts: [{ label: 'desk' }] })) }
+  for (const [mode, model] of [['economy', 'terra'], ['speed', 'astra']]) {
+    const explicit = { tool: 'codex', account: 'desk' }
+    const pinned = route({ mode, explicit, catalog: accounts, efforts: { worker: 'low' } })
+    assert.equal(runLabel(pinned.chosen), 'codex[desk]/' + model + '@low')
+    const options = { mode, preferred: [{ tool: 'codex' }], models: { claude: 'opus' } }
+    assert.equal(runLabel(route(options).chosen), 'codex/' + model + '@medium')
+    const limited = { mode, agents: ['codex'], efforts: { worker: 'low' } }
+    const workerRoute = routeRecord(route(limited))
+    assert.equal(workerRoute.model, model)
+    assert.equal(route({ ...limited, ...workerRetry({ workerRoute }, 1) }).chosen.effort, 'low')
+  }
 })
 
 test('retry starts at hard and passes even an equal option on another tool when a higher one runs', () => {
@@ -59,8 +87,8 @@ test('retry starts at hard and passes even an equal option on another tool when 
 
 test('work retries preserve higher-priority starts in every mode', () => {
   for (const choice of [
-    { recommended: 'claude/haiku@medium' }, { efforts: { worker: 'low' } }, { models: { claude: 'sonnet' } },
-    { preferred: [{ tool: 'claude' }] }, { explicit: { tool: 'claude' } },
+    { recommended: 'claude/haiku@medium' }, { models: { claude: 'sonnet' } },
+    { preferred: [{ tool: 'claude', model: 'sonnet' }] }, { explicit: { tool: 'claude' } },
   ]) {
     const options = { policy: { tools: ['claude'] }, ...choice }
     const workerRoute = routeRecord(route(options))
