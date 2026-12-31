@@ -143,8 +143,8 @@ function bodyDeadline(req, res, ms, timers) {
   if (!ms || req.complete) return () => {}
   const timer = timers.set(() => {
     clear()
-    if (req.complete || res.destroyed) return
-    if (res.headersSent) res.destroy()
+    if (req.complete || req.socket.destroyed) return
+    if (res.headersSent || res.destroyed) req.socket.destroy()
     else send(res, 408, undefined, { connection: 'close' })
   }, ms)
   timer.unref?.()

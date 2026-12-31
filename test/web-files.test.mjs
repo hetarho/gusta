@@ -322,3 +322,19 @@ test('JSON keeps an absolute body deadline and uploads use the idle deadline', a
   upload.req.end(' data')
   assert.equal((await upload.response).body.bytes, 9)
 })
+
+test('the body deadline closes an incomplete connection after an early refusal', async t => {
+  let expire
+  const requestTimers = { set: run => { expire = run; return run }, clear() {} }
+  const { listener, open } = await setup(t, { requestTimers })
+  const receiving = once(listener, 'request')
+  const refused = open('POST', '/api/rooms/a/frame', { headers: { connection: 'keep-alive', 'content-type': 'application/json' } })
+  t.after(() => refused.req.destroy())
+  refused.req.write('{')
+  const [request] = await receiving
+  assert.equal((await refused.response).status, 401)
+  assert.equal(request.complete, false)
+  assert.equal(request.socket.destroyed, false)
+  expire()
+  assert.equal(request.socket.destroyed, true)
+})
