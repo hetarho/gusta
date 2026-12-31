@@ -50,7 +50,6 @@ export function App({ store, speech, calls }: {
 }) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const { lang, view, external } = state;
-  useLayoutEffect(() => applyTheme(state.theme), [state.theme]);
   const conversation = useRef<HTMLElement>(null);
   const reduceMotion = useReducedMotion();
   // Installing and voice mode need HTTPS.
@@ -234,6 +233,13 @@ export function App({ store, speech, calls }: {
 
   // The room's status or the lobby's version.
   const omakase = readOmakaseRoom(room?.omakase);
+  // The browser bar continues the header, which is purple in the room of an omakase project (WEB-68).
+  const purple = Boolean(omakase);
+  useLayoutEffect(() => {
+    applyTheme(state.theme);
+    const fill = purple && getComputedStyle(document.documentElement).getPropertyValue('--tone-yammy-fill').trim();
+    if (fill) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fill);
+  }, [state.theme, purple]);
   const statusLine = room ? roomStatusLabel(lang, room)
     : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
   // The control in the input box for the orchestrator's tool and model (WEB-38). An external session has none (WEB-32).
@@ -391,7 +397,7 @@ export function App({ store, speech, calls }: {
             <AnimatePresence initial={false} mode="popLayout">
               {/* A view that slides out must not take the next one's place in the ref: the edge swipe measures from it. */}
               {view ? (
-                <motion.section ref={(node) => { if (node) conversation.current = node; }} key={view.stream} className="conversation"
+                <motion.section ref={(node) => { if (node) conversation.current = node; }} key={view.stream} className="conversation" data-mark={omakase ? 'omakase' : undefined}
                   initial={reduceMotion ? false : { x: '100%' }}
                   animate={{ x: 0 }}
                   exit={reduceMotion ? undefined : { x: '100%' }}
