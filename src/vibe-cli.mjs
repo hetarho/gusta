@@ -226,6 +226,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 marker는 도구 명령에 직접 쓴 임의 리터럴. --session 보고만 하면 세션 전체; adapter 합계와 더하지 않음
   vibe observe add --text '<무엇이 어디서>' [--ref <경로|ID>] [--tag <tag>] | observe show
                                                 SETTINGS observe=true일 때 이상한 점 한 줄 메모(false면 기록 안 함)·요약(메모·비싼 세션·튀는 세션·느린 task 검사·Claude loop 단위의 요청 사이 대기, 대기는 설정과 무관하게 기록)
+  vibe files add <경로> | list | remove <id>    첨부 파일 추가·목록·삭제 (JSON)
   vibe design [start --tag <tag> [--scope <text>] [--new] | save | verify [--verify <command> ...] [--timeout-ms <ms>] | end]
                                                 디자인 모드(gusta-design-mode): 이 checkout의 Git 디렉터리에 디자인 중 상태 쓰기·task 검사·삭제.
                                                 save는 작업 트리(미추적 포함, 무시 파일 제외)를 커밋 없이 스냅샷해 원격 refs/gusta/design/<tag>에 올린다
@@ -323,7 +324,7 @@ const allowed = {
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
-  checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
+  checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], files: [], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   'turn-plan': ['step', 'finish'],
@@ -394,6 +395,7 @@ const actions = {
   settings: async (options) => (await import('./settings.mjs')).vibeSettings(options),
   usage: async (options) => (await import('./native-usage.mjs')).vibeUsage(options),
   observe: async (options) => (await import('./observe.mjs')).vibeObserve(options),
+  files: async (options) => (await import('./vibe-files.mjs')).vibeFiles(options),
   preflight: async (options) => (await import('./vibe.mjs')).vibePreflight(options),
   awake: async (options) => (await import('./vibe.mjs')).vibeAwake(options),
   design: async (options) => (await import('./vibe-design.mjs')).vibeDesign(options),
@@ -466,6 +468,7 @@ export async function runVibeCLI(args, { check } = {}) {
   const options = {}
   if (action === 'brief') while (args[0] && !args[0].startsWith('--')) (options.roots ??= []).push(args.shift())
   if (['omakase', 'yammy', 'session', 'integration', 'design', 'usage', 'inbox', 'observe'].includes(action) && args[0] && !args[0].startsWith('--')) options.step = args.shift()
+  if (action === 'files') { options.step = args.shift(); if (args[0] && !args[0].startsWith('--')) options.value = args.shift() }
   if (action === 'task') {
     options.step = args.shift()
     if (options.step === 'gaps') while (args[0] && !args[0].startsWith('--')) (options.tasks ??= []).push(args.shift())
