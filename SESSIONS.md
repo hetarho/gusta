@@ -72,6 +72,7 @@ gusta-kind: sessions
 | T950 | worktitl | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 2026-12-31T02:57Z |
 
 ## log
+- 261231 sketch chat-file-upload start
 - 261231 T950 done
 - 261231 running-work-by-name: WEB-68 taken by omakase, this plan is WEB-71 (T950-T955)
 - 261231 ideation running-work-by-name converted: ARCH-8 WEB-28 WEB-68, T950-T955
@@ -91,4 +92,3 @@ gusta-kind: sessions
 - 261231 T934 done
 - 261231 ideation journal-start-read converted
 - 261231 sketch journal-start-read: branch gusta-chat-a90bfb00 measured, waits for the owner
-- 261231 T933 done
