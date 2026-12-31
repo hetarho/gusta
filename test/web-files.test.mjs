@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict'
+import { execFileSync, spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { once } from 'node:events'
+import { createReadStream } from 'node:fs'
+import { mkdtemp, readdir, readFile, realpath, rm, stat, truncate } from 'node:fs/promises'
+import http from 'node:http'
+import os from 'node:os'
+import path from 'node:path'
+import { Readable } from 'node:stream'
+import { pipeline } from 'node:stream/promises'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import { FILE_LIMITS, useFiles } from '../src/chat-files.mjs'
+import * as externalModule from '../src/publish-external.mjs'
+import { callLocal } from '../src/web-cli.mjs'
+import { CONTRACT, SERVICES, webStateDir } from '../src/web-contract.mjs'
+import * as files from '../src/web-files.mjs'
+import { createWebServer, SERVER } from '../src/web-server.mjs'
+
+const LOBBY = '/api/lobby/files', ROOM = '/api/rooms/a/files'
+const HOST = 'files.example.com'
+
+async function setup(t, { twoUsers = false, external = false, instance, busy = () => [], timers, writeStarted } = {}) {
+  const dir = await mkdtemp(path.join(await realpath(os.tmpdir()), 'gusta-web-files-'))
+  const env = { XDG_STATE_HOME: dir }
+  const lobbyFolder = path.join(webStateDir(env), 'lobby', 'files')
+  const argv = [], calls = []
+  const project = { id: 'a', name: 'A', root: dir }
+  const copy = path.join(dir, 'running')
+  let server
+  t.after(async () => { await server?.close(); await rm(dir, { recursive: true, force: true }) })
+  if (twoUsers) execFileSync('git', ['init', '-q', dir])
+  const stubs = {
+    [SERVICES.files]: files,
+    [SERVICES.projects]: { create: () => ({ find: id => id === 'a' ? project : null, list: () => [project] }) },
+    [SERVICES.conversations]: { create: () => ({ busy }) },
+    [SERVICES.notices]: {
+      create: () => ({}),
+      routes: () => [{ ...CONTRACT.routes.roomFrame, handler: ({ body }) => ({ body }) }],
+    },
+    ...(external && { [SERVICES.external]: externalModule }),
+  }
+  server = await createWebServer({
+    env, root: dir, instance,
+    settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'host-dev-port': '0', 'publish-external-port': '0', 'publish-external-hostname': external ? HOST : '-' },
+    deps: {
+      loadModule: async name => stubs[name],
+      createDevOwner: () => ({}),
+      projectAccess: async () => twoUsers ? {
+        copy,
+        invoke: async (name, fn, ...args) => {
+          calls.push([name, fn])
+          return (await import(new URL(name, new URL('../src/', import.meta.url))))[fn](...args)
+        },
+      } : null,
+      files: {
+        timers,
+        asProjectUser: command => {
+          argv.push(command)
+          assert.deepEqual(command, [path.join(copy, 'bin', 'node'), path.join(copy, 'gusta', 'src', 'web-files.mjs'), '--write'])
+          return [process.execPath, fileURLToPath(new URL('../src/web-files.mjs', import.meta.url)), '--write']
+        },
+        spawn: (...args) => {
+          const child = spawn(...args)
+          writeStarted?.(child)
+          return child
+        },
+      },
+      log: () => {},
+    },
+  })
+  function open(method, target, { headers, port = server.control.port } = {}) {
+    const req = http.request({ host: '127.0.0.1', port, method, path: target, agent: false, headers })
+    const response = once(req, 'response').then(async ([res]) => {
+      let text = ''
+      for await (const chunk of res) text += chunk
+      return { status: res.statusCode, headers: res.headers, body: text ? JSON.parse(text) : undefined }
+    })
+    response.catch(() => {}) // A test may deliberately close before receiving a response.
+    return { req, response }
+  }
+  async function call(method, target, { body, ...options } = {}) {
+    const { req, response } = open(method, target, options)
+    if (body instanceof Readable) await pipeline(body, req)
+    else req.end(body)
+    return response
+  }
+  async function pair() {
+    const { code } = await callLocal('/local/pair-code', {}, { env })
+    const response = await call('POST', '/api/pair', { body: JSON.stringify({ code }), headers: { 'content-type': 'application/json' } })
+    assert.equal(response.status, 200)
+    return { cookie: response.headers['set-cookie'][0].split(';')[0] }
+  }
+  async function externalSession() {
+    const service = server.context.services.external
+    const { code } = await service.issue({ projects: ['a'], lobby: true, minutes: 30 })
+    const { token } = service.enter(code)
+    service.answer(service.view().request.id, true)
+    return { port: server.context.externalListener.port, headers: { host: HOST, origin: `https://${HOST}`, cookie: `__Host-gusta-external=${token}` } }
+  }
+  return { lobbyFolder, projectFolder: path.join(dir, '.git', 'gusta', 'v1', 'files'), call, open, pair, externalSession, argv, calls }
+}
+
+const block = Buffer.from(Array.from({ length: 64 * 1024 }, (_, i) => i % 251))
+function* chunks(size) {
+  for (let sent = 0; sent < size; sent += block.length) yield block.subarray(0, Math.min(block.length, size - sent))
+}
+const entries = async folder => (await readdir(folder).catch(error => {
+  if (error.code === 'ENOENT') return []
+  throw error
+})).sort()
+
+test('the size limit accepts a complete streamed file and refuses a byte more with no partial file', async t => {
+  const { call, pair, lobbyFolder } = await setup(t)
+  const headers = { ...await pair(), 'content-type': 'application/octet-stream' }
+  const exact = await call('POST', LOBBY + '?name=fixture.bin', {
+    headers: { ...headers, 'content-length': FILE_LIMITS.bytes }, body: Readable.from(chunks(FILE_LIMITS.bytes)),
+  })
+  assert.equal(exact.status, 200)
+  assert.equal(exact.body.bytes, FILE_LIMITS.bytes)
+  const file = path.join(lobbyFolder, exact.body.id, 'fixture.bin')
+  const expected = createHash('sha256'), actual = createHash('sha256')
+  for (const chunk of chunks(FILE_LIMITS.bytes)) expected.update(chunk)
+  for await (const chunk of createReadStream(file)) actual.update(chunk)
+  assert.equal(actual.digest('hex'), expected.digest('hex'))
+  const tooBig = await call('POST', LOBBY, {
+    headers, body: Readable.from(chunks(FILE_LIMITS.bytes + 1)),
+  })
+  assert.equal(tooBig.status, 413)
+  assert.match(tooBig.body.reason, /at most/)
+  assert.equal((await call('POST', LOBBY, { headers: { ...headers, 'content-length': FILE_LIMITS.bytes + 1 } })).status, 413)
+  assert.deepEqual(await entries(lobbyFolder), [exact.body.id])
+})
+
+test('only a paired control device can upload or list attachments', async t => {
+  const { call, pair, externalSession, lobbyFolder } = await setup(t, { external: true })
+  const device = await pair(), remote = await externalSession()
+  for (const place of [LOBBY, ROOM]) {
+    assert.equal((await call('POST', place, { body: 'x' })).status, 401)
+    assert.equal((await call('GET', place)).status, 401)
+    assert.equal((await call('POST', place, { headers: { ...device, origin: 'https://other.example.com' }, body: 'x' })).status, 403)
+    assert.equal((await call('POST', place, { ...remote, body: 'x' })).status, 404)
+    assert.equal((await call('GET', place, remote)).status, 404)
+  }
+  assert.deepEqual(await entries(lobbyFolder), [])
+})
+
+test('dev refuses all six file routes and JSON routes retain the shared body limit', async t => {
+  const prod = await setup(t)
+  const headers = { ...await prod.pair(), 'content-type': 'application/json' }
+  assert.deepEqual((await prod.call('POST', '/api/rooms/a/frame', { headers, body: '{"ok":true}' })).body, { body: { ok: true } })
+  assert.equal((await prod.call('POST', '/api/rooms/a/frame', { headers: { ...headers, 'content-length': SERVER.maxBodyBytes + 1 } })).status, 413)
+  const dev = await setup(t, { instance: 'dev' })
+  for (const place of [LOBBY, ROOM]) {
+    for (const [method, target] of [['GET', place], ['POST', place], ['DELETE', place + '/f']]) {
+      assert.equal((await dev.call(method, target)).status, 409)
+    }
+  }
+})
+
+test('room uploads stream through the project runner and an interrupted transfer is discarded', async t => {
+  let release
+  const { call, open, pair, projectFolder, argv, calls } = await setup(t, { twoUsers: true, writeStarted: child => release?.(child) })
+  const headers = { ...await pair(), 'content-type': 'application/octet-stream' }
+  const name = 'owner line.zip', content = Buffer.from([0, 5, 10, 13, 255])
+  const uploaded = await call('POST', ROOM + '?name=' + encodeURIComponent(name), { headers, body: content })
+  assert.equal(uploaded.status, 200)
+  assert.equal(uploaded.body.name, name)
+  assert.equal(uploaded.body.label, `[File ${name} · ${path.join(projectFolder, uploaded.body.id, name)}]`)
+  const saved = await stat(path.join(projectFolder, uploaded.body.id, name))
+  if (process.getuid) assert.equal(saved.uid, process.getuid()) // The injected runner's account owns the file.
+  if (process.platform !== 'win32') assert.equal(saved.mode & 0o777, 0o600)
+  assert.equal(saved.size, content.length)
+  assert.deepEqual(await readFile(path.join(projectFolder, uploaded.body.id, name)), content)
+  assert.ok(argv.flat().every(arg => !arg.includes(name)))
+  assert.ok(argv.flat().every(arg => !arg.includes(content.toString())))
+  assert.deepEqual((await call('GET', ROOM, { headers })).body.files.map(({ id }) => id), [uploaded.body.id])
+  assert.deepEqual(calls, [['./web-files.mjs', 'projectFilesFolder'], ['./web-files.mjs', 'projectFilesFolder'], ['./chat-files.mjs', 'listFiles']])
+
+  const started = new Promise(resolve => { release = resolve })
+  const broken = open('POST', ROOM, { headers })
+  broken.req.write('partial')
+  const child = await started
+  const finished = once(child, 'close')
+  broken.req.destroy()
+  await assert.rejects(broken.response)
+  await finished
+  assert.deepEqual(await entries(projectFolder), [uploaded.body.id])
+  assert.equal((await call('DELETE', ROOM + '/' + uploaded.body.id, { headers })).status, 204)
+  assert.deepEqual(calls.at(-1), ['./web-files.mjs', 'removeDraftFile'])
+})
+
+test('a stalled upload releases its place slot and removes its partial file', async t => {
+  const timeouts = new Set()
+  let opened
+  const bothOpen = new Promise(resolve => { opened = resolve })
+  const timers = {
+    set(expire, ms) {
+      assert.equal(ms, 60_000)
+      const timer = { expire, refresh() {} }
+      timeouts.add(timer)
+      if (timeouts.size === 2) opened()
+      return timer
+    },
+    clear: timer => timeouts.delete(timer),
+  }
+  const { call, open, pair, lobbyFolder } = await setup(t, { timers })
+  const headers = { ...await pair(), 'content-type': 'application/octet-stream' }
+  const first = open('POST', LOBBY, { headers })
+  const second = open('POST', LOBBY, { headers })
+  first.req.write('partial')
+  second.req.write('partial')
+  await bothOpen
+  assert.equal((await call('POST', LOBBY, { headers, body: 'extra' })).status, 429)
+  for (const timer of timeouts) timer.expire()
+  assert.equal((await first.response).status, 408)
+  assert.equal((await second.response).status, 408)
+  assert.deepEqual(await entries(lobbyFolder), [])
+  const empty = await call('POST', LOBBY, { headers })
+  assert.equal(empty.status, 200)
+  assert.equal(empty.body.name, 'file')
+  assert.equal(empty.body.bytes, 0)
+})
+
+test('the list gives retention and limits, and only an unsent file can be removed', async t => {
+  const { call, pair, lobbyFolder } = await setup(t, { busy() { throw new Error('unavailable') } })
+  const headers = await pair()
+  const upload = async name => (await call('POST', LOBBY + '?name=' + name, { headers, body: 'x' })).body
+  const sent = await upload('sent')
+  const draft = await upload('draft')
+  const now = Date.parse('2026-01-01T00:00:00Z')
+  await useFiles({ folder: lobbyFolder, ids: [sent.id], conversation: 'c', now: () => now })
+  const remove = id => call('DELETE', LOBBY + '/' + id, { headers })
+  assert.equal((await remove(sent.id)).status, 409)
+  assert.equal((await remove(draft.id)).status, 204)
+  assert.equal((await remove(draft.id)).status, 204)
+  assert.equal((await remove('unknown')).status, 404)
+  const { files: listed, limits } = (await call('GET', LOBBY, { headers })).body
+  assert.deepEqual(limits, { bytes: FILE_LIMITS.bytes, count: FILE_LIMITS.count })
+  assert.deepEqual(listed.find(file => file.id === sent.id), {
+    id: sent.id, name: 'sent', bytes: 1, removesAt: new Date(now + FILE_LIMITS.keepMs).toISOString(), removed: false,
+  })
+  assert.deepEqual(listed.find(file => file.id === draft.id), {
+    id: draft.id, name: 'draft', bytes: 1, removesAt: null, removed: true,
+  })
+  // A sparse file makes the store full without a large fixture. A failed busy read protects it once sent.
+  await truncate(path.join(lobbyFolder, sent.id, sent.name), FILE_LIMITS.total)
+  const full = await call('POST', LOBBY, { headers, body: 'x' })
+  assert.equal(full.status, 507)
+  assert.match(full.body.reason, /no room/i)
+  assert.equal((await stat(path.join(lobbyFolder, sent.id, sent.name))).size, FILE_LIMITS.total)
+  assert.deepEqual(await entries(lobbyFolder), [sent.id, draft.id].sort())
+})

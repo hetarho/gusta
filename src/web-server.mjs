@@ -90,12 +90,12 @@ async function resolveBind(bind, lookup, t) {
 // A `raw` route stands in for a client file: GET on one of CONTRACT.assets, open before pairing.
 // Its handler returns {type, body}, which is sent as it is.
 function addRoutes(table, list, own = false) {
-  for (const { method, path: pattern, local = false, project = false, raw = false, handler } of list) {
+  for (const { method, path: pattern, local = false, project = false, raw = false, stream = false, handler } of list) {
     const family = raw ? 'the client assets' : local ? '/local/' : project ? '/project/' : '/api/'
     const inside = raw ? method === 'GET' && !local && !project && ASSETS.has(pattern) : pattern.startsWith(family)
     if (!inside) throw new Error(`Route ${pattern} is outside ${family}`)
     if (table.some(route => route.method === method && route.pattern === pattern)) throw new Error(`Route ${method} ${pattern} is defined twice`)
-    table.push({ method, pattern, handler, own, raw, segments: pattern.split('/') })
+    table.push({ method, pattern, handler, own, raw, stream, segments: pattern.split('/') })
   }
 }
 
@@ -208,7 +208,7 @@ export function startStream(req, res, query, { journal, clock }, { streams = que
 // Runs a route's handler. Only a refusal it chose reaches the caller.
 export async function runHandler(call, label, log) {
   try { return await call() } catch (error) {
-    if (Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
+    if (error?.statusCode === 507 || Number.isInteger(error?.statusCode) && error.statusCode >= 400 && error.statusCode <= 499) throw error
     // The message can quote the request, so only the kind and the place are logged.
     const frames = String(error?.stack).split('\n').filter(line => /^\s+at /.test(line)).join('\n')
     log(`${label} failed: ${error?.name} ${error?.code ?? ''}\n${frames}\n`)
@@ -382,9 +382,13 @@ export async function createWebServer({ env = process.env, root, settings, insta
     const match = matches.find(({ route }) => route.method === method)
     if (!match) throw refuse(405, 'The route does not take this method.')
     const { route, params } = match
-    const request = { params, query, body: method === 'GET' ? undefined : await readBody(req), ...(channel && { project }), ...(device && { device }) }
+    const body = route.stream ? req : method === 'GET' ? undefined : await readBody(req)
+    const request = { params, query, body, ...(channel && { project }), ...(device && { device }) }
     const own = { headers, setHeader: (name, value) => res.setHeader(name, value) }
-    const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log)
+    const result = await runHandler(() => route.own ? route.handler(request, own) : route.handler(request), `${method} ${route.pattern}`, log).catch(error => {
+      if (route.stream && !req.complete && !res.destroyed) res.setHeader('connection', 'close')
+      throw error
+    })
     if (result === undefined) send(res, 204)
     // The client frames an option only under these, so it shows no frame that the header refuses.
     else sendJSON(res, 200, route.pattern === CONTRACT.routes.roomExhibits.path ? { ...result, frames: frames() } : result)
