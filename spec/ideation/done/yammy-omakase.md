@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION yammy-omakase
-> st:ready@261231 | stage:3 | From the lobby, agents alone decide what to build and build it up to a first deployment, and only then ask the owner
+> st:converted@261231 | stage:3 | From the lobby, agents alone decide what to build and build it up to a first deployment, and only then ask the owner
 
 ## vision
 - An ordinary Yammy run works inside a project that exists and leaves every judgement to the owner. The owner wants a mode in which the project itself comes from agents: what to build, every choice on the way and the first deployment. The owner is asked for the first time when something deployed can be used.
@@ -32,9 +32,9 @@ gusta-kind: ideation
 - -
 
 ## domains
-- [o] VISION: (VISION-3) the owner chooses what is adopted; an exception for a project that the owner handed over whole
-- [o] ARCH: (ARCH-4, ARCH-50, ARCH-51) in such a project the orchestrator's pick is final and may land; the end is the first deployment in place of one showcase; its decisions stay marked as an agent's and never become the owner's taste
-- [o] WEB: (WEB-7, WEB-10, WEB-28, WEB-64) a start from the lobby that makes the project, the purple room row and room; (WEB-48) the start press covers one first publishing without a publish card
+- [o] VISION: (VISION-3) the owner chooses what is adopted; an exception for a project that the owner handed over whole →VISION-3 →VISION
+- [o] ARCH: (ARCH-4, ARCH-50, ARCH-51) in such a project the orchestrator's pick is final and may land; the end is the first deployment in place of one showcase; its decisions stay marked as an agent's and never become the owner's taste →ARCH-59 →ARCH-4 →ARCH-38 →ARCH-43 →ARCH-51 →ARCH
+- [o] WEB: (WEB-7, WEB-10, WEB-28, WEB-64) a start from the lobby that makes the project, the purple room row and room; (WEB-48) the start press covers one first publishing without a publish card →WEB-68 →WEB-69 →WEB-70 →WEB-7 →WEB-28 →WEB-48 →WEB
 
 ## open
 - -

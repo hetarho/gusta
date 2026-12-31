@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r103 | Development and verification rules for the GUSTA kit.
+> r104 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -29,7 +29,7 @@ gusta-first: [1, 3, 5]
   - Separate policy from I/O and inject external dependencies at module boundaries.
 - ARCH-4 [o] Use Git to isolate implementation and Yammy candidates on child branches.
   - Keep task state in the checkout and session coordination on the configured coordination branch through the CLI.
-  - Use SETTINGS for branch and version policy. Only selected, independently reviewed Yammy candidates may land.
+  - Use SETTINGS for branch and version policy. Only selected, independently reviewed Yammy candidates may land. In an omakase project →=ARCH-59 its orchestrator selects.
 - ARCH-5 [o] Verification
   - prepare: `node ./bin/gusta.mjs check`
   - task, before each done commit: `node ./bin/gusta.mjs lint`
@@ -419,7 +419,7 @@ gusta-first: [1, 3, 5]
     - `work run`: a review whose own worktree has changed files or another commit is rejected.
     - `work scout`: when HEAD or the files differ after the scout, its result names the difference. The host reverts nothing. ← the owner and other sessions may write in the same checkout meanwhile
   - Limit: the host sees the checkout only. Nothing but the prompt stops a Codex reader from using the network, pushing or writing elsewhere on the machine.
-  - The planning agent of a Yammy run →~ARCH-51 runs in Codex only inside Codex's read-only sandbox. ← it sits in the owner's seat with nobody watching, and a prompt alone does not keep it from writing
+  - The planning agent of a Yammy run →~ARCH-51 and every reading session of an omakase project →~ARCH-59 run in Codex only inside Codex's read-only sandbox. ← it sits in the owner's seat with nobody watching, and a prompt alone does not keep it from writing
     - Before each of its sessions the CLI checks that the sandbox starts and refuses a write. Where it does not, Codex is passed over and another allowed tool takes the session.
   - Writing sessions keep the access `permission-mode` gives them. The launch of Claude and agy readers and the access the owner picks for a Chat coordinator stay as they are.
 - ARCH-32 [o] A hosted product →~WEB-48 runs in service units of its own and is reached through the preview listener.
@@ -525,7 +525,7 @@ gusta-first: [1, 3, 5]
 
 - ARCH-38 [o] A sketch or a showcase exists only while it helps a decision, and the step that settles it takes it down.
   - A sketch is a set of wireframes and a showcase is one or more working screens. Planning without a wireframe is no sketch: its ideas and open questions are no options, in the catalog of choices and in every view that reads it.
-  - The choice is recorded by the step the coordinator takes anyway, with no command of its own. The pick of a planning agent is no choice →=ARCH-51.
+  - The choice is recorded by the step the coordinator takes anyway, with no command of its own. The pick of a planning agent is no choice →=ARCH-51, except that of the orchestrator of an omakase project →=ARCH-59.
     - keeping a wireframe when the sketch stage ends records it as chosen
     - keeping a variant records it as chosen
     - ending a comparison without a pick, or closing the planning as dropped, records it as dropped
@@ -664,6 +664,7 @@ gusta-first: [1, 3, 5]
     | the screen | the lobby, its assignment of projects and its memory |
     | the always-on host | the hourly removal as a timer →=ARCH-33 |
     | the always-on host | the interval of Yammy as a timer →=ARCH-50 |
+    | the always-on host | the start of an omakase project, its way from one conversation to the next and its first publishing →=ARCH-59 |
     | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
@@ -841,6 +842,10 @@ gusta-first: [1, 3, 5]
   - Without a host, `/gusta-yammy` is Yammy now in the conversation it is typed in: that session is the coordinator and takes each message of the planning agent from the CLI. Such a run ends with its first proposal, whatever time is left. ← it has one conversation, and each proposal needs its own
   - Candidates saved by earlier improvement runs stay and are chosen as before →~ARCH-4. No new run makes such candidates.
 - ARCH-51 [o] What the planning agent of a Yammy run writes never counts as the owner's word.
+  - In an omakase project →=ARCH-59 its orchestrator sits in this seat. That decision wins where the two differ, and all else here holds for it too:
+    - what the orchestrator decides there is recorded, as the orchestrator's
+    - a message of the owner is advice →=WEB-70 and takes nothing over
+    - no question to the owner ends a proposal
   - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
   - The server is the author of one message alone: the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50. It counts neither as the owner's word nor as the planning agent's.
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
@@ -945,8 +950,50 @@ gusta-first: [1, 3, 5]
   - Where that would need an E2E run, a real service or a large fixture, no such check is made, and the result says how the repair was confirmed.
   - When a repair left the same check of the closing failing, or a review asked for changes again, the next repair gets the earlier ones and their results, the latest three at most. It first writes the assumption they share and tests it by an observation that would come out differently if it were false. ← repairs on one wrong assumption fail one after the other
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
+- ARCH-59 [o] Yammy Omakase (오마카세) is a mode in which agents alone decide what to build and build it as a new project, and the owner is first asked after its first deployment. ← the owner leaves the whole to agents and judges a product that can be used
+  - It has these steps, in this order:
+    - Step 1: The discussion settles what to build.
+    - Step 2: The orchestrator writes the product purpose and a list of at most five features up to the first deployment. The other participants review it once.
+    - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project.
+    - Step 4: Each feature is one Yammy proposal →=ARCH-50, one after another.
+    - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
+      - A finding blocks when the product does not start, a landed feature does not work, or the product needs what no idea may need.
+      - After a repair the review looks again. After two repairs a finding that still blocks ends the work without a deployment. Findings that do not block are told to the owner.
+    - Step 6: The product is published →=WEB-48, and the owner is asked →=WEB-70.
+  - One agent alone never decides what to build.
+    - Up to three participants discuss, each of another tool among the allowed ones that can run then.
+    - With two such tools, both take part. With one tool, two or three sessions of different models of it take part.
+    - With fewer than two participants it does not start.
+    - A participant that meets a limit during the discussion gives its place to the next one that can run, and what it wrote stays. While fewer than two can run, the discussion waits.
+  - The discussion has three rounds. In each one every participant writes one message in a fresh session that can only read.
+    - Ideas: each one names one or two, without seeing those of the others. ← the first idea read pulls the others to it
+    - Objections: each one answers all ideas, and may withdraw its own.
+    - Vote: each one ranks the ideas left. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
+    - The participants know the owner's direction, where one was given, and the owner's global confirmed taste.
+  - No idea is allowed whose first deployment needs a payment, a secret value, personal data of users or an account at an outside service. ← only the owner decides these
+  - The orchestrator is the participant that stands highest for the kind orchestrate →=ARCH-52. It is settled when the participants are chosen, by that ranking alone. It keeps the seat of the planning agent →~ARCH-51 in every conversation of the project. Where its tool meets a limit, the next one that can run takes the seat with the same record.
+  - In this project alone the orchestrator decides in the owner's place:
+    - its pick of a wireframe or of a variant is final
+    - it adopts a proposal, and that is the go-ahead for its decisions, tasks, implementation and showcase, and for the provider quota of these
+    - an adopted proposal lands as any other work does, after an independent review →=ARCH-4
+  - Each decision is kept with its reason as the orchestrator's. It is never shown or used as the owner's choice, taste or learned default.
+  - The orchestrator never approves a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing beyond the one that the owner's press covers →=WEB-48, or a matter of personal data or security. It asks the owner nothing meanwhile: it takes a way that needs none of these.
+  - A proposal is complete when its work has landed. One that ends by repeated talk or finds no way is left out with its reason, and the next one starts. A foundation that ends so ends the work.
+  - The owner chooses the longest period at the start: 1, 3 or 7 days. It covers every step.
+    - No feature starts in the last tenth of the period. One that works then goes on. ← what has landed still needs its review and its deployment
+    - The review and the deployment then follow with what has landed.
+  - While every allowed account is at a limit, the work waits and goes on once one can run. The period goes on meanwhile.
+  - The work ends without a deployment at the end of the period, at an error, at a foundation that ended, when three features in a row were left out, when no feature landed, when a second discussion left no idea, or after three failed publishings. The owner is then asked with the reason and what exists.
+  - One omakase project works at a time on a server. It counts as working from its start until the owner is asked, also while it rests or waits. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
+  - No interval and no Yammy now →~ARCH-50 starts a run in the project until the owner has taken it over.
+  - The sessions of the discussion, the plan and the reviews only read, under the rule of the planning agent →=ARCH-31.
+  - The spec of the project is written in English and what the owner reads in the owner's language, as in any project →~ARCH-35.
+  - The project is a new local Git repository without a remote. ← a repository at an outside service is outside the project
+  - The core CLI keeps the record: the participants, the discussion, the plan, the decisions and the state. It gives the discussion, the plan and every next step. The always-on host starts it and leads it from step to step →=ARCH-43.
+  - A restart goes on from the record and asks no participant again whose message is recorded.
 
 ## chg
+- r104 261231 ARCH-4✎ ARCH-31✎ ARCH-38✎ ARCH-43✎ ARCH-51✎ ARCH-59+ A planning agent decided nothing for good → in a project left whole to agents an orchestrator chosen from up to three tools decides up to the first deployment.
 - r103 261230 ARCH-13✎ ARCH-50✎ ARCH-51✎ A run ended with one proposal, and a project had up to two working runs → a run makes proposals one after another until its time is over, and a project has one.
 - r102 261230 ARCH-41✎ An older failure that a task met became a repair task → it is named in the summary of the run alone.
 - r101 261230 ARCH-50✎ One working run in a project → two, the second only by the owner and with a focus of its own.

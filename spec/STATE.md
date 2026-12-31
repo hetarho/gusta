@@ -32,15 +32,14 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| yammy-omakase | ready@261231 |
 | running-work-by-name | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
-| VISION | 1 | 1 | - | 0 |
-| ARCH | 103 | 103 | - | 0 |
-| WEB | 114 | 114 | - | 0 |
+| VISION | 2 | 2 | - | 0 |
+| ARCH | 104 | 104 | - | 0 |
+| WEB | 115 | 115 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +55,20 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T936 | The record of an omakase project and its rules | ARCH | T935 | todo |
+| T937 | The discussion, the plan and the reviews of an omakase project | ARCH | T936 | todo |
+| T938 | Yammy proposals led by the orchestrator | ARCH | T937 | todo |
+| T939 | The orchestrator's pick settles a sketch and a showcase | ARCH | T938 | todo |
+| T940 | The rules of an omakase conversation in the skills | ARCH VISION | T939 | todo |
+| T941 | The contract between the server and the client for omakase | WEB ARCH | - | todo |
+| T942 | The server starts an omakase project | WEB ARCH | T936 T941 | todo |
+| T943 | The server leads an omakase project from step to step | ARCH WEB | T939 T942 | todo |
+| T944 | The start press covers one publishing | WEB ARCH | T943 | todo |
+| T945 | The owner's advice, stop, take-over and answers | WEB ARCH | T944 | todo |
+| T946 | The button and the sheet in the lobby | WEB | T941 | todo |
+| T947 | The purple room on home and its line | WEB | T946 | todo |
+| T948 | The stage of the discussion | WEB | T947 | todo |
+| T949 | The request to the owner and what the orchestrator decided | WEB | T948 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -129,3 +142,4 @@ gusta-registered: true
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
 - gusta-implement-task T932 (after T924)
 - gusta-implement-task T934 (after T931)
+- gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)

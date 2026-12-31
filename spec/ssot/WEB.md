@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r114 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r115 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -85,6 +85,7 @@ gusta-first: [1, 2, 5]
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
   - An owner whose DNS provider the automatic setup does not support →=ARCH-1 sets the public base address and its channel by hand.
 - WEB-7 [o] The owner adds and removes projects through the hyper orchestrator.
+  - A project that agents make whole →=ARCH-59 is added by its start →=WEB-68.
   - Adding by Git URL, in the lobby or the terminal, clones the repository under the root folder and registers it in the machine's project registry. A Git repository already under the root is added by name.
   - Cloning, fetching and pushing use the Git credentials the owner set up for project work →=ARCH-18. A failed clone reports the reason and registers nothing.
   - A project needs no GUSTA spec to be added. Its coordinator starts it like any new project, with skills installed →=ARCH-7.
@@ -329,6 +330,7 @@ gusta-first: [1, 2, 5]
   - What is always allowed →~WEB-18 stays the room's.
   - Every paired device →=WEB-5 may start one, as in the lobby. No other right is added.
 - WEB-28 [o] The owner starts a Yammy run →=ARCH-50 in a room at once with the button Yammy now, directly above the input box.
+  - In the room of an omakase project →=WEB-68 the line of the omakase work stands in its place until the owner takes the project over.
   - The button stands at the left of the one line above the input box, in the room's Chat view →~WEB-10. It is an ordinary button →=WEB-15. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
   - The same line holds a resting warning →=WEB-49 and, at its right, the status →=WEB-36. A turn that starts or ends does not change its height.
   - Pressing it opens a sheet of the web client that says what a run does, with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
@@ -667,6 +669,10 @@ gusta-first: [1, 2, 5]
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
     - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~WEB-6
   - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
+    - Exception: the press that starts an omakase project →=WEB-68, or gives it more →=WEB-70, covers one publishing of that project without a card.
+      - The server alone keeps this consent and sets it from the press. It holds for the project's address under the preview base, and is used up when a publishing succeeds or the work ends.
+      - The commit published is the release branch after the review before the deployment →=ARCH-59.
+      - While the project's list names a value that the product needs, such a publishing is refused, and the orchestrator has the product changed.
     - The project's coordinator never publishes by itself. It asks, and the room shows a publish card in the conversation whose session asked, placed as an approval card is →=WEB-18. The lobby gets a notice →=WEB-4. ← the server cannot tell a request the owner made in the room from one a session made by itself
     - The card names the commit with its subject, the count of commits ahead of what is published, and the build and serve commands when the request changes the kept ones. It has two answers: publish and not now. It has no answer that covers later requests.
     - A press on publish publishes the commit the card names, whatever the release branch has become since. Changed commands are kept only by that press.
@@ -1035,6 +1041,41 @@ gusta-first: [1, 2, 5]
   - The server keeps these facts with the turn →=WEB-25. A live answer and its history agree after a refresh, reconnection or reopening a past conversation.
   - Omit unknown values, including an unreadable tool default when no effort was applied. For older answers show only what the record establishes. With nothing known leave the time alone.
   - Owner and planning agent messages, server lines and unfinished text carry none of these details. External sessions receive none →=WEB-32 →~WEB-65.
+- WEB-68 [o] The owner starts a Yammy Omakase project →=ARCH-59 from the lobby, and its room is purple until the owner takes it over.
+  - The button Yammy Omakase stands directly above the lobby's input box, in the colour of Yammy →=WEB-64. It opens a sheet, and nothing starts before the owner confirms.
+  - The sheet shows the agents that will discuss, by tool, with how many can run now. It has two inputs: the longest period, with 3 days selected, and an optional direction.
+  - The sheet says what the press allows: the provider quota of the period, a new project, and one first publishing at a public address that anyone with the address can open. It says that nothing is built that needs a payment, a secret value or personal data.
+  - The start is refused with the reason and the next step while an omakase project works, fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
+  - Only a trusted device starts one, gives it more or puts it away. An external session does not. ← the press publishes
+    - An external session with the room in its scope →=WEB-32 reads the work, gives advice, stops it, lets it go on and takes it over. It is not told the tools and the models of the participants →~WEB-67.
+  - The room opens at once, before anything is decided, and is called by words that say its name is being chosen. The settled name replaces them everywhere. The folder keeps its first name.
+  - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned.
+    - The colour is never the only sign, and a screen reader reads the word.
+    - The row stands in the order of every row.
+  - Above the input box a line says the step and the time left and has two buttons: Stop and Take over. Take over asks for a yes. ← agents cannot be given the project back
+  - The work gives no notice →=WEB-4 and no notification →=WEB-34 before the request to the owner →=WEB-70.
+- WEB-69 [o] The discussion of an omakase project →=ARCH-59 is shown on a stage in the Chat view of its room.
+  - Each participant has a seat with its tool's name. The one whose message is shown stands under its own light and larger, and the others are dimmer.
+  - The stage shows one message at a time in large type, shortened to its main sentence. Each participant gives that sentence with its message.
+  - Below stand the ideas with the votes each has. A withdrawn idea is struck through with its reason in a few words.
+  - It follows the discussion as it happens. The owner steps back and forth through the messages, and a step stops the following until the newest is reached.
+  - One line opens the whole discussion as text.
+  - At the end the stage shows the settled name, its one-line purpose and the orchestrator.
+  - After that the conversations of the work →=WEB-64 are ordinary marked tabs. The stage stays in its own conversation, which is kept as every other →=WEB-25.
+  - With reduced motion the light changes without movement. A screen reader hears each message once, with the name of its participant.
+- WEB-70 [o] The owner is asked once an omakase project →=ARCH-59 has its first deployment, or has ended without one.
+  - The request is a card in the room: what the product is, its address, the features that landed, those left out with the reason, and what does not work yet. An end without a deployment says so first, with its reason, and shows no address.
+  - The room then needs an answer →=WEB-10, with one notice →=WEB-4 and one notification →=WEB-34.
+  - The card has three answers:
+    - Take over: the room becomes an ordinary one and loses its colour. The hosted product stays.
+    - Give advice and leave more: a text and a new longest period. The orchestrator plans at most five further features, and the press covers one more publishing →=WEB-48.
+    - Put away: after a yes the hosted product stops and the project leaves the list as any removed project →=WEB-7. Its folder and its conversations are not deleted.
+  - One line opens the list of what the orchestrator decided, each with its reason, the newest first. It is there from the first decision on. After the owner took over it is in the room's menu →~WEB-43.
+  - What the owner writes in the room while the work goes on is advice. It is shown as the owner's message, the orchestrator reads it before its next message, and the work goes on. No turn of the coordinator starts by it.
+    - A rule against what the orchestrator may decide →=ARCH-59 is not lifted by advice.
+  - After the request a message of the owner is an ordinary one to the coordinator, and the mode ends only by an answer of the card.
+  - Stop ends the working turn and the sessions it started. The work rests until the owner presses Go on or Take over, and the period goes on meanwhile. A publishing that runs is finished first.
+  - Take over is possible at any time. It ends the mode, and what has not landed stays on its branches.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1082,6 +1123,7 @@ gusta-first: [1, 2, 5]
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
+- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing → request to the owner(take over | more ⇒ plan again | put away)
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 
 ## constraints
@@ -1089,6 +1131,7 @@ gusta-first: [1, 2, 5]
 - An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
 - An external code, an external session and a device's right to reconnect exist in the server's memory only.
 - No external session starts without the owner's approval on a trusted device.
+- No project session, file or text can give an omakase project the consent to publish.
 - The hyper orchestrator never edits a project. It reads a project's files only as the project user →=WEB-17.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved environment value never leaves the server and is never shown, logged or put in a prompt.
@@ -1103,6 +1146,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r115 261231 WEB-7✎ WEB-28✎ WEB-48✎ WEB-68+ WEB-69+ WEB-70+ Every project came from the owner and every publishing from a press on it → agents alone make a project from the lobby, and the press that starts it covers its first publishing.
 - r114 261231 WEB-28✎ WEB-39✎ WEB-64✎ Every Yammy proposal opens last → a successful manual start replaces its empty tab in place when there is no draft or photo. A failed start leaves the tab open.
 - r113 261231 WEB-67+ Each coordinator answer identifies the tool, model and effort of its turn.
 - r112 261231 WEB-66+ Phone Back closes one layer, then returns directly to the room list from any screen.
