@@ -449,3 +449,16 @@ it('follows the finger with reduced motion and returns without a slide', async (
   expect(moved()).toBe('');
   expect(played).toEqual([]);
 });
+
+it('closes on Escape alone: no sheet around it and no close request of the browser gets the key', async () => {
+  const closed: string[] = [];
+  await render(
+    <Sheet title="Outer" close={() => closed.push('outer')}>
+      {createPortal(<Sheet title="Inner" close={() => closed.push('inner')}><p>Words</p></Sheet>, document.body)}
+    </Sheet>,
+  );
+  const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+  await act(async () => { document.querySelector('[aria-label="Inner"]')!.dispatchEvent(event); });
+  expect(closed).toEqual(['inner']);
+  expect(event.defaultPrevented).toBe(true);
+});

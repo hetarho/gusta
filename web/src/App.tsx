@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { heldKit } from './api/kit';
 import { lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
+import { browserWatcher, watchBack } from './app/phoneBack';
 import { conversationRoom, lastConversation, openTabs, shownKey } from './app/places';
 import { holdAtTop } from './app/reveal';
 import { hasUnreadResult, isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
@@ -147,9 +148,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   function openView({ conversation, ...next }: View) {
     const current = store.getState().view;
     if (current?.stream !== next.stream) {
-      // Home that back() left in place of a view gives its entry to the next one: visits do not pile up.
-      if (window.history.state?.hyperView === null) window.history.replaceState({ hyperView: next }, '');
-      else window.history.pushState({ hyperView: next }, '');
+      // One entry above home for whatever view is shown: a view, and home that back() left there, give it to the next
+      // one. So one step back reaches home, and visits do not pile up (WEB-66).
+      if (window.history.state?.hyperView === undefined) window.history.pushState({ hyperView: next }, '');
+      else window.history.replaceState({ hyperView: next }, '');
       store.navigate(next);
     } else if (conversation && !hasPanel(next.stream)) {
       // The room is in front at another of its views: the conversation is in its chat.
@@ -165,6 +167,20 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     store.navigate(null);
   }
 
+  const [createWatcher] = useState(browserWatcher);
+  useEffect(() => {
+    if (!createWatcher) return;
+    const phone = watchBack(createWatcher, {
+      shown: () => store.getState().phase === 'home' && store.getState().view !== null,
+      leave: back,
+    });
+    // Every way to another screen goes through the store.
+    const unsubscribe = store.subscribe(phone.sync);
+    return () => {
+      unsubscribe();
+      phone.stop();
+    };
+  }, [store, createWatcher]);
 
   function request(text: string) {
     if (requestBlocked) return;
@@ -354,8 +370,9 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
           )}
           <div className="navigation">
             <AnimatePresence initial={false} mode="popLayout">
+              {/* A view that slides out must not take the next one's place in the ref: the edge swipe measures from it. */}
               {view ? (
-                <motion.section ref={conversation} key={view.stream} className="conversation"
+                <motion.section ref={(node) => { if (node) conversation.current = node; }} key={view.stream} className="conversation"
                   initial={reduceMotion ? false : { x: '100%' }}
                   animate={{ x: 0 }}
                   exit={reduceMotion ? undefined : { x: '100%' }}

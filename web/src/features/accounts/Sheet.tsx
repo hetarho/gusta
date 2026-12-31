@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type PointerEvent, type ReactNode } from 'react';
 import { useIsPresent } from 'motion/react';
 import { prefersReducedMotion, REDUCED_FADE, SURFACE_ENTER, SURFACE_LEAVE, surfaceTiming } from '../../app/motion';
+import { useLayer } from '../../app/phoneBack';
 
 type SheetProps = { title: string; close: () => void; dismissable?: boolean; children: ReactNode };
 
@@ -250,13 +251,20 @@ function OpenSheet({ title, close, dismissable = false, children }: SheetProps) 
   const latestClose = useRef(close);
   useLayoutEffect(() => { latestClose.current = close; });
   useEffect(() => dismissable ? pushByContent(dialog.current!, () => latestClose.current()) : undefined, [dismissable]);
+  useLayer(dialog, close);
 
   return (
     <div ref={root} className="sheet-backdrop"
       onClick={(event) => { if (dismissable && event.target === event.currentTarget) close(); }}>
       <div className="sheet-scrim" />
       <div ref={dialog} className="sheet" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}
-        onKeyDown={(event) => { if (event.key === 'Escape') close(); }}>
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return;
+          // This layer alone: no other one hears it, and the browser makes no close request of it.
+          event.preventDefault();
+          event.stopPropagation();
+          close();
+        }}>
         {dismissable && <Grip close={close} />}
         <h2>{title}</h2>
         {children}

@@ -1,6 +1,6 @@
 // A room's Sketch and Showcase views (WEB-53): one component with two kinds. It exhibits the one comparison that waits
 // for a choice, one option at a time. Its picks lead to a conversation: the view chooses, starts and changes nothing.
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import type {
@@ -106,6 +106,19 @@ function Step({ lang, way, end, onPress }: { lang: Language; way: 'previous' | '
   );
 }
 
+// Android Chrome gives the phone's Back key to the frame that has the focus, not to the client (WEB-66). A preview that
+// loads another page has lost what was typed into it, so the focus comes back then, and also before the frame goes. It
+// takes a focus of the client's own: a `blur` of the frame leaves the frame the focused one.
+function takeFocusBack(frame: HTMLIFrameElement) {
+  if (document.activeElement === frame) frame.closest<HTMLElement>('.exhibit')?.focus({ preventScroll: true });
+}
+const releaseOnLeave = (frame: HTMLIFrameElement | null) => () => { if (frame) takeFocusBack(frame); };
+const loadedFrames = new WeakSet<HTMLIFrameElement>();
+function releaseOnNewPage({ currentTarget }: SyntheticEvent<HTMLIFrameElement>) {
+  if (loadedFrames.has(currentTarget)) takeFocusBack(currentTarget);
+  loadedFrames.add(currentTarget);
+}
+
 function Topic({ lang, kind, topic, picks, seen, see, place, choose }: {
   lang: Language; kind: ExhibitKind; topic: ExhibitTopic; picks: ExhibitPicks;
   /** The name of the option that was shown last. One that is gone gives way to the first. */
@@ -161,7 +174,8 @@ function Topic({ lang, kind, topic, picks, seen, see, place, choose }: {
       }}>
         {href
           // Its own origin, never the room's: no top navigation, and a popup stays in the sandbox.
-          ? <iframe key={href} className="exhibit-frame" src={href} title={optionLabel(option)}
+          ? <iframe key={href} ref={releaseOnLeave} onLoad={releaseOnNewPage} className="exhibit-frame" src={href}
+            title={optionLabel(option)}
             sandbox="allow-scripts allow-same-origin allow-forms allow-popups" referrerPolicy="no-referrer" />
           : <p className="exhibit-frame exhibit-unserved wrap-anywhere">{absent()}</p>}
       </motion.div>}
@@ -361,7 +375,7 @@ export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
   }, [topic?.slug]);
   const { start } = picks;
   return (
-    <div className="chat-scroll exhibit" data-kind={kind}>
+    <div className="chat-scroll exhibit outline-none" data-kind={kind} tabIndex={-1}>
       {failure && (
         <p className="chat-card error" role="alert">
           {failure.timeout ? t(lang, 'exhibitTimeout') : failure.detail || t(lang, 'exhibitError')}

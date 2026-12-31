@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useDragControls, useIsPresent } from 'motion/react';
 import type { Notice } from '../../api/transport';
 import { prefersReducedMotion, REDUCED_FADE, SURFACE_EASE, SURFACE_ENTER, SURFACE_LEAVE } from '../../app/motion';
+import { useLayer } from '../../app/phoneBack';
 import type { View } from '../../app/store';
 import { t, type Language } from '../../i18n/strings';
 import { TabRow } from '../../ui/TabRow';
@@ -33,6 +34,7 @@ function Surface({ notices, unread, lang, read, readAll, open, close, opener, no
   const present = useIsPresent();
   const dialog = useRef<HTMLDivElement>(null);
   const grip = useDragControls();
+  useLayer(dialog, close, present);
   const id = useId();
   const [tab, setTab] = useState<Tab>(unread.length ? 'unread' : 'all');
   // The notice on top keeps its place while newer ones arrive, and after a preview of it was opened.
@@ -85,7 +87,12 @@ function Surface({ notices, unread, lang, read, readAll, open, close, opener, no
   };
 
   const onKey = (event: KeyboardEvent) => {
-    if (event.key === 'Escape') close();
+    if (event.key === 'Escape') {
+      // As on a sheet: neither another layer nor the browser hears it.
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+    }
     if (event.key === 'Tab') keepFocus(event);
     // The tabs use the same keys. A key held down must not empty the stack, and with a modifier it is the browser's.
     if (tab !== 'unread' || event.defaultPrevented || event.repeat
