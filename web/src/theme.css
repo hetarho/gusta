@@ -1231,6 +1231,48 @@
   .view-group + .view-group { @apply mt-4; }
   /* Sketch and Showcase exhibit one option (WEB-53): the frame takes the room that is left and has the light, and what stands around it is
      quieter. The band around the frame is where a finger swipes, as the frame is a page of its own. */
+  /* The discussion of an omakase project (WEB-69), on the same wall. One light, of the Yammy colour, falls on the one who speaks, and the
+     others and what lies around are dimmer. Behind words the light is never brighter than the lit fill of the Yammy colour. */
+  .chat-scroll.staged { @apply flex flex-col; }
+  .chat-scroll.staged > .omakase-stage { flex: 1 0 auto; }
+  .omakase-stage { @apply flex flex-col items-center gap-4 px-4 pt-6 pb-4 text-center; background: radial-gradient(ellipse 85% 26rem at 50% 9rem, var(--tone-yammy-fill), color-mix(in srgb, var(--tone-yammy-fill) 45%, var(--color-canvas)) 62%, var(--color-canvas)); }
+  .stage-seats { @apply m-0 flex w-full list-none items-end justify-center gap-2 p-0; }
+  .stage-seat { @apply flex min-w-0 flex-col items-center type-secondary; flex: 0 1 7rem; color: var(--tone-quiet); overflow-wrap: anywhere; }
+  .stage-seat i { @apply mb-3 grid size-12 place-items-center rounded-full border not-italic type-heading-1; border-color: var(--tone-yammy); background-color: var(--tone-yammy-fill); color: var(--tone-yammy); }
+  .stage-seats[data-lit] .stage-seat:not([aria-current]) i { opacity: 0.5; }
+  .stage-seat[aria-current] { @apply font-semibold text-ink; }
+  .stage-seat[aria-current] i { transform: scale(1.35); background-color: var(--tone-yammy); color: var(--tone-yammy-fill); box-shadow: 0 0 2.25rem color-mix(in srgb, var(--tone-yammy) 60%, transparent); }
+  .stage-seat small { @apply type-caption; }
+  .stage-round { @apply type-secondary font-semibold; color: var(--tone-yammy); }
+  .stage-note { @apply type-secondary; color: var(--tone-quiet); }
+  .stage-said { @apply grid w-full place-items-center; min-height: 6rem; }
+  .stage-line { text-wrap: balance; overflow-wrap: anywhere; }
+  .stage-line > .stage-purpose { @apply type-body; font-family: var(--font-sans); }
+  .stage-line > .stage-note { @apply mt-2; font-family: var(--font-sans); }
+  .stage-steps { @apply flex items-center gap-3; }
+  .stage-newest { @apply px-3 type-secondary font-semibold text-accent aria-disabled:cursor-default; }
+  .stage-newest[aria-disabled="true"] { color: var(--tone-quiet); }
+  .stage-table { @apply w-full max-w-(--measure) text-left; }
+  .stage-table ul { @apply mt-1.5 list-none space-y-1.5 p-0; }
+  .stage-table li { @apply flex items-baseline justify-between gap-3 border px-3 py-2; border-color: var(--edge-mid); border-radius: var(--radius-control); background-color: var(--fill-well); overflow-wrap: anywhere; }
+  .stage-table li[data-first] { border-color: var(--tone-yammy); }
+  .stage-table li[data-out] { color: var(--tone-quiet); }
+  .stage-points { @apply shrink-0 type-secondary font-semibold; color: var(--tone-yammy); }
+  .stage-why { @apply text-right type-secondary; }
+  .omakase-stage > .owner-message { @apply self-end text-left; }
+  .stage-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .stage-whole { @apply inline-flex items-center gap-1 px-3 type-secondary font-semibold text-accent; }
+  .stage-part { @apply mx-2 mt-2.5 overflow-hidden border; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); border-radius: var(--radius-glass); }
+  .stage-open { @apply flex w-full items-center justify-between gap-3 px-3 text-left type-secondary font-semibold -outline-offset-2; background-color: var(--tone-yammy-fill); color: var(--tone-yammy); }
+  .stage-transcript { @apply space-y-4; overflow-wrap: anywhere; }
+  .stage-transcript article { @apply space-y-1; }
+  .stage-transcript ul { @apply list-disc pl-5; }
+  /* The light goes from one seat to the next. With reduced motion it only changes. */
+  @media (prefers-reduced-motion: no-preference) {
+    .stage-seat i { transition: transform 0.35s ease-out, opacity 0.35s ease-out, background-color 0.35s ease-out, box-shadow 0.35s ease-out; }
+    .stage-line { animation: stage-line-in 0.35s ease-out; }
+  }
+  @keyframes stage-line-in { from { opacity: 0; translate: 0 0.5rem; } }
   .chat-scroll.exhibit { @apply flex flex-col gap-2 px-3 pt-2; }
   .exhibit-topic { @apply flex min-h-0 flex-1 flex-col gap-2; }
   .exhibit-head { @apply flex items-baseline justify-between gap-3; overflow-wrap: anywhere; }

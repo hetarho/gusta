@@ -33,6 +33,7 @@ import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } 
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
+import { readOmakaseRecord, roomOmakasePath } from '../api/omakase';
 import { createRecordReads } from '../api/progress';
 import { createReleaseReads } from '../api/releases';
 import {
@@ -770,6 +771,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       theme: serverTheme, themePending: false, themeError: null });
   }
 
+  const omakaseListeners = new Set<(stream: string, data: unknown) => void>();
+
   function onEvent(event: ServerEvent) {
     cursor = event.id;
     if (event.kind === 'rooms') void refreshRooms();
@@ -789,6 +792,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
     if (event.kind === 'owner') void loadOwner();
+    if (event.kind === 'omakase') for (const tell of omakaseListeners) tell(event.stream, event.data);
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'theme') {
       const theme = readTheme((event as { data?: unknown }).data);
@@ -3424,6 +3428,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
   }
 
+  // The record of an omakase project (WEB-69), for the view that shows it. Nothing of it is kept here.
+  const omakase = {
+    read: (project: string) => ask(() => transport.get(roomOmakasePath(project)), readOmakaseRecord),
+    /** `tell` gets the stream and the data of each `omakase` event. The answer ends that. */
+    listen(tell: (stream: string, data: unknown) => void) {
+      omakaseListeners.add(tell);
+      return () => { omakaseListeners.delete(tell); };
+    },
+  };
+
   const workspaceActions: WorkspaceActions = {
     load: (project) => ask(() => transport.get(workspacesPath(project)), readWorkspaces),
     remove: (project, conversation) => ask(() => transport.del(workspacePath(project, conversation))),
@@ -3732,6 +3746,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     openSetup: (view: View, suggestion: SettingSuggestion) => openSetup(inConversation(view), suggestion),
     openSetting: (view: View, key: string) => openSetting(inConversation(view), key),
     settingActions,
+    omakase,
     inboxActions,
     /** The learned defaults of a room (WEB-56). */
     defaultActions,

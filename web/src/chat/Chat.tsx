@@ -14,6 +14,8 @@ import { finishedPublishes, PublishCard, PublishCards } from '../features/live/P
 import { splitKey } from '../api/conversations';
 import { runIn, stepText, timeLeft } from '../features/yammy/message';
 import { useMinute } from '../features/yammy/YammyStart';
+import { readOmakaseRoom } from '../api/omakase';
+import { Stage, useOmakaseRecord } from '../features/omakase/Stage';
 import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
@@ -91,6 +93,16 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     && recordOf(state, view.stream)?.title ? history.page : undefined;
   // The line above the messages about the earlier ones.
   const above = earlier === 'loading' || earlier === 'failed' ? earlier : undefined;
+  // The conversation where the agents of an omakase project discussed has their stage (WEB-69): in place of its messages until the plan of the
+  // first cycle is settled, and above them afterwards.
+  const omakase = readOmakaseRoom(room?.omakase);
+  const discussed = Boolean(omakase && view.id && omakase.conversation === splitKey(view.stream).id);
+  const discussion = useOmakaseRecord(store.omakase, discussed ? view.id : undefined, state.connection === 'online');
+  const staged = Boolean(discussed && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
+    && (['discussing', 'planning'].includes(omakase.step) || (['resting', 'waiting'].includes(omakase.step) && !omakase.named)));
+  // The stage is read from its top, so nothing goes to the end by itself while it stands.
+  const onStage = useRef(staged);
+  onStage.current = staged;
   const drawn = useRef<{ first?: Message; height: number; above?: string }>(undefined);
   // The conversation goes on behind the glass of the input box, so the list ends with as much room as that is high.
   function measureInput() {
@@ -98,12 +110,13 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     box?.parentElement?.style.setProperty('--console-height', `${box.offsetHeight}px`);
   }
   function showNewest(list: HTMLElement, news = false) {
+    if (onStage.current) return;
     const place = newestPlace(list, wantsEnd.current || (showsEnd.current && !news));
     showsEnd.current = place === list.scrollHeight;
     list.scrollTop = place;
     placed.current = list.scrollTop;
   }
-  const measureAway = (list: HTMLElement) => setAway(list.scrollHeight - list.clientHeight - list.scrollTop > BELOW);
+  const measureAway = (list: HTMLElement) => setAway(!onStage.current && list.scrollHeight - list.clientHeight - list.scrollTop > BELOW);
   function goToEnd() {
     const list = transcript.current;
     if (!list) return;
@@ -151,6 +164,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       void store.loadEarlier(view.stream);
     }
   }
+  // A message of the owner stands below the stage while it is on its way.
+  const leaving = staged ? state.outbox[view.stream]?.length ?? 0 : 0;
+  useEffect(() => {
+    if (leaving && transcript.current) transcript.current.scrollTop = transcript.current.scrollHeight;
+  }, [leaving]);
   // A list that is not filled brings no scroll event.
   useEffect(loadNearTop, [earlier, state.connection]);
   // The keyboard opening or the input box growing changes the height of the list, or of its end, without a new message.
@@ -188,7 +206,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const yammyRun = runIn(room, conversationId);
   const yammyProposal = yammyRun?.proposals.find((one) => one.state === 'working' && one.conversation === conversationId);
   const yammyNow = useMinute(Boolean(yammyRun));
-  const banded = locked || Boolean(yammyRun);
+  // In an omakase room the line of the whole work stands there instead, with the one Stop (WEB-28).
+  const banded = !omakase && (locked || Boolean(yammyRun));
   // A held room starts nothing new (WEB-46): the card takes the input box's place.
   const project = view.id;
   const kit = kitOf(room);
@@ -297,7 +316,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   );
   const nothingYet = (!history || history.page === 'ready') && !conversation.messages.length && !conversation.partial && !conversation.active
     && !conversation.waiting?.length && !outbox?.length && !conversation.approval && !conversation.questions && !conversation.error
-    && !locked && !kitHeld && !requests.length && !publishRequests.length;
+    && !locked && !staged && !kitHeld && !requests.length && !publishRequests.length;
   return (
     <ToastPlace.Provider value={toastPlaces}>
       {viewOnly(<>
@@ -307,7 +326,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       <div className="chat-stage" data-docked={!yammy || undefined}>
       {viewOnly(<>
       {/* The reading place is kept here, so the browser's own anchoring would move it twice. */}
-      <div ref={transcript} className="chat-scroll [overflow-anchor:none]" onScroll={({ currentTarget }) => {
+      <div ref={transcript} className={staged ? 'chat-scroll staged [overflow-anchor:none]' : 'chat-scroll [overflow-anchor:none]'} onScroll={({ currentTarget }) => {
         onScroll(currentTarget);
         loadNearTop();
       }}>
@@ -315,9 +334,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
           marked={!external && rights.external}
           online={state.connection === 'online'} withdraw={store.withdrawRights} />}
-        {unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
-        {unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
-        {above === 'failed' && (
+        {discussed && <Stage key={project} lang={lang} held={discussion} whole={staged} opened={() => { follow.current = false; }} />}
+        {!staged && unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
+        {!staged && unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
+        {!staged && above === 'failed' && (
           <section className="chat-card animate-[notice-in_0.15s_ease-out]">
             <p className="error" role="alert">{t(lang, 'earlierError')}</p>
             <div className="chat-actions">
@@ -326,7 +346,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           </section>
         )}
         {nothingYet && <EmptyView line={t(lang, 'emptyTalk')} hint={view.id && t(lang, 'emptyTalkRoom')} />}
-        <Messages lang={lang} conversation={{ ...conversation, waiting }} actions={{ copy, lang, fill: draftCommand, link }}
+        <Messages lang={lang} conversation={staged ? { ...conversation, waiting, messages: [], partial: '' } : { ...conversation, waiting }} actions={{ copy, lang, fill: draftCommand, link }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
           held={held} outgoing={outbox} choose={(text) => andShow(() => void store.choose(view, text))}
@@ -379,7 +399,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       {/* The shell's banner says it to a screen reader, in every view. */}
       {state.connection !== 'online' && <Toast key={state.connection} lang={lang} tone="caution" told after={LINK_MS}>{t(lang, state.connection)}</Toast>}
       {history?.behind && <Toast lang={lang} tone="caution">{t(lang, 'conversationBehind')}</Toast>}
-      {above === 'loading' && <Toast lang={lang}>{t(lang, 'earlierLoading')}</Toast>}
+      {!staged && above === 'loading' && <Toast lang={lang}>{t(lang, 'earlierLoading')}</Toast>}
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div ref={input} layout={!reduceMotion} layoutDependency={banded} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
