@@ -78,7 +78,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T998 | omkthree | gusta-session-start-omkthree-5253710c | 4134f74233d8 | 2026-12-31T14:29Z |
 
 ## log
 - 261231 gusta-create-task T0999 T1000 (WEB r124), ideation external-mark-tabs converted
