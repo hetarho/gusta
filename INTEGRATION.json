@@ -3119,8 +3119,8 @@
       "host": "srv2304254",
       "pid": 1757954
     },
-    "phase": "checking",
-    "signal": "2026-12-31T11:00:11.969Z",
+    "phase": "failed",
+    "signal": "2026-12-31T11:13:39.191Z",
     "cohort": [
       {
         "id": "cea42d94a9b3a436a6dcdc51",
@@ -3157,14 +3157,105 @@
       }
     ],
     "candidate": "cb17060d81042001dd8616271439ce9550ba6ef7",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 802570,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "799f29cf9679a7852f1d8422bfa240ea80c07073",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "cb17060d81042001dd8616271439ce9550ba6ef7",
+        "tree": "06e16d14d41a67af1556852021dab4a362bc140b",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c03ea64b-7350-42fa-8f3c-cd9d215e67c4.log",
+        "tail": [
+          "      'saveSetting',        'session',               'setLiveValue',           'settings',",
+          "      'signIn',             'signInCancel',          'signInInput',            'signInState',",
+          "      'startLive',          'startOmakase',          'startToolsUpdate',       'startUpgrade',",
+          "      ... 13 more items",
+          "    ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [
+          "✖ without a run the owner's message reaches the engine and the coordinator as before (290.813103ms)",
+          "✖ every route of the contract is named, and only the allowed ones open (3.39783ms)"
+        ],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "cb17060d81042001dd8616271439ce9550ba6ef7",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 802570,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "799f29cf9679a7852f1d8422bfa240ea80c07073",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "cb17060d81042001dd8616271439ce9550ba6ef7",
+            "tree": "06e16d14d41a67af1556852021dab4a362bc140b",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-c03ea64b-7350-42fa-8f3c-cd9d215e67c4.log",
+            "tail": [
+              "      'saveSetting',        'session',               'setLiveValue',           'settings',",
+              "      'signIn',             'signInCancel',          'signInInput',            'signInState',",
+              "      'startLive',          'startOmakase',          'startToolsUpdate',       'startUpgrade',",
+              "      ... 13 more items",
+              "    ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [
+              "✖ without a run the owner's message reaches the engine and the coordinator as before (290.813103ms)",
+              "✖ every route of the contract is named, and only the allowed ones open (3.39783ms)"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-31T11:13:39.191Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-8ca75bf5-ad1e-4458-a13d-593db53f2073",
     "branch": "integration/8ca75bf5-ad1e-4458-a13d-593db53f2073",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
