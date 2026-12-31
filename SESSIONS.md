@@ -78,6 +78,7 @@ gusta-kind: sessions
 | T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
 
 ## log
+- 261231 EVAL r1 created: compare coordinator decisions and engineering outcomes
 - 261231 ideation engineering-quality converted
 - 261231 gusta-create-ssot EVAL start
 - 261231 gusta-create-ssot QUALITY start
@@ -97,4 +98,3 @@ gusta-kind: sessions
 - 261231 fix docs: install guide intro, tool forms and links; ab-mode tokens row
 - 261231 ended the reservation of guides01 at 2026-12-31T03:44Z
 - 261231 T966 done
-- 261231 T965 done
