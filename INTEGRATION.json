@@ -3034,7 +3034,43 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "9692fd5a-fba4-44b9-865e-b0b0088d98c0",
+    "owner": "omakase",
+    "ownerId": "7fcb4a9481c8b315d643e14d",
+    "via": "merge",
+    "land": "develop",
+    "base": "ac04f58ea5ad562fc33b82141194cb0dd6b52150",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "21443f1e92c9fbb4c928c2b1ab635b67c11fdfa4"
+    },
+    "at": "2026-12-31T06:40:36.504Z",
+    "deadline": "2026-12-31T07:27:49.333Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3773542
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T06:40:36.504Z",
+    "cohort": [
+      {
+        "id": "ba94878141a12d76d9cdb057",
+        "tag": "engpilot",
+        "host": "hq-dev1-pve2-vm2",
+        "device": "hq-dev1-pve2-vm2",
+        "branch": "gusta-session-start-engpilot-8879c509",
+        "head": "00685eb14d14be2965eace6dd03bfd5824823748",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "3c9ce5fb-0d9c-49c5-8a20-0169fdb72f7e",
