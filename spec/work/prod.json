@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:54:43.969Z",
-  "sourceCommit": "b582eeb64722992737eb95dece359f91c4a64ae8",
+  "snapshotAt": "2026-12-31T09:55:14.188Z",
+  "sourceCommit": "7afbc56a4855ef4aaef72dd146218a80f819cec8",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -26,7 +26,7 @@
       "T986",
       "T988"
     ],
-    "runner": {
+    "lastRun": {
       "id": "9a0a530e-c863-4502-a557-89350455af45",
       "adapter": "builtin",
       "providers": {
@@ -49,45 +49,19 @@
         }
       ],
       "startedAt": "2026-12-31T09:42:19.893Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        },
-        "reviewer": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      },
-      "workers": [
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      ],
-      "startedAt": "2026-12-31T09:40:50.595Z",
-      "stoppedAt": "2026-12-31T09:42:11.669Z",
-      "dispatched": 1,
-      "outcome": "interrupted",
+      "stoppedAt": "2026-12-31T09:55:12.699Z",
+      "dispatched": 9,
+      "outcome": "needs-attention",
       "failures": [
-        {
-          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
-        },
         {
           "attempt": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
           "role": "worker",
-          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+        },
+        {
+          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+          "role": "worker",
+          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
         }
       ],
       "autopilot": true,
@@ -995,6 +969,9 @@
       "submittedBase": "b582eeb64722992737eb95dece359f91c4a64ae8",
       "submissionId": "31becb63-3170-4a7e-878a-e34ae1d0398b",
       "submittedAt": "2026-12-31T09:52:51.405Z",
+      "integratedCommit": "7afbc56a4855ef4aaef72dd146218a80f819cec8",
+      "integratedAt": "2026-12-31T09:54:47.241Z",
+      "cleanedAt": "2026-12-31T09:55:07.779Z",
       "risk": null,
       "dispatch": {
         "id": "ec8faebb-afb2-48af-b9b5-c800c64fefb4",
@@ -1106,6 +1083,13 @@
           "startedAt": "2026-12-31T09:52:50.237Z",
           "finishedAt": "2026-12-31T09:52:50.701Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T09:54:45.107Z",
+          "finishedAt": "2026-12-31T09:54:45.956Z"
+        }
       ]
     },
     {
@@ -1130,6 +1114,7 @@
       "submittedAt": "2026-12-31T09:47:43.680Z",
       "integratedCommit": "c4d21d4ee3d7a4ca680a25685f63a5d5dabd3755",
       "integratedAt": "2026-12-31T09:48:32.335Z",
+      "cleanedAt": "2026-12-31T09:55:09.771Z",
       "risk": null,
       "dispatch": {
         "id": "9230adbb-7141-46c6-89cc-22db145d94a5",
@@ -14171,6 +14156,146 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2671,
+      "at": "2026-12-31T09:54:46.463Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T09:54:45.107Z",
+            "finishedAt": "2026-12-31T09:54:45.956Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2672,
+      "at": "2026-12-31T09:54:47.241Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "7afbc56a4855ef4aaef72dd146218a80f819cec8",
+        "integratedAt": "2026-12-31T09:54:47.241Z"
+      }
+    },
+    {
+      "sequence": 2673,
+      "at": "2026-12-31T09:55:05.806Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2674,
+      "at": "2026-12-31T09:55:07.779Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T09:55:07.779Z"
+      }
+    },
+    {
+      "sequence": 2675,
+      "at": "2026-12-31T09:55:08.097Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "ef9882f1-d6c9-4871-bab4-8409c3d27b2a",
+      "taskId": "T988",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2676,
+      "at": "2026-12-31T09:55:09.771Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "ef9882f1-d6c9-4871-bab4-8409c3d27b2a",
+      "taskId": "T988",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T09:55:09.771Z"
+      }
+    },
+    {
+      "sequence": 2677,
+      "at": "2026-12-31T09:55:12.699Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "9a0a530e-c863-4502-a557-89350455af45",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:42:19.893Z",
+          "stoppedAt": "2026-12-31T09:55:12.699Z",
+          "dispatched": 9,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+              "role": "worker",
+              "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+            },
+            {
+              "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+              "role": "worker",
+              "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
