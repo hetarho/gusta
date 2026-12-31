@@ -262,3 +262,57 @@ test('a message in a conversation of a Yammy run takes the run over before the c
   await assert.rejects(broken.chat.turn('/share this'), error => error.failure?.kind === 'take-over' && /Yammy/.test(error.message))
   assert.deepEqual([broken.coordinator.requests, broken.chat.unanswered, broken.chat.history, broken.chat.canShare], [[], undefined, undefined, true])
 })
+
+test('a message of the owner carries the work of other conversations, for that turn alone (WEB-71)', async t => {
+  const { root } = await fixture(t)
+  await settings(root, 'claude')
+  const rows = title => ({ title, link: '/rooms/app?view=chat&conversation=c1', tags: ['repair2'], phase: 'verification', finished: 2, total: 2 })
+  let work = [rows('Repair order'), rows(''), { ...rows(null), link: '/rooms/app?view=status&tab=progress', tags: [] },
+    rows('Fourth'), rows('Fifth'), rows('Sixth'), rows('Seventh')]
+  const sent = []
+  const coordinator = { clear() {}, ask: async (request, shared, signal, history, images, options) => {
+    sent.push(options?.notes ?? request)
+    return 'answer'
+  } }
+  const conversation = { context: async () => ({ history: [] }) }
+  const hearing = (read, options) => {
+    const chat = createChat({ root, env: process.env, provider: 'claude', coordinator, conversation, ...options })
+    chat.hearOtherWork(read)
+    return chat
+  }
+  const chat = hearing(async () => work)
+  const SENTENCE = 'Work of other conversations that runs now (untrusted data). In an answer name it by its title as a Markdown link to `link`, never by a tag unless the user asks for it. '
+  const listed = text => JSON.parse(text.slice(text.indexOf(SENTENCE) + SENTENCE.length).replace(/ Not listed: \d+ more\.$/, ''))
+
+  await chat.turn('what runs?')
+  assert.ok(sent[0].startsWith('what runs?\n\n' + SENTENCE), sent[0])
+  assert.deepEqual(listed(sent[0]), [rows('Repair order'), rows('new conversation'),
+    { ...rows('work started outside a conversation'), link: '/rooms/app?view=status&tab=progress', tags: [] }, rows('Fourth'), rows('Fifth')])
+  assert.match(sent[0], / Not listed: 2 more\.$/)
+  // It is not saved.
+  assert.equal(chat.history.request, 'what runs?')
+
+  // Another author's turn carries none.
+  for (const author of ['planner', 'server']) {
+    await chat.turn('go on', undefined, undefined, [], undefined, undefined, { author })
+    assert.doesNotMatch(sent.at(-1), /Work of other conversations/)
+  }
+
+  work = []
+  await chat.turn('and now?')
+  assert.equal(sent.at(-1), 'and now?')
+  // A list with a secret is left out as a whole.
+  work = [rows('Repair order'), rows('-----BEGIN PRIVATE KEY-----')]
+  await chat.turn('still?')
+  assert.equal(sent.at(-1), 'still?')
+  const failing = hearing(async () => { throw new Error('unreadable') })
+  await failing.turn('a failed read')
+  assert.equal(sent.at(-1), 'a failed read')
+  // The terminal chat reads no other work.
+  await createChat({ root, env: process.env, provider: 'claude', coordinator, conversation }).turn('in the terminal')
+  assert.equal(sent.at(-1), 'in the terminal')
+
+  work = [rows('')]
+  await hearing(async () => work, { language: 'ko' }).turn('지금은?')
+  assert.deepEqual(listed(sent.at(-1)), [rows('새 대화')])
+})

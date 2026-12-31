@@ -3559,3 +3559,98 @@ test('a preview opened while no turn works is told at once, and none in the conv
   emit({ type: 'answer', text: 'done' })
   assert.deepEqual(notices(frames(marked)), [])
 })
+
+test('the coordinator is told the work of the other conversations, and a failed or late read holds nothing (WEB-71)', async t => {
+  const { id, context, rooms, log, last } = setup(t)
+  const row = (conversation, title) => ({ conversation, title, tags: ['repair2'], phase: 'review', finished: 1, total: 2, startedAt: '2030-01-02T03:04:05.000Z' })
+  let read = async () => ({ work: [] })
+  context.services.progress = { work: asked => read(asked) }
+  await rooms.receive(id, { type: 'send', text: 'one' })
+  const own = last(), { otherWork } = log[0][1]
+  read = async asked => ({ work: asked === id ? [row(own, 'Mine'), row('c2', 'Repair order'), row(null, null)] : [] })
+  const shown = (title, link) => ({ title, link, tags: ['repair2'], phase: 'review', finished: 1, total: 2 })
+  assert.deepEqual(await otherWork(), [shown('Repair order', `/rooms/${id}?view=chat&conversation=c2`), shown(null, `/rooms/${id}?view=status&tab=progress`)])
+  read = async () => { throw new Error('unreadable') }
+  assert.deepEqual(await otherWork(), [])
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  read = () => new Promise(() => {})
+  let late
+  const waiting = otherWork().then(rows => { late = rows })
+  t.mock.timers.tick(1999)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(late, undefined)
+  t.mock.timers.tick(1)
+  await waiting
+  assert.deepEqual(late, [])
+  t.mock.timers.reset()
+})
+
+test('only a message of the owner that starts a turn carries the other work, and no editor or terminal chat does (WEB-71)', { skip: process.platform === 'win32' }, async t => {
+  const sessions = []
+  const { id, root, context, rooms, frames } = setup(t, { engine: async options => {
+    const session = await editorChat(options)
+    sessions.push({ session, options })
+    return session
+  } })
+  execFileSync('git', ['init', '-q', root])
+  const bin = path.join(context.root, 'bin'), log = path.join(bin, 'prompts')
+  mkdirSync(bin)
+  // Its first process holds that turn open until "let go now" is passed to it. A later one answers at once.
+  writeFileSync(path.join(bin, 'claude'), `#!${process.execPath}
+const fs = require('node:fs')
+if (process.argv.includes('--help') || process.argv.includes('--version')) process.exit(0)
+const lines = require('node:readline').createInterface({ input: process.stdin })
+const holds = !fs.existsSync(${JSON.stringify(log)})
+lines.on('line', line => {
+  const event = JSON.parse(line), text = event.message.content.find(part => part.type === 'text').text
+  fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(text) + '\\n')
+  console.log(JSON.stringify({ ...event, isReplay: true }))
+  if (holds && !text.includes('let go now')) return
+  console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result: 'hi' }))
+  lines.close()
+})
+`, { mode: 0o755 })
+  context.env.PATH = bin + path.delimiter + process.env.PATH
+  context.services.progress = { work: async () => ({ work: [{ conversation: null, title: 'Repair order', tags: ['repair2'], phase: 'review', finished: 1, total: 2 }] }) }
+  const prompts = () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : []
+  const until = async met => { for (let n = 0; !met(); n++) { assert.ok(n < 800, JSON.stringify(frames())); await settled() } }
+  const answered = count => until(() => frames().filter(({ type }) => type === 'answer').length === count)
+  const told = /Work of other conversations that runs now \(untrusted data\).*"title":"Repair order"/
+
+  await rooms.receive(id, { type: 'send', text: 'hold' })
+  await until(() => prompts().length === 1)
+  await rooms.receive(id, { type: 'send', text: 'passed on' })
+  await until(() => prompts().length === 2)
+  await rooms.receive(id, { type: 'send', text: 'let go now' })
+  await answered(1)
+  const [first, ...passed] = prompts()
+  assert.match(first, told)
+  assert.equal(passed.length, 2)
+  for (const text of passed) assert.doesNotMatch(text, /Work of other conversations/)
+
+  const [{ session, options }] = sessions
+  for (const [index, author] of ['planner', 'server'].entries()) {
+    await session.receive({ type: 'send', text: `from the ${author}` }, { author })
+    await answered(2 + index)
+    assert.ok(prompts().at(-1).includes(`from the ${author}`))
+    assert.doesNotMatch(prompts().at(-1), /Work of other conversations/)
+  }
+  // A cut turn that goes on is the server's too.
+  await session.carry({ entries: [{ id: randomUUID(), text: 'go on after the restart', images: [], again: true }] })
+  await answered(4)
+  assert.ok(prompts().at(-1).includes('go on after the restart'))
+  assert.doesNotMatch(prompts().at(-1), /Work of other conversations/)
+  await rooms.receive(id, { type: 'send', text: 'mine again' })
+  await answered(5)
+  assert.match(prompts().at(-1), told)
+
+  // An editor and a terminal chat open the engine without `otherWork`.
+  const shown = []
+  const { otherWork, emit, conversation, keepId, ...plain } = options
+  const editor = await editorChat({ ...plain, emit: frame => shown.push(frame) })
+  t.after(() => editor.dispose())
+  await editor.receive({ type: 'send', text: 'from the editor' })
+  await until(() => shown.some(({ type }) => type === 'answer'))
+  assert.ok(prompts().at(-1).includes('from the editor'))
+  assert.doesNotMatch(prompts().at(-1), /Work of other conversations/)
+})

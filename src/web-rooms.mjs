@@ -50,6 +50,8 @@ const URGENCY = ['question', 'stopped', 'locked', 'working', 'idle']
 const STATUS_CHARS = 200
 // How long a stop waits for the coordinators of open turns to end. Each is a systemd unit that is told to stop.
 const STOP_MS = 10_000
+// The longest a message of the owner waits for the read of the other work (WEB-71).
+const OTHER_WORK_MS = 2000
 
 const placeOf = id => `room:${id}`
 const digest = value => createHash('sha256').update(value).digest()
@@ -1046,7 +1048,7 @@ export function create(context) {
       // Its work folder can hold a kit that the project's folder lacks (WEB-41).
       guarded: () => foldersOf(room.project, talk.id),
       learned: () => askedCard({ root, conversation: talk.id, users }),
-      modelChoice: () => ownerModels.turn(talk.key), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
+      modelChoice: () => ownerModels.turn(talk.key), otherWork: () => otherWork(id, talk.id), mayDeliver: () => mayDeliver(room, talk, session), paused, emit: frame => onFrame(room, talk, session, frame),
       // The journal keeps the native session for the server after this one (WEB-9). A stop of this server clears none.
       // A session it names is a new one, and that starts in the project's folder.
       onSession: named => {
@@ -1068,6 +1070,19 @@ export function create(context) {
       if (works && talk.session === session) remember(talk, session)
       settle(room, talk)
     }
+  }
+
+  // The running work of the other conversations of the room, as the coordinator is told it (WEB-71), the newest first.
+  // A read that fails or takes too long gives none: an older list would say that finished work still runs.
+  async function otherWork(id, conversation) {
+    let timer
+    try {
+      const late = new Promise(resolve => { timer = setTimeout(resolve, OTHER_WORK_MS) })
+      const read = await Promise.race([context.services.progress?.work(id), late])
+      const room = `/rooms/${id}`
+      return (read?.work ?? []).filter(row => row.conversation !== conversation).map(({ conversation, title, tags, phase, finished, total }) => ({
+        title, link: conversation ? `${room}?view=chat&conversation=${conversation}` : `${room}?view=status&tab=progress`, tags, phase, finished, total }))
+    } catch { return [] } finally { clearTimeout(timer) }
   }
 
   // `lacks`: the reason `tool-kit` and the tool, which an external session does not read.
