@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:48:10.084Z",
-  "sourceCommit": "130ad5a66b33beef71a44cd422c6d87e0b12a8c8",
+  "snapshotAt": "2026-12-31T08:53:07.611Z",
+  "sourceCommit": "0232a36235f402f2c69b214f7a31e81b715e9af0",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
     "status": "active",
     "createdAt": "2026-12-31T08:24:26.973Z",
     "limits": {
-      "workers": 3,
+      "workers": 5,
       "reviewers": 2,
-      "maxPending": 8
+      "maxPending": 12
     },
     "review": "all",
     "taskScope": [
@@ -25,7 +25,7 @@
       "T985"
     ],
     "lastRun": {
-      "id": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+      "id": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -46,33 +46,23 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T08:24:37.292Z",
-      "stoppedAt": "2026-12-31T08:48:06.853Z",
-      "dispatched": 9,
+      "startedAt": "2026-12-31T08:48:20.702Z",
+      "stoppedAt": "2026-12-31T08:53:06.896Z",
+      "dispatched": 5,
       "outcome": "interrupted",
       "failures": [
         {
           "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
           "role": "worker",
-          "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+          "error": "T973: ARCH@109가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+        },
+        {
+          "attempt": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+          "role": "worker",
+          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
         },
         {
           "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
-        },
-        {
-          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
-          "role": "worker",
-          "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
-        },
-        {
-          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
-        },
-        {
-          "attempt": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
           "role": "worker",
           "error": "adapter exited 1: codex 실행 실패 (interrupted)"
         }
@@ -85,10 +75,10 @@
     "total": 9,
     "completed": 1,
     "remaining": 8,
-    "running": 5,
+    "running": 2,
     "review": 0,
-    "blocked": 1,
-    "unassigned": 2
+    "blocked": 5,
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -96,7 +86,7 @@
       "title": "A pass of a planned check counts in every worktree",
       "dep": [],
       "lane": "checks",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T974",
@@ -105,7 +95,7 @@
         "T973"
       ],
       "lane": "checks",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T975",
@@ -114,7 +104,7 @@
         "T974"
       ],
       "lane": "checks",
-      "status": "doing"
+      "status": "blocked"
     },
     {
       "id": "T977",
@@ -141,7 +131,7 @@
     },
     {
       "id": "T980",
-      "title": "A decision that names a missing file is marked",
+      "title": "Lint warns of a decision that names a missing file",
       "dep": [],
       "lane": "paths",
       "status": "blocked"
@@ -151,7 +141,7 @@
       "title": "A free slot of a work group takes new work while a sibling runs",
       "dep": [],
       "lane": "slots",
-      "status": "todo"
+      "status": "blocked"
     }
   ],
   "attempts": [
@@ -165,26 +155,27 @@
         "T975"
       ],
       "lane": "checks",
-      "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
       "contributors": [
-        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1"
+        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
       ],
-      "status": "doing",
-      "reason": null,
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
       "dispatch": {
-        "id": "489fde32-82db-4d29-8ff8-92ee8b11ea2a",
-        "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+        "id": "de767c21-9b0a-48e1-953e-401d02a9ddc4",
+        "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:30:33.289Z",
-        "finishedAt": "2026-12-31T08:32:21.978Z",
-        "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다.",
-        "summary": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+        "startedAt": "2026-12-31T08:52:58.467Z",
+        "finishedAt": "2026-12-31T08:53:04.720Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
       },
       "steps": [
         {
@@ -374,12 +365,13 @@
         "T980"
       ],
       "lane": "paths",
-      "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
       "contributors": [
-        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2"
+        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2"
       ],
       "status": "blocked",
-      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "reason": "runner stopped before launch",
       "createdAt": "2026-12-31T08:46:46.870Z",
       "startCommit": "03ca001aefbae866118659ddde263ca3ca5b0d8a",
       "dispatch": {
@@ -395,6 +387,85 @@
         "error": "adapter exited 1: codex 실행 실패 (interrupted)",
         "summary": null
       }
+    },
+    {
+      "id": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "group": "prod",
+      "taskId": "T985",
+      "tasks": [
+        "T985"
+      ],
+      "lane": "slots",
+      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+      "contributors": [
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+      "createdAt": "2026-12-31T08:48:40.892Z",
+      "startCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
+      "submittedBase": "ae04be456bc13222931ccea2edbf619e1377dddf",
+      "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+      "submittedAt": "2026-12-31T08:50:48.888Z",
+      "risk": null,
+      "dispatch": {
+        "id": "c259348c-d11a-4857-af56-990a9f272575",
+        "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+        "role": "worker",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-31T08:52:02.964Z",
+        "finishedAt": "2026-12-31T08:52:56.926Z",
+        "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+        "summary": "T985 리뷰 지적을 수정했습니다. 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 수정 전 실패를 재현했고, 수정 후 첫 조회에서 슬롯 2로 소유권이 이전되는 회귀 테스트를 포함해 단위 테스트 7개와 린트가 통과했습니다. 실제 프로세스 실행과 통합 검증은 공동 최종 관문에 인계했습니다."
+      },
+      "reviewHistory": [
+        {
+          "id": "245e17b3-4e4b-464e-b3a3-cbe6220d87b9",
+          "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T985 커밋 533991aa1의 단위 테스트 6건과 lint 통과를 확인했습니다. 다만 기존 슬롯이 다른 작업에 재배정되면 재개 요청을 감지해도 빈 슬롯에서 실행하지 못합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T985 · src/work-runner.mjs:963-976",
+              "message": "워커가 2개일 때 슬롯 1의 작업 A가 blocked가 된 뒤 슬롯 1에서 긴 작업 C를 시작하고 슬롯 2가 비었다고 가정합니다. 외부에서 A를 doing으로 바꾸면 waitForSlot은 깨어나지만, A의 owner는 슬롯 1로 유지되고 같은 실행의 작업이라 orphaned 조건도 충족하지 않습니다. 슬롯 2는 A를 선택하지 못해 C가 끝날 때까지 기다립니다. 실행 중인 작업이 없는 같은 실행의 재개 대상도 빈 슬롯이 인계할 수 있게 하고, 이 순서에서 첫 조회 후 실제 배정까지 이어지는지 검증해 주세요."
+            }
+          ],
+          "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+          "baseCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
+          "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+          "createdAt": "2026-12-31T08:50:54.017Z",
+          "finishedAt": "2026-12-31T08:52:01.673Z",
+          "invalidatedAt": "2026-12-31T08:52:02.563Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T985",
+          "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+          "at": "2026-12-31T08:50:48.801Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:50:48.070Z",
+              "finishedAt": "2026-12-31T08:50:48.464Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:50:48.070Z",
+          "finishedAt": "2026-12-31T08:50:48.464Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -2242,6 +2313,874 @@
             },
             {
               "attempt": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2169,
+      "at": "2026-12-31T08:48:25.116Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:48:20.702Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2170,
+      "at": "2026-12-31T08:48:26.563Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2171,
+      "at": "2026-12-31T08:48:37.526Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e8550b0b-6212-4923-8f2b-5aa20b31c6d0",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:48:37.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 2172,
+      "at": "2026-12-31T08:48:37.963Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e8550b0b-6212-4923-8f2b-5aa20b31c6d0",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:48:37.526Z"
+        }
+      }
+    },
+    {
+      "sequence": 2173,
+      "at": "2026-12-31T08:48:40.892Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+        "group": "prod",
+        "taskId": "T985",
+        "tasks": [
+          "T985"
+        ],
+        "lane": "slots",
+        "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+        "contributors": [
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:48:40.892Z",
+        "startCommit": "ae04be456bc13222931ccea2edbf619e1377dddf"
+      }
+    },
+    {
+      "sequence": 2174,
+      "at": "2026-12-31T08:48:50.568Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2175,
+      "at": "2026-12-31T08:48:55.290Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e02cec-632d-4e95-89d1-40b8c3dd1592",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:48:55.290Z"
+        }
+      }
+    },
+    {
+      "sequence": 2176,
+      "at": "2026-12-31T08:48:55.531Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e02cec-632d-4e95-89d1-40b8c3dd1592",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:48:55.290Z"
+        }
+      }
+    },
+    {
+      "sequence": 2177,
+      "at": "2026-12-31T08:50:04.216Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2178,
+      "at": "2026-12-31T08:50:04.589Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T973: ARCH@109가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+      }
+    },
+    {
+      "sequence": 2179,
+      "at": "2026-12-31T08:50:04.829Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "e8550b0b-6212-4923-8f2b-5aa20b31c6d0",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:48:37.526Z",
+          "finishedAt": "2026-12-31T08:50:04.829Z",
+          "error": "T973: ARCH@109가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요.",
+          "summary": "T975의 계획 테스트가 spec/checks.json을 직접 읽도록 수정하고 ARCH-5는 유지했습니다. T974의 외부 프로그램 경로 감지와 파일 내용·심볼릭 링크 추적을 보완했습니다. 수정 전 실패한 회귀 테스트 2개를 포함해 총 11개가 통과했고 lint도 성공했습니다. 기존 문서 경고는 남아 있습니다. 빌드와 전체 검사는 공동 최종 관문에, 커밋과 제출은 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2180,
+      "at": "2026-12-31T08:50:44.455Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2181,
+      "at": "2026-12-31T08:50:47.050Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2182,
+      "at": "2026-12-31T08:50:47.601Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2183,
+      "at": "2026-12-31T08:50:48.888Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+        "submittedBase": "ae04be456bc13222931ccea2edbf619e1377dddf",
+        "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+        "submittedAt": "2026-12-31T08:50:48.888Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T985",
+            "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+            "at": "2026-12-31T08:50:48.801Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:50:48.070Z",
+                "finishedAt": "2026-12-31T08:50:48.464Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:50:48.070Z",
+            "finishedAt": "2026-12-31T08:50:48.464Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2184,
+      "at": "2026-12-31T08:50:49.035Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "09e02cec-632d-4e95-89d1-40b8c3dd1592",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:48:55.290Z",
+          "finishedAt": "2026-12-31T08:50:49.035Z",
+          "error": null,
+          "summary": "T985 구현을 완료했습니다. 빈 워커 슬롯은 실행 상태와 그룹 브랜치 변경을 감지해 작업을 재개하며, 모든 슬롯이 사용 중이면 작업 종료만 기다립니다. 단위 테스트 6개와 명세 린트를 통과했습니다. 기존 린트 경고 8건과 검토 후보 25건을 기록했고, 통합 검사와 전체 빌드는 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2185,
+      "at": "2026-12-31T08:50:54.017Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "245e17b3-4e4b-464e-b3a3-cbe6220d87b9",
+          "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/reviewer-1",
+          "status": "reviewing",
+          "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+          "baseCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
+          "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+          "createdAt": "2026-12-31T08:50:54.017Z"
+        }
+      }
+    },
+    {
+      "sequence": 2186,
+      "at": "2026-12-31T08:50:55.723Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1608b6f7-86bb-4f89-b7e3-95a9323f97f4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:50:55.723Z"
+        }
+      }
+    },
+    {
+      "sequence": 2187,
+      "at": "2026-12-31T08:50:56.277Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1608b6f7-86bb-4f89-b7e3-95a9323f97f4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:50:55.723Z"
+        }
+      }
+    },
+    {
+      "sequence": 2188,
+      "at": "2026-12-31T08:52:01.673Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T985 커밋 533991aa1의 단위 테스트 6건과 lint 통과를 확인했습니다. 다만 기존 슬롯이 다른 작업에 재배정되면 재개 요청을 감지해도 빈 슬롯에서 실행하지 못합니다.",
+        "review": {
+          "id": "245e17b3-4e4b-464e-b3a3-cbe6220d87b9",
+          "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T985 커밋 533991aa1의 단위 테스트 6건과 lint 통과를 확인했습니다. 다만 기존 슬롯이 다른 작업에 재배정되면 재개 요청을 감지해도 빈 슬롯에서 실행하지 못합니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T985 · src/work-runner.mjs:963-976",
+              "message": "워커가 2개일 때 슬롯 1의 작업 A가 blocked가 된 뒤 슬롯 1에서 긴 작업 C를 시작하고 슬롯 2가 비었다고 가정합니다. 외부에서 A를 doing으로 바꾸면 waitForSlot은 깨어나지만, A의 owner는 슬롯 1로 유지되고 같은 실행의 작업이라 orphaned 조건도 충족하지 않습니다. 슬롯 2는 A를 선택하지 못해 C가 끝날 때까지 기다립니다. 실행 중인 작업이 없는 같은 실행의 재개 대상도 빈 슬롯이 인계할 수 있게 하고, 이 순서에서 첫 조회 후 실제 배정까지 이어지는지 검증해 주세요."
+            }
+          ],
+          "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+          "baseCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
+          "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+          "createdAt": "2026-12-31T08:50:54.017Z",
+          "finishedAt": "2026-12-31T08:52:01.673Z"
+        }
+      }
+    },
+    {
+      "sequence": 2189,
+      "at": "2026-12-31T08:52:01.758Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "1608b6f7-86bb-4f89-b7e3-95a9323f97f4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:50:55.723Z",
+          "finishedAt": "2026-12-31T08:52:01.758Z",
+          "error": null,
+          "summary": "T985 커밋 533991aa1의 단위 테스트 6건과 lint 통과를 확인했습니다. 다만 기존 슬롯이 다른 작업에 재배정되면 재개 요청을 감지해도 빈 슬롯에서 실행하지 못합니다."
+        }
+      }
+    },
+    {
+      "sequence": 2190,
+      "at": "2026-12-31T08:52:02.563Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+        "contributors": [
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "245e17b3-4e4b-464e-b3a3-cbe6220d87b9",
+            "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T985 커밋 533991aa1의 단위 테스트 6건과 lint 통과를 확인했습니다. 다만 기존 슬롯이 다른 작업에 재배정되면 재개 요청을 감지해도 빈 슬롯에서 실행하지 못합니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T985 · src/work-runner.mjs:963-976",
+                "message": "워커가 2개일 때 슬롯 1의 작업 A가 blocked가 된 뒤 슬롯 1에서 긴 작업 C를 시작하고 슬롯 2가 비었다고 가정합니다. 외부에서 A를 doing으로 바꾸면 waitForSlot은 깨어나지만, A의 owner는 슬롯 1로 유지되고 같은 실행의 작업이라 orphaned 조건도 충족하지 않습니다. 슬롯 2는 A를 선택하지 못해 C가 끝날 때까지 기다립니다. 실행 중인 작업이 없는 같은 실행의 재개 대상도 빈 슬롯이 인계할 수 있게 하고, 이 순서에서 첫 조회 후 실제 배정까지 이어지는지 검증해 주세요."
+              }
+            ],
+            "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
+            "baseCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
+            "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
+            "createdAt": "2026-12-31T08:50:54.017Z",
+            "finishedAt": "2026-12-31T08:52:01.673Z",
+            "invalidatedAt": "2026-12-31T08:52:02.563Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2191,
+      "at": "2026-12-31T08:52:02.964Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c259348c-d11a-4857-af56-990a9f272575",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:52:02.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 2192,
+      "at": "2026-12-31T08:52:03.071Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c259348c-d11a-4857-af56-990a9f272575",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:52:02.964Z"
+        }
+      }
+    },
+    {
+      "sequence": 2193,
+      "at": "2026-12-31T08:52:30.096Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2194,
+      "at": "2026-12-31T08:52:35.729Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "limits": {
+          "workers": 5,
+          "reviewers": 2,
+          "maxPending": 12
+        }
+      }
+    },
+    {
+      "sequence": 2195,
+      "at": "2026-12-31T08:52:36.006Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2196,
+      "at": "2026-12-31T08:52:56.286Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2197,
+      "at": "2026-12-31T08:52:56.785Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+      }
+    },
+    {
+      "sequence": 2198,
+      "at": "2026-12-31T08:52:56.926Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "c259348c-d11a-4857-af56-990a9f272575",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:52:02.964Z",
+          "finishedAt": "2026-12-31T08:52:56.926Z",
+          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+          "summary": "T985 리뷰 지적을 수정했습니다. 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 수정 전 실패를 재현했고, 수정 후 첫 조회에서 슬롯 2로 소유권이 이전되는 회귀 테스트를 포함해 단위 테스트 7개와 린트가 통과했습니다. 실제 프로세스 실행과 통합 검증은 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2199,
+      "at": "2026-12-31T08:52:58.467Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "de767c21-9b0a-48e1-953e-401d02a9ddc4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:52:58.467Z"
+        }
+      }
+    },
+    {
+      "sequence": 2200,
+      "at": "2026-12-31T08:52:58.571Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "de767c21-9b0a-48e1-953e-401d02a9ddc4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:52:58.467Z"
+        }
+      }
+    },
+    {
+      "sequence": 2201,
+      "at": "2026-12-31T08:52:58.647Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 2202,
+      "at": "2026-12-31T08:53:04.437Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "runner stopped before launch"
+      }
+    },
+    {
+      "sequence": 2203,
+      "at": "2026-12-31T08:53:04.657Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 2204,
+      "at": "2026-12-31T08:53:04.720Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "de767c21-9b0a-48e1-953e-401d02a9ddc4",
+          "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:52:58.467Z",
+          "finishedAt": "2026-12-31T08:53:04.720Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2205,
+      "at": "2026-12-31T08:53:06.896Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:48:20.702Z",
+          "stoppedAt": "2026-12-31T08:53:06.896Z",
+          "dispatched": 5,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+              "role": "worker",
+              "error": "T973: ARCH@109가 현재 SSOT와 다릅니다. 기획 공간에서 신선도를 확인하고 태스크를 갱신하세요."
+            },
+            {
+              "attempt": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+              "role": "worker",
+              "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+            },
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
               "role": "worker",
               "error": "adapter exited 1: codex 실행 실패 (interrupted)"
             }
