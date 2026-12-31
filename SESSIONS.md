@@ -88,6 +88,7 @@ gusta-kind: sessions
 | T994 | omklang | gusta-session-start-omklang-51f75460 | f48e63ed8423 | 2026-12-31T13:18Z |
 
 ## log
+- 261231 gusta-create-task ARCH WEB T996 then T997. Both gap readings completed. The card and notice precede optional writing. No task beyond the two handover tasks.
 - 261231 gusta-create-task ARCH WEB start
 - 261231 ideation omakase-handover-report converted
 - 261231 gusta-update-ssot ARCH r114 ARCH-59 and WEB r122 WEB-69 WEB-70: optional handover report and stage. No active referrers.
@@ -107,4 +108,3 @@ gusta-kind: sessions
 - 261231 T960 T961 integrated
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:55Z
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:53Z
-- 261231 T989 integrated
