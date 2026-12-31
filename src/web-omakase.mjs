@@ -40,6 +40,8 @@ const END = null
 const TIMER_MS = 2 ** 31 - 1
 
 const NAME_LENGTH = 40
+// The server's own words for the owner, in the recorded language of the work (WEB-68).
+const wordsOf = async record => translator(await omakaseLanguage(record))
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
 const newFolder = () => `omakase-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`
 
@@ -332,7 +334,7 @@ export async function create(context) {
 
   // The record for a device, an OmakaseRecord. Sessions wrote its texts, so one that holds a secret value is not shown.
   async function shown({ id, root }, record) {
-    const t = translator(await readUiLanguage()), guard = await agentGuard([root], env)
+    const t = await wordsOf(record), guard = await agentGuard([root], env)
     const address = record.end?.deployed ? (await services.live?.state(id).catch(() => null))?.addresses?.[0] : null
     function safe(value) {
       if (Array.isArray(value)) return value.map(safe)
@@ -374,7 +376,7 @@ export async function create(context) {
   async function notify({ project }, record) {
     const { id } = project, { cycle } = record, { conversation, asked } = kept.get(id)
     if (!services.notices || asked === cycle) return
-    const t = translator(await readUiLanguage()), { ask, product } = await shown(project, record), name = product.name || t('The omakase project', '오마카세 프로젝트')
+    const t = await wordsOf(record), { ask, product } = await shown(project, record), name = product.name || t('The omakase project', '오마카세 프로젝트')
     const why = {
       period: () => t('Its period is over.', '기간이 끝났습니다.'), error: () => t('It stopped by an error.', '오류로 멈췄습니다.'),
       foundation: () => t('No way was found for its foundation.', '기초를 만들 방법을 찾지 못했습니다.'), 'left-in-row': () => t('Three features in a row were left out.', '기능 셋이 잇달아 제외됐습니다.'),
@@ -382,17 +384,17 @@ export async function create(context) {
       blocked: () => t('The review still found what blocks a deployment.', '검토에서 배포를 막는 문제가 남았습니다.'), publish: () => t('Its publishing failed three times.', '배포가 세 번 실패했습니다.'),
     }[ask.reason] ?? (() => '')
     const text = ask.deployed ? t(`${name} is published. ${ask.address ?? ''}`, `${name}을(를) 배포했습니다. ${ask.address ?? ''}`) : t(`${name} ended without a deployment. ${why()}`, `${name}이(가) 배포 없이 끝났습니다. ${why()}`)
-    await services.notices.yammy(id, { run: `${record.id}/${cycle}`, conversation, text: text.trim(), asks: true })
+    await services.notices.yammy(id, { run: `${record.id}/${cycle}`, conversation, text: text.trim(), asks: true, ...(isOmakaseLanguage(record.language) && { language: record.language }) })
     keep(id, { asked: cycle })
   }
 
   // What the participants wrote goes into the first conversation, each turn once. One that is refused now is tried again with
   // the next step, and never holds the work.
   async function writeDown({ project: { id }, written }, record) {
-    const t = translator(await readUiLanguage()), provider = record.participants.find(participant => participant.id === record.orchestrator).tool
-    for (const { key, ...turn } of turnsOf(record, clock(), t)) {
+    const language = await omakaseLanguage(record), provider = record.participants.find(participant => participant.id === record.orchestrator).tool
+    for (const { key, ...turn } of turnsOf(record, clock(), translator(language))) {
       if (written.has(key)) continue
-      if (!await services.rooms.write(id, kept.get(id).conversation, { ...turn, provider, message: turnId(record, key) })) return
+      if (!await services.rooms.write(id, kept.get(id).conversation, { ...turn, provider, language, message: turnId(record, key) })) return
       written.add(key)
     }
   }
@@ -431,11 +433,12 @@ export async function create(context) {
     return false
   }
   // The end of a release proposal that asked for no publishing, or for none that was carried out.
-  async function unpublished(work, before, t) {
+  async function unpublished(work, before) {
     const { id } = work.project, now = await read(work.project)
     // A failed publishing is counted already.
     if (now.state !== 'publishing' || now.publishFailures !== before.publishFailures) return
     if (services.live && !await unmoved(id, now.cycle)) return moved(work)
+    const t = await wordsOf(now)
     await change(work, 'publish', { ok: false, reason: work.refusal ?? t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
   }
 
@@ -499,10 +502,12 @@ export async function create(context) {
 
   // One proposal carries out the step.
   async function build(work, record, name) {
-    const t = translator(await readUiLanguage()), provider = record.participants.find(({ id }) => id === record.orchestrator).tool
+    const provider = record.participants.find(({ id }) => id === record.orchestrator).tool
     let run
     work.refusal = null
     if (name === 'release' && !await readyToPublish(work, record)) return undefined
+    // The language can have changed while an earlier publishing ended.
+    const t = await wordsOf(await recordIn(work.project.root))
     try {
       work.building = services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, t), provider, changed: () => lookNow(work) })
       run = await Promise.race([work.over, work.building])
@@ -524,7 +529,7 @@ export async function create(context) {
       if (work.cut !== run.conversation) await change(work, 'stop')
       return 0
     }
-    if (name === 'release' && run.state === 'complete') await unpublished(work, record, t)
+    if (name === 'release' && run.state === 'complete') await unpublished(work, record)
     return undefined
   }
 

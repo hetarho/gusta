@@ -1366,8 +1366,9 @@ export function create(context) {
   // by which it stands once, also over a restart. False: something works there, and nothing was written.
   // `author`: OWNER for the one message of the owner that no coordinator answers (WEB-70), with `advice` as its mark in the
   // frames. That one is written beside a turn that works too, which never gets it: its frame says nothing of a read.
-  async function write(id, conversation, { message, messages, answer, provider, author = PLANNER, advice = false }) {
-    const room = await roomOf(id), { root } = room.project, guard = await agentGuard([root], env), t = translator(await readUiLanguage())
+  // `language`: that of the words in the place of a secret value, the display language of the server without it.
+  async function write(id, conversation, { message, messages, answer, provider, author = PLANNER, advice = false, language }) {
+    const room = await roomOf(id), { root } = room.project, guard = await agentGuard([root], env), t = translator(language ?? await readUiLanguage())
     const fit = text => {
       // A request that begins with `/` would be a command.
       const line = framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')).replace(/^[\s/]+/u, '') || '-'

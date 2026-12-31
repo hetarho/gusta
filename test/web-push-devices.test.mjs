@@ -133,6 +133,33 @@ test('each event the owner must know of is sent once, in the language of the dev
   for (const secret of [keys.privateKey, 'fcm.googleapis.com', devices.one.subscription.keys.auth]) assert.ok(!journal.includes(secret))
 })
 
+test('the request of an omakase project is sent in its recorded language, once for each cycle, and nothing else is', async t => {
+  const conversation = '11111111-1111-4111-8111-111111111111', { push, calls, notices, project, frame, dir } = open(t)
+  const devices = { one: browser('one'), two: browser('two') }
+  push.subscribe('one', { subscription: devices.one.subscription, language: 'en' })
+  push.subscribe('two', { subscription: devices.two.subscription, language: 'ko' })
+  const bodies = async () => {
+    await notices.list()
+    await settle()
+    return calls.splice(0).map(({ body }, index) => devices[['one', 'two'][index]].read(body))
+  }
+  const ask = (run, fields) => notices.yammy(project.id, { run, conversation, text: `${SECRET} https://tea.preview.example`, asks: true, ...fields })
+  const payload = body => ({ title: project.name, body, room: project.id, conversation })
+  for (const [run, language, words] of [['o/1', 'ko', ['질문이 있습니다', '질문이 있습니다']], ['o/2', 'en', ['Asks you a question', 'Asks you a question']],
+    ['o/3', undefined, ['Asks you a question', '질문이 있습니다']], ['o/4', 'fr', ['Asks you a question', '질문이 있습니다']]]) {
+    await ask(run, { language })
+    assert.deepEqual(await bodies(), words.map(payload), run)
+    await ask(run, { language: 'en' })
+    assert.deepEqual(await bodies(), [], 'a cycle is told once')
+  }
+  // Any other notice is in the language of the device, and so is what follows.
+  await ask('o/5', { asks: false, language: 'ko' })
+  assert.deepEqual((await bodies()).map(({ body }) => body), ['A run ended', '실행이 끝났습니다'])
+  frame({ type: 'questions', questions: { count: 1, work: SECRET } })
+  assert.deepEqual((await bodies()).map(({ body }) => body), ['Asks you a question', '질문이 있습니다'])
+  assert.deepEqual(stored(dir).subscriptions.map(({ device, language }) => [device, language]), [['one', 'en'], ['two', 'ko']])
+})
+
 test('a notification carries the conversation id and never its title, and replaces only one of the same conversation', async t => {
   const first = '11111111-1111-4111-8111-111111111111', second = '22222222-2222-4222-8222-222222222222'
   const { context, push, calls, notices, project, room } = open(t)

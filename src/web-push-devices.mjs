@@ -102,10 +102,12 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
   const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (stream !== 'lobby' || kind !== 'notice' || !data?.alert || !data.project) return
     const { alert, project, conversation } = data
+    // The request of an omakase project names its recorded language, which goes before that of each device (WEB-34).
+    const recorded = alert === 'question' && isLanguage(data.language) ? data.language : null
     // A conversation id is 32 characters without its hyphens.
     // `room` stays: an installed worker of an earlier client opens it. The title of the conversation is never sent.
     send(language => [conversation?.id.replaceAll('-', '') ?? project.id,
-      { title: project.name, body: TEXTS[language][alert], room: project.id, ...(conversation && { conversation: conversation.id }) }])
+      { title: project.name, body: TEXTS[recorded ?? language][alert], room: project.id, ...(conversation && { conversation: conversation.id }) }])
   })
 
   return {

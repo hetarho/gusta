@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T993 | Use the project language for Omakase cards, conversation text and alerts | ARCH WEB | T992 | todo |
+| T993 | Use the project language for Omakase cards, conversation text and alerts | ARCH WEB | T992 | doing@261231.omklang |
 | T994 | Send the current screen language when starting, continuing or switching Omakase | ARCH WEB | T992 | todo |
 
 ## work
