@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 2 | 2 | - | 0 |
-| ARCH | 109 | 109 | - | 0 |
+| ARCH | 110 | 110 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -66,6 +66,9 @@ gusta-registered: true
 | T975 | This project declares its full check as parts | ARCH | T974 | todo |
 | T977 | `vibe plan-apply` writes decisions, tasks and STATE from data | ARCH | - | todo |
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
+| T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
+| T980 | A decision that names a missing file is marked | ARCH | - | todo |
+| T985 | A free slot of a work group takes new work while a sibling runs | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

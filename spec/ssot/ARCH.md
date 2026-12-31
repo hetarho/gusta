@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r109 | Development and verification rules for the GUSTA kit.
+> r110 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1042,8 +1042,27 @@ gusta-first: [1, 3, 5]
   - With more than one task, or one that another tool or model must do, it ends after planning as before.
   - No gap reading →=ARCH-46 runs for such a task. ← the reader who planned it is the one who implements it
   - Every rule for a finished task holds: its own checks →=ARCH-41, the review →=ARCH-55, the merge and the closing.
+- ARCH-65 [o] A work mode sets where the model and the effort of a delegated session start, and nothing else. ← measured 261231 on small changes with hidden tests: the strongest class at low effort was the fastest and read the fewest tokens, and the smallest class at medium effort passed nearly as often
+  - SETTINGS `work-mode` is `auto` (default), `speed` or `economy`. `--work-mode` on `vibe loop`, `work run` and `gusta agents` holds for that run alone. The coordinator passes it only when the owner asked for it.
+  - `auto` starts by the difficulty as before →=ARCH-15. `speed` starts a strong class at a lower effort. `economy` starts a smaller class.
+
+    | difficulty | speed | economy |
+    |---|---|---|
+    | simple | class 3, low | class 1, medium |
+    | not named | class 3, medium | class 2, medium |
+    | hard | class 3, high | class 3, medium |
+  - A pin, a chosen model, a set effort of the role, a preference and a task `run:` win over the mode, as they win over the difficulty.
+  - The start of a session that follows a failed one is that of `auto` for hard work in every mode. ← a second weak attempt costs the time of the first again
+  - Reviewers, scouts and gap readers start as in `auto`. The checks, the review, the permissions, the parked decisions and the report are the same in every mode. ← a mode trades time for usage, never for safety
+  - The mode names no model and no price. The table says classes, and the catalog of each tool fills them.
+  - The result of a route names the mode when it is not `auto`.
+- ARCH-66 [o] A decision that names a file that is not in the project is marked where a session reads it. ← measured 261231: with one stale decision a session failed 9 of 10 changes that it made more often without any document, and a general warning in its instructions did not repair that
+  - The brief adds one line under such a decision: the path is missing, the decision may be out of date, and the request and the code hold where they contradict it.
+  - `gusta lint` gives a warning for it. A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
+  - A path that the decision or its task is about to create gives no mark: a task that lists it under `touches:`, or a decision that no task has carried out yet.
 
 ## chg
+- r110 261231 ARCH-65+ ARCH-66+ One start level per difficulty → a work mode moves it for speed or for usage. A decision that named a file long gone read as valid → marked in the brief and in lint.
 - r109 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
