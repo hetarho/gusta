@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1002 | Ask the omakase participants for a product somebody would miss | ARCH | T1001 | todo |
+| T1002 | Ask the omakase participants for a product somebody would miss | ARCH | T1001 | doing@261231.omkworth |
 | T1003 | Show the revision round and the rejected ideas on the omakase stage | WEB ARCH | T1001 | todo |
 
 ## work
