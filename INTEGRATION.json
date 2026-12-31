@@ -2967,10 +2967,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-guides01-37eebeb9",
-      "head": "63ee82c345dc7103ebeefb6d4de2e85a0f733078",
+      "head": "6bb1924af1f104b8e0015732400212288040e0dc",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T03:44:48.236Z",
+      "status": "working",
+      "at": "2026-12-31T03:47:36.533Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
