@@ -33,6 +33,7 @@ gusta-registered: true
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
 | journal-partial-read | open@261231 |
+| conversation-list-read | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
