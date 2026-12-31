@@ -2917,10 +2917,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-omakase-c3f156b2",
-      "head": "c421896831b7c4218e10bb3257acc39236b7a522",
+      "head": "39011437ad9e0799f95152bb11de9c14e71f7b1b",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T05:58:21.696Z",
+      "status": "working",
+      "at": "2026-12-31T05:59:12.990Z",
       "agentChecks": [],
       "verificationCommands": [],
       "landed": "9a6ecabb0b8490c3205a6399bfee90b775d0ba2c",
@@ -3033,174 +3033,177 @@
       "verificationCommands": []
     }
   },
-  "gate": {
-    "token": "1da52a78-c83d-4908-955d-197009a666e4",
-    "owner": "b84905e1",
-    "ownerId": "4fec7657e4f4b981d00a8a57",
-    "via": "merge",
-    "land": "develop",
-    "base": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
-    "closing": {
-      "branch": "develop-next",
-      "tip": "0545775bfa251844d43f17761d2664d7bf0a55f7"
-    },
-    "at": "2026-12-31T05:12:39.321Z",
-    "deadline": "2026-12-31T05:59:06.874Z",
-    "executor": {
-      "host": "srv2304254",
-      "pid": 412625
-    },
-    "phase": "failed",
-    "signal": "2026-12-31T05:24:25.952Z",
-    "cohort": [
-      {
-        "id": "5350c1d8da881acd02bf13dd",
-        "tag": "omakase",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-session-start-omakase-c3f156b2",
-        "head": "cc58c82ab94ed9b69cb22151cac26b1d055eec86",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      }
-    ],
-    "candidate": "0545775bfa251844d43f17761d2664d7bf0a55f7",
-    "checks": [
-      {
-        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-        "schemaVersion": 1,
-        "ok": false,
-        "exitCode": 1,
-        "cached": false,
-        "timedOut": false,
-        "cancelled": true,
-        "stale": false,
-        "ms": 697309,
-        "scope": {
-          "TIER": "batch",
-          "DIFF_BASE": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
-          "TASK": "",
-          "TASKS": ""
-        },
-        "stage": "alpha",
-        "commit": "0545775bfa251844d43f17761d2664d7bf0a55f7",
-        "tree": "118b39e13a906f9185dba4c430cf1db852de2881",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-7ca9f45c-e4ff-4547-b91c-d2ce74e3e071.log",
-        "tail": [
-          "",
-          "test at test/yammy-planner.test.mjs:1:1",
-          "✖ test/yammy-planner.test.mjs",
-          "  'Promise resolution is still pending but the event loop has already resolved'",
-          "",
-          "test at test/yammy-run.test.mjs:1:1",
-          "✖ test/yammy-run.test.mjs",
-          "  'Promise resolution is still pending but the event loop has already resolved'"
-        ],
-        "failedTests": [
-          "✖ the former name stands in no line and in no file name but where the list allows it (162.318038ms)",
-          "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (825.996388ms)",
-          "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (284.659657ms)",
-          "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (2044.317899ms)",
-          "✖ test/work-autopilot.test.mjs (89050.980368ms)",
-          "✖ test/work-groups-holds.test.mjs (74014.340608ms)",
-          "✖ test/work-groups-runner.test.mjs (64869.081836ms)",
-          "✖ test/work-groups-scale.test.mjs (54360.470517ms)",
-          "✖ test/work-groups.test.mjs (43142.28392ms)",
-          "✖ test/work-landing.test.mjs (31752.708663ms)",
-          "✖ test/work-remote.test.mjs (498.462736ms)",
-          "✖ test/work-route-kind.test.mjs",
-          "✖ test/work-run-detach.test.mjs",
-          "✖ test/work-run-target-lost.test.mjs",
-          "✖ test/work-run-turn.test.mjs",
-          "✖ test/work-runtime.test.mjs",
-          "✖ test/work-scope.test.mjs",
-          "✖ test/work-scout-prefer.test.mjs",
-          "✖ test/workspace-owner.test.mjs",
-          "✖ test/workspace.test.mjs"
-        ],
-        "cleanup": {
-          "scope": "process-group",
-          "signalled": true,
-          "escalated": true
-        }
-      }
-    ],
-    "agentChecks": [],
-    "rounds": [
-      {
-        "candidate": "0545775bfa251844d43f17761d2664d7bf0a55f7",
-        "checks": [
-          {
-            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-            "schemaVersion": 1,
-            "ok": false,
-            "exitCode": 1,
-            "cached": false,
-            "timedOut": false,
-            "cancelled": true,
-            "stale": false,
-            "ms": 697309,
-            "scope": {
-              "TIER": "batch",
-              "DIFF_BASE": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
-              "TASK": "",
-              "TASKS": ""
-            },
-            "stage": "alpha",
-            "commit": "0545775bfa251844d43f17761d2664d7bf0a55f7",
-            "tree": "118b39e13a906f9185dba4c430cf1db852de2881",
-            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-7ca9f45c-e4ff-4547-b91c-d2ce74e3e071.log",
-            "tail": [
-              "",
-              "test at test/yammy-planner.test.mjs:1:1",
-              "✖ test/yammy-planner.test.mjs",
-              "  'Promise resolution is still pending but the event loop has already resolved'",
-              "",
-              "test at test/yammy-run.test.mjs:1:1",
-              "✖ test/yammy-run.test.mjs",
-              "  'Promise resolution is still pending but the event loop has already resolved'"
-            ],
-            "failedTests": [
-              "✖ the former name stands in no line and in no file name but where the list allows it (162.318038ms)",
-              "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (825.996388ms)",
-              "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (284.659657ms)",
-              "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (2044.317899ms)",
-              "✖ test/work-autopilot.test.mjs (89050.980368ms)",
-              "✖ test/work-groups-holds.test.mjs (74014.340608ms)",
-              "✖ test/work-groups-runner.test.mjs (64869.081836ms)",
-              "✖ test/work-groups-scale.test.mjs (54360.470517ms)",
-              "✖ test/work-groups.test.mjs (43142.28392ms)",
-              "✖ test/work-landing.test.mjs (31752.708663ms)",
-              "✖ test/work-remote.test.mjs (498.462736ms)",
-              "✖ test/work-route-kind.test.mjs",
-              "✖ test/work-run-detach.test.mjs",
-              "✖ test/work-run-target-lost.test.mjs",
-              "✖ test/work-run-turn.test.mjs",
-              "✖ test/work-runtime.test.mjs",
-              "✖ test/work-scope.test.mjs",
-              "✖ test/work-scout-prefer.test.mjs",
-              "✖ test/workspace-owner.test.mjs",
-              "✖ test/workspace.test.mjs"
-            ],
-            "cleanup": {
-              "scope": "process-group",
-              "signalled": true,
-              "escalated": true
-            }
-          }
-        ],
-        "at": "2026-12-31T05:24:25.953Z"
-      }
-    ],
-    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-1da52a78-c83d-4908-955d-197009a666e4",
-    "branch": "integration/1da52a78-c83d-4908-955d-197009a666e4",
-    "version": {
-      "skipped": "on-deploy"
-    },
-    "ciCommands": []
-  },
+  "gate": null,
   "history": [
+    {
+      "token": "1da52a78-c83d-4908-955d-197009a666e4",
+      "owner": "b84905e1",
+      "ownerId": "4fec7657e4f4b981d00a8a57",
+      "via": "merge",
+      "land": "develop",
+      "base": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
+      "closing": {
+        "branch": "develop-next",
+        "tip": "0545775bfa251844d43f17761d2664d7bf0a55f7"
+      },
+      "at": "2026-12-31T05:59:12.990Z",
+      "deadline": "2026-12-31T05:59:06.874Z",
+      "executor": {
+        "host": "srv2304254",
+        "pid": 412625
+      },
+      "phase": "expired",
+      "signal": "2026-12-31T05:24:25.952Z",
+      "cohort": [
+        {
+          "id": "5350c1d8da881acd02bf13dd",
+          "tag": "omakase",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-session-start-omakase-c3f156b2",
+          "head": "cc58c82ab94ed9b69cb22151cac26b1d055eec86",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        }
+      ],
+      "candidate": "0545775bfa251844d43f17761d2664d7bf0a55f7",
+      "checks": [
+        {
+          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+          "schemaVersion": 1,
+          "ok": false,
+          "exitCode": 1,
+          "cached": false,
+          "timedOut": false,
+          "cancelled": true,
+          "stale": false,
+          "ms": 697309,
+          "scope": {
+            "TIER": "batch",
+            "DIFF_BASE": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
+            "TASK": "",
+            "TASKS": ""
+          },
+          "stage": "alpha",
+          "commit": "0545775bfa251844d43f17761d2664d7bf0a55f7",
+          "tree": "118b39e13a906f9185dba4c430cf1db852de2881",
+          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-7ca9f45c-e4ff-4547-b91c-d2ce74e3e071.log",
+          "tail": [
+            "",
+            "test at test/yammy-planner.test.mjs:1:1",
+            "✖ test/yammy-planner.test.mjs",
+            "  'Promise resolution is still pending but the event loop has already resolved'",
+            "",
+            "test at test/yammy-run.test.mjs:1:1",
+            "✖ test/yammy-run.test.mjs",
+            "  'Promise resolution is still pending but the event loop has already resolved'"
+          ],
+          "failedTests": [
+            "✖ the former name stands in no line and in no file name but where the list allows it (162.318038ms)",
+            "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (825.996388ms)",
+            "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (284.659657ms)",
+            "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (2044.317899ms)",
+            "✖ test/work-autopilot.test.mjs (89050.980368ms)",
+            "✖ test/work-groups-holds.test.mjs (74014.340608ms)",
+            "✖ test/work-groups-runner.test.mjs (64869.081836ms)",
+            "✖ test/work-groups-scale.test.mjs (54360.470517ms)",
+            "✖ test/work-groups.test.mjs (43142.28392ms)",
+            "✖ test/work-landing.test.mjs (31752.708663ms)",
+            "✖ test/work-remote.test.mjs (498.462736ms)",
+            "✖ test/work-route-kind.test.mjs",
+            "✖ test/work-run-detach.test.mjs",
+            "✖ test/work-run-target-lost.test.mjs",
+            "✖ test/work-run-turn.test.mjs",
+            "✖ test/work-runtime.test.mjs",
+            "✖ test/work-scope.test.mjs",
+            "✖ test/work-scout-prefer.test.mjs",
+            "✖ test/workspace-owner.test.mjs",
+            "✖ test/workspace.test.mjs"
+          ],
+          "cleanup": {
+            "scope": "process-group",
+            "signalled": true,
+            "escalated": true
+          }
+        }
+      ],
+      "agentChecks": [],
+      "rounds": [
+        {
+          "candidate": "0545775bfa251844d43f17761d2664d7bf0a55f7",
+          "checks": [
+            {
+              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+              "schemaVersion": 1,
+              "ok": false,
+              "exitCode": 1,
+              "cached": false,
+              "timedOut": false,
+              "cancelled": true,
+              "stale": false,
+              "ms": 697309,
+              "scope": {
+                "TIER": "batch",
+                "DIFF_BASE": "71fb53bab87d9ef6bc0bc02ca441c921f61d01f0",
+                "TASK": "",
+                "TASKS": ""
+              },
+              "stage": "alpha",
+              "commit": "0545775bfa251844d43f17761d2664d7bf0a55f7",
+              "tree": "118b39e13a906f9185dba4c430cf1db852de2881",
+              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-7ca9f45c-e4ff-4547-b91c-d2ce74e3e071.log",
+              "tail": [
+                "",
+                "test at test/yammy-planner.test.mjs:1:1",
+                "✖ test/yammy-planner.test.mjs",
+                "  'Promise resolution is still pending but the event loop has already resolved'",
+                "",
+                "test at test/yammy-run.test.mjs:1:1",
+                "✖ test/yammy-run.test.mjs",
+                "  'Promise resolution is still pending but the event loop has already resolved'"
+              ],
+              "failedTests": [
+                "✖ the former name stands in no line and in no file name but where the list allows it (162.318038ms)",
+                "✖ the first start on the files of 0.25.7 shows the conversations, and the first message goes on with each (825.996388ms)",
+                "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (284.659657ms)",
+                "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (2044.317899ms)",
+                "✖ test/work-autopilot.test.mjs (89050.980368ms)",
+                "✖ test/work-groups-holds.test.mjs (74014.340608ms)",
+                "✖ test/work-groups-runner.test.mjs (64869.081836ms)",
+                "✖ test/work-groups-scale.test.mjs (54360.470517ms)",
+                "✖ test/work-groups.test.mjs (43142.28392ms)",
+                "✖ test/work-landing.test.mjs (31752.708663ms)",
+                "✖ test/work-remote.test.mjs (498.462736ms)",
+                "✖ test/work-route-kind.test.mjs",
+                "✖ test/work-run-detach.test.mjs",
+                "✖ test/work-run-target-lost.test.mjs",
+                "✖ test/work-run-turn.test.mjs",
+                "✖ test/work-runtime.test.mjs",
+                "✖ test/work-scope.test.mjs",
+                "✖ test/work-scout-prefer.test.mjs",
+                "✖ test/workspace-owner.test.mjs",
+                "✖ test/workspace.test.mjs"
+              ],
+              "cleanup": {
+                "scope": "process-group",
+                "signalled": true,
+                "escalated": true
+              }
+            }
+          ],
+          "at": "2026-12-31T05:24:25.953Z"
+        }
+      ],
+      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-1da52a78-c83d-4908-955d-197009a666e4",
+      "branch": "integration/1da52a78-c83d-4908-955d-197009a666e4",
+      "version": {
+        "skipped": "on-deploy"
+      },
+      "ciCommands": [],
+      "from": "failed",
+      "reason": "deadline-passed"
+    },
     {
       "token": "b0c5c7da-4920-4143-8fef-35209adfce9d",
       "owner": "b84905e1",
@@ -6172,226 +6175,6 @@
         "6c42547f18dfbda3510d7e8c9cac528f3aba5c39"
       ],
       "landed": "6c42547f18dfbda3510d7e8c9cac528f3aba5c39"
-    },
-    {
-      "token": "e5a2a158-1a9a-424b-8214-4f8534c3e6c9",
-      "owner": "yamrun1",
-      "ownerId": "b1a81a369dd0099ed371abba",
-      "via": "merge",
-      "land": "develop",
-      "base": "3835fd0fd28e46641453b398d03e81f70d272023",
-      "closing": {
-        "branch": "develop-next",
-        "tip": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4"
-      },
-      "at": "2026-12-29T15:44:17.234Z",
-      "deadline": "2026-12-29T16:18:48.577Z",
-      "executor": {
-        "host": "srv2304254",
-        "pid": 249741
-      },
-      "phase": "landed",
-      "signal": "2026-12-29T15:44:12.087Z",
-      "cohort": [
-        {
-          "id": "b1a81a369dd0099ed371abba",
-          "tag": "yamrun1",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-yamrun1-bd521590",
-          "head": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "fa68ee27467d763c648fe7a4",
-          "tag": "cutturn",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-cutturn-b03e714b",
-          "head": "3f2853554c1c3626a48bcd8c1e01dc365e06c061",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "089964f25885a54f58d552d0",
-          "tag": "cacheclk",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-cacheclk-00b09666",
-          "head": "800b7ecd0007b484574fe4949b36d7b75ee74ff8",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "ef64bbed5f2752a6bb0dab1f",
-          "tag": "codecopy",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-codecopy-3494739b",
-          "head": "7b521b7586f51a1fdfd854cbb34542e9b097ed69",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        },
-        {
-          "id": "8ea2fd9911408cdeaa72c7d6",
-          "tag": "planleak",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-session-start-planleak-e33c7cf4",
-          "head": "56081f4309ae16c0a34965dd55bd248710d12410",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        }
-      ],
-      "candidate": "46f7babb7260f380eb98010a3e337884509dfee1",
-      "checks": [
-        {
-          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-          "schemaVersion": 1,
-          "ok": true,
-          "exitCode": 0,
-          "cached": false,
-          "timedOut": false,
-          "cancelled": false,
-          "stale": false,
-          "ms": 762017,
-          "scope": {
-            "TIER": "batch",
-            "DIFF_BASE": "3835fd0fd28e46641453b398d03e81f70d272023",
-            "TASK": "",
-            "TASKS": ""
-          },
-          "stage": "alpha",
-          "commit": "46f7babb7260f380eb98010a3e337884509dfee1",
-          "tree": "e19fdb4d0660c8cdbfad05ef6d82531fa1436446",
-          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-4a14b568-c853-4579-99b8-45b44ea7e7b9.log",
-          "tail": [
-            "> node ./bin/gusta.mjs validate --allow-empty",
-            "",
-            "Validated 24 skills",
-            "",
-            "> @haeram/gusta@0.34.0 pack:check",
-            "> node ./scripts/assert-pack.mjs",
-            "",
-            "npm 패키지 검증 완료: 444개 파일, 10,109,401 bytes"
-          ],
-          "failedTests": [],
-          "cleanup": {
-            "scope": "process-group",
-            "signalled": false,
-            "escalated": false
-          }
-        }
-      ],
-      "agentChecks": [],
-      "rounds": [
-        {
-          "candidate": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4",
-          "checks": [
-            {
-              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-              "schemaVersion": 1,
-              "ok": false,
-              "exitCode": 1,
-              "cached": false,
-              "timedOut": false,
-              "cancelled": false,
-              "stale": false,
-              "ms": 699615,
-              "scope": {
-                "TIER": "batch",
-                "DIFF_BASE": "3835fd0fd28e46641453b398d03e81f70d272023",
-                "TASK": "",
-                "TASKS": ""
-              },
-              "stage": "alpha",
-              "commit": "7778dbdc19a99aa4f89db2f1a3aac2663d4aafc4",
-              "tree": "3753ee388cb51cbe2e965bed391bb8574c0b96fc",
-              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-5615e417-97ee-44db-a44f-550f04c3cf9c.log",
-              "tail": [
-                "      at file:///srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-e5a2a158-1a9a-424b-8214-4f8534c3e6c9/src/web-server.mjs:487:35 {",
-                "    generatedMessage: false,",
-                "    code: 'ERR_ASSERTION',",
-                "    actual: undefined,",
-                "    expected: undefined,",
-                "    operator: 'fail',",
-                "    diff: 'simple'",
-                "  }"
-              ],
-              "failedTests": [
-                "✖ a paired device works in a room, a hand-over reaches it, and a restart brings everything back (176.904664ms)",
-                "✖ a run whose turn the stop cut short is locked again after the start, and its end is noticed (1704.533209ms)"
-              ],
-              "failure": "assertion",
-              "cleanup": {
-                "scope": "process-group",
-                "signalled": false,
-                "escalated": false
-              }
-            }
-          ],
-          "at": "2026-12-29T15:30:46.414Z"
-        },
-        {
-          "candidate": "46f7babb7260f380eb98010a3e337884509dfee1",
-          "checks": [
-            {
-              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-              "schemaVersion": 1,
-              "ok": true,
-              "exitCode": 0,
-              "cached": false,
-              "timedOut": false,
-              "cancelled": false,
-              "stale": false,
-              "ms": 762017,
-              "scope": {
-                "TIER": "batch",
-                "DIFF_BASE": "3835fd0fd28e46641453b398d03e81f70d272023",
-                "TASK": "",
-                "TASKS": ""
-              },
-              "stage": "alpha",
-              "commit": "46f7babb7260f380eb98010a3e337884509dfee1",
-              "tree": "e19fdb4d0660c8cdbfad05ef6d82531fa1436446",
-              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-4a14b568-c853-4579-99b8-45b44ea7e7b9.log",
-              "tail": [
-                "> node ./bin/gusta.mjs validate --allow-empty",
-                "",
-                "Validated 24 skills",
-                "",
-                "> @haeram/gusta@0.34.0 pack:check",
-                "> node ./scripts/assert-pack.mjs",
-                "",
-                "npm 패키지 검증 완료: 444개 파일, 10,109,401 bytes"
-              ],
-              "failedTests": [],
-              "cleanup": {
-                "scope": "process-group",
-                "signalled": false,
-                "escalated": false
-              }
-            }
-          ],
-          "at": "2026-12-29T15:44:12.087Z"
-        }
-      ],
-      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-e5a2a158-1a9a-424b-8214-4f8534c3e6c9",
-      "branch": "integration/e5a2a158-1a9a-424b-8214-4f8534c3e6c9",
-      "version": {
-        "skipped": "on-deploy"
-      },
-      "ciCommands": [],
-      "landings": [
-        "55cd48cc9c7d7ab89bd88853f66ee65e27c3b8b8"
-      ],
-      "landed": "55cd48cc9c7d7ab89bd88853f66ee65e27c3b8b8"
     }
   ],
   "lastPlanning": {
