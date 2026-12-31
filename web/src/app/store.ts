@@ -66,7 +66,7 @@ import {
   CONVERSATION_READ_KEY, isUnread, markConversationRead, parseConversationMarks, type ConversationMarks,
 } from './conversation-read';
 import { conversationRoom, emptyRecord, placeTabs, recordOf, shownKey, tabToShow, withList, type Place } from './places';
-import { UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
+import { FILE_DRAFT_BUILD_SUFFIX, UNNAMED_BUILD, type ClientBuild, type Handover } from './client-build';
 import { NOTICE_READ_KEY, markAllNoticesRead, markNoticeRead, noticeIsRead, parseNoticeMarks, type NoticeMarks } from './notice-read';
 
 /** The tabs of the lobby's Settings (WEB-61). */
@@ -144,6 +144,8 @@ export type State = {
   sendError: boolean | string;
   messageErrors: Record<string, boolean | string>;
   outbox: Record<string, Outgoing[]>;
+  /** Number of sends accepted here, by conversation. */
+  sentMessages: Record<string, number>;
   /** By key, the presses that wait for their frame. They show their effect at once (WEB-35). */
   pressed: Record<string, PressKey[]>;
   /** By key, why a press was taken back. `true` when the server gave no reason. */
@@ -438,7 +440,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   let state: State = {
     theme: serverTheme, themePending: false, themeError: null,
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
-    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {},
+    places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
     modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
@@ -505,7 +507,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const posted = new Map<number, { after: number; cut: boolean; blind: boolean; repeats: boolean }>();
   // By waiting id, the messages with photos as they were written: this page sent them, or read them from their engine.
   // The frames only count the photos.
-  const waitingPhotos = new Map<string, Draft>();
+  const waitingPhotos = new Map<string, Draft & { outgoing?: Outgoing }>();
+  const refusedWaiting = new Set<string>();
   // By waiting id, the reads on their way.
   const photoReads = new Map<string, Promise<void>>();
   // By waiting id, the messages with photos the owner takes back here, until a frame or a page tells the end.
@@ -786,7 +789,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     accountsLoad = domainLoad = externalLoad = hostLoad = undefined;
     models.clear();
     set({ ...next, connection: 'lost', rooms: [], view: null, unread: {},
-      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
+      places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, draftAttachments: {}, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
       accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
@@ -1193,6 +1196,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       || Object.values(state.draftAttachments).some((rows) => rows.length) || Object.keys(state.heldDrafts).length > 0;
     // Before home, what an earlier reload handed over still waits there.
     if (!handsOver && (isTyped || client.handedOver())) return false;
+    if (handsOver && !awaitedBuild.endsWith(FILE_DRAFT_BUILD_SUFFIX)) {
+      const hasFiles = wholeDrafts().some(([, { photos }]) => photos.some((item) => !isPhoto(item)));
+      if (hasFiles || (state.phase !== 'home' && keptFileDrafts().size)) return false;
+    }
     if (handsOver && !keepFileDrafts()) return false;
     const early = state.phase !== 'home' && !isTyped;
     if (!client.renew(awaitedBuild, handsOver && !early ? typed : undefined)) {
@@ -2412,6 +2419,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     posted.clear();
     noticed.clear();
     waitingPhotos.clear();
+    refusedWaiting.clear();
     photoReads.clear();
     takenBackHere.clear();
   }
@@ -2419,8 +2427,12 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function acceptMessage(stream: string, id: number) {
     cancelSettlement(stream);
     posting.delete(stream);
-    deliveries.get(id)?.resolve(true);
+    const delivery = deliveries.get(id);
     deliveries.delete(id);
+    if (delivery) {
+      set({ sentMessages: { ...state.sentMessages, [stream]: (state.sentMessages[stream] ?? 0) + 1 } });
+      delivery.resolve(true);
+    }
     void postNextMessage(stream);
   }
 
@@ -2448,7 +2460,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function failMessages(stream: string, first: Outgoing, reason: string | boolean, late = false) {
     const entries = state.outbox[stream] ?? [];
-    const failed = entries.filter(({ id }) => id >= first.id);
+    const failed = [first, ...entries.filter(({ id }) => id > first.id)];
     const { text, photos } = draftOf(stream);
     const restored = returnDraft(failed, text, photos);
     if (late) returned.set(stream, { entry: first, restored, remaining: returnDraft(failed.slice(1), text, photos) });
@@ -2599,7 +2611,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     const attachments = own?.attachments ?? own?.photos;
     if (frame.type === 'waiting' && own && attachments?.length && matches(own, frameText(frame))) {
-      waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: attachments });
+      waitingPhotos.set(frame.id, { text: own.draft ?? own.text, photos: attachments, outgoing: settled });
     }
     const patch: Partial<State> = { conversations: { ...state.conversations, [stream]: withPhotos(conversation) } };
     // The same text can have been sent again since it was returned. The frame then settles both.
@@ -2614,7 +2626,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const command = frame.type === 'notice' && heard.find((entry) => entry.state === 'posting' && entry.text.startsWith('/'));
     if (command) noticed.add(command.id);
     set(patch);
-    if (frame.type === 'waiting' && frame.withdrawn) returnTakenBack(frame.id);
+    if (frame.type === 'waiting' && frame.withdrawn) {
+      const outgoing = frame.refused && waitingPhotos.get(frame.id)?.outgoing;
+      if (outgoing) {
+        refusedWaiting.add(stream);
+        takenBackHere.delete(frame.id);
+        waitingPhotos.delete(frame.id);
+        if (unheard.get(stream)?.id === outgoing.id) unheard.delete(stream);
+        failMessages(stream, outgoing, true);
+      } else returnTakenBack(frame.id);
+    }
+    // The engine follows a refused waiting frame with the reason in a notice.
+    if (frame.type === 'notice' && refusedWaiting.delete(stream)) {
+      set({ messageErrors: { ...state.messageErrors, [stream]: frame.text || true } });
+    }
     if (frame.type === 'waiting' && frame.images) readMissingPhotos(stream);
     if (frame.type === 'waiting' && frame.delivered) {
       takenBackHere.delete(frame.id);

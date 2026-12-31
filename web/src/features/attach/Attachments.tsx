@@ -2,20 +2,20 @@ import { useEffect, useRef, useState } from 'react';
 import { PageIcon, PaperclipIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import type { Attachment, ImageIssue } from './image';
-import { fileLabels, type readFiles, type UploadRow, type UploadedFile } from './file';
+import { readFileLabel, type readFiles, type UploadRow, type UploadedFile } from './file';
 
 type FileList = Awaited<ReturnType<typeof readFiles>>['files'];
 export type FileRecords = ReadonlyMap<string, FileList[number]>;
 
 export function splitFileText(text: string) {
-  const trimmed = text.trimEnd();
-  const photos = /\n\[Image 1\](?: \[Image \d+\])*$/.exec(trimmed);
-  const body = photos ? trimmed.slice(0, photos.index) : trimmed;
-  const files = fileLabels(body);
-  return files.length ? {
-    files: [...new Map(files.map((file) => [file.id, file])).values()],
-    text: body.split(/\r?\n/).slice(0, -files.length).join('\n') + (photos?.[0] ?? ''),
-  } : { files, text };
+  const files = new Map<string, NonNullable<ReturnType<typeof readFileLabel>>>();
+  const lines = text.split(/\r?\n/).filter((line) => {
+    const file = readFileLabel(line);
+    if (!file) return true;
+    if (!files.has(file.id)) files.set(file.id, file);
+    return false;
+  });
+  return { files: [...files.values()], text: files.size ? lines.join('\n') : text };
 }
 
 export function useFileRecords(key: string, external: boolean, texts: string[], refresh: number,

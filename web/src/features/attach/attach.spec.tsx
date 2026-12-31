@@ -255,10 +255,12 @@ it('renders waiting and sent labels as file rows, using the list to show expiry 
   await app.frame({ type: 'ready', waiting: true });
   await app.frame({ type: 'start', text: `Read it
 ${label}
-[Image 1]` });
+
+A follow-up without files` });
   const body = () => app.host.querySelector('.message-list')!.textContent!;
   expect(body()).toContain('notes.zip2 KB · Removed in 2 days');
   expect(body()).not.toContain('/files/');
+  expect(body()).toContain('A follow-up without files');
   await act(async () => app.store.setLanguage('ko'));
   expect(body()).toContain('2일 후 삭제');
   answers[listPath] = { files: [{ ...file, removed: true }], limits };

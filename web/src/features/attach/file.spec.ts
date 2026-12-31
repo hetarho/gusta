@@ -4,6 +4,7 @@ import { conversationKey } from '../../api/conversations';
 import { conversationServer } from '../../api/conversations.fake';
 import { HttpError, type Transport } from '../../api/transport';
 import { transcriptText } from '../../app/outbox';
+import { createClientBuild, FILE_DRAFT_BUILD_SUFFIX } from '../../app/client-build';
 import { createStore } from '../../app/store';
 import { restoreFileLabels, type FileUploader } from './file';
 
@@ -45,14 +46,15 @@ function fixture() {
   const key = conversationKey(stream, first);
   const view = { stream: key, id: 'one' };
   const storage = tabStorage();
+  const session: { paired: true; build?: string } = { paired: true };
   const getFiles = vi.fn(() => ({ limits: { bytes: 3, count: 1 }, files: [record] }));
   const del = vi.fn(async () => undefined);
   const post = vi.fn((route: string, body: Record<string, unknown>): Promise<unknown> => Promise.resolve(server.post(route, body) ?? {}));
   const prepare = vi.fn(async () => ({ image: photo }));
-  async function open(upload: FileUploader, external = false) {
+  async function open(upload: FileUploader, external = false, client?: ReturnType<typeof createClientBuild>) {
     const store = createStore({
       get: (async (route: string) => {
-        if (route === '/api/session') return external ? { plane: 'external', state: 'active', projects: 'all' } : { paired: true };
+        if (route === '/api/session') return external ? { plane: 'external', state: 'active', projects: 'all' } : { ...session };
         if (route === '/api/rooms') return [{ id: 'one', name: 'One', state: 'idle', status: '' }];
         if (route === '/api/rooms/one/files') return getFiles();
         const result = server.get(route);
@@ -65,7 +67,7 @@ function fixture() {
         server.listen(onEvent, onState, after);
         return () => {};
       },
-    }, undefined, { upload, prepare, fileDraftStorage: storage });
+    }, undefined, { upload, prepare, fileDraftStorage: storage, client });
     onTestFinished(() => store.stop());
     await store.start();
     store.navigate({ stream, id: 'one' });
@@ -73,7 +75,7 @@ function fixture() {
     await vi.waitFor(() => expect(store.getState().histories[key]?.page).toBe('ready'));
     return store;
   }
-  return { open, stream, first, second, key, view, server, getFiles, del, post, prepare };
+  return { open, stream, first, second, key, view, server, getFiles, del, post, prepare, session, storage };
 }
 
 it('uploads a file with progress, waits to send, and reconciles the mixed message with the server text', async () => {
@@ -197,4 +199,48 @@ it('accepts photos alone in an external session without asking for file limits',
   expect(store.getState().messageErrors[f.key]).toMatch(/photos only/);
   expect(f.getFiles).not.toHaveBeenCalled();
   expect(upload).not.toHaveBeenCalled();
+});
+
+it('restores the draft and keeps the notice reason when the engine refuses a waiting file message', async () => {
+  const f = fixture();
+  const store = await f.open(vi.fn<FileUploader>().mockResolvedValue(uploaded));
+  store.editDraft(f.key, 'Read this');
+  await store.addImages(f.key, [pdf]);
+  const reply = deferred<unknown>();
+  f.post.mockImplementationOnce(() => reply.promise);
+  const sending = store.send(f.view);
+  await vi.waitFor(() => expect(f.post).toHaveBeenCalledWith('/api/rooms/one/frame', expect.objectContaining({ type: 'send' })));
+  store.editDraft(f.key, 'New words');
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'refused', text: `Read this
+${label}` });
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'refused', withdrawn: true, refused: true });
+  f.server.say(f.stream, f.first, { type: 'notice', text: 'The planning agent could not take the message.' });
+  reply.resolve({});
+  expect(await sending).toBe(false);
+  expect(store.getState().drafts[f.key]).toBe('Read this\nNew words');
+  expect(store.getState().draftAttachments[f.key]).toEqual([uploaded]);
+  expect(store.getState().messageErrors[f.key]).toBe('The planning agent could not take the message.');
+});
+
+it.each([false, true])('reloads with file drafts only to a compatible build (compatible: %s)', async (compatible) => {
+  const f = fixture();
+  const build = `gusta 1.2.0 aaaaaaaaaaaa${FILE_DRAFT_BUILD_SUFFIX}`;
+  const reload = vi.fn();
+  f.session.build = build;
+  const client = createClientBuild({ build, storage: f.storage, reload, reloaded: false });
+  const store = await f.open(vi.fn<FileUploader>().mockResolvedValue(uploaded), false, client);
+  await store.addImages(f.key, [pdf]);
+  f.session.build = `gusta 1.2.0 bbbbbbbbbbbb${compatible ? FILE_DRAFT_BUILD_SUFFIX : ''}`;
+  const meet = vi.spyOn(client, 'meet');
+  f.server.connect('lost');
+  f.server.connect('online');
+  await vi.waitFor(() => expect(meet).toHaveBeenCalledWith(f.session.build, true));
+  if (compatible) {
+    expect(reload).toHaveBeenCalledOnce();
+  } else {
+    expect(reload).not.toHaveBeenCalled();
+    expect(store.getState().draftAttachments[f.key]).toEqual([uploaded]);
+    store.removeAttachment(f.key, 0);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+  }
 });

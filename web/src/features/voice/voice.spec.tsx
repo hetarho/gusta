@@ -47,9 +47,9 @@ function fakeSpeech() {
   };
 }
 
-async function open() {
+async function open(answers?: Record<string, unknown>) {
   const fake = fakeSpeech();
-  app = await mount({ speech: fake.speech });
+  app = await mount({ speech: fake.speech, answers });
   await app.open();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   return fake;
@@ -89,6 +89,25 @@ it('shows what is heard in the composer and sends it after a pause without speec
   expect(draft()).toBe('');
   expect(fake.hearing()).toBe(0);
   expect(middle().textContent).toBe('Waiting for the reply');
+});
+
+it('refreshes file retention when a voice message is accepted', async () => {
+  const list = '/api/rooms/sample/files';
+  const id = '00000000-0000-4000-8000-000000000001';
+  const name = 'notes.zip';
+  const file = { id, name, bytes: 3, removed: false, removesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() };
+  const answers = { [list]: { files: [file] } };
+  const fake = await open(answers);
+  await app!.frame({ type: 'start', text: `[File ${name} · /files/${id}/${name}]` });
+  await app!.frame({ type: 'answer', text: 'Read it.' });
+  const details = () => app!.host.querySelector('.file-row-meta')?.textContent;
+  expect(details()).toContain('Removed in 1 day');
+  answers[list] = { files: [{ ...file, removesAt: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString() }] };
+  await app!.click('Voice mode');
+  await fake.hear('please continue');
+  await wait(VOICE.pauseMs);
+  expect(app!.frames()).toContainEqual({ type: 'send', text: 'please continue' });
+  expect(details()).toContain('Removed in 2 days');
 });
 
 it('sends nothing when the pause is cancelled or the composer is edited', async () => {
