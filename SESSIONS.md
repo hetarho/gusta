@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkrept | srv2304254 | autopilot | 2026-12-31T13:20Z | 2026-12-31T13:43Z | T997 | gusta-session-start-omkrept-5d943b9d | 871f2ff79beb | 0c9aa9c95657717cfbb0f624 |
+| omkrept | srv2304254 | autopilot | 2026-12-31T13:20Z | 2026-12-31T13:48Z | - | gusta-session-start-omkrept-5d943b9d | 1e60fdfe5be6 | 0c9aa9c95657717cfbb0f624 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -93,8 +93,10 @@ gusta-kind: sessions
 | T993 | omklang | gusta-session-start-omklang-51f75460 | 40104457530f | 2026-12-31T13:16Z |
 | T994 | omklang | gusta-session-start-omklang-51f75460 | f48e63ed8423 | 2026-12-31T13:18Z |
 | T996 | omkrept | gusta-session-start-omkrept-5d943b9d | 9fc95dad7c0a | 2026-12-31T13:41Z |
+| T997 | omkrept | gusta-session-start-omkrept-5d943b9d | 1e60fdfe5be6 | 2026-12-31T13:48Z |
 
 ## log
+- 261231 T997 done
 - 261231 T996 done
 - 261231 gusta-create-task ARCH WEB T996 then T997. Both gap readings completed. The card and notice precede optional writing. No task beyond the two handover tasks.
 - 261231 gusta-create-task ARCH WEB start
@@ -114,4 +116,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot WEB-68 ARCH-59 start
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:59Z
 - 261231 T960 T961 integrated
-- 261231 ended the reservation of fb183c37 at 2026-12-31T10:55Z
