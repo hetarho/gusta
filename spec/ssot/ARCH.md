@@ -1065,9 +1065,9 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
-- r114 261231 ARCH-59✎ End facts alone → the orchestrator also writes a five-answer report for the current handover when possible.
-- r113 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.
-- r112 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
+- r114 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
+- r113 261231 ARCH-59✎ End facts alone → the orchestrator also writes a five-answer report for the current handover when possible.
+- r112 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.
 - r111 261231 ARCH-66+ A decision that named a file long gone read as valid → lint warns of it.
 - r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.
