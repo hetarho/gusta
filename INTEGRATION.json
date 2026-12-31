@@ -3190,10 +3190,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-omkrept-5d943b9d",
-      "head": "8755a1e3f52999f144278f9e9bb8b1fd85a64867",
+      "head": "ab064a4808dc453e30d864c9089713e1ebd4dc99",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T14:04:49.763Z",
+      "status": "working",
+      "at": "2026-12-31T14:17:59.940Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
