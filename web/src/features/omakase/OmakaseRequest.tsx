@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
 import {
-  OMAKASE_DEFAULT_HOURS, OMAKASE_HOURS, OMAKASE_TEXT_LENGTH, omakaseAnswerPath, readOmakaseRefusal,
+  OMAKASE_DEFAULT_HOURS, OMAKASE_HOURS, OMAKASE_TEXT_LENGTH, omakaseAnswerPath, readOmakaseRecord, readOmakaseRefusal, type OmakaseRecord,
   type OmakaseAsk, type OmakaseBodies, type OmakaseDecision, type OmakaseRoom,
 } from '../../api/omakase';
 import { HttpError } from '../../api/transport';
@@ -18,6 +18,7 @@ import { dayTimeLabel } from '../notices/day';
 import { Handover, ReportLine, RequestFacts } from './Handover';
 import { reasonOf } from './OmakaseLine';
 import { dayLabel, Period, refusalText, type OmakaseCalls } from './OmakaseStart';
+import { ApprovedProposal, Proposal, ProposalActions, type ProposalChoice } from './Proposal';
 import { namesOf, useOmakaseRecord } from './Stage';
 
 type Choice = 'take' | 'more' | 'away';
@@ -155,7 +156,7 @@ const ANSWERED = { take: 'omakaseTookOver', more: 'omakaseLeftMore', away: 'omak
 export type OmakaseParts = {
   held: ReturnType<typeof useOmakaseRecord>;
   /** `waits`: the card still wants an answer. */
-  request?: { card: ReactNode; waits: boolean; page?: number };
+  request?: { card: ReactNode; waits: boolean; page?: number; proposal?: { version: number; actions: ReactNode } };
   decisions?: ReactNode;
 };
 
@@ -180,10 +181,13 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const { record } = held;
+  // A POST (including a stale approval) can arrive before the corresponding room event.
+  // Use it only until the subscribed record advances.
+  const [reply, setReply] = useState<{ before: OmakaseRecord; current: OmakaseRecord }>();
+  const record = reply && reply.before === held.record ? reply.current : held.record;
   if (!record) {
     // Without the record there is no card, and so no way to answer.
-    return { held, request: room?.step === 'asking' && held.state === 'failed' ? {
+    return { held, request: (room?.step === 'asking' || room?.step === 'proposing') && held.state === 'failed' ? {
       waits: false, card: (
         <section className="chat-card" aria-label={t(lang, 'omakaseRequest')}>
           <p className="error" role="alert">{t(lang, 'omakaseUnread')}</p>
@@ -207,6 +211,38 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     }
   }
 
+  const latest = record.proposals.at(-1);
+  if (record.state === 'proposing' && latest) {
+    const onlineHere = online && !dev;
+    const remember = (data: unknown) => {
+      const current = readOmakaseRecord(data);
+      if (current && mounted.current) setReply({ before: held.record!, current });
+      else if (mounted.current) held.retry();
+    };
+    async function answer<T extends ProposalChoice>(choice: T, body: OmakaseBodies[T]): Promise<Answer> {
+      try {
+        const data = await calls.post(omakaseAnswerPath(project, choice), body);
+        if (choice === 'away') {
+          if (mounted.current) home();
+        } else remember(data);
+        return { ok: true, data };
+      } catch (failure) {
+        if (failure instanceof HttpError && readOmakaseRefusal(failure.data)?.reason === 'changed') {
+          remember((failure.data as { record?: unknown }).record);
+        }
+        return { ok: false, refusal: refusedText(lang, failure), status: failure instanceof HttpError ? failure.status : 0 };
+      }
+    }
+    return { held, request: {
+      waits: true,
+      card: <Proposal lang={lang} online={onlineHere} proposal={latest} record={record} send={answer} />,
+      proposal: { version: latest.version, actions: <ProposalActions lang={lang} external={external} online={onlineHere}
+        version={latest.version} answering={record.answering} hours={record.hours} send={answer} /> },
+    } };
+  }
+
+  const approved = latest?.approvedAt && latest.cycle === record.cycle && room &&
+    ['building', 'checking', 'publishing', 'resting'].includes(record.state) ? latest : undefined;
   const page = place?.cycle === record.cycle ? place.page : 0;
   const speaker = record.orchestrator && namesOf(lang, record.participants).get(record.orchestrator)?.whole;
   const waits = record.state === 'asking' && Boolean(record.ask) && answered?.cycle !== record.cycle;
@@ -219,7 +255,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
       card: <RequestCard key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
         speaker={speaker || t(lang, 'handoverSpeaker')} page={page}
         step={(page) => setPlace({ cycle: record.cycle, page })} text={text} setText={setText} send={send} />,
-    } : done ? {
+    } : approved ? { waits: false, card: <ApprovedProposal lang={lang} proposal={approved} /> } : done ? {
       waits, card: <p className="chat-card omakase-request" role="status">
         {fill(t(lang, ANSWERED[done.answer]), { time: done.hours ? dayLabel(lang, done.hours) : '' })}</p>,
     } : undefined,

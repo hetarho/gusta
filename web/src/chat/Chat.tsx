@@ -116,6 +116,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const onStage = useRef(staged);
   onStage.current = staged;
   const page = parts?.request?.page;
+  const proposal = parts?.request?.proposal;
+  const shownProposal = useRef<number>(undefined);
   const drawn = useRef<{ page?: number; first?: Message; height: number; above?: string }>(undefined);
   // The conversation goes on behind the glass of the input box, so the list ends with as much room as that is high.
   function measureInput() {
@@ -151,7 +153,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
     shownFor.current = words;
     const turned = page !== undefined && page !== before?.page;
     if (turned && before?.page !== undefined) follow.current = true;
-    if (follow.current) {
+    // A new version is read from its heading. Expanding its unchanged text keeps the reading place.
+    const updated = proposal && shownProposal.current !== proposal.version;
+    shownProposal.current = proposal?.version;
+    const sheet = updated && list.querySelector<HTMLElement>(':scope > .proposal');
+    if (sheet) {
+      follow.current = wantsEnd.current = false;
+      list.scrollTop += sheet.getBoundingClientRect().top - list.getBoundingClientRect().top - (parseFloat(getComputedStyle(list).scrollPaddingTop) || 0);
+      placed.current = list.scrollTop;
+    } else if (follow.current) {
       if (turned) wantsEnd.current = false;
       showNewest(list, news || turned);
       // An answer read at its end while it is written is followed there, also once it is longer than the screen and when it is finished.
@@ -344,7 +354,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       {children}
       </>)}
       {/* The conversation, with what floats over it: toasts at its top, and at its end a warning that is told again. */}
-      <div className="chat-stage" data-docked={!yammy || undefined}>
+      <div className="chat-stage" data-docked={!yammy || !!proposal || undefined}>
       {viewOnly(<>
       {/* The reading place is kept here, so the browser's own anchoring would move it twice. */}
       <div ref={transcript} className={staged ? 'chat-scroll staged [overflow-anchor:none]' : 'chat-scroll [overflow-anchor:none]'} onScroll={({ currentTarget }) => {
@@ -417,7 +427,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       <div className="toasts" ref={setToastTop} />
       <div className="status-dock">
         <div className="toasts-again" ref={setToastAgain} />
-        {!yammy && <div className="status-row">{status}</div>}
+        {(!yammy || proposal) && <div className="status-row">{status}</div>}
       </div>
       {/* The shell's banner says it to a screen reader, in every view. */}
       {state.connection !== 'online' && <Toast key={state.connection} lang={lang} tone="caution" told after={LINK_MS}>{t(lang, state.connection)}</Toast>}
@@ -431,14 +441,14 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}
         {otherWork}
-        {yammy ? <div className="foot-line" data-run={banded || undefined}>{banded ? band : yammy}{status}</div> : band}
+        {proposal ? proposal.actions : yammy ? <div className="foot-line" data-run={banded || undefined}>{banded ? band : yammy}{status}</div> : band}
         {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
           lacks={lacks?.tool} starting={Boolean(lacks ? lacks.starting : state.kitStarting[project])}
           refusal={lacks ? lacks.refusal : state.kitRefusals[project]} working={roomWorks}
           online={!offline} external={external} press={() => void (lacks ? store.installToolKit(view) : store.changeKit(project))}
           dismiss={() => store.dismissKitResult(project)} />)}
         {viewOnly(!boxTaken && !kitHeld && state.heldDrafts[view.stream] && <p className="type-secondary text-muted" role="status">{t(lang, 'draftHeld')}</p>)}
-        {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={boxError} edit={fill}
+        {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} placeholder={proposal ? t(lang, 'proposalDraft') : undefined} draft={draft} error={boxError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => andShow(() => void store.send(view))}
           attachments={state.draftAttachments[view.stream] ?? []} external={external} preparing={Boolean(state.preparing[view.stream])}

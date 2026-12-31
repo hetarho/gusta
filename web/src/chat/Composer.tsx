@@ -5,9 +5,9 @@ import { isPhoto, isReady, type Attachment } from '../features/attach/file';
 import { t, type Language } from '../i18n/strings';
 import { SendIcon } from './icons';
 
-export function Composer({ lang, draft, disabled, error, edit, send,
+export function Composer({ lang, placeholder = t(lang, 'draft'), draft, disabled, error, edit, send,
   attachments, external, preparing, issue, addImages, removeAttachment, model, tools, status, statusShown }: {
-  lang: Language; draft: string; disabled: boolean; error: boolean | string;
+  lang: Language; placeholder?: string; draft: string; disabled: boolean; error: boolean | string;
   edit: (text: string) => void; send: () => void;
   attachments: Attachment[]; external: boolean; preparing: boolean; issue?: ImageIssue;
   addImages: (files: File[], imagesOnly?: boolean) => void; removeAttachment: (index: number) => void;
@@ -29,7 +29,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
     if (!draft) text.form!.removeAttribute('data-tall');
     else if (text.scrollHeight > text.clientHeight + 4) text.form!.setAttribute('data-tall', '');
     style.height = `${text.scrollHeight}px`;
-  }, [draft]);
+  }, [draft, placeholder]);
   const photos = attachments.flatMap((item, index) => isPhoto(item) ? [{ item, index }] : []);
   const files = attachments.flatMap((item, index) => isPhoto(item) ? [] : [{ item, index }]);
   const uploading = files.some(({ item }) => 'status' in item && item.status === 'uploading');
@@ -71,7 +71,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
       {status && <div className={statusShown ? 'tool-status' : 'tool-status sr-only'}>{status}</div>}
       <div className="tool-row">
         <AttachButton lang={lang} external={external} add={addImages} />
-        <textarea ref={field} id="draft" rows={1} value={draft} placeholder={t(lang, 'draft')} aria-label={t(lang, 'draft')}
+        <textarea ref={field} id="draft" rows={1} value={draft} placeholder={placeholder} aria-label={placeholder}
           onChange={(event) => edit(event.target.value)} onKeyDown={onKeyDown} onPaste={onPaste} />
         {model}
         {tools}
