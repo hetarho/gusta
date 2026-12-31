@@ -24,7 +24,7 @@ test('the batch plan covers the unchanged manual and CI check in order', async (
   assert.equal(scripts.check, 'npm run build:web && npm test && npm run validate && npm run pack:check')
   const [web, tests, validate, pack] = scripts.check.split(' && ')
   assert.equal(tests, 'npm test')
-  assert.deepEqual(batch.slice(0, 3), [web, scripts.test + ' {files}', validate].map(command => settings + ' ' + command))
+  assert.deepEqual(batch.slice(0, 3), [web, scripts.test + ' test/*.test.mjs', validate].map(command => settings + ' ' + command))
   const install = scripts['build:web'].split(' && ')[0]
   assert.equal(batch[3], `export ${settings} && (test -s web/dist/index.html && test -s web/dist/build.json || (${install} && npm --prefix web run build)) && ${pack}`)
   for (const file of [...files, 'scripts/assert-pack.mjs', 'scripts/native-pack.mjs']) {
@@ -32,14 +32,26 @@ test('the batch plan covers the unchanged manual and CI check in order', async (
   }
 })
 
-test('the traced Git selection covers every test file under test/', async () => {
-  const plan = await readVerificationPlan(root, 'spec/checks.json')
-  const tests = plan.checks.find(check => check.id === 'tests')
-  assert.equal(tests.trace, 'node')
-  assert.deepEqual(tests.inputs, ['package-lock.json', 'package.json', 'test/helpers/'])
-  const selected = await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ...tests.files])
+test('the batch glob covers every test file under test/', async () => {
   const files = await readdir(new URL('../test/', import.meta.url), { recursive: true })
   const expected = files.filter(file => /\.test\.[cm]?js$/.test(file)).map(file => 'test/' + file.replaceAll('\\', '/'))
   assert.ok(expected.length > 0)
+  const selected = await git(root, ['ls-files', '-z', '--cached', '--others', '--exclude-standard', '--', ':(glob)test/*.test.mjs'])
   assert.deepEqual(selected.split('\0').filter(Boolean).sort(), expected.sort())
+})
+
+test('tests declare every tracked root entry and only the check plan under spec/', async () => {
+  const plan = await readVerificationPlan(root, 'spec/checks.json')
+  const tests = plan.checks.find(check => check.id === 'tests')
+  assert.equal(tests.files, undefined)
+  assert.equal(tests.trace, undefined)
+
+  const tracked = await git(root, ['ls-files', '-z'])
+  const inputs = new Set(['spec/checks.json'])
+  for (const file of tracked.split('\0')) {
+    if (!file || file.startsWith('spec/')) continue
+    const slash = file.indexOf('/')
+    inputs.add(slash === -1 ? file : file.slice(0, slash + 1))
+  }
+  assert.deepEqual(tests.inputs, [...inputs].sort())
 })
