@@ -3082,6 +3082,22 @@
       "at": "2026-12-31T08:37:27.907Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "f105438c03b0a29ad53f27e8": {
+      "id": "f105438c03b0a29ad53f27e8",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "oval",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-oval-08c05ab8",
+      "head": "b2828834ed9fce3586eef61d1ca3166fa92fae65",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T08:41:54.251Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
