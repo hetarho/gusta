@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { routeAgent, routeRecord, runLabel } from '../src/agent-route.mjs'
+import { workModeFromSettings } from '../src/agent-policy.mjs'
+import { SETTINGS, RUN_KEYS } from '../src/settings.mjs'
+import { runWorkCLI } from '../src/work-cli.mjs'
+
+const agents = ['claude', 'codex']
+const probe = names => ({ installed: true, loggedIn: true, models: names.map(model => ({ model, efforts: ['low', 'medium', 'high', 'xhigh'] })) })
+const catalog = buildCatalog({ claude: probe(['haiku', 'sonnet', 'opus', 'fable']), codex: probe(['luna-mini', 'terra', 'sol', 'astra']) }, agents)
+const route = options => routeAgent({ agents, catalog, ...options })
+const modes = ['speed', 'economy']
+
+test('worker starts by mode and difficulty, leaving the default route unchanged', () => {
+  for (const [difficulty, auto, speed, economy] of [
+    ['simple', 'haiku@high', 'fable@low', 'haiku@medium'],
+    [null, 'opus@high', 'fable@medium', 'sonnet@medium'],
+    ['hard', 'opus@high', 'fable@high', 'opus@medium'],
+  ]) {
+    assert.deepEqual(route({ difficulty, mode: 'auto' }), route({ difficulty }))
+    for (const [mode, expected] of Object.entries({ auto, speed, economy })) {
+      const result = route({ difficulty, mode })
+      assert.equal(runLabel(result.chosen), 'claude/' + expected)
+      assert.equal(routeRecord(result).mode, mode === 'auto' ? undefined : mode)
+    }
+  }
+})
+
+test('explicit choices and non-worker starts take precedence', () => {
+  for (const options of [
+    { explicit: { tool: 'codex' } }, { explicit: { model: 'sonnet' } }, { explicit: { effort: 'low' } },
+    { models: { claude: 'sonnet' } }, { efforts: { worker: 'low' } }, { preferred: [{ tool: 'codex' }] },
+    { recommended: 'claude/haiku@medium' }, { role: 'reviewer' }, { role: 'scout' }, { role: 'gaps' },
+  ]) for (const mode of modes) assert.deepEqual(route({ mode, ...options }).chosen, route(options).chosen)
+})
+
+test('retry starts at hard and passes even an equal option on another tool when a higher one runs', () => {
+  for (const mode of modes) {
+    const retry = { mode, difficulty: 'simple', recovery: true }
+    assert.deepEqual(route(retry).chosen, route({ difficulty: 'hard' }).chosen)
+    for (const difficulty of [null, 'hard']) {
+      const failed = route({ mode, difficulty })
+      const next = route({ ...retry, avoid: [failed.chosen] })
+      assert.ok(next.score > failed.score)
+      if (mode === 'economy') assert.equal(next.score, route({ difficulty: 'hard' }).score)
+    }
+  }
+})
+
+test('worker setting, one-run override and refusal before dispatch', async () => {
+  const settings = [{ key: 'work-mode', value: 'economy' }]
+  assert.ok(RUN_KEYS.includes('work-mode'))
+  assert.equal(workModeFromSettings([]), SETTINGS['work-mode'].default)
+  assert.equal(runLabel(route({ mode: workModeFromSettings(settings) }).chosen), 'claude/sonnet@medium')
+  assert.equal(runLabel(route({ mode: workModeFromSettings(settings, 'speed') }).chosen), 'claude/fable@medium')
+  assert.equal(workModeFromSettings(settings, 'auto'), 'auto')
+  assert.equal(SETTINGS['work-mode'].accepts('unknown'), false)
+  await assert.rejects(runWorkCLI(['run', '--work-mode', 'unknown']), /auto.*speed.*economy/)
+})

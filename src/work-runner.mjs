@@ -26,7 +26,7 @@ import { pruneWork, dispatchLogDir } from './prune.mjs'
 import { publishWork, publishedLine, snapshotWorkspace, pushSnapshot, remoteLink, remoteTwin } from './work-remote.mjs'
 import { processAlive, atomicJSON, readJSON } from './loop-control.mjs'
 import { keepRunSettings, permissionMode, readSettings, runSettings, AGENT_TOOLS } from './settings.mjs'
-import { OWN, effortsFromSettings, minPaceFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf, taskKindOf } from './agent-policy.mjs'
+import { OWN, effortsFromSettings, minPaceFromSettings, workModeFromSettings, modelsFromSettings, namesModel, policyFromSettings, preferencesOf, taskKindOf } from './agent-policy.mjs'
 import { readRanking, scoreLines, scoreRows } from './route-score.mjs'
 import { observeFile } from './observe.mjs'
 import { usageRun, finishUsageRun } from './usage-measurement.mjs'
@@ -273,15 +273,16 @@ async function runGroup(options, deps, taken) {
   const policy = policyFromSettings(read.settings)
   if (policy.warning) process.stderr.write(`[work run] ${policy.warning}\n`)
   let catalogRead = null, rankingRead = null
+  const workMode = workModeFromSettings(read.settings, options.workMode)
   const minPace = minPaceFromSettings(read.settings)
   const asWritten = () => !routedConfig(config) && !accounts().length && policy.source === 'default' && !namesModel(models)
   const allOwn = () => Object.values(models).every((choice) => choice === OWN)
   const loadCatalog = () => catalogRead ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: context.cwd, env: options.env ?? process.env }, { agents: policy.tools.join(',') })))())
   const loadRanking = () => rankingRead ??= Promise.resolve((deps.ranking ?? readRanking)())
   const routeDispatch = async (asked) => {
-    const request = { ...asked, minPace, ranking: await loadRanking() }
+    const request = { ...asked, mode: workMode, minPace, ranking: await loadRanking() }
     if (config.kind === 'builtin' && asWritten()) return routeNamed(request, loadCatalog)
-    const unscored = config.kind !== 'builtin' && asWritten() && allOwn() && !request.preferred.length && !request.recommended && !request.kind
+    const unscored = workMode === 'auto' && config.kind !== 'builtin' && asWritten() && allOwn() && !request.preferred.length && !request.recommended && !request.kind
     return routeAgent({ ...request, catalog: unscored ? null : await loadCatalog() })
   }
   const incompatible = config.kind === 'builtin' ? AGENT_TOOLS.filter((tool) => !config.compatible.includes(tool)).map((tool) => ({ tool, reason: 'incompatible' })) : []
@@ -308,6 +309,10 @@ async function runGroup(options, deps, taken) {
     const effort = (role === 'reviewer' ? options.reviewerEffort : undefined) ?? options.effort ?? null
     return config.kind === 'builtin' ? { tool: adapter.provider === 'route' ? null : adapter.provider, model: adapter.model ?? null, effort } : { effort }
   }
+  const retryOf = (attempt, retry) => ({
+    recovery: retry,
+    avoid: retry && workMode !== 'auto' && attempt?.workerRoute ? [attempt.workerRoute] : [],
+  })
   const routeFor = (role, adapter, { held, ...figures }, { blocked = [], ...task }) => routeDispatch({ role, preferred: role === 'worker' ? preferred : [], policy, ...figures, models, efforts,
     explicit: pinOf(role, adapter), blocked: [...incompatible, ...limitBlocks(held), ...blocked], ...task })
   // The scores of a route, none beside a pinned tool: that one is not scored against others.
@@ -336,7 +341,7 @@ async function runGroup(options, deps, taken) {
       let kind
       // The run blocks the attempt of such a task and goes on with the others.
       try { kind = taskKindOf(id, planned.kind) } catch (error) { routing.push({ task: id, recommended: planned.run, run: null, error: error.message, ...slot }); continue }
-      const routed = await routeFor('worker', adapter, spent, { recommended: planned.run, kind, recovery: Boolean(attempt?.correction) || attempt?.status === 'changes_requested' })
+      const routed = await routeFor('worker', adapter, spent, { recommended: planned.run, kind, ...retryOf(attempt, Boolean(attempt?.correction) || attempt?.status === 'changes_requested') })
       const scores = scoresOf('worker', adapter, routed), key = JSON.stringify([routed.kind, scores])
       told.set(key, { tasks: [...(told.get(key)?.tasks ?? []), id], kind: routed.kind, scores })
       routing.push({ ...routeRow(id, routed), kind: routed.kind, ...(scores.length ? { scores } : {}), ...slot })
@@ -559,7 +564,7 @@ async function runGroup(options, deps, taken) {
     // The CLI entry hands in the day check of the daily usage read. It starts at most one detached read and is not waited for.
     await deps.dailyRead?.({ runtime: context.root, store, now: at, cwd: context.cwd, env: options.env ?? process.env })
     const spent = routingLimits(store, policy.tools, at), { held } = spent
-    const routed = await routeFor(role, adapter, spent, { recommended: planned.run, kind, recovery: Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0,
+    const routed = await routeFor(role, adapter, spent, { recommended: planned.run, kind, ...retryOf(role === 'worker' ? current : null, Boolean(attempt.correction) || (counts.get(key) ?? 0) > 0),
       blocked: [...signedOut, ...(overloads.get(key)?.blocks ?? [])], worker: role === 'reviewer' ? current.workerRoute ?? null : null })
     if (routed.warning && !warned.has(routed.warning)) {
       warned.add(routed.warning)
@@ -1177,7 +1182,7 @@ const outcomeOf = (result) => result.ok === false ? { ok: false, error: brief(re
   errors: Object.fromEntries(['heartbeatError', 'coordinationError', 'finishError', 'pruneError', 'snapshotError'].filter((key) => result[key]).map((key) => [key, brief(result[key])])) }
 const preferOf = (run) => run?.providers?.worker?.prefer
 // What a task runs on beside the preference, in the preview and in the status of the run.
-const routeRow = (task, { recommended, chosen, source, preference }) => ({ task, recommended, run: chosen ? runLabel(chosen) : null, source, preference })
+const routeRow = (task, { recommended, chosen, source, preference, mode }) => ({ task, ...(mode ? { mode } : {}), recommended, run: chosen ? runLabel(chosen) : null, source, preference })
 // A run that ended keeps its rows beside its preference, which go with the group to another device. While it runs they
 // stand apart: the history of the group records each change of `providers`.
 const endedRun = ({ routes, ...run }) => routes ? { ...run, providers: { ...run.providers, worker: { ...run.providers.worker, routes } } } : run
