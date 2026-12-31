@@ -1075,6 +1075,12 @@
   .chat-stage .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-bottom: var(--list-foot); scroll-padding-block: 0.5rem var(--list-foot); }
   /* The lobby has no line for the status. Its room is kept while nothing works too: what comes or goes there moves no word of the conversation. */
   .chat-stage[data-docked] .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--size-small) + var(--spacing) * 5); }
+  /* The scrollbar ends above the input box, though the list goes on behind it. A touch screen keeps its own bar, which takes no room. */
+  @media (hover: hover) and (pointer: fine) {
+    .chat-stage .chat-scroll::-webkit-scrollbar { width: 0.75rem; }
+    .chat-stage .chat-scroll::-webkit-scrollbar-track { margin-bottom: calc(var(--console-height, 0px) + var(--spacing)); background: transparent; }
+    .chat-stage .chat-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--color-muted) padding-box; }
+  }
   /* The light of the shown tab falls on the conversation under it. */
   .tab-strip ~ * .chat-stage {
     background-image: linear-gradient(var(--stage), color-mix(in srgb, var(--stage) 46%, transparent) calc(9rem - var(--size-header)), transparent calc(19rem - var(--size-header)));
