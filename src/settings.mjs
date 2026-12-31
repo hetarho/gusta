@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto'
 import { inspectWorkspace, git } from './workspace.mjs'
 import { sections, isBranch, EFFORTS } from './spec-format.mjs'
 import { AGENT_TOOLS, COORDINATORS, YAMMY_LEVELS } from './providers.mjs'
-import { DEFAULT_AGENTS_POLICY, WORK_MODES, EFFORT_ROLES, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseEfforts, parseModels, parseRoute, policyValue } from './agent-policy.mjs'
+import { DEFAULT_AGENTS_POLICY, EFFORT_ROLES, MAX_POLICY_LENGTH, acceptsPolicy, agentList, parseEfforts, parseModels, parseRoute, policyValue } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // spec/SETTINGS.md holds package behavior the owner chose: one `- key: value  # note` line per key.
@@ -166,10 +166,6 @@ export const SETTINGS = {
     note: 'effort of the sessions gusta starts, per role: worker = a loop unit or a work worker, variant = a comparison scaffold and its variants, coordinator = the session of every conversation; - or a role not named = as without the setting; a set role replaces the effort of a task run: or of the difficulty and changes neither the tool nor the model; an effort the model does not take runs as its highest one below; an explicit --effort wins',
     about: ['How hard each role thinks, such as reviewer:high. A role set here overrides what a task asks.\n- leaves every role to the task and its difficulty.',
       'reviewer:high처럼 역할별 추론 강도를 정합니다. 정한 역할은 태스크보다 우선합니다.\n-면 모든 역할이 태스크와 난이도를 따릅니다.'] },
-  'work-mode': { group: 'agents', default: 'auto', ...oneOf(...WORK_MODES),
-    note: 'worker starting model and effort without a task run: auto follows difficulty, speed starts in the largest class, economy in a smaller class',
-    about: ['How workers start. auto follows difficulty, speed uses the largest model class and economy saves it.',
-      '워커의 시작 모델과 추론 강도입니다. auto는 난이도를 따르고 speed는 가장 큰 모델 계열을 쓰며 economy는 큰 계열을 아낍니다.'] },
   'agents-min-pace': { group: 'agents', default: '7', values: 'percent a day, 0 or more', accepts: (value) => /^\d+(?:\.\d+)?$/.test(value) && Number.isFinite(Number(value)),
     note: 'an account whose unused share of its longest usage window comes to less than this percent for each day until the reset gets no session while another one can run; 0 = no account is left out for it',
     about: ['Accounts with less usage left per day than this percent are passed over.\nWhen every account is below it, the one with the most left runs.\n0 passes over none for this reason.',
@@ -436,7 +432,7 @@ export async function readGlobalSettings() {
 export const SETTINGS_PROJECT = 'GUSTA_SETTINGS_PROJECT'
 // How agents run is the project's choice of now. A worktree has it as old as its branch, so in every worktree of the
 // repository these keys are read and saved in the project's folder. The other keys stay with the branch.
-const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'yammy-interval', 'agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace', 'work-mode']
+const AGENT_KEYS = ['permission-mode', 'headless-mcp', 'yammy-hours', 'yammy-level', 'yammy-interval', 'agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace']
 
 async function agentSettingsFolder(root) {
   const project = process.env[SETTINGS_PROJECT]
@@ -585,7 +581,7 @@ export function configEntries(result, global, t = english => english) {
 }
 
 // The entries a run started with. Set by a command of that run, they count in place of the current ones (WEB-44).
-export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace', 'work-mode']
+export const RUN_KEYS = ['agents', 'agents-route', 'agents-models', 'agents-efforts', 'agents-min-pace']
 let runEntries = null
 export const runSettings = () => runEntries && [...runEntries.values()]
 export function keepRunSettings(entries) { runEntries = new Map(entries.filter(({ key }) => RUN_KEYS.includes(key)).map(entry => [entry.key, entry])) }

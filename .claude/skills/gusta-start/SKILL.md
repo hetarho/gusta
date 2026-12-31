@@ -35,7 +35,6 @@ CLI는 `gusta` 뒤에 붙인다.
 4. 쓰기 전에 아직 열지 않았으면 `vibe session open --kind start --tag <tag> --json`으로 전용 worktree·하위 브랜치를 확보하고 이후 cwd를 반환된 targetRoot로 둔다. 원래 checkout의 미커밋 작업은 건드리지 않는다. 열기가 거절되면 [세션 절차](references/session.md)를 읽는다.
 5. `요청 기획`이나 규칙·동작을 바로 바꾸는 요청이면 [요청 실행](references/request.md)을 읽고 아래 dry-run에 `--request-file`을 넣는다.
 6. loop 실행이면 옵션이 없어도 [세션 절차](references/session.md)의 loop 옵션을 먼저 읽는다. 거기서 정한 대로 `gusta agents brief`를 읽고 `--prefer`를 붙일지 정한다.
-   - 사용자가 이번 작업 모드를 지정한 때만 예고와 실행에 `--work-mode auto|speed|economy`를 붙인다.
 7. loop 실행만 `vibe loop --tag <tag> --dry-run --compact --json`으로 한 번 예고한다:
    - 맨 위에 `vibe status`의 `attention`(붙여 넣을 명령까지)과 결정함 미확인 수.
    - 대상 태스크(`remaining` 표의 ID·제목), dep 순서·병렬(lane), 마감, 단위별 배정(`routing`의 `tasks`별).

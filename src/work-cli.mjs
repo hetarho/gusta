@@ -18,7 +18,7 @@ const HELP = `작업 묶음 (Orca 등 외부 도구 없이도 사용 가능)
   work doctor
   work run --work <name> [--provider auto|codex|claude|agy | --providers codex,claude | --adapter <json-file>] --verify <command>
     [--task-verify <command>] [--group-verify <command>]
-    [--work-mode auto|speed|economy] [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--reviewer-effort <level>] [--prefer <tool>[/<model>][@<effort>],..] [--dry-run]
+    [--reviewer-provider codex|claude|agy] [--model <id>] [--reviewer-model <id>] [--effort <level>] [--reviewer-effort <level>] [--prefer <tool>[/<model>][@<effort>],..] [--dry-run]
                                     auto(기본): dispatch마다 태스크 run:이 모델 등급과 에포트를, SETTINGS agents 정책 안에서 일의 종류별 점수(scores)가 도구와 계정을 정한다.
                                     종류는 태스크의 kind:(없으면 code)이고 리뷰어는 늘 review. 리뷰어는 워커와 같은 모델 계열(균형 이상)@high로 돈다. --dry-run의 routing이 준비된 태스크별 배정.
                                     --provider/--providers/--reviewer-provider는 그 도구로 고정
@@ -91,7 +91,7 @@ const allowed = {
   'claim-next': ['work', 'owner', 'workspace', 'path'], next: ['work', 'owner', 'workspace', 'path', 'wait', 'workers', 'reviewers', 'max-pending', 'task-verify', 'verify', 'group-verify', ...POLICY], resume: ['work', 'owner', 'attempt'],
   'review-claim': ['work', 'owner', 'attempt', 'wait'], 'review-finish': ['review', 'result-file'],
   'review-update': ['review'], 'review-release': ['review', 'reason'],
-  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'reviewer-effort', 'work-mode', 'prefer', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
+  doctor: [], run: ['work', 'adapter', 'verify', 'task-verify', 'group-verify', 'verify-timeout-ms', 'provider', 'providers', 'reviewer-provider', 'model', 'reviewer-model', 'effort', 'reviewer-effort', 'prefer', 'timeout-ms', 'max-dispatches', 'max-task-runs', 'decision-wait-ms', 'limit-wait-ms', 'checkpoint-ms', 'permission-mode'], 'runner-recover': ['work'],
   scout: ['prompt-file', 'provider', 'providers', 'parallel', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms'],
   history: ['work', 'task'], sync: ['work'], publish: ['work'], pull: ['work'],
   monitor: ['work', 'task'], status: ['work'], board: ['work'], brief: ['attempt'], update: ['attempt', 'status', 'reason', 'decision-file', 'note'],
@@ -182,10 +182,6 @@ async function dispatch(args) {
     const field = key === 'target' ? 'targetRoot' : key.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase())
     if (LISTS.includes(key)) (options[field] ??= []).push(value)
     else options[field] = value
-  }
-  if (options.workMode !== undefined) {
-    const { workModeFromSettings } = await import('./agent-policy.mjs')
-    workModeFromSettings([], options.workMode)
   }
   if (options.prefer !== undefined || options.kind !== undefined) {
     const { preferencesOf, workKindOf } = await import('./agent-policy.mjs')

@@ -142,13 +142,6 @@ export function taskKindOf(id, value) {
   if (kind && !TASK_KINDS.includes(kind)) throw new SkillPackageError(`${id}: 태스크의 kind:${kind}는 알 수 없는 작업 종류입니다. ${TASK_KINDS.join(', ')} 중 하나로 고치세요.`)
   return kind
 }
-export const WORK_MODES = Object.freeze(['auto', 'speed', 'economy'])
-export function workModeFromSettings(entries, override) {
-  const mode = override ?? entries.find(entry => entry.key === 'work-mode')?.value ?? 'auto'
-  if (!WORK_MODES.includes(mode)) throw new SkillPackageError(`work-mode: ${mode}. ${WORK_MODES.join(', ')} 중 선택하세요.`)
-  return mode
-}
-
 // SETTINGS `agents-min-pace` as the number routeAgent takes, null = its default.
 export function minPaceFromSettings(entries) {
   const value = entries.find((entry) => entry.key === 'agents-min-pace')?.value
@@ -156,13 +149,9 @@ export function minPaceFromSettings(entries) {
 }
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
-export function catalogPolicyFromSettings(entries) {
-  const [agents, route] = ['agents', 'agents-route'].map((key) => entries.find((entry) => entry.key === key))
-  return { agents: agents?.value, route: route?.source === agents?.source ? route?.value : null }
-}
-
 export function policyFromSettings(entries) {
-  return resolvePolicy(catalogPolicyFromSettings(entries))
+  const [agents, route] = ['agents', 'agents-route'].map((key) => entries.find((entry) => entry.key === key))
+  return resolvePolicy({ agents: agents?.value, route: route?.source === agents?.source ? route?.value : null })
 }
 
 // Changes whenever the policy or what it routes to changes.
