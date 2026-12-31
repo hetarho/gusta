@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r113 | Development and verification rules for the GUSTA kit.
+> r114 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -972,7 +972,7 @@ gusta-first: [1, 3, 5]
     - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
       - A finding blocks when the product does not start, a landed feature does not work, or the product needs what no idea may need.
       - After a repair the review looks again. After two repairs a finding that still blocks ends the work without a deployment. Findings that do not block are told to the owner.
-    - Step 6: The product is published →=WEB-48, and the owner is asked →=WEB-70.
+    - Step 6: The product is published →=WEB-48. At handover the orchestrator reports on the product and the owner is asked →=WEB-70.
   - One agent alone never decides what to build.
     - Up to three participants discuss, each of another tool among the allowed ones that can run then.
     - With two such tools, both take part. With one tool, two or three sessions of different models of it take part.
@@ -997,6 +997,13 @@ gusta-first: [1, 3, 5]
     - The review and the deployment then follow with what has landed.
   - While every allowed account is at a limit, the work waits and goes on once one can run. The period goes on meanwhile.
   - The work ends without a deployment at the end of the period, at an error, at a foundation that ended, when three features in a row were left out, when no feature landed, when a second discussion left no idea, or after three failed publishings. The owner is then asked with the reason and what exists.
+  - At handover, with or without a deployment, the orchestrator writes a fresh report for that cycle if the product is settled and time remains in the period. Before the first settled plan there is only the reason and what exists. The settled product carries over when the owner gives more.
+    - In the recorded language, for someone who knows no programming, it answers in order what was made, why it was made, what value it can offer, why it is appealing and who would use it. Each answer has one main sentence and one short supporting sentence.
+    - It grounds claims in what landed, the outstanding findings of the latest applicable review shown on the card and the actual outcome. It never presents a plan, an omission or something broken as working, or invents figures or user reactions.
+    - The request and notice go out without waiting for the report. The writing session only reads, with the same isolation and tool eligibility as the discussion →=ARCH-31. The same secret checks apply.
+    - The report gets one attempt within the period. A limit ends this attempt without waiting or changing the orchestrator's seat. An expired period, failure or invalid answer leaves the facts alone. ← the owner must be able to answer even if the writer cannot finish
+    - The core keeps a complete report with the current end. `vibe omakase status --json` gives it as optional `record.end.report`. Its keys are `what`, `why`, `value`, `appeal` and `audience`, each with nonempty plain text `line` and `detail`.
+    - Give more starts with no report. A report that arrives after the owner answers the card is discarded. Reading or restarting never rewrites a report, translates it or fills one in for a project that already ended.
   - One omakase project works at a time on a server. It counts as working from its start until the owner is asked, also while it rests or waits. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
   - No interval and no Yammy now →~ARCH-50 starts a run in the project until the owner has taken it over.
   - The sessions of the discussion, the plan and the reviews only read, under the rule of the planning agent →=ARCH-31.
@@ -1058,8 +1065,9 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
-- r113 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.
-- r112 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
+- r114 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
+- r113 261231 ARCH-59✎ End facts alone → the orchestrator also writes a five-answer report for the current handover when possible.
+- r112 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.
 - r111 261231 ARCH-66+ A decision that named a file long gone read as valid → lint warns of it.
 - r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.

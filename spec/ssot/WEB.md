@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r121 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r122 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1080,14 +1080,20 @@ gusta-first: [1, 2, 5]
   - Below stand the ideas with the votes each has. A withdrawn idea is struck through with its reason in a few words.
   - It follows the discussion as it happens. The owner steps back and forth through the messages, and a step stops the following until the newest is reached.
   - One line opens the whole discussion as text.
-  - At the end the stage shows the settled name, its one-line purpose and the orchestrator.
-  - After that the conversations of the work →=WEB-64 are ordinary marked tabs. The stage stays in its own conversation, which is kept as every other →=WEB-25.
+  - At the end of the discussion the stage shows the settled name, its one-line purpose and the orchestrator.
+  - After that the conversations of the work →=WEB-64 are ordinary marked tabs. The discussion stays on its stage in its own conversation, which is kept as every other →=WEB-25.
+  - While the owner is asked, the stage presents the handover report above the room's answer card wherever it is shown →=WEB-70. The earlier discussion stays accessible in its own conversation.
   - With reduced motion the light changes without movement. A screen reader hears each message once, with the name of its participant.
 - WEB-70 [o] The owner is asked once an omakase project →=ARCH-59 has its first deployment, or has ended without one.
-  - The request is a card in the room: what the product is, its address, the features that landed, those left out with the reason, and what does not work yet. An end without a deployment says so first, with its reason, and shows no address.
-  - The room then needs an answer →=WEB-10, with one notice →=WEB-4 and one notification →=WEB-34.
-  - The card has three answers:
-    - Take over: the room becomes an ordinary one and loses its colour. The hosted product stays.
+  - The room record and its updates carry the core's optional report as `ask.report` →=ARCH-59. The screen reads the saved words as plain text. It neither writes nor translates them.
+  - The discussion stage →=WEB-69 presents one answer at a time in order. The question sits above a large main sentence with its short supporting sentence below. Previous and Next move through the presentation. A position indicator marks the current answer among the five.
+    - The first page of a deployed product lets the owner open it at its address. Without a deployment a separate first page gives the reason before the five answers. There is no address.
+    - After the fifth answer the owner sees the features that landed, those left out with each reason, and what does not work yet. One line on the card opens the whole report as text in the same order, including the outcome and those facts.
+    - Reduced motion and screen reader behaviour follow →=WEB-69. Announce each newly shown page once. For an answer include its question, position and speaker.
+  - Without a complete report, including on older records, the card gives the product, address and the same feature and review facts. Without a deployment the reason comes first and there is no address. Before the product was settled show only the reason and what remains.
+  - The room needs an answer at once →=WEB-10, with one notice →=WEB-4 and one notification →=WEB-34. A report arriving while the card waits leaves the owner's draft and open sheet in place. The presentation closes with the card.
+  - The card below the stage keeps all three answers visible on every page without requiring the owner to finish reading. An external session in scope can read the report. Its only answer is Take over →=WEB-68.
+    - Take over on this card acts on one press. The room becomes an ordinary one and loses its colour. The hosted product stays. The separate control during work keeps its confirmation →=WEB-68.
     - Give advice and leave more: a text and a new longest period. The orchestrator plans at most five further features, and the press covers one more publishing →=WEB-48.
     - Put away: after a yes the hosted product stops and the project leaves the list as any removed project →=WEB-7. Its folder and its conversations are not deleted.
   - One line opens the list of what the orchestrator decided, each with its reason, the newest first. It is there from the first decision on. After the owner took over it is in the room's menu →~WEB-43.
@@ -1182,7 +1188,7 @@ gusta-first: [1, 2, 5]
 - work of another conversation: a run starts there → line above Yammy now(title, count, phase) → press → that conversation(several ⇒ sheet → row ⇒ that conversation | none known ⇒ Status) → the run ends ⇒ the line leaves →=WEB-68
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
-- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing → request to the owner(take over | more ⇒ plan again | put away)
+- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again | put away
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 - attached file: owner picks → uploaded(fits | refused with the reason) → sent → a session reads it → 7 days without a message ⇒ removed, its name stays
 
@@ -1206,6 +1212,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r122 261231 WEB-69✎ WEB-70✎ Discussion stage and a facts card → stage presentation with a full text view, the facts and persistent answers, falling back to the card.
 - r121 261231 WEB-68✎ The screen language stayed on the device → a trusted device sends it on start, change and Give more. · WEB-34✎ All notifications used the device language → the omakase request uses the recorded language when present.
 - r120 261231 WEB-72✎ One paperclip button took photos and files → a + button opens a popover with Image, which takes images only, and File.
 - r119 261231 WEB-59✎ The new browser keys were `gusta:status-tab` alone → also `gusta:file-drafts`, for the attached files of unsent drafts.
