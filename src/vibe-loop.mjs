@@ -526,16 +526,16 @@ export async function vibeLoop(options = {}, injected = {}) {
   const heldLimits = async () => (await limitsNow()).held
   const routeFor = async (status, id, recovering = false, { limits = null, extra = [], recommended = runOf(status, id), work = kind, keep = null } = {}) => {
     const { held, ...figures } = limits ?? await limitsNow()
-    const avoid = stalled.get(id) ?? []
-    const worker = recovering && !id ? keep : null
-    const routed = await routeUnit({ role: 'worker', kind: work, recommended, preferred, recovery: recovering, worker, policy, ...figures, models, explicit,
+    // Planning has no task ID. Its failed route lives in the request recovery instead.
+    const avoid = recovering && !id && keep ? [keep] : stalled.get(id) ?? []
+    const routed = await routeUnit({ role: 'worker', kind: work, recommended, preferred, recovery: recovering, policy, ...figures, models, explicit,
       blocked: [...limitBlocks(held), ...(limits ? [] : signedOut), ...extra], avoid })
     // A failed request supplies a floor, never a route to restore. A new mode also supersedes a cut unit's route.
-    if (worker || (options.workMode !== undefined && workMode !== (previous?.workMode ?? 'auto'))) return routed
+    if (options.workMode !== undefined && workMode !== (previous?.workMode ?? 'auto')) return routed
     return keep && !avoid.some((route) => runLabel(route) === runLabel(keep)) ? keepRoute(routed, keep, prefer) : routed
   }
   // The line that starts this run again. loopCommand does not know --prefer, --kind or --work-mode, and a parsed preference holds no quote.
-  const loopLine = (overrides) => `${loopCommand(asked, overrides)}${preferred.length ? ` --prefer '${preferred.map(runLabel).join(',')}'` : ''}${kind ? ` --kind ${kind}` : ''}${workMode !== 'auto' || options.workMode ? ` --work-mode ${workMode}` : ''}`
+  const loopLine = (overrides) => `${loopCommand(asked, overrides)}${preferred.length ? ` --prefer '${preferred.map(runLabel).join(',')}'` : ''}${kind ? ` --kind ${kind}` : ''}${options.workMode !== undefined ? ` --work-mode ${options.workMode}` : ''}`
   const stateFile = path.join(root, 'spec/STATE.md')
   // The owner's inbox as this clone has it now (nothing is fetched): the coordination branch's
   // lines, plus the section a STATE that has not moved it still carries. Nothing here is in the tree.
@@ -2771,8 +2771,8 @@ export async function vibeLoop(options = {}, injected = {}) {
       if (from && escalations.get(selected) !== `${from} → ${runLabel(route)}`) {
         escalations.set(selected, `${from} → ${runLabel(route)}`)
         await event('route-escalated', { unit: count + 1, task: selected, from, to: runLabel(route) })
-        await addLine('routeChanged', 'decided', [selected], [`${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there ended it unfinished with no commit or newly checked acceptance (alt: the same route again)`,
-          `${selected} 배정을 ${from}에서 ${runLabel(route)}(으)로 바꿨다: 앞 배정의 마지막 단위가 커밋도 새로 체크한 acceptance도 없이 끝내지 못했다 (대안: 같은 배정으로 다시)`])
+        await addLine('routeChanged', 'decided', [selected], [`${selected} runs on ${runLabel(route)} instead of ${from}: the last unit there failed or made no progress (alt: the same route again)`,
+          `${selected} 배정을 ${from}에서 ${runLabel(route)}(으)로 바꿨다: 앞 배정의 마지막 단위가 실패했거나 진척이 없었다 (대안: 같은 배정으로 다시)`])
           .catch((caught) => event('inbox-error', { error: caught.message }))
       }
       const inboxLines = async () => (await inboxNow()).map((entry) => entry.line)
@@ -2947,12 +2947,12 @@ export async function vibeLoop(options = {}, injected = {}) {
       // A continue that leaves work (its snapshot) handed the rest on: the task keeps its route.
       // A blocked unit that names a completion command left a wait the host checks, not a stall.
       const waitFor = !failed && receipt.result.outcome === 'blocked' && receipt.result.blocker?.until && TASK_ID.test(taskId ?? '') ? receipt.result.blocker : null
-      const unfinished = failed || (receipt.result.outcome === 'blocked' && !waitFor) || (receipt.result.outcome === 'continue' && !leftover)
-      // Only checked acceptance or the task's close clears that: a planning recovery's commit does not
-      // show the implementation route works, and a unit that commits but is unfinished keeps its route.
+      const unfinished = (receipt.result?.outcome === 'blocked' && !waitFor) || (continuing && !leftover)
+      // An intermediate commit can show progress but does not turn a failed attempt into a handoff.
+      const retryElsewhere = failed || (unfinished && before.head === after.head && after.accepted <= before.accepted)
       if (!noAttempt && TASK_ID.test(selected ?? '')) {
         // An adapter runs with no route when no tool can run now: that leaves none to avoid.
-        if (unfinished && before.head === after.head && after.accepted <= before.accepted) { if (route) stalled.set(selected, [...(stalled.get(selected) ?? []).filter((entry) => runLabel(entry) !== runLabel(route)), route]) }
+        if (retryElsewhere) { if (route) stalled.set(selected, [...(stalled.get(selected) ?? []).filter((entry) => runLabel(entry) !== runLabel(route)), route]) }
         else if (after.accepted > before.accepted || (!failed && receipt.result.outcome === 'completed' && ['task', 'fix'].includes(receipt.result.kind))) stalled.delete(selected)
       }
       const moved = limitNotes.get(selected)

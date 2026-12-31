@@ -5,6 +5,7 @@ import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { portable } from '../src/loop-remote.mjs'
 import { vibeLoop } from './helpers/unit-policy.mjs'
+import { commit } from './helpers/landing-fixture.mjs'
 import { fixture } from './helpers/vibe-fixture.mjs'
 
 const catalog = () => buildCatalog({ claude: { installed: true, loggedIn: true,
@@ -33,13 +34,17 @@ test('loop previews every unit and the initial request by setting, with a valida
   assert.deepEqual(runs(await preview({ tasks: 'T002' })), ['claude/sonnet@medium'])
 })
 
-test('a failed economy unit retries at the hard start and saves the mode for resume', async t => {
+test('a failed economy unit retries at the hard start even after committing partial work', async t => {
   const { root } = await fixture(t, 1)
   const seen = []
   const result = await vibeLoop({ targetRoot: root, tag: 'retry', maxUnits: 2, workMode: 'economy' }, {
     catalog, preflight: async () => ({ ok: true, checks: [] }),
     execute: async (_, job) => {
       seen.push([job.route.mode, job.route.model, job.route.effort])
+      if (seen.length === 1) {
+        await writeFile(join(root, 'partial.txt'), 'unfinished')
+        await commit(root, 'partial work')
+      }
       return { exitCode: 1, result: null }
     },
   })
@@ -69,6 +74,8 @@ test('request dispatch matches preview, retries above a failed hard start and ho
     const result = await run(tag, mode, 1, false)
     assert.deepEqual(seen.splice(0), [expected], result.error)
   }
+  await run('autoplan', undefined, 2, true)
+  assert.deepEqual(seen.splice(0), ['claude/opus@high', 'claude/fable@high'])
   await run('fastplan', 'economy', 2, true)
   assert.deepEqual(seen, ['claude/sonnet@medium', 'claude/opus@high'])
   const retry = await vibeLoop({ targetRoot: root, requestFile, tag: 'fastplan', dryRun: true }, { catalog })
@@ -87,4 +94,26 @@ test('a task handing off a snapshot keeps its economy start', async t => {
     },
   })
   assert.deepEqual(seen, [['sonnet', 'medium'], ['sonnet', 'medium']], result.error)
+})
+
+test('a launch from a local economy preview preserves the incoming speed session', async t => {
+  const { root } = await fixture(t, 1)
+  await writeFile(join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- work-mode: economy\n')
+  const tip = await commit(root, 'local settings')
+  const options = { targetRoot: root, tag: 'incoming', maxUnits: 1 }
+  const preview = await vibeLoop({ ...options, dryRun: true }, { catalog })
+  assert.equal(preview.workMode, 'economy')
+  const workMode = /--work-mode (\w+)/.exec(preview.launch.command)?.[1]
+  assert.equal(workMode, undefined)
+  const seen = []
+  const result = await vibeLoop({ ...options, workMode }, {
+    catalog, preflight: async () => ({ ok: true, checks: [] }),
+    fetchCopy: async () => ({ tip, record: portable({ tag: options.tag, workMode: 'speed', openTasks: ['T001'] }, 'session') }),
+    integration: async () => ({ ok: true }),
+    execute: async (_, { route }) => {
+      seen.push([route.mode, route.model, route.effort])
+      return { exitCode: 1 }
+    },
+  })
+  assert.deepEqual(seen, [['speed', 'fable', 'medium']], result.error)
 })
