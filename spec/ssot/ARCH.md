@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r114 | Development and verification rules for the GUSTA kit.
+> r115 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -967,6 +967,8 @@ gusta-first: [1, 3, 5]
   - It has these steps, in this order:
     - Step 1: The discussion settles what to build.
     - Step 2: The orchestrator writes the product purpose and a list of at most five features up to the first deployment. The other participants review it once.
+      - A finding blocks when the plan needs what no idea may need, a feature is not usable by itself, the whole cannot be finished in the time, or the plan gives the person it is for no reason to use it instead of what they use now.
+      - The orchestrator changes the plan for a finding of the last kind. A reason for leaving the plan as it is does not answer it.
     - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project.
     - Step 4: Each feature is one Yammy proposal →=ARCH-50, one after another.
     - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
@@ -978,10 +980,16 @@ gusta-first: [1, 3, 5]
     - With two such tools, both take part. With one tool, two or three sessions of different models of it take part.
     - With fewer than two participants it does not start.
     - A participant that meets a limit during the discussion gives its place to the next one that can run, and what it wrote stays. While fewer than two can run, the discussion waits.
-  - The discussion has three rounds. In each one every participant writes one message in a fresh session that can only read.
+  - The discussion has four rounds. In each one every participant writes one message in a fresh session that can only read.
     - Ideas: each one names one or two, without seeing those of the others. ← the first idea read pulls the others to it
-    - Objections: each one answers all ideas, and may withdraw its own.
-    - Vote: each one ranks the ideas left. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
+      - Each idea names a particular person and the situation in which they need it, what they use for it now, and what makes it better for them than that. An idea without one of these is refused.
+      - A common kind of app, such as a to-do list, a notepad, a timer or a habit tracker, is named only with a clear difference from those that exist. ← without this the participants met at the safest idea
+    - Objections: each one answers all ideas, and may withdraw its own. It says whether the person would really change from what they use now.
+    - Revision: each one improves its own ideas by the objections, may take over parts of the ideas of others, and may withdraw its own. An idea keeps its name, and no new idea is added. ← an objection that can only end an idea leaves the harmless one
+    - Vote: each one ranks the ideas left by how much the person would miss the product if it were gone, within the owner's direction and taste. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
+      - Whether an idea can be finished in the time is a condition to pass and never a reason to rank it higher.
+      - Each one also rejects every idea that the person would not miss, or that cannot be finished in the time. An idea is out when more than half of the other participants that voted reject it. Its author's own rejection does not count.
+      - When the vote leaves no idea, a second discussion follows, as when every idea was withdrawn. It is told why the first ideas fell.
     - The participants know the owner's direction, where one was given, and the owner's global confirmed taste.
   - No idea is allowed whose first deployment needs a payment, a secret value, personal data of users or an account at an outside service. ← only the owner decides these
   - The orchestrator is the participant that stands highest for the kind orchestrate →=ARCH-52. It is settled when the participants are chosen, by that ranking alone. It keeps the seat of the planning agent →~ARCH-51 in every conversation of the project. Where its tool meets a limit, the next one that can run takes the seat with the same record.
@@ -1065,6 +1073,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r115 261231 ARCH-59✎ Three rounds, ideas with a purpose and a reason, a vote that weighed what can be finished → four rounds with a revision, ideas that name person, present means and advantage, a vote by what would be missed with rejection, and a plan review that blocks a product without a reason to use it.
 - r114 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
 - r113 261231 ARCH-59✎ End facts alone → the orchestrator also writes a five-answer report for the current handover when possible.
 - r112 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.

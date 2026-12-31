@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r124 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r125 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1084,7 +1084,7 @@ gusta-first: [1, 2, 5]
 - WEB-69 [o] The discussion of an omakase project →=ARCH-59 is shown on a stage in the Chat view of its room.
   - Each participant has a seat with its tool's name. The one whose message is shown stands under its own light and larger, and the others are dimmer.
   - The stage shows one message at a time in large type, shortened to its main sentence. Each participant gives that sentence with its message.
-  - Below stand the ideas with the votes each has. A withdrawn idea is struck through with its reason in a few words.
+  - Below stand the ideas with the votes each has. A withdrawn idea is struck through with its reason in a few words. So is one that the vote rejected →=ARCH-59, once the vote is complete.
   - It follows the discussion as it happens. The owner steps back and forth through the messages, and a step stops the following until the newest is reached.
   - One line opens the whole discussion as text.
   - At the end of the discussion the stage shows the settled name, its one-line purpose and the orchestrator.
@@ -1195,7 +1195,7 @@ gusta-first: [1, 2, 5]
 - work of another conversation: a run starts there → line above Yammy now(title, count, phase) → press → that conversation(several ⇒ sheet → row ⇒ that conversation | none known ⇒ Status) → the run ends ⇒ the line leaves →=WEB-68
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
-- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again | put away
+- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → revision → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again | put away
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 - attached file: owner picks → uploaded(fits | refused with the reason) → sent → a session reads it → 7 days without a message ⇒ removed, its name stays
 
@@ -1219,6 +1219,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r125 261231 WEB-69✎ Withdrawn ideas alone struck through → also those that the vote rejected. The stage shows the round of revision.
 - r124 261231 WEB-33✎ WEB-39✎ The external mark warned in every marked room and named no conversation → shown only while something is always allowed, with the holding conversations named, closed by one press and signed on their tabs.
 - r123 261231 WEB-68✎ Omakase proposal completion lines, replies to advice and first-message secret placeholders used the server's display language → use the recorded language when available.
 - r122 261231 WEB-69✎ WEB-70✎ Discussion stage and a facts card → stage presentation with a full text view, the facts and persistent answers, falling back to the card.
