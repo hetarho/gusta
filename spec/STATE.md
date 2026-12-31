@@ -34,6 +34,7 @@ gusta-registered: true
 | split-shared-files | open@261229 |
 | journal-partial-read | open@261231 |
 | conversation-list-read | open@261231 |
+| journal-start-read | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
