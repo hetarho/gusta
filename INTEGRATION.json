@@ -3209,10 +3209,11 @@
       "branch": "gusta-session-start-omkthree-5253710c",
       "head": "4496517585c5dc49692bd34cd098d7942258ade9",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T14:30:28.387Z",
+      "status": "paused",
+      "at": "2026-12-31T14:30:30.355Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
