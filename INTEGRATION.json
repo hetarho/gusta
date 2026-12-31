@@ -3280,10 +3280,11 @@
       "branch": "gusta-session-start-omkworth-0e16724e",
       "head": "5b3535c95991abc68060f0c32f10430c2ad9cadc",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T20:01:55.430Z",
+      "status": "paused",
+      "at": "2026-12-31T20:01:57.137Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     }
   },
   "gate": null,
