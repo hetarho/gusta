@@ -78,6 +78,7 @@ gusta-kind: sessions
 | T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
 
 ## log
+- 261231 gusta-create-task EVAL r2: T967 to T972 ready, all six gap readings resolved
 - 261231 EVAL r2: separate risk prompts and private grading, stage clarification and follow-up for all six tasks
 - 261231 gusta-update-ssot EVAL start
 - 261231 gusta-create-task EVAL start
@@ -96,5 +97,4 @@ gusta-kind: sessions
 - 261231 T955 done
 - 261231 T953 done
 - 261231 ARCH r107..r108 implemented in 7cc54ab7f
-- 261231 T952 done
 - 261231 T952 done
