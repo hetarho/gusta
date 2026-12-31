@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:52:42.541Z",
-  "sourceCommit": "311889161ca0c87bba9ca5ddb7b9a2811543e4a5",
+  "snapshotAt": "2026-12-31T10:55:11.816Z",
+  "sourceCommit": "3b6f40c1a9a2672b502154ec7ba5e9c9d6c432e6",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -23,7 +23,7 @@
       "T981"
     ],
     "lastRun": {
-      "id": "29828fdb-7aa3-4d90-a834-e9198c7359f3",
+      "id": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,16 +44,11 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T10:40:17.537Z",
-      "stoppedAt": "2026-12-31T10:52:41.759Z",
-      "dispatched": 8,
+      "startedAt": "2026-12-31T10:54:20.556Z",
+      "stoppedAt": "2026-12-31T10:55:10.938Z",
+      "dispatched": 1,
       "outcome": "needs-attention",
       "failures": [
-        {
-          "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
-          "role": "worker",
-          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && npm --prefix web test -- src/features/attach/file.spec.ts src/app/store.spec.ts src/chat/Chat.spec.tsx` (the workspace of the earlier commit does not have the command)"
-        },
         {
           "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
           "role": "worker",
@@ -686,7 +681,7 @@
         "T961"
       ],
       "lane": "chat-files-rows",
-      "owner": "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1",
+      "owner": "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1",
       "contributors": [
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
         "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
@@ -695,7 +690,8 @@
         "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
         "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
         "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-2",
-        "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1"
+        "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1",
+        "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1"
       ],
       "status": "blocked",
       "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)",
@@ -706,17 +702,17 @@
       "submittedAt": "2026-12-31T10:47:59.622Z",
       "risk": null,
       "dispatch": {
-        "id": "b739873d-3996-4437-9271-c88126007a1f",
-        "runner": "29828fdb-7aa3-4d90-a834-e9198c7359f3",
+        "id": "8aa7f329-4240-495d-af59-d6d8ebca4617",
+        "runner": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.2-sol",
         "status": "finished",
-        "startedAt": "2026-12-31T10:50:26.663Z",
-        "finishedAt": "2026-12-31T10:52:36.410Z",
+        "startedAt": "2026-12-31T10:54:28.348Z",
+        "finishedAt": "2026-12-31T10:55:07.506Z",
         "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)",
-        "summary": "방과 로비의 파일 목록 조회가 대기 중인 보존 기간 갱신을 기다리도록 수정했습니다. 다른 기기에서 보낸 메시지 이벤트가 먼저 도착하는 경우에 기존 삭제 예정일이 표시되는 문제를 재현했고, 수정 후 같은 경로에서 갱신된 날짜를 확인했습니다. 스펙 lint, 서버 테스트 16건, 첨부 컴포넌트 테스트 15건을 통과했습니다. 전송 한도 확인 중 수동 새로고침으로 초안이 유실될 수 있는 경우는 P3 후속 메모로 남겼습니다. 전체 검증과 제출은 호스트에 인계합니다."
+        "summary": "다른 기기에서 보낸 메시지로 보존 기간이 갱신될 때 파일 목록에 새 삭제 예정일이 반영되는 회귀 검사를 통과했습니다. 지정된 태스크 검사에서 서버 테스트 16건과 첨부 컴포넌트 테스트 15건이 통과했고, 명세 lint는 기존 경고 4건과 검토 후보 22건을 보고했습니다. 파일 한도 조회 중 수동 새로고침으로 초안이 유실될 수 있는 P3는 T960 결과에 남겼습니다. 빌드, 통합, 전체 테스트와 제출은 호스트 최종 관문에 인계합니다."
       },
       "reviewHistory": [
         {
@@ -15193,6 +15189,285 @@
               "role": "worker",
               "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && npm --prefix web test -- src/features/attach/file.spec.ts src/app/store.spec.ts src/chat/Chat.spec.tsx` (the workspace of the earlier commit does not have the command)"
             },
+            {
+              "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+              "role": "worker",
+              "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 3109,
+      "at": "2026-12-31T10:54:19.402Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 3110,
+      "at": "2026-12-31T10:54:23.066Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:54:20.556Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 3111,
+      "at": "2026-12-31T10:54:23.804Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1",
+        "contributors": [
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-2",
+          "f09d4ee9-7733-4afc-a640-f783f48ac43c/worker-1",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-2",
+          "eac483a6-b572-494c-adbe-c2d4fb7f22a9/worker-1",
+          "b75e5757-e64d-46eb-b819-c7d788559875/worker-2",
+          "5f72ed1e-dc5e-4bd0-be84-7f4b1eba0eb1/worker-2",
+          "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-2",
+          "29828fdb-7aa3-4d90-a834-e9198c7359f3/worker-1",
+          "b27c4f82-1b53-45fe-9838-be958c3aaf41/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 3112,
+      "at": "2026-12-31T10:54:28.348Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8aa7f329-4240-495d-af59-d6d8ebca4617",
+          "runner": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:54:28.348Z"
+        }
+      }
+    },
+    {
+      "sequence": 3113,
+      "at": "2026-12-31T10:54:28.503Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "8aa7f329-4240-495d-af59-d6d8ebca4617",
+          "runner": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "running",
+          "startedAt": "2026-12-31T10:54:28.348Z"
+        }
+      }
+    },
+    {
+      "sequence": 3114,
+      "at": "2026-12-31T10:55:01.647Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 3115,
+      "at": "2026-12-31T10:55:02.173Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 3116,
+      "at": "2026-12-31T10:55:02.372Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 3117,
+      "at": "2026-12-31T10:55:07.281Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "verifying",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)"
+      }
+    },
+    {
+      "sequence": 3118,
+      "at": "2026-12-31T10:55:07.506Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
+      "taskId": "T961",
+      "tasks": [
+        "T960",
+        "T961"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "8aa7f329-4240-495d-af59-d6d8ebca4617",
+          "runner": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.2-sol",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:54:28.348Z",
+          "finishedAt": "2026-12-31T10:55:07.506Z",
+          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `node ./bin/gusta.mjs lint && node --test test/web-files-messages.test.mjs && npm --prefix web test -- src/features/attach/attach.spec.tsx` (the workspace of the earlier commit does not have the command)",
+          "summary": "다른 기기에서 보낸 메시지로 보존 기간이 갱신될 때 파일 목록에 새 삭제 예정일이 반영되는 회귀 검사를 통과했습니다. 지정된 태스크 검사에서 서버 테스트 16건과 첨부 컴포넌트 테스트 15건이 통과했고, 명세 lint는 기존 경고 4건과 검토 후보 22건을 보고했습니다. 파일 한도 조회 중 수동 새로고침으로 초안이 유실될 수 있는 P3는 T960 결과에 남겼습니다. 빌드, 통합, 전체 테스트와 제출은 호스트 최종 관문에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 3119,
+      "at": "2026-12-31T10:55:10.939Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "b27c4f82-1b53-45fe-9838-be958c3aaf41",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:54:20.556Z",
+          "stoppedAt": "2026-12-31T10:55:10.938Z",
+          "dispatched": 1,
+          "outcome": "needs-attention",
+          "failures": [
             {
               "attempt": "14aaf73b-e970-4091-aef0-8e9f27d9eed8",
               "role": "worker",
