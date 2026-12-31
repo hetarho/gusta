@@ -9,7 +9,6 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
 | worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:26Z | T952 | gusta-session-start-worktitl-547c9c0a | 479b41b1e6d9 | 9870f9e9c8edfb35fcf4c299 |
-| 50f9658e | srv2304254 | autopilot | 2026-12-31T03:19Z | 2026-12-31T03:26Z | - | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | - |
 | guides01 | srv2304254 | autopilot | 2026-12-31T03:27Z | 2026-12-31T03:33Z | - | gusta-session-start-guides01-37eebeb9 | bf606cf53a7d | 7b54a6d4078d35a612948838 |
 
 ## inbox
@@ -63,11 +62,10 @@ gusta-kind: sessions
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
 ## reserved
-| tag | at | lanes | tasks | working | files |
-|---|---|---|---|---|---|
-| worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
-| 50f9658e | 2026-12-31T03:19Z | omakase-host omakase-web | T941 T942 T943 T944 T945 T946 T947 T948 T949 | - | T941:src/web-contract.json,src/web-contract.mjs,web/src/api/omakase.ts,web/src/api/__fixtures__/server.json,test/web-contract-omakase.test.mjs T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,src/publish-external-allow.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/api/transport.ts,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
-| guides01 | 2026-12-31T03:27Z | guides | T963 T964 T965 T966 | - | - |
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 |
+| guides01 | 2026-12-31T03:27Z | guides | T963 T964 T965 T966 |
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -85,6 +83,7 @@ gusta-kind: sessions
 | T964 | guides01 | gusta-session-start-guides01-37eebeb9 | bf606cf53a7d | 2026-12-31T03:33Z |
 
 ## log
+- 261231 ended the reservation of 50f9658e at 2026-12-31T03:34Z
 - 261231 T964 done
 - 261231 T963 done
 - 261231 T941 integrated
@@ -104,4 +103,3 @@ gusta-kind: sessions
 - 261231 sketch running-work-by-name start
 - 261231 T894 done
 - 261231 gusta-update-ssot VISION ARCH WEB start
-- 261231 ideation yammy-omakase: two wireframes wait for the choice
