@@ -9,7 +9,7 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | - |
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T02:51Z | T950 | gusta-session-start-worktitl-547c9c0a | 4f659852ebb8 | 9870f9e9c8edfb35fcf4c299 |
+| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T02:57Z | - | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 9870f9e9c8edfb35fcf4c299 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -66,7 +66,13 @@ gusta-kind: sessions
 | 50f9658e | 2026-12-31T02:42Z | omakase-core omakase-host omakase-web | T936 T937 T938 T939 T940 T941 T942 T943 T944 T945 T946 T947 T948 T949 | T936 T937 T938 T939 T941 | T936:src/omakase.mjs,src/vibe.mjs,test/omakase.test.mjs T937:src/omakase-talk.mjs,src/yammy-planner.mjs,src/agent-adapter.mjs,src/omakase.mjs,test/omakase-talk.test.mjs T938:src/yammy-planner.mjs,src/yammy-run.mjs,src/omakase.mjs,test/yammy-planner.test.mjs,test/yammy-run.test.mjs T939:src/yammy-run.mjs,src/choices.mjs,src/vibe-ab.mjs,src/tui-coordinator.mjs,test/omakase-choices.test.mjs T940:skills/gusta-sketch/SKILL.md,skills/gusta-sketch/references/omakase.md,skills/gusta-lobby/SKILL.md,README.md,docs/design-notes.md T941:src/web-contract.json,src/web-contract.mjs,web/src/api/omakase.ts,web/src/api/__fixtures__/server.json,test/web-contract-omakase.test.mjs T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 | worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T950 | worktitl | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 2026-12-31T02:57Z |
+
 ## log
+- 261231 T950 done
 - 261231 running-work-by-name: WEB-68 taken by omakase, this plan is WEB-71 (T950-T955)
 - 261231 ideation running-work-by-name converted: ARCH-8 WEB-28 WEB-68, T950-T955
 - 261231 ideation yammy-omakase converted: ARCH-59, WEB-68..70, T936..T949
@@ -86,4 +92,3 @@ gusta-kind: sessions
 - 261231 ideation journal-start-read converted
 - 261231 sketch journal-start-read: branch gusta-chat-a90bfb00 measured, waits for the owner
 - 261231 T933 done
-- 261231 ended the reservation of listread at 2026-12-31T01:15Z
