@@ -84,6 +84,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 261231 gusta-update-ssot WEB-59: gusta:file-drafts listed
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:39Z (2)
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:39Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:35Z
@@ -103,4 +104,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:39Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T09:36Z
 - 261231 T973 T974 T975 integrated
-- 261231 ended the reservation of oval at 2026-12-31T09:32Z
