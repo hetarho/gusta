@@ -3061,10 +3061,11 @@
       "branch": "gusta-chat-c03631eb",
       "head": "0009a0ce851c210eae017a62776723625fe7aa4f",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T08:26:33.575Z",
+      "status": "paused",
+      "at": "2026-12-31T08:26:35.400Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": null,
