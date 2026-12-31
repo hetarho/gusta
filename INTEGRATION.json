@@ -3170,10 +3170,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-chat-894b23e6-3",
-      "head": "2bdd188a7f4426bc0df92029f57e6c32c55f4c21",
+      "head": "f31f43b1af87c64eeece5cc20bf6549501217310",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T13:01:42.352Z",
+      "status": "working",
+      "at": "2026-12-31T13:32:09.565Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
