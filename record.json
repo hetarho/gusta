@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "tag": "engpilot",
+  "branch": "gusta-session-start-engpilot-8879c509",
+  "host": "hq-dev1-pve2-vm2",
+  "report": null,
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T967",
+    "T968",
+    "T969",
+    "T970",
+    "T971",
+    "T972"
+  ],
+  "requiredVerificationTiers": true,
+  "checkGates": {},
+  "taskParts": {
+    "T967": {
+      "parts": [
+        {
+          "base": "43a93544e068d7f5337a439153f749f2b3b10bb1",
+          "head": "36e11c60c3136f6221c06273fc93d8efb50be9e0"
+        }
+      ],
+      "decided": false
+    },
+    "T968": {
+      "parts": [
+        {
+          "base": "16ba6d0a72e09b80a158dc29e0bb2625237b252d",
+          "head": "7990e06fb9e30cc75cca237a24316662ce7cab80"
+        }
+      ],
+      "decided": false
+    },
+    "T969": {
+      "parts": [
+        {
+          "base": "7990e06fb9e30cc75cca237a24316662ce7cab80",
+          "head": "c421896831b7c4218e10bb3257acc39236b7a522"
+        }
+      ],
+      "decided": false
+    },
+    "T971": {
+      "parts": [
+        {
+          "base": "c421896831b7c4218e10bb3257acc39236b7a522",
+          "head": "39011437ad9e0799f95152bb11de9c14e71f7b1b"
+        }
+      ],
+      "decided": false
+    },
+    "T970": {
+      "parts": [
+        {
+          "base": "39011437ad9e0799f95152bb11de9c14e71f7b1b",
+          "head": "144e197a55a44f2620ab6a42ac7e18e544e4dd5c"
+        }
+      ],
+      "decided": false
+    },
+    "T972": {
+      "parts": [
+        {
+          "base": "144e197a55a44f2620ab6a42ac7e18e544e4dd5c",
+          "head": "ba9854b83fb450f2e0ac40cc4140a11719767952"
+        }
+      ],
+      "decided": true
+    }
+  }
+}
