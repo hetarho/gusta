@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { spawn } from 'node:child_process'
-import { appendFile, mkdir, readFile, readdir, stat, symlink, utimes, writeFile } from 'node:fs/promises'
+import { appendFile, chmod, mkdir, readFile, readdir, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { CONVERSATION_LIMITS, openConversation, WRITTEN } from '../src/conversations.mjs'
 import { controlTransaction } from '../src/loop-control.mjs'
@@ -551,6 +551,80 @@ test('concurrent writes preserve both turns, context is bounded and corrupt hist
   await writeFile(store, '')
   await say(first, 'saved again')
   assert.deepEqual((await first.read(first.id)).turns.map(turn => turn.request), ['waited', 'saved again'])
+})
+
+// A handle that only lists, while others write: the server keeps one like it per folder.
+async function lister(t) {
+  const setup = await project(t)
+  const writer = await openConversation(setup.root)
+  await say(writer, 'first')
+  const chat = await openConversation(setup.root, writer.id)
+  await chat.list()
+  // The list is the first to see this turn: neither `snapshot()` nor `read()` came between.
+  await say(writer, 'second')
+  const seen = await chat.list()
+  assert.deepEqual(seen.conversations.map(({ title, count }) => [title, count]), [['first', 2]])
+  const other = async title => say(await openConversation(setup.root, 'new'), title)
+  return { ...setup, writer, chat, seen, other, store: await setup.file(chat.id) }
+}
+const titles = async chat => (await chat.list()).conversations.map(({ title, count }) => `${title} ${count}`)
+
+test('a list stays as it was last read while the file of the held conversation is damaged', async t => {
+  const { root, chat, seen, other, store } = await lister(t)
+  const whole = await readFile(store)
+  await writeFile(store, '{incomplete\n')
+  await other('later')
+  assert.deepEqual(await chat.list(), seen)
+  // What the list saw last is still there to read.
+  assert.deepEqual((await chat.read(chat.id)).turns.map(turn => turn.request), ['first', 'second'])
+  assert.deepEqual((await chat.context(root)).history.map(turn => turn.request), ['first', 'second'])
+  const { messages, historyUnavailable } = await chat.snapshot()
+  assert.deepEqual([messages.length, historyUnavailable], [4, true])
+  // A turn that cannot be saved counts in the list.
+  await say(chat, 'waits')
+  assert.deepEqual(await titles(chat), ['first 3'])
+  await writeFile(store, whole)
+  await say(chat, 'saved')
+  assert.deepEqual(await titles(chat), ['first 4', 'later 1'])
+})
+
+test('a list stays as it was last read while the held file or the store cannot be used, with its size and time unchanged', async t => {
+  const { chat, seen, other, store, folder } = await lister(t)
+  await other('later')
+  // Root reads a file without any rights.
+  for (const mode of process.getuid?.() ? [0o644, 0o000] : [0o644]) {
+    await chmod(store, mode)
+    assert.deepEqual(await chat.list(), seen, mode.toString(8))
+    await chmod(store, 0o600)
+  }
+  await chmod(await folder(), 0o755)
+  assert.deepEqual(await chat.list(), seen)
+  await chmod(await folder(), 0o700)
+  assert.deepEqual(await titles(chat), ['later 1', 'first 2'])
+})
+
+test('a list reads no turns of the held conversation while the size and time of its file match', async t => {
+  const { chat, other, store } = await lister(t)
+  await utimes(store, 1000, 1000)
+  // Saves the index with that time.
+  await other('later')
+  await chat.list()
+  // Only a read of the file could tell that it is damaged.
+  await writeFile(store, 'x'.repeat((await stat(store)).size - 1) + '\n')
+  await utimes(store, 1000, 1000)
+  await other('last')
+  assert.deepEqual(await titles(chat), ['last 1', 'later 1', 'first 2'])
+  // Reading the conversation itself still does.
+  assert.equal((await chat.snapshot()).historyUnavailable, true)
+})
+
+test('a held conversation whose file is gone leaves the list, and its lost turns do not come back', async t => {
+  const { chat, other, store } = await lister(t)
+  await other('later')
+  await rm(store)
+  assert.deepEqual(await titles(chat), ['later 1'])
+  await writeFile(store, '{incomplete\n', { mode: 0o600 })
+  assert.deepEqual(await titles(chat), ['later 1'])
 })
 
 test('a state path routed into the checkout cannot create files there', async t => {
