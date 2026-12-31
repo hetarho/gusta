@@ -59,7 +59,13 @@ async function mount(server: ReturnType<typeof conversationServer>, { language =
       .find((row) => row.querySelector('.past-title')!.textContent === title)!,
     tabs: () => [...host.querySelectorAll('.tab-title')].map((title) => title.textContent),
     lit: () => host.querySelector('[role="tab"][aria-selected="true"] .tab-title')?.textContent,
-    messages: () => [...host.querySelectorAll('.message-list article')].map((message) => message.textContent),
+    // The text of each message without the line under an answer, which tells its time and what answered it.
+    messages: () => [...host.querySelectorAll('.message-list article')].map((message) => {
+      const body = message.cloneNode(true) as Element;
+      body.querySelector('.answer-time')?.remove();
+      return body.textContent;
+    }),
+    details: () => [...host.querySelectorAll('.message-list .answer-time')].map((line) => line.textContent),
     chat: () => host.querySelector<HTMLElement>('.chat-scroll')!,
     scroll: (target: HTMLElement, top: number) => act(async () => {
       target.scrollTop = top;
@@ -148,6 +154,7 @@ it.each(places)('reads a past conversation of %s to its first message without se
   await app.press(app.row('Long 1'));
   expect(app.sheet()).toBeNull();
   expect(app.messages()).toEqual(['Long 4', 'Answer 4', 'Long 5', 'Answer 5']);
+  expect(app.details()).toEqual(['claude', 'claude']);
   expect(app.tabs()).toEqual(['Open', 'Long 1']);
   expect(app.host.querySelector('#draft')).not.toBeNull();
   expect(app.chat().scrollTop).toBe(400);

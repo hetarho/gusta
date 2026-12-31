@@ -160,8 +160,9 @@ it('opens the past conversations from the end of the tab line, and the chosen on
   await press(dialog()!.querySelector<HTMLButtonElement>('.past-list button')!);
   expect(dialog()).toBeNull();
   expect(viewTab('Chat').getAttribute('aria-pressed')).toBe('true');
+  // The answer has the line that tells what answered it below its text.
   expect([...app!.host.querySelectorAll('.message-list article')].map((message) => message.textContent))
-    .toContain('Long ago');
+    .toContain('Long agoclaude');
   const tabs = [...app!.host.querySelectorAll('.conversation-tabs [role="tab"]')];
   expect(tabs.map((tab) => [tab.querySelector('.tab-title')!.textContent, tab.getAttribute('aria-selected')]))
     .toEqual([['Open', 'false'], ['Old', 'true']]);
