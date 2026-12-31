@@ -57,7 +57,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | doing@261231.ymplace |
 | T929 | Session integration commands answer with a short receipt | ARCH | - | todo |
 
 ## work
