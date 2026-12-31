@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r113 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r114 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -336,7 +336,8 @@ gusta-first: [1, 2, 5]
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
   - The chosen hours and scope hold for that run only. The project's settings change only through project settings →=WEB-44, the sheet's Save →=ARCH-9 or the owner's ask →=ARCH-14. ← a run started once must not widen every later run
   - The text tells the planning agent what to look at. An empty text starts the run with no focus stated. It holds for every proposal of the run.
-  - Confirming opens a new conversation for the first proposal →=WEB-64 and shows it. The conversation the owner was in gets nothing, and its work does not dim the button.
+  - When the confirmed run starts, the device shows the first proposal in its own conversation →=WEB-64 if the owner is still looking at the chat they started from. The starting conversation gets no message and its work does not dim the button.
+  - If the start is refused or fails, the starting tab stays open in its place →=WEB-35.
   - While a run works in the room, the button says so and opens the same sheet with the run in place of the inputs:
     - the time left of the whole run
     - its proposals in the order made, each with its title, or its conversation's title without one, and its state: worked on with the step, waits for the owner, taken over or stopped. Pressing one closes the sheet and leads to its conversation.
@@ -517,7 +518,7 @@ gusta-first: [1, 2, 5]
   - A tab carries the title of its conversation and its state: works, needs an answer, stopped or has an unread result. The states differ in colour and shape together, never in colour alone, and each has a text for a screen reader.
   - The mark of a working conversation turns without a pause for as long as the conversation works. With reduced motion →~WEB-10 it stands still. It is a state and not part of the staging →~WEB-15. ← a mark that stands still reads as stuck
   - The title is the start of the first message, made without a model call →~WEB-4. An empty conversation is called new conversation.
-  - Tabs stand in the order they were opened, the newest last. The shown one is emphasised and scrolled into view.
+  - Tabs stand in the order they were opened, the newest last, except when the first Yammy proposal takes the place of an empty tab →=WEB-64. The shown one is emphasised and scrolled into view.
   - Changing the tab stops nothing and sends nothing. The draft, its photos and the reading place stay with their conversation.
   - Closing a tab asks nothing and stops nothing. Only Stop stops →=ARCH-13. The conversation is then among the past ones →=WEB-40, with its state while it works. Closing the last tab leaves an empty conversation open.
   - Progress, the plan, questions, approvals, waiting messages, the run band, Stop, the model choice →=WEB-38 and the mark of a message on its way →=WEB-35 belong to one conversation and act on that one only.
@@ -984,8 +985,12 @@ gusta-first: [1, 2, 5]
   - No text sign stands for it anywhere in the client, the content signs of the theme's style sheet included.
   - A screen reader passes over it: the row or the button carries the name and whether it is open.
 - WEB-64 [o] Each proposal of a Yammy run →=ARCH-50 is held in a conversation of its own, whose tab has another colour until the owner first writes in it.
-  - The server opens a new conversation for each proposal and never uses an empty one that is open. Its tab →=WEB-39 opens when the proposal starts, on every paired device. Until the first message it says that Yammy is looking for something to propose.
-  - The tab stands last in the line. A tab opened by the interval or for a next proposal does not come to the front, and nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
+  - The server opens a new conversation for each proposal. Its tab →=WEB-39 opens when the proposal starts, on every paired device. Until the first message it says that Yammy is looking for something to propose.
+  - When Yammy now or `/gusta-yammy` →=WEB-28 starts a run from an empty new chat →=WEB-27 on a trusted device, the starting tab closes and the first proposal takes its place in one step. The tab count and the order of the other tabs stay the same.
+    - The starting tab must still be open and idle with no messages, including messages on the way or waiting.
+    - The input box on that device must hold no draft text or photos when the owner submits the start. The submitted command and its focus do not count as a draft.
+    - Otherwise the proposal opens last and leaves the starting conversation and its draft alone. An external session cannot close a tab →=WEB-32.
+  - A tab opened by the interval or for a next proposal always stands last and does not come to the front. Nothing the owner sees or writes moves. ← the owner may be in the middle of a sentence
   - The tab has a colour of its own from the theme and the word Yammy beside its title. The colour is never the only sign, and a screen reader reads the word.
   - It keeps both through the talk, the request and a closed or reopened tab. They leave on every device at the owner's first message there and do not return. Reading, scrolling and opening the sketch or the showcase do not end them.
   - The state of the conversation →=WEB-39 is shown on the tab as on any other: it works while the agents talk and needs an answer once the owner is asked.
@@ -1075,7 +1080,8 @@ gusta-first: [1, 2, 5]
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
-- yammy: owner(Yammy now) → sheet(hours | scope | optional text) → confirm | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
+- yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
+- yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 
 ## constraints
@@ -1097,6 +1103,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r114 261231 WEB-28✎ WEB-39✎ WEB-64✎ Every Yammy proposal opens last → a successful manual start replaces its empty tab in place when there is no draft or photo. A failed start leaves the tab open.
 - r113 261231 WEB-67+ Each coordinator answer identifies the tool, model and effort of its turn.
 - r112 261231 WEB-66+ Phone Back closes one layer, then returns directly to the room list from any screen.
 - r111 261230 WEB-6✎ WEB-53✎ A saved sketch without an open preview hung empty → the server opens it from the saved wireframes. A link to a new sketch or showcase was up to the coordinator → a line of the server after the answer. Past showcases at the foot of Showcase → none.
