@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r122 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r123 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1064,6 +1064,9 @@ gusta-first: [1, 2, 5]
     - A change in Settings on a trusted device goes to the working room, including while it waits or rests, until the owner is asked. A room without a recorded language waits for Give more →=ARCH-59.
     - Opening a room never sets its language. An external session cannot change it →=WEB-32. A failed update leaves the screen choice in place and is never replayed on reconnect.
     - The server uses the recorded language →=ARCH-59 for new discussion, plan and review text, its words on the request card with or without deployment, the notice and the notification →~WEB-70. The card keeps the words already written for it.
+      - It also uses that language for the completion line in a proposal's conversation when it lands, the automatic reply to the owner's advice and the words that replace a secret value in the first message of a proposal.
+      - For these three texts the server falls back to its display language if the recorded language is missing or unreadable, then to English if neither is available. A language lookup failure never prevents closing a proposal or saving advice.
+      - This applies only to new writing in Omakase. Ordinary Yammy messages and past writing stay as they are.
   - The sheet says what the press allows: the provider quota of the period, a new project, and one first publishing at a public address that anyone with the address can open. It says that nothing is built that needs a payment, a secret value or personal data.
   - The start is refused with the reason and the next step while an omakase project works, fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
   - Only a trusted device starts one, gives it more or puts it away. An external session does not. ← the press publishes
@@ -1212,6 +1215,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r123 261231 WEB-68✎ Omakase proposal completion lines, replies to advice and first-message secret placeholders used the server's display language → use the recorded language when available.
 - r122 261231 WEB-69✎ WEB-70✎ Discussion stage and a facts card → stage presentation with a full text view, the facts and persistent answers, falling back to the card.
 - r121 261231 WEB-68✎ The screen language stayed on the device → a trusted device sends it on start, change and Give more. · WEB-34✎ All notifications used the device language → the omakase request uses the recorded language when present.
 - r120 261231 WEB-72✎ One paperclip button took photos and files → a + button opens a popover with Image, which takes images only, and File.
