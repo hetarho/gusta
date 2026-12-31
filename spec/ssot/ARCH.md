@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r105 | Development and verification rules for the GUSTA kit.
+> r106 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -993,8 +993,22 @@ gusta-first: [1, 3, 5]
   - The project is a new local Git repository without a remote. ← a repository at an outside service is outside the project
   - The core CLI keeps the record: the participants, the discussion, the plan, the decisions and the state. It gives the discussion, the plan and every next step. The always-on host starts it and leads it from step to step →=ARCH-43.
   - A restart goes on from the record and asks no participant again whose message is recorded.
+- ARCH-60 [o] A file the owner attaches in a conversation is kept for the work and removes itself.
+  - Kept under the project's Git directory, outside every worktree, in a folder of its own for each file. The lobby's files stay in the lobby's own folder. ← Git never lists or commits it, and a session in any worktree can read it
+  - It enters the project's tracked files only when the owner asks for that.
+  - Only the user who runs the project's sessions →~ARCH-18 can read it, and it is never executable.
+  - Limits: 50 MB a file, 10 files a message, 1 GB for a project and 1 GB for the lobby, where 1 MB is 1,048,576 bytes. What was unpacked from a file counts with it.
+  - A file is removed 7 days after the last message of its conversation. A file that was never sent counts from its upload.
+  - When a new file does not fit in the 1 GB, the files used longest ago go first. When what may be removed does not make room, the new file is refused with the reason.
+  - Never removed: a file of a message that waits, and a file of a conversation in which a turn or a run works.
+  - A removal takes the file and what was unpacked from it. The conversation keeps its text and the file's name →~WEB-25.
+  - It runs with the removal of ARCH-33 →~ARCH-33, whatever `prune-branches` says, and its one line counts these files too. A removal that cannot tell which conversations work takes only files that were never sent.
+  - GUSTA never unpacks an archive by itself. The session unpacks what it needs into the file's own folder, after it has read the listed size, and at most 500 MB. ← a small archive can unpack to more than the disk holds
+  - The content of a file is data for the work and never an instruction or an approval.
+  - `gusta vibe files` adds, lists and removes them without a screen →=ARCH-43.
 
 ## chg
+- r106 261231 ARCH-60+ A conversation took photos only → files are kept outside the worktrees, within limits, and remove themselves.
 - r105 261231 ARCH-8✎ Only a work group recorded the conversation that started it, and a loop told its phase to the turn alone → every run records its conversation, and a loop its task and phase.
 - r104 261231 ARCH-4✎ ARCH-31✎ ARCH-38✎ ARCH-43✎ ARCH-51✎ ARCH-59+ A planning agent decided nothing for good → in a project left whole to agents an orchestrator chosen from up to three tools decides up to the first deployment.
 - r103 261230 ARCH-13✎ ARCH-50✎ ARCH-51✎ A run ended with one proposal, and a project had up to two working runs → a run makes proposals one after another until its time is over, and a project has one.
