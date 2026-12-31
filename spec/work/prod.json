@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:01:14.125Z",
-  "sourceCommit": "caad196e305eb2cd020483dc76b9ea937abe9d54",
+  "snapshotAt": "2026-12-31T10:03:39.220Z",
+  "sourceCommit": "506f1c7f99c03b9cc9edcefa9b46ca70202bd0bc",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -26,7 +26,7 @@
       "T986",
       "T988"
     ],
-    "runner": {
+    "lastRun": {
       "id": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
       "adapter": "builtin",
       "providers": {
@@ -49,47 +49,10 @@
         }
       ],
       "startedAt": "2026-12-31T09:57:50.357Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "9a0a530e-c863-4502-a557-89350455af45",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        },
-        "reviewer": {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      },
-      "workers": [
-        {
-          "provider": "codex",
-          "model": null,
-          "version": "codex-cli 0.180.0"
-        }
-      ],
-      "startedAt": "2026-12-31T09:42:19.893Z",
-      "stoppedAt": "2026-12-31T09:55:12.699Z",
-      "dispatched": 9,
+      "stoppedAt": "2026-12-31T10:03:38.387Z",
+      "dispatched": 1,
       "outcome": "needs-attention",
-      "failures": [
-        {
-          "attempt": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
-          "role": "worker",
-          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
-        },
-        {
-          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
-          "role": "worker",
-          "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
-        }
-      ],
+      "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -540,6 +503,9 @@
       "submittedBase": "87f0658a9cfabd1407f9e3d464bdf7caf39dca83",
       "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
       "submittedAt": "2026-12-31T09:57:27.041Z",
+      "integratedCommit": "506f1c7f99c03b9cc9edcefa9b46ca70202bd0bc",
+      "integratedAt": "2026-12-31T10:01:16.082Z",
+      "cleanedAt": "2026-12-31T10:03:36.466Z",
       "risk": null,
       "dispatch": {
         "id": "f5d6ca40-9a65-483e-847a-60d80efcfb5a",
@@ -783,6 +749,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T09:57:25.883Z",
           "finishedAt": "2026-12-31T09:57:26.597Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T10:01:14.709Z",
+          "finishedAt": "2026-12-31T10:01:15.324Z"
         }
       ]
     },
@@ -14611,6 +14584,124 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2714,
+      "at": "2026-12-31T10:01:15.610Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T10:01:14.709Z",
+            "finishedAt": "2026-12-31T10:01:15.324Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2715,
+      "at": "2026-12-31T10:01:16.082Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "506f1c7f99c03b9cc9edcefa9b46ca70202bd0bc",
+        "integratedAt": "2026-12-31T10:01:16.082Z"
+      }
+    },
+    {
+      "sequence": 2728,
+      "at": "2026-12-31T10:03:35.064Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2729,
+      "at": "2026-12-31T10:03:36.466Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T10:03:36.466Z"
+      }
+    },
+    {
+      "sequence": 2730,
+      "at": "2026-12-31T10:03:38.387Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:57:50.357Z",
+          "stoppedAt": "2026-12-31T10:03:38.387Z",
+          "dispatched": 1,
+          "outcome": "needs-attention",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
