@@ -61,8 +61,6 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T977 | `vibe plan-apply` writes decisions, tasks and STATE from data | ARCH | - | todo |
-| T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T986 | A loop follows the work mode | ARCH | T979 | todo |
 
 ## work
@@ -80,7 +78,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 11 | 8 | 3 | 0 | 0 | 2 | 2026-12-31T09:55:14.188Z | [history](work/prod.json) |
+| prod | 5 | 11 | 10 | 1 | 0 | 0 | 0 | 2026-12-31T10:01:14.125Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957

@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:55:14.188Z",
-  "sourceCommit": "7afbc56a4855ef4aaef72dd146218a80f819cec8",
+  "snapshotAt": "2026-12-31T10:01:14.125Z",
+  "sourceCommit": "caad196e305eb2cd020483dc76b9ea937abe9d54",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -26,6 +26,32 @@
       "T986",
       "T988"
     ],
+    "runner": {
+      "id": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T09:57:50.357Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "9a0a530e-c863-4502-a557-89350455af45",
       "adapter": "builtin",
@@ -70,30 +96,14 @@
   },
   "summary": {
     "total": 11,
-    "completed": 8,
-    "remaining": 3,
+    "completed": 10,
+    "remaining": 1,
     "running": 0,
     "review": 0,
-    "blocked": 2,
+    "blocked": 0,
     "unassigned": 1
   },
   "tasks": [
-    {
-      "id": "T977",
-      "title": "`vibe plan-apply` writes decisions, tasks and STATE from data",
-      "dep": [],
-      "lane": "plan-data",
-      "status": "blocked"
-    },
-    {
-      "id": "T978",
-      "title": "One unit plans and carries out a request of one task",
-      "dep": [
-        "T977"
-      ],
-      "lane": "plan-data",
-      "status": "blocked"
-    },
     {
       "id": "T986",
       "title": "A loop follows the work mode",
@@ -522,26 +532,46 @@
         "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1",
         "9a0a530e-c863-4502-a557-89350455af45/worker-1"
       ],
-      "status": "blocked",
-      "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
-      "submittedBase": "81eeaf8000137b28062a4f803f57270fde27a6b6",
-      "submissionId": "28756713-e41f-4fdb-b1f9-955b62723f8d",
-      "submittedAt": "2026-12-31T09:37:01.570Z",
+      "verifiedCommit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+      "submittedBase": "87f0658a9cfabd1407f9e3d464bdf7caf39dca83",
+      "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
+      "submittedAt": "2026-12-31T09:57:27.041Z",
       "risk": null,
       "dispatch": {
-        "id": "039aa064-52d5-4112-8f2f-955ee4f8155c",
-        "runner": "9a0a530e-c863-4502-a557-89350455af45",
-        "role": "worker",
+        "id": "f5d6ca40-9a65-483e-847a-60d80efcfb5a",
+        "runner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+        "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T09:42:27.757Z",
-        "finishedAt": "2026-12-31T09:49:51.139Z",
-        "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
-        "summary": "T978 수정 완료. 요청 단위가 선점한 태스크의 검사와 리뷰 기록을 유지하고, 주차·대기·계속 상태의 미완료 구현이 병합되지 않도록 수정했습니다. 계획 스키마와 요청 명령어도 바로잡았습니다. 영향 검사 27개와 문서 린트가 통과했습니다. 기존 경고 5건과 검토 후보 25건은 결과에 기록했습니다. 빌드·통합·전체 검사는 호스트의 최종 관문에 맡겼습니다."
+        "startedAt": "2026-12-31T09:58:03.138Z",
+        "finishedAt": "2026-12-31T10:01:12.191Z",
+        "error": null,
+        "summary": "f6e2a966e에서 T977·T978의 수용 기준과 이전 병합 보류 수정 사항을 확인했습니다. 작업자 검증 기록과 설치 사본의 일치 여부를 검토했습니다. 최종 검사는 호스트에 맡겼습니다."
+      },
+      "review": {
+        "id": "3f51b908-9c29-4a62-8b5c-620fc537e8a3",
+        "owner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "f6e2a966e에서 T977·T978의 수용 기준과 이전 병합 보류 수정 사항을 확인했습니다. 작업자 검증 기록과 설치 사본의 일치 여부를 검토했습니다. 최종 검사는 호스트에 맡겼습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T978 · src/vibe-loop.mjs:1650-1671, 2907-2932",
+            "message": "vibe task done 직후 커밋 전에 중단되면 작업 트리에서는 선점 행이 사라지고 커밋에는 아직 아카이브가 없어 구현 태스크를 식별하지 못할 수 있습니다. 이때 첫 검사 기록과 미커밋 스냅샷이 후속 단위에 연결되지 않습니다. 드문 중단 시점이므로 메모로 남깁니다."
+          }
+        ],
+        "commit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+        "baseCommit": "caad196e305eb2cd020483dc76b9ea937abe9d54",
+        "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
+        "createdAt": "2026-12-31T09:57:59.783Z",
+        "finishedAt": "2026-12-31T10:01:12.065Z"
       },
       "reviewHistory": [
         {
@@ -737,13 +767,13 @@
         },
         {
           "taskId": "T978",
-          "commit": "c91cadb7e557d964d7e0f4d03b8e6fef8a1d3d92",
-          "at": "2026-12-31T09:37:01.467Z",
+          "commit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+          "at": "2026-12-31T09:57:26.884Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T09:37:00.433Z",
-              "finishedAt": "2026-12-31T09:37:00.852Z"
+              "startedAt": "2026-12-31T09:57:25.883Z",
+              "finishedAt": "2026-12-31T09:57:26.597Z"
             }
           ]
         }
@@ -751,8 +781,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T09:37:00.433Z",
-          "finishedAt": "2026-12-31T09:37:00.852Z"
+          "startedAt": "2026-12-31T09:57:25.883Z",
+          "finishedAt": "2026-12-31T09:57:26.597Z"
         }
       ]
     },
@@ -14296,6 +14326,291 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 2689,
+      "at": "2026-12-31T09:57:24.929Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2690,
+      "at": "2026-12-31T09:57:25.484Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2691,
+      "at": "2026-12-31T09:57:27.041Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "87f0658a9cfabd1407f9e3d464bdf7caf39dca83",
+        "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
+        "submittedAt": "2026-12-31T09:57:27.041Z",
+        "steps": [
+          {
+            "taskId": "T977",
+            "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "at": "2026-12-31T08:35:52.832Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:35:50.515Z",
+                "finishedAt": "2026-12-31T08:35:50.927Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T978",
+            "commit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+            "at": "2026-12-31T09:57:26.884Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:57:25.883Z",
+                "finishedAt": "2026-12-31T09:57:26.597Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:57:25.883Z",
+            "finishedAt": "2026-12-31T09:57:26.597Z"
+          }
+        ],
+        "verifiedCommit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9"
+      }
+    },
+    {
+      "sequence": 2692,
+      "at": "2026-12-31T09:57:53.149Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:57:50.357Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2693,
+      "at": "2026-12-31T09:57:59.783Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3f51b908-9c29-4a62-8b5c-620fc537e8a3",
+          "owner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6/reviewer-1",
+          "status": "reviewing",
+          "commit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+          "baseCommit": "caad196e305eb2cd020483dc76b9ea937abe9d54",
+          "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
+          "createdAt": "2026-12-31T09:57:59.783Z"
+        }
+      }
+    },
+    {
+      "sequence": 2694,
+      "at": "2026-12-31T09:58:03.138Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f5d6ca40-9a65-483e-847a-60d80efcfb5a",
+          "runner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:58:03.138Z"
+        }
+      }
+    },
+    {
+      "sequence": 2695,
+      "at": "2026-12-31T09:58:03.335Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "f5d6ca40-9a65-483e-847a-60d80efcfb5a",
+          "runner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:58:03.138Z"
+        }
+      }
+    },
+    {
+      "sequence": 2711,
+      "at": "2026-12-31T10:01:12.065Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "3f51b908-9c29-4a62-8b5c-620fc537e8a3",
+          "owner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "f6e2a966e에서 T977·T978의 수용 기준과 이전 병합 보류 수정 사항을 확인했습니다. 작업자 검증 기록과 설치 사본의 일치 여부를 검토했습니다. 최종 검사는 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T978 · src/vibe-loop.mjs:1650-1671, 2907-2932",
+              "message": "vibe task done 직후 커밋 전에 중단되면 작업 트리에서는 선점 행이 사라지고 커밋에는 아직 아카이브가 없어 구현 태스크를 식별하지 못할 수 있습니다. 이때 첫 검사 기록과 미커밋 스냅샷이 후속 단위에 연결되지 않습니다. 드문 중단 시점이므로 메모로 남깁니다."
+            }
+          ],
+          "commit": "f6e2a966ea2dd22b2854b7befaefc37fbf2c55f9",
+          "baseCommit": "caad196e305eb2cd020483dc76b9ea937abe9d54",
+          "submissionId": "341edf08-35c0-42cc-b47a-9d6312be87c3",
+          "createdAt": "2026-12-31T09:57:59.783Z",
+          "finishedAt": "2026-12-31T10:01:12.065Z"
+        }
+      }
+    },
+    {
+      "sequence": 2712,
+      "at": "2026-12-31T10:01:12.191Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "f5d6ca40-9a65-483e-847a-60d80efcfb5a",
+          "runner": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:58:03.138Z",
+          "finishedAt": "2026-12-31T10:01:12.191Z",
+          "error": null,
+          "summary": "f6e2a966e에서 T977·T978의 수용 기준과 이전 병합 보류 수정 사항을 확인했습니다. 작업자 검증 기록과 설치 사본의 일치 여부를 검토했습니다. 최종 검사는 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2713,
+      "at": "2026-12-31T10:01:12.575Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]
