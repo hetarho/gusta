@@ -4,7 +4,7 @@ gusta-parent: VISION
 gusta-first: [1, 2]
 ---
 # EVAL Engineering judgement
-> r1 | Compare the speed and judgement of a conversation and the quality of the work it sets in motion.
+> r2 | Compare the speed and judgement of a conversation and the quality of the work it sets in motion.
 
 ## decisions
 - EVAL-1 [o] The owner can compare ways of assigning work on the same request, including giving it directly to a strong model at high effort. Judge each by the result for the owner and the cost of the next change.
@@ -21,7 +21,9 @@ gusta-first: [1, 2]
   - To test engineering aids, compare better context alone, then add risk-specific checks, a code index, and both to that same context. Compare reuse against naming conventions and ordinary search. An index must match the tested tree.
   - Check observable risks such as lost writes, query growth, avoidable rendering work or a stale response undoing a later action. Credit evidence for the risk, including why it does not apply.
 - EVAL-4 [o] Freeze the request, starting files, permitted clarification answers, hidden follow-up, grading rules, model settings and bounds before a comparison. Separate an answer the owner could give from facts the agents should find themselves.
-  - Keep checks, future requests and expected choices out of the working copy and agent inputs. Use independent checks of behavior and a blinded assessment for judgement. Do not grade by an agent's own tests or agreement with a preferred implementation.
+  - Only the checklist conditions show the agent risk prompts. Keep grading probes, answer keys and future requests out of all working copies and agent inputs until the relevant stage. Never reveal a grading probe or key to a participant.
+  - A clarification can supply only a frozen owner fact. Release the follow-up as the next request after preserving the first result. These requests define the permitted scope of the changes.
+  - Use independent checks of behavior and a blinded assessment for judgement. Do not grade by an agent's own tests or agreement with a preferred implementation.
   - Start each trial clean. Give the next request to a fresh session on that trial's own result with its current spec. Check the old behavior again. Measure additional work, regressions, duplicate responsibilities, unjustified complexity and disagreements between decisions and code.
   - Rotate order across repetitions. Report outcomes per case, sample counts, variation, owner interventions, elapsed time and available usage for every role. Keep failed, incomplete, unavailable and unmeasured results visible. Missing cost is unknown.
 - EVAL-5 [o] Recommend the quickest coordinator among those that meet the predeclared judgement and correctness requirements. Report unresolved trade-offs when the evidence cannot distinguish them.
@@ -35,4 +37,5 @@ gusta-first: [1, 2]
 - Comparison: fixed cases → initial response → optional clarification or expert evidence → recommendation → first change → fresh follow-up → independent assessment → comparison with limits
 
 ## chg
+- r2 261231 EVAL-4✎ Ambiguous ban on checks → allow the intervention's risk prompts while withholding grading probes and staging the owner's answers and follow-up.
 - r1 261231 EVAL-1+ EVAL-2+ EVAL-3+ EVAL-4+ EVAL-5+ EVAL-6+ Define a comparison of engineering judgement, delegation, speed and later changes.
