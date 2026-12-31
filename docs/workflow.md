@@ -28,7 +28,7 @@ Use `/gusta config ab-mode` to choose how GUSTA builds the next comparison.
 | --- | --- |
 | `speed` | All start together and work independently. |
 | `balanced` (default) | All start together and share selected code excerpts. |
-| `tokens` | An option that reuses a new file from another waits for that file. The others start right away. |
+| `tokens` | Options share the same excerpts. An option that also reuses a new file from another waits for that file. The others start right away. |
 
 ## What’s in `spec/`
 

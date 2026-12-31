@@ -2,7 +2,7 @@
 
 [English](install.md)
 
-GUSTA는 프로덕트 엔지니어를 위한 키트입니다. 원하는 것을 말하면 명세로 정리하고 검증할 수 있는 작업으로 나눕니다.
+GUSTA는 프로덕트 엔지니어를 위한 키트입니다. 원하는 것을 말하면 여러 안을 보여 주고, 고른 안을 구현하고, 그 결정을 다음 대화까지 남깁니다.
 
 ## 준비물
 
@@ -29,6 +29,7 @@ GUSTA for VS Code에서는 명령 팔레트의 **GUSTA: Install or Update Global
 
 - Claude Code: `/gusta 목록을 날짜별로 보고 싶어요`
 - Codex: `$gusta 목록을 날짜별로 보고 싶어요`
+- Antigravity(`agy`)는 Claude Code와 같습니다. 그 밖의 도구에서는 “gusta 스킬로 목록을 날짜별로 볼 수 있게 해 줘”처럼 말로 요청하세요.
 
 `agent-block: true`일 때 `gusta agent-block`을 실행하면 `CLAUDE.md`나 `AGENTS.md`에 프로젝트 변경 요청에는 GUSTA를 자동으로 부르고 질문에는 바로 답하라는 지침이 들어갑니다.
 직접 부를 때만 쓰려면 `gusta config set auto-call false`를 실행한 뒤 `gusta agent-block`을 실행하세요.
@@ -77,4 +78,4 @@ gusta check
 **원격 브랜치** 기본적으로 `push: false`여도 GUSTA는 끝낸 작업을 별도 원격 브랜치에 올립니다.
 이 업로드를 끄려면 `gusta config set session-push false`를 실행하세요. 단, `push: true`이거나 `land-via: pr`이면 계속 올립니다.
 
-설정 확인, 개발 의존성으로 버전 고정, 줄바꿈과 잠금 파일은 [CLI 안내](cli.md#직접-설치하기)를 참고하세요.
+CLI 안내에서 [설정 확인](cli.md#설정-확인하기), [개발 의존성으로 버전 고정](cli.md#개발-의존성으로-버전-고정하기), [잠금 파일](cli.md#잠금-파일), [줄바꿈 문제](cli.md#새-작업-폴더에서-모든-스킬이-바뀌었다고-나올-때)를 볼 수 있습니다.

@@ -19,7 +19,7 @@ gusta install
 
 > **기본 설정에서는** 작업을 맡긴 세션이 별도 승인 없이 명령을 실행하고, GUSTA가 완료한 작업을 별도의 원격 브랜치에 올립니다. [맡기기 전에 확인할 설정](#맡기기-전에-확인할-설정)을 읽어 보세요.
 
-Claude Code에서 새 대화를 열고 `/gusta 목록을 날짜별로 걸러 볼 수 있게 해 줘`라고 입력하세요. Codex에서는 `$gusta 목록을 날짜별로 걸러 볼 수 있게 해 줘`라고 입력하세요.
+Claude Code에서 새 대화를 열고 `/gusta 목록을 날짜별로 보고 싶어요`라고 입력하세요. Codex에서는 `$gusta 목록을 날짜별로 보고 싶어요`라고 입력하세요.
 
 - [**에이전트에서 쓰는 GUSTA**](docs/install.ko.md)는 Claude Code, Codex, Antigravity(`agy`)와 공유 스킬을 읽는 다른 도구에서 동작합니다. Git과 Node.js 20 이상이 필요합니다.
 - [**VPS에서 쓰는 GUSTA**](docs/vps-setup.md#한국어)는 systemd가 있는 Linux 서버에 띄워 두고 휴대폰으로 사용합니다.

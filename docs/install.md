@@ -2,7 +2,7 @@
 
 [한국어](install.ko.md)
 
-GUSTA is a kit for product engineers. It turns a request into a written spec and tasks you can verify.
+GUSTA is a kit for product engineers. Say what you want, and it shows you options, builds the one you choose and keeps the decision for the next conversation.
 
 ## What you need
 
@@ -29,6 +29,7 @@ Open a new chat in the project. Describe what you want to do.
 
 - Claude Code: `/gusta Let me filter the list by date`
 - Codex: `$gusta Let me filter the list by date`
+- Antigravity (`agy`): the same as Claude Code. In other tools, ask in words: “Use the gusta skill to let me filter the list by date.”
 
 With `agent-block: true`, `gusta agent-block` adds instructions to `CLAUDE.md` or `AGENTS.md` to call GUSTA automatically for change requests and answer questions directly.
 To require an explicit request, run `gusta config set auto-call false`, then `gusta agent-block`.
@@ -77,4 +78,4 @@ The Yammy planning agent runs in a read-only sandbox when it uses Codex.
 **Remote branches.** By default, GUSTA pushes finished work to separate remote branches even with `push: false`.
 To stop these uploads, run `gusta config set session-push false`. They stay on if `push: true` or `land-via: pr`.
 
-The [CLI guide (Korean)](cli.md#직접-설치하기) covers checking settings, pinning a development dependency, line endings and the lock file.
+The CLI guide (Korean) covers [checking settings](cli.md#설정-확인하기), [pinning a development dependency](cli.md#개발-의존성으로-버전-고정하기), [the lock file](cli.md#잠금-파일) and [line endings](cli.md#새-작업-폴더에서-모든-스킬이-바뀌었다고-나올-때).
