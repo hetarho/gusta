@@ -2,6 +2,8 @@
 // makes one proposal after another, each in a conversation of its own. One loop for each proposal gives the planning agent's
 // message to the coordinator and the coordinator's answer to the planning agent, until the proposal ends, and then asks the
 // owner once. `advance` then opens the conversation of the next one, until the run ends.
+// A step of an omakase project (ARCH-59) is one proposal of the same loop: `propose` gives its end to src/web-omakase.mjs in
+// place of the owner.
 // The run file (src/yammy-run.mjs) says how far the run is and the saved history who wrote what, so a restart goes on from
 // both. What stands here in memory is only what the devices are shown.
 import { spawn } from 'node:child_process'
@@ -12,6 +14,7 @@ import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
+import { nextOmakase, readOmakase } from './omakase.mjs'
 import { LIMIT_KINDS, limitsRuntime } from './provider-limits.mjs'
 import { YAMMY_LEVELS } from './providers.mjs'
 import { readSettings } from './settings.mjs'
@@ -74,10 +77,12 @@ export async function workBranches(root, conversation, known = []) {
   return found
 }
 
-// One message of the planning agent: `gusta vibe yammy run-next` in a process of its own, as the project user where there is
-// one. Resolves to its receipt. `signal` kills it with the session it started, before it can record that as a failure.
-export async function askPlanner({ root, id, launcher, env, signal }) {
-  const args = ['vibe', 'yammy', 'run-next', '--target', root, '--id', id, '--json']
+// One message of the planning agent: `gusta vibe yammy run-next`.
+export const askPlanner = ({ root, id, ...rest }) => askCore({ root, args: ['vibe', 'yammy', 'run-next', '--target', root, '--id', id, '--json'], ...rest })
+
+// A command of the core that runs a session, in a process of its own, as the project user where there is one. Resolves to its
+// receipt. `signal` kills it with the session it started, before it can record that as a failure.
+export async function askCore({ root, args, launcher, env, signal }) {
   const { GUSTA_ORCHESTRATOR, GUSTA_VIBE_UNIT, GUSTA_ROLE, ...own } = env
   const start = launcher ? await launcher.prepareCli({ args, cwd: root }) : { command: process.execPath, args: [CLI, ...args], env: own }
   if (signal.aborted) return void start.release?.()
@@ -98,7 +103,7 @@ export async function askPlanner({ root, id, launcher, env, signal }) {
   }
   let receipt
   try { receipt = JSON.parse(output) } catch { /* It broke before it could write one. */ }
-  if (!receipt || receipt.error) throw new Error(receipt?.error || errors.trim() || 'The planning agent gave no answer.')
+  if (!receipt || receipt.error) throw new Error(receipt?.error || errors.trim() || 'The session gave no answer.')
   return receipt
 }
 
@@ -290,7 +295,7 @@ export function create(context) {
   async function step(entry) {
     const state = await read(entry), run = runsOf(state).find(({ id }) => id === entry.id)
     if (entry.gone || !run || run.takenAt || run.told) return END
-    if (run.state === 'complete') return request(entry, state, run)
+    if (run.state === 'complete') return entry.omakase ? close(entry, run) : request(entry, state, run)
     if (run.state !== 'working') return finish(entry, state, run)
     const { next } = run
     if (next?.delivered && run.talk?.at(-1)?.by === 'planner') return hear(entry, state, next)
@@ -303,6 +308,11 @@ export function create(context) {
     // A held room starts nothing. The run waits, and the update of the project's GUSTA does not wait for it (WEB-46).
     if (await held(entry)) return HELD
     await show(entry, { waits: false })
+    if (entry.omakase) {
+      // No allowed account can run: the record says until when, also after a restart, and no model is asked before.
+      const { step, until } = nextOmakase(await call(readOmakase, './omakase.mjs', entry.runtime), clock())
+      if (step === 'wait') return Math.max(0, Date.parse(until) - clock())
+    }
     await look(entry, state)
     const users = await access(), launcher = launcherOf(users)
     // The first run of a project can come before any turn there.
@@ -322,6 +332,7 @@ export function create(context) {
       return signal.aborted ? 0 : stopRun(entry, 'error', oneLine(error))
     } finally {
       entry.planner = null
+      entry.changed?.()
       // An update of the project's GUSTA can have waited for it (WEB-46).
       services.kit?.workEnded?.(entry.project.id)
     }
@@ -362,12 +373,24 @@ export function create(context) {
     if (answer.failed) {
       // An automatic conversation goes on with another tool at its next message (ARCH-52), while one is left.
       const limited = LIMIT_KINDS.includes(answer.kind)
-      if (!limited || !await rooms.startable(entry.project.id).catch(() => null)) return stopRun(entry, limited ? 'usage-limit' : 'error', oneLine(new Error(answer.failed)))
+      const other = limited && await rooms.startable(entry.project.id).catch(() => null)
+      // A proposal of an omakase project does not end there: `think` waits for an account.
+      const waits = limited && !other && entry.omakase && (await change(entry, 'stop', { reason: 'usage-limit' })).waits
+      if (!other && !waits) return stopRun(entry, limited ? 'usage-limit' : 'error', oneLine(new Error(answer.failed)))
       text = `(This turn has no answer: ${oneLine(new Error(answer.failed))} The next message goes to another account or tool.)`
     }
     await change(entry, 'answer', { text })
     await look(entry, await read(entry))
     return 0
+  }
+
+  // The work of a proposal of an omakase project has landed. Nobody is asked: the proposal waits for no answer.
+  async function close(entry, run) {
+    const t = await words(), text = t(`Done: ${run.title}`, `마쳤습니다: ${run.title}`)
+    if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
+    await change(entry, 'close', { id: run.id })
+    await change(entry, 'note', { told: true })
+    return END
   }
 
   const linked = (entry, topic) => `[${topic.title.replace(/[[\]]/g, '')}](${topicAddress(entry.project.id, 'showcase', topic.slug)})`
@@ -447,12 +470,13 @@ export function create(context) {
       const detail = entry.last && run.reason === 'question' ? entry.last : entry.detail ?? run.detail ?? ''
       // Read once, so that a step that is tried again has the same words.
       const goes = entry.goes ??= worksOn(state, run, clock())
-      const what = goes ? t('proposal', '제안을') : t('Yammy run', 'Yammy 실행을')
+      const what = goes || entry.omakase ? t('proposal', '제안을') : t('Yammy run', 'Yammy 실행을')
       const why = {
         owner: () => t(`The owner stopped this ${what}.`, `소유자가 이 ${what} 멈췄습니다.`),
         'time-limit': () => t('This Yammy run stopped at its time limit.', '이 Yammy 실행은 제한 시간이 되어 멈췄습니다.'),
         'usage-limit': () => t(`This Yammy run stopped: no allowed account has quota left. ${detail}`, `쓸 수 있는 계정의 한도가 남지 않아 이 Yammy 실행을 멈췄습니다. ${detail}`),
         repeat: () => t(`This ${what} stopped because the talk repeated itself or grew too long.`, `대화가 되풀이되거나 너무 길어져 이 ${what} 멈췄습니다.`),
+        leave: () => t(`This proposal was left out: ${detail}`, `이 제안은 제외했습니다: ${detail}`),
         question: () => t(`This ${what} stopped at a question that only you can answer: ${detail}`, `소유자만 답할 수 있는 질문이 있어 이 ${what} 멈췄습니다: ${detail}`),
       }[run.reason] ?? (() => t(`This Yammy run stopped by an error. ${detail}`, `오류로 이 Yammy 실행을 멈췄습니다. ${detail}`))
       text = `${why().trim()} ${await made(entry, await topicsOf(entry, state), run)}`
@@ -460,7 +484,8 @@ export function create(context) {
     }
     if (entry.gone) return END
     if (!await wasTold(entry, text)) await rooms.tell(entry.project.id, text, entry.conversation)
-    if (run.state === 'stopped' && run.reason !== 'owner') await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text })
+    // An omakase project tells its owner nothing before the request at its end (WEB-68).
+    if (run.state === 'stopped' && run.reason !== 'owner' && !entry.omakase) await services.notices?.yammy(entry.project.id, { run: run.id, conversation: entry.conversation, text })
     // Nobody has to look at a proposal that found nothing. The mark is there until the owner writes.
     const place = placeOf(entry.project.id)
     if (run.state === 'empty') {
@@ -613,11 +638,13 @@ export function create(context) {
   }
 
   // Follows a proposal of the file. `tool`: one that can run it, for its first session.
-  function follow(project, runtime, run, tool = null) {
-    const entry = { project, runtime, id: run.id, series: run.series ?? null, conversation: run.conversation, startedAt: run.startedAt, deadline: run.deadline ?? run.endedAt, focus: short(run.focus) || null, step: run.talk?.length ? 'planning' : 'looking', shown: proposalOf(run).state === 'working', waits: false, tool }
+  // `changed`: called after each session of the orchestrator, which can have written in the omakase record.
+  function follow(project, runtime, run, tool = null, changed = null) {
+    const entry = { omakase: run.omakase ?? null, changed, project, runtime, id: run.id, series: run.series ?? null, conversation: run.conversation, startedAt: run.startedAt, deadline: run.deadline ?? run.endedAt, focus: short(run.focus) || null, step: run.talk?.length ? 'planning' : 'looking', shown: proposalOf(run).state === 'working', waits: false, tool }
     entries.set(run.id, entry)
-    const done = show(entry).then(() => loop(entry)).finally(() => loops.delete(done))
+    const done = entry.done = show(entry).then(() => loop(entry)).finally(() => loops.delete(done))
     loops.add(done)
+    return entry
   }
   function leave(entry) {
     entry.gone = true
@@ -636,7 +663,8 @@ export function create(context) {
   }
 
   async function begin(project, { hours, level, text, replaceEmpty }, { external, interval }) {
-    const t = await words(), { id, root } = project, place = placeOf(id)
+    const t = await words(), { id, root } = project, place = placeOf(id), omakase = services.omakase?.now(id)
+    if (omakase) throw refuse(409, t('Yammy Omakase works in this project until you take it over.', '넘겨받기 전까지 이 프로젝트에서는 오마카세가 진행합니다.'), { reason: 'working', conversation: omakase.conversation })
     const { values } = await readSettings({ root }), bad = message => refuse(400, message, { reason: 'value' })
     const allowed = [...CONTRACT.yammyHours, Number(values['yammy-hours'])]
     if (hours !== undefined && !allowed.includes(hours)) throw bad(`hours must be one of: ${allowed.join(', ')}.`)
@@ -660,6 +688,29 @@ export function create(context) {
     follow(project, runtime, begun.run, tool)
     const page = await conversations.read(place, conversation)
     return replaced ? { ...page, replaced } : page
+  }
+
+  // The one proposal of an omakase project for its step `omakase`, see `propose` below.
+  async function proposeFor(project, { omakase, title, text, provider, changed }) {
+    const { id } = project, runtime = await runtimeOf(project)
+    let entry = find(id)
+    if (entry) entry.changed = changed
+    else {
+      const tool = await rooms.startable(id)
+      if (!tool) throw refuse(409, 'No allowed account can run now.', { reason: 'quota' })
+      // A server that ended before the tab of a proposal was stored left it without one: it begins again in another.
+      for (const run of workingRuns(await read({ project, runtime }))) if (run.omakase) await change({ project, runtime, id: run.id }, 'stop', { reason: 'owner' })
+      const { conversation, begun } = await openFor(project, false, { step: 'run-start', omakase })
+      if (!begun.ok) throw refuse(409, begun.message, { reason: begun.reason })
+      tabs.set(conversation, true)
+      // The first turn gives the tab its title.
+      await rooms.write(id, conversation, { message: begun.run.series, messages: [title], answer: text, provider })
+        .catch(error => process.emitWarning(`The title of an omakase proposal was not written: ${oneLine(error)}`))
+      if (disposed) return null
+      entry = follow(project, runtime, begun.run, tool, changed)
+    }
+    await entry.done
+    return disposed ? null : runsOf(await read({ project, runtime })).find(run => run.id === entry.id) ?? null
   }
 
   // The tab of a waiting proposal closes: the wait ends (ARCH-50).
@@ -691,10 +742,11 @@ export function create(context) {
     for (const [id, open] of marked) tabs.set(id, open)
     // The same for a run: this server's has its mark in each conversation that the owner did not take over.
     const own = proposalsOf(state).filter(({ conversation }) => all.some(({ id }) => id === conversation))
-    const run = own.length && own.every(({ conversation, takenAt }) => takenAt || marked.has(conversation)) ? begins(project, runtime, state) : null
+    // One of an omakase project has no next proposal here.
+    const run = !state.series?.omakase && own.length && own.every(({ conversation, takenAt }) => takenAt || marked.has(conversation)) ? begins(project, runtime, state) : null
     for (const run of runsOf(state).filter(({ conversation, takenAt }) => marked.has(conversation) && !takenAt)) {
       if (!run.told) follow(project, runtime, run)
-      else if (run.state === 'complete' && !run.closed && !run.refused) await ask(project.id, run.conversation)
+      else if (run.state === 'complete' && !run.closed && !run.refused && !run.omakase) await ask(project.id, run.conversation)
     }
     if (run?.works && !find(project.id)) advance(run)
   }
@@ -707,7 +759,8 @@ export function create(context) {
     // Whether the run of the conversation waits because the room is held: the update does not wait for it (WEB-64).
     waits: (project, conversation) => Boolean(find(project, conversation)?.waits),
     // Whether what happens in the conversation belongs to a run, whose end has a notice of its own.
-    speaks: (project, conversation) => Boolean(conversation && find(project, conversation)),
+    // The same for the conversations of an omakase project at work.
+    speaks: (project, conversation) => Boolean(conversation && (find(project, conversation) || services.omakase?.speaks(project, conversation))),
     // Whether a message that is typed in a room starts a run (WEB-28).
     starts: text => typeof text === 'string' && startsRun(typedText(text)),
     // Starts the run that `/gusta-yammy` asks for: with the project's settings, and the rest of the line as its text.
@@ -726,6 +779,12 @@ export function create(context) {
       starting.add(id)
       try { return await begin(project, { hours, level, text, replaceEmpty }, { external, interval }) } finally { starting.delete(id) }
     },
+    // Carries out the step `omakase` of an omakase project (ARCH-59), by the name that `run-start --omakase` takes, as one
+    // proposal in a marked conversation of its own. One that works already, after a restart, is followed to its end.
+    // `title`, `text` and `provider`: its first turn, see `write` of web-rooms.mjs. `changed` is called whenever the omakase
+    // record can have changed. Resolves to the record of the proposal in the run file once its last message stands, or to
+    // null when the server stops. The owner is not asked. Refuses with a `reason`: `held`, `quota` or one of run-start.
+    propose: proposeFor,
     // Whether the run of the conversation works on after its proposal there ended.
     async goesOn(project, conversation) {
       const run = runs.get(project), state = run && await read(run)
@@ -794,6 +853,8 @@ export function create(context) {
         if (disposed) return
         await resumeIn(project).catch(error => process.emitWarning(`The Yammy run of a project does not go on: ${error.message}`))
       }
+      // After them: a proposal that works is followed, and no second one begins.
+      await services.omakase?.resume()
     },
     // The run goes on with the next server.
     async dispose() {

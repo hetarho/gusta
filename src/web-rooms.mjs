@@ -4,10 +4,11 @@ import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypt
 import nodeFs from 'node:fs'
 import { realpath } from 'node:fs/promises'
 import path from 'node:path'
-import { isDeepStrictEqual } from 'node:util'
+import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog, NOT_INSTALLED } from './agent-catalog.mjs'
 import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { framed, guardText } from './chat.mjs'
 import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
@@ -31,6 +32,7 @@ import { conversationTools, scoreConversation } from './orchestrator-tool.mjs'
 import { readRanking } from './route-score.mjs'
 import { activeLimits, latestLimits, limitHolds, limitsRuntime, limitStore, limitTimes, projectLimits, readLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { readSettings, vibeSettings } from './settings.mjs'
 import { RESUMES_ANYWHERE } from './tui-coordinator.mjs'
 import { languageFile, readUiLanguage, translator } from './ui-language.mjs'
@@ -309,8 +311,11 @@ export function create(context) {
 
   const flagged = id => Object.values(flags).some(waiting => waiting.has(id))
 
-  // What a client is told of the Yammy run that works in the room (WEB-64), or null: a YammyNow of web-contract.mjs.
-  const yammyFields = id => ({ yammy: context.services.yammy?.now(id) ?? null })
+  // What a client is told of the Yammy run that works in the room (WEB-64), or null: a YammyNow of web-contract.mjs, and of
+  // its omakase project (WEB-68), an OmakaseRoom.
+  const yammyFields = id => ({ yammy: context.services.yammy?.now(id) ?? null, ...(context.services.omakase && { omakase: context.services.omakase.now(id) }) })
+  // Whether sessions of an omakase project write what is about to stand in the conversation.
+  const discussing = (id, conversation) => Boolean(context.services.omakase?.writes(id).includes(conversation))
   // Whether a proposal of the run works in the conversation. Between two proposals none does.
   const proposing = (id, conversation) => Boolean(yammyFields(id).yammy?.proposals.some(proposal => proposal.conversation === conversation && proposal.state === 'working'))
 
@@ -318,6 +323,7 @@ export function create(context) {
   // One that waits in a held room is idle: a client offers the update by this state, as `changeKit` allows it (WEB-46).
   function stateOf(room, talk) {
     const state = ownState(room, talk), { id } = room.project
+    if (state === 'idle' && discussing(id, talk.id)) return 'working'
     if (!proposing(id, talk.id) || flaggedIn(room, talk)) return state
     return context.services.yammy.waits(id, talk.id) && !['working', 'locked'].includes(state) ? 'idle' : 'working'
   }
@@ -1351,6 +1357,40 @@ export function create(context) {
     }
   }
 
+  // A whole turn that agents wrote outside the conversation, for an omakase project (ARCH-59): `messages` in the place of the
+  // planning agent, each naming its writer in its text, and `answer` as `provider`'s. It opens no engine. `message`: its id,
+  // by which it stands once, also over a restart. False: something works there, and nothing was written.
+  async function write(id, conversation, { message, messages, answer, provider }) {
+    const { root } = await projectOf(id), guard = await agentGuard([root], env), t = translator(await readUiLanguage())
+    const fit = text => {
+      // A request that begins with `/` would be a command.
+      const line = framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')).replace(/^[\s/]+/u, '') || '-'
+      try { guardText(line, guard) } catch { return t('(This text held a secret value and is not shown.)', '(비밀 값이 들어 있어 표시하지 않습니다.)') }
+      return line
+    }
+    const texts = messages.map(fit), text = fit(answer), request = texts.join('\n\n'), at = new Date().toISOString()
+    const store = await (deps.openConversation ?? openConversation)(root, conversation, { keepId: true })
+    const stands = async () => (await store.read(conversation, { limit: Infinity }))?.turns.some(turn => turn.message === message)
+    if (await stands()) return true
+    if (!rests(id, conversation)) return false
+    // The frames come first: a page that is read meanwhile shows them, and leaves them out once the turn is saved.
+    const frames = journal.since(0, [placeOf(id)]).some(({ kind, data }) => kind === 'frame' && data.type === 'start' && data.message === message)
+    const show = frame => journal.append(placeOf(id), 'frame', frame, conversation)
+    if (!frames) {
+      show({ type: 'start', text: texts[0], speaker: provider, author: PLANNER, message })
+      for (const text of texts.slice(1)) {
+        const passed = { type: 'passed', id: randomUUID() }
+        show({ ...passed, text, author: PLANNER })
+        show({ ...passed, read: true })
+      }
+      show({ type: 'answer', text, error: false, approval: null, canShare: false })
+    }
+    const parts = [{ messages: texts, authors: texts.map(() => PLANNER), text }]
+    await store.append({ user: request, answer: text, provider, history: { id: randomUUID(), provider, request, answer: text, previous: (await store.context(root)).last, parts }, at, message })
+    if (!await stands()) throw new Error('The turn is not in the history.')
+    return true
+  }
+
   // The sweep a message causes. Nothing waits for it.
   function sweepFor(room, talk) {
     if (clock() - room.sweptAt < SWEEP_EVERY_MS) return
@@ -1485,7 +1525,7 @@ export function create(context) {
   // first update of the project does not count: each would wait for the other. The planning agent of a Yammy run counts while
   // it writes, and not while its run waits for that update.
   const worksIn = async room => [...room.talks.values()].some(talk => busy(talk) || talk.begins || talk.going) || (await runsOf(room.project)).length > 0
-    || Boolean(context.services.yammy?.writes(room.project.id).length)
+    || Boolean(context.services.yammy?.writes(room.project.id).length || context.services.omakase?.writes(room.project.id).length)
 
   // A trusted device started a new conversation: the mark of the room ends unless a commanded conversation is a tab or
   // something in it works.
@@ -1656,7 +1696,7 @@ export function create(context) {
     // The state of the room with its Yammy run: { state, status, yammy }.
     shown: shownOf,
     // What a Yammy run asks of its conversation (src/web-yammy.mjs), see `plan` and the functions of these names.
-    rests, halt, decline,
+    rests, halt, decline, write,
     lineOfRun: (id, text, conversation, message) => plan(id, text, conversation, { author: SERVER, message }),
     // Whether the files of the project's GUSTA are being changed: no session begins meanwhile.
     changesKit: id => kitChanging.has(id),
@@ -1677,6 +1717,12 @@ export function create(context) {
     // The run in the conversation began, took a step or ended: every device is told, also when the state stays as it was.
     async yammyChanged(id, conversation) {
       const room = await roomOf(id)
+      settle(room, talkOf(room, conversation), true)
+    },
+    // The omakase project of the room took a step: every device is told, and the name that its plan settled is the room's.
+    async omakaseChanged(id, conversation) {
+      const room = await roomOf(id), found = (await projects()).find(project => project.id === id)
+      if (found) room.project = { ...room.project, name: found.name }
       settle(room, talkOf(room, conversation), true)
     },
     // Resolves when the turns that the last server cut are saved.
@@ -1700,7 +1746,7 @@ export function create(context) {
       const turns = this.answering(false).map(turn => ({ kind: 'turn', ...turn }))
       const runs = await Promise.all((await projects()).map(async project => {
         const found = await runsOf(project).catch(() => [])
-        for (const planned of context.services.yammy?.writes(project.id) ?? []) if (!found.includes(planned)) found.push(planned)
+        for (const planned of [...context.services.yammy?.writes(project.id) ?? [], ...context.services.omakase?.writes(project.id) ?? []]) if (!found.includes(planned)) found.push(planned)
         return found.map(conversation => ({ kind: 'run', project: { id: project.id, name: project.name }, conversation }))
       }))
       return [...turns, ...runs.flat()]
@@ -1876,6 +1922,8 @@ export function create(context) {
     },
     // The project is removed, so its sessions, tokens, tabs, model choices, grants and open requests end too. Its history stays.
     async close(id) {
+      // First, so that no further proposal of an omakase project begins.
+      await context.services.omakase?.leave(id)
       await context.services.yammy?.forget(id)
       const room = rooms.get(id)
       rooms.delete(id)

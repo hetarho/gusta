@@ -1,23 +1,36 @@
 // The omakase projects of the server (ARCH-59, WEB-68). The start of one makes the repository, the project and its room and
 // begins the record of the core (src/omakase.mjs), which says everything about the work. The server itself keeps only which
 // projects are omakase projects and what the owner's press allowed: a project session must not be able to write that.
-import { randomInt } from 'node:crypto'
+// One loop for each project then leads it from step to step. The core carries out what the participants write themselves, and
+// src/web-yammy.mjs each proposal. The record says what is due, so a restart goes on from there.
+import { createHash, randomInt } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE, omakaseRoutes, readOmakase } from './omakase.mjs'
+import { changeOmakase, chooseParticipants, IDEAS, isOmakase, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, readOmakase, tally } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
+import { toolLabel } from './providers.mjs'
 import { readRanking } from './route-score.mjs'
 import { effectiveSettings, readGlobalSettings } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
-import { oneLine } from './web-kit.mjs'
+import { isHeld, oneLine } from './web-kit.mjs'
 import { lobbyDirectory } from './web-lobby.mjs'
+import { askCore } from './web-yammy.mjs'
+import { proposalDue } from './yammy-run.mjs'
+
+// lookMs: how often the record is read while its sessions write. waitMs: before a restart, and times the failures in a row
+// after one. heldMs: while the room is held. tries: failures in a row before the work ends with an error.
+export const OMAKASE_LOOP = { lookMs: 5000, waitMs: 5000, heldMs: 30_000, tries: 8, stopMs: 10_000 }
+// What a step answers in place of a time: nothing is left to lead.
+const END = null
+const TIMER_MS = 2 ** 31 - 1
 
 const NAME_LENGTH = 40
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
@@ -37,6 +50,63 @@ function roomOf(record, at) {
     planned: features.length, deadline: record.deadline, state, named: Boolean(settledName(record)), waitUntil: until }
 }
 
+// What stands in the first conversation of what the participants wrote (ARCH-59), one turn for each round of the discussion,
+// the plan, its review and each review of the whole: [{ key, messages, answer }]. Each message names its writer, and the
+// answer says what came of it. One that is not at its end is left out.
+export function turnsOf(record, at, t) {
+  const due = nextOmakase({ ...record, waitUntil: null }, at), { cycle } = record, turns = []
+  const nameOf = id => {
+    const { tool, model } = record.participants.find(participant => participant.id === id)
+    return toolLabel(tool) + (record.participants.some(other => other.id !== id && other.tool === tool) ? ` (${model ?? id})` : '')
+  }
+  const list = (entries, none) => entries.length ? entries.map(entry => `- ${entry}`).join('\n') : none
+  const said = (id, what, text) => `${nameOf(id)} · ${what}\n\n${text}`
+  const found = findings => list(findings.map(({ text, blocking }) => text + (blocking ? t(' (blocks)', ' (막는 문제)') : '')), t('Nothing to change.', '고칠 것이 없습니다.'))
+  const features = ({ features }) => features.map(({ title, want }, index) => `${index + 1}. ${title}: ${want}`).join('\n')
+
+  const rounds = [t('Ideas', '아이디어'), t('Objections', '반론'), t('Vote', '투표')]
+  for (let discussion = 1; discussion <= record.discussion; discussion++) for (const [index, what] of rounds.entries()) {
+    const round = index + 1, messages = record.messages.filter(message => message.discussion === discussion && message.round === round)
+    if (!messages.length || due.step === 'message' && due.discussion === discussion && due.round === round) continue
+    const { ideas, winner } = tally(record.messages.filter(message => message.discussion === discussion && message.round <= round), record.orchestrator)
+    const chosen = ideas.find(({ id }) => id === winner)
+    const standing = list(ideas.map(({ name, purpose, needs, withdrawn, points }) => `${name}: ${withdrawn !== null ? t(`withdrawn. ${withdrawn}`, `철회. ${withdrawn}`)
+      : needs?.length ? t(`out, because it needs ${needs.join(', ')}`, `제외. 필요한 것: ${needs.join(', ')}`) : round > OBJECTIONS ? t(`${points} points`, `${points}점`) : purpose}`), '-')
+    turns.push({ key: `talk/${discussion}/${round}`, messages: messages.map(({ participant, line, text }) => said(participant, what, `${line}\n\n${text}`)),
+      answer: `${round === IDEAS ? t('The ideas:', '나온 아이디어:') : !chosen ? t('No idea is left.', '남은 아이디어가 없습니다.') : round === OBJECTIONS ? t('After the objections:', '반론 뒤:')
+        : t(`The choice is "${chosen.name}".`, `고른 아이디어는 "${chosen.name}"입니다.`)}\n\n${standing}` })
+  }
+
+  const { plan } = record, reviews = kind => record.reviews.filter(review => review.kind === kind && review.cycle === cycle)
+  if (plan && ['plan-review', 'settle-plan'].includes(due.step)) {
+    turns.push({ key: `plan/${cycle}`, messages: [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)], answer: features(plan) })
+  }
+  if (plan && record.features.some(feature => feature.cycle === cycle)) {
+    const messages = reviews('plan').map(({ participant, findings }) => said(participant, t('Review of the plan', '계획 검토'), found(findings)))
+    turns.push({ key: `settled/${cycle}`, messages: messages.length ? messages : [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)],
+      answer: [t(`The plan of "${plan.name}" is settled.`, `"${plan.name}"의 계획을 확정했습니다.`), ...(plan.answers?.length ? [list(plan.answers.map(({ answer }) => answer))] : []), features(plan)].join('\n\n') })
+  }
+  for (const round of new Set(reviews('final').map(({ round }) => round))) {
+    if (due.step === 'final-review' && due.round === round) continue
+    const mine = reviews('final').filter(review => review.round === round), blocks = mine.flatMap(({ findings }) => findings).filter(({ blocking }) => blocking).length
+    turns.push({ key: `review/${cycle}/${round}`, messages: mine.map(({ participant, findings }) => said(participant, t('Review before the deployment', '배포 전 검토'), found(findings))),
+      answer: blocks ? t(`Findings that block the deployment: ${blocks}.`, `배포를 막는 문제: ${blocks}건.`) : t('Nothing blocks the deployment.', '배포를 막는 문제가 없습니다.') })
+  }
+  return turns
+}
+// The id of such a turn, the same after a restart.
+const turnId = (record, key) => createHash('sha256').update(`${record.id}/${key}`).digest('hex').replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, '$1-$2-$3-$4-$5')
+
+// The first turn in the conversation of a proposal: the title of the tab and what is to be done. `name`: see `proposalDue`.
+function headOf(record, name, t) {
+  const feature = record.features.find(({ id }) => id === name)
+  if (feature) return { title: feature.title, text: feature.want }
+  const { findings = [] } = nextOmakase({ ...record, waitUntil: null }, 0)
+  return { foundation: () => ({ title: t('Foundation', '기초'), text: t('The architecture, the checks and the settings of the project.', '프로젝트의 구조, 검사, 설정입니다.') }),
+    repair: () => ({ title: t(`Repair ${record.repairs + 1}`, `수리 ${record.repairs + 1}`), text: findings.map(({ text }) => `- ${text}`).join('\n') }),
+    release: () => ({ title: t('Deployment', '배포'), text: t('The product is made ready and published.', '제품을 배포할 준비를 하고 공개합니다.') }) }[name]()
+}
+
 export async function create(context) {
   const { env, journal, services, deps = {}, clock = Date.now } = context
   const fs = deps.fs ?? nodeFs, file = path.join(webStateDir(env), 'omakase-consents.json')
@@ -47,6 +117,10 @@ export async function create(context) {
   const known = new Map()
   // The start under way.
   let starting = null
+  // Project id → the loop that leads it: { project, runtime, session, told, written, gone, over, wake }. `session`: aborts the
+  // sessions of the core. `told`: what the devices were told last. `written`: the turns that stand in the first conversation.
+  const works = new Map()
+  let disposed = false
 
   // A missing or damaged file gives no consent.
   function load() {
@@ -70,11 +144,15 @@ export async function create(context) {
     return users ? users.invoke(module, work.name, ...args) : work(...args)
   }
   const runtimeOf = root => call(limitsRuntime, './provider-limits.mjs', root)
+  async function read({ id, root }) {
+    const record = await call(readOmakase, './omakase.mjs', await runtimeOf(root))
+    known.set(id, { name: settledName(record), room: roomOf(record, clock()) })
+    return record
+  }
   // Reads the record of a project again. Answers its room, see `roomOf`.
-  async function refresh({ id, root }) {
-    const record = await call(readOmakase, './omakase.mjs', await runtimeOf(root)), room = roomOf(record, clock())
-    known.set(id, { name: settledName(record), room })
-    return room
+  async function refresh(project) {
+    await read(project)
+    return known.get(project.id).room
   }
 
   async function refusal(reason, message, data) {
@@ -153,6 +231,7 @@ export async function create(context) {
       throw await refusal('failed', oneLine(error))
     }
     journal.append('lobby', 'rooms')
+    lead(made.project)
     return { room: made.project.id, conversation }
   }
   async function takeBack({ project, undo }) {
@@ -160,6 +239,156 @@ export async function create(context) {
     const left = error => process.emitWarning(`A project that was not started is not gone: ${error.message}`)
     await services.rooms.close(project.id).catch(left)
     await undo().catch(left)
+  }
+
+  // ---- The loop of a project
+
+  const over = work => disposed || work.gone
+  const paused = () => Boolean(services.owner?.paused?.())
+  const change = async (work, step, input) => call(changeOmakase, './omakase.mjs', work.runtime ??= await runtimeOf(work.project.root), step, input)
+  // Reads the record and tells the devices when it or what works has changed.
+  async function look(work) {
+    const { project } = work, record = await read(project)
+    if (over(work)) return record
+    const told = JSON.stringify([record?.changedAt, known.get(project.id), Boolean(work.session)])
+    if (told !== work.told) {
+      work.told = told
+      await services.rooms.omakaseChanged(project.id, kept.get(project.id).conversation)
+    }
+    return record
+  }
+  const lookNow = work => look(work).catch(error => process.emitWarning(`An omakase project is not shown: ${oneLine(error)}`))
+
+  // What the participants wrote goes into the first conversation, each turn once. One that is refused now is tried again with
+  // the next step, and never holds the work.
+  async function writeDown({ project: { id }, written }, record) {
+    const t = translator(await readUiLanguage()), provider = record.participants.find(participant => participant.id === record.orchestrator).tool
+    for (const { key, ...turn } of turnsOf(record, clock(), t)) {
+      if (written.has(key)) continue
+      if (!await services.rooms.write(id, kept.get(id).conversation, { ...turn, provider, message: turnId(record, key) })) return
+      written.add(key)
+    }
+  }
+
+  // One step. Answers how long the next one waits in ms, or END.
+  async function step(work) {
+    const { id } = work.project, record = await look(work), at = clock(), due = nextOmakase(record, at)
+    // The owner stopped it, was asked or has the project.
+    if (over(work) || due.step === 'none' && due.state !== 'asking') return END
+    await writeDown(work, record).catch(error => process.emitWarning(`What the agents of an omakase project wrote is not in its conversation: ${oneLine(error)}`))
+    if (due.step === 'none') return END
+    if (due.step === 'wait') return Date.parse(due.until) - at
+    if (paused()) return OMAKASE_LOOP.waitMs
+    if (isHeld(await services.rooms.kit(id))) return OMAKASE_LOOP.heldMs
+    if (over(work)) return END
+    const name = proposalDue(record, at), wait = name ? await build(work, record, name) : await talk(work, record)
+    if (wait !== undefined) return wait
+    const now = await look(work)
+    if (!over(work) && now.changedAt === record.changedAt && now.state === record.state) throw new Error(`The step ${due.step} changed nothing.`)
+    return 0
+  }
+
+  // The core carries out the step: one round of the discussion, the plan or a review.
+  async function talk(work, { participants }) {
+    const { id, root } = work.project, launcher = projectLauncher({ users: await access(), env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
+    for (const tool of launcher ? new Set(participants.filter(({ out }) => !out).map(({ tool }) => tool)) : []) await launcher.ensure(tool)
+    if (over(work)) return END
+    // In one step with the mark that `writes` reads, as in web-yammy.mjs.
+    if (paused() || services.rooms.changesKit(id)) return OMAKASE_LOOP.waitMs
+    const { signal } = work.session = new AbortController()
+    const watch = setInterval(() => lookNow(work), OMAKASE_LOOP.lookMs)
+    watch.unref?.()
+    lookNow(work)
+    try {
+      const { ok, message } = await (deps.askOmakase ?? askCore)({ root, args: ['vibe', 'omakase', 'next', '--target', root, '--json'], launcher, env, signal })
+      if (!ok) throw new Error(message)
+    } catch (error) {
+      if (!signal.aborted) throw error
+    } finally {
+      clearInterval(watch)
+      work.session = null
+      services.kit?.workEnded?.(id)
+    }
+    return signal.aborted ? END : undefined
+  }
+
+  // One proposal carries out the step.
+  async function build(work, record, name) {
+    const t = translator(await readUiLanguage()), provider = record.participants.find(({ id }) => id === record.orchestrator).tool
+    let run
+    try {
+      run = await Promise.race([work.over, services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, t), provider, changed: () => lookNow(work) })])
+    } catch (error) {
+      if (error.data?.reason === 'held') return OMAKASE_LOOP.heldMs
+      // The proposal that a restart left has ended since the record was read.
+      if (error.data?.reason === 'not-due') return undefined
+      if (error.data?.reason !== 'quota') throw error
+      await change(work, 'wait', { until: await call(limitsEnd, './omakase.mjs', work.runtime ??= await runtimeOf(work.project.root), clock()) })
+      return undefined
+    }
+    if (over(work) || !run) return END
+    // The loop of the proposal gave up.
+    if (run.state === 'working') throw new Error('The proposal does not go on.')
+    // By the owner's word: the work rests until the owner lets it go on.
+    if (run.state === 'taken' || run.reason === 'owner') {
+      await change(work, 'stop')
+      await look(work)
+      return END
+    }
+    if (name === 'release' && run.state === 'complete') await change(work, 'publish', { ok: false, reason: t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
+    return undefined
+  }
+
+  function sleep(work, ms) {
+    return new Promise(resolve => {
+      const timer = setTimeout(done, Math.min(TIMER_MS, Math.max(0, ms)))
+      timer.unref?.()
+      function done() {
+        clearTimeout(timer)
+        work.wake = null
+        resolve()
+      }
+      work.wake = done
+    })
+  }
+  async function loop(work) {
+    let failures = 0
+    while (!over(work)) {
+      let wait
+      try {
+        wait = await step(work)
+        failures = 0
+      } catch (error) {
+        if (over(work)) return
+        process.emitWarning(`A step of an omakase project failed: ${oneLine(error)}`)
+        if (++failures === OMAKASE_LOOP.tries) {
+          await change(work, 'error', { detail: oneLine(error) })
+          return void await look(work)
+        }
+        wait = OMAKASE_LOOP.waitMs * failures
+      }
+      if (wait === END) return
+      if (wait && !over(work)) await sleep(work, wait)
+    }
+  }
+  // Leads the project until the owner is asked or it rests. One loop for each project, and none where no proposal is served.
+  function lead(project) {
+    if (disposed || works.has(project.id) || !services.yammy) return
+    const work = { project, runtime: null, session: null, told: null, written: new Set(), gone: false, wake: null }
+    work.over = new Promise(resolve => { work.end = resolve })
+    works.set(project.id, work)
+    work.done = loop(work).catch(error => process.emitWarning(`An omakase project does not go on: ${oneLine(error)}`))
+      .finally(() => { if (works.get(project.id) === work) works.delete(project.id) })
+  }
+  // Ends the loop. The sessions of the core are killed, and a proposal is left to its own loop.
+  async function end(work) {
+    work.gone = true
+    work.session?.abort()
+    work.end(null)
+    work.wake?.()
+    let timer
+    await Promise.race([work.done, new Promise(resolve => { timer = setTimeout(resolve, OMAKASE_LOOP.stopMs) })])
+    clearTimeout(timer)
   }
 
   const service = {
@@ -187,6 +416,19 @@ export async function create(context) {
       return room ? { ...room, conversation: kept.get(id).conversation } : null
     },
     refresh,
+    // The conversations in which the sessions of the project write now, as `writes` of web-yammy.mjs.
+    writes: id => works.get(id)?.session ? [kept.get(id).conversation] : [],
+    // Whether what happens in the conversation belongs to the work, which tells the owner nothing before its request (WEB-68).
+    speaks(id, conversation) {
+      const room = this.now(id)
+      return Boolean(room) && room.state !== 'asking' && (conversation === room.conversation || services.conversations.marked(`room:${id}`, conversation))
+    },
+    // Goes on with the projects that the last server left.
+    async resume() {
+      if (kept.size) for (const project of await services.projects.list()) if (kept.has(project.id)) lead(project)
+    },
+    // Its loop ends, before anything else of a removed project does.
+    async leave(id) { if (works.has(id)) await end(works.get(id)) },
     // The project is removed, and with it what the owner allowed.
     forget(id) {
       known.delete(id)
@@ -195,8 +437,12 @@ export async function create(context) {
       next.delete(id)
       save(next)
     },
-    // A start that is under way ends first: it leaves a whole project or none.
-    async dispose() { await starting?.catch(() => {}) },
+    // A start that is under way ends first: it leaves a whole project or none. The next server goes on with the work.
+    async dispose() {
+      disposed = true
+      await starting?.catch(() => {})
+      await Promise.all([...works.values()].map(end))
+    },
   }
   // The names, before the first device asks for the rooms.
   if (kept.size) for (const project of await services.projects.list()) {
