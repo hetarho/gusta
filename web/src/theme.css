@@ -563,7 +563,7 @@
   .value-cards { @apply space-y-2; }
   .value-card { @apply space-y-2 rounded-xl border border-edge bg-raised p-3; overflow-wrap: anywhere; }
   .value-card[data-changed="true"] { @apply border-l-4 border-l-accent; }
-  .value-card-value { @apply text-accent; font-family: var(--font-mono); font-size: 1.25rem; overflow-wrap: anywhere; white-space: pre-wrap; }
+  .value-card-value { @apply type-heading-1 text-accent; font-family: var(--font-mono); overflow-wrap: anywhere; white-space: pre-wrap; }
   .value-secret { @apply rounded-xl bg-canvas px-3; }
   .value-switch { @apply flex items-center gap-2 py-2 type-secondary; }
   .value-line { @apply flex w-full items-center gap-2 border-t border-edge py-3 text-left hover:bg-raised; min-height: var(--size-target); overflow-wrap: anywhere; outline-offset: -2px; }
