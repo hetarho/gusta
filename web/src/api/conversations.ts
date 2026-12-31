@@ -1,7 +1,7 @@
 // The conversations of the lobby and of each room (WEB-39, WEB-40): the server's records and pages, checked, and
 // the names this page keeps them under. A place is named by its stream.
 import {
-  answerMessage, authorOf, emptyConversation, reduceConversation, serverLine, withKeptText,
+  answerMessage, authorOf, emptyConversation, partDetails, readAnswerDetails, reduceConversation, serverLine,
   type ChatFrame, type Conversation, type Message, type TurnPart,
 } from '../chat/reduce';
 import type { Attachment } from '../features/attach/image';
@@ -30,6 +30,8 @@ export type Turn = {
   id: string; request: string; provider?: string; answer?: string; ended?: Message['ended']; written?: string;
   /** The same messages and texts one by one, with the lines the server told while it worked. The others are joined. */
   parts?: TurnPart[];
+  answerDetails?: Message['answerDetails'];
+  completedAnswers?: number;
   /** The lines the server told between the turn before and this one, such as the end of a publish request. */
   told?: string[];
 };
@@ -139,11 +141,13 @@ function readParts(data: unknown): TurnPart[] | undefined {
 
 const endings = ['failed', 'stopped', 'cut'] as const;
 function readTurn(data: unknown): Turn[] {
-  const { id, request, provider, answer, ended, written, parts: split, told } = fields(data);
-  const parts = readParts(split);
+  const { id, request, provider, answer, ended, written, parts: split, told, answerDetails, completedAnswers } = fields(data);
+  const parts = readParts(split), details = readAnswerDetails(answerDetails);
   if (typeof id !== 'string' || typeof request !== 'string') return [];
   return [{
     id, request,
+    ...(details && { answerDetails: details }),
+    ...(typeof completedAnswers === 'number' && Number.isSafeInteger(completedAnswers) && completedAnswers > 0 ? { completedAnswers } : {}),
     ...(typeof provider === 'string' ? { provider } : {}),
     ...(typeof answer === 'string' ? { answer } : {}),
     ...(endings.some((entry) => entry === ended) ? { ended: ended as Turn['ended'] } : {}),
@@ -174,16 +178,23 @@ export function readConversationPage(data: unknown): ConversationPage | undefine
 
 const toldMessages = (told: string[] = []): Message[] => told.map(serverLine);
 
-export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
-  told, request, provider = 'assistant', answer, ended, written, parts = [{ messages: [request], text: ended ? written : answer }],
-}) => [...toldMessages(told), ...parts.flatMap(({ messages, authors, text, at, told: during }, index) => {
-  const said = messages.map((message, of) => ({ who: 'user', text: message, ...authorOf(authors?.[of]) })), lines = toldMessages(during);
-  if (!ended || index < parts.length - 1) return [...said, ...lines, ...(text ? [{ who: provider, text, ...(at ? { at } : {}) }] : [])];
-  // How it ended stands below the last text, or without one on the last message. A part without a message has its text alone.
-  const end = said.at(-1);
-  return end ? [...said.slice(0, -1), ...withKeptText({ ...end, ended, written: text }).toSpliced(1, 0, ...lines)]
-    : [...lines, ...(text ? [{ who: 'assistant', text, ended }] : [])];
-})]);
+function savedDetails({ answerDetails, provider, ended }: Turn) {
+  return answerDetails ?? (!ended ? readAnswerDetails({ tool: provider }) : undefined);
+}
+
+export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap((turn) => {
+  const { told, request, provider = 'assistant', answer, ended, written,
+    parts = [{ messages: [request], text: ended ? written : answer }] } = turn;
+  const details = partDetails(parts, savedDetails(turn), !!ended, turn.completedAnswers);
+  return [...toldMessages(told), ...parts.flatMap(({ messages, authors, text, at, told: during }, index) => {
+    const said = messages.map((message, of) => ({ who: 'user', text: message, ...authorOf(authors?.[of]) })), lines = toldMessages(during);
+    const answerDetails = details[index];
+    const mark = ended && index === parts.length - 1 ? ended : undefined;
+    if (mark && !text && said.length) return [...said.slice(0, -1), { ...said.at(-1)!, ended: mark }, ...lines];
+    return [...said, ...lines, ...(text ? [{ who: mark ? 'assistant' : provider, text, ...(at && { at }),
+      ...(mark && { ended: mark }), ...(answerDetails && { answerDetails }) }] : [])];
+  })];
+});
 
 /**
  * The conversation a page shows. `previous` is what was shown of it up to the event `seen`: only a turn that ended after
@@ -191,7 +202,13 @@ export const turnMessages = (turns: Turn[]): Message[] => turns.flatMap(({
  */
 export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pick<ConversationPage, 'standing' | 'frames' | 'told'>,
   previous?: Conversation, seen = Infinity): Conversation {
-  const last = turns.at(-1);
+  let last = turns.at(-1);
+  const standingAnswer = standing.findLast(({ data }) => data.type === 'answer')?.data;
+  if (last && standingAnswer?.type === 'answer' && !!last.ended === !!standingAnswer.error) {
+    last = { ...last, answerDetails: last.answerDetails ?? readAnswerDetails(standingAnswer.answerDetails),
+      completedAnswers: last.completedAnswers ?? standingAnswer.completedAnswers };
+    turns = turns.with(-1, last);
+  }
   const planned = last?.parts?.some(({ authors }) => authors);
   let shown: Conversation = {
     ...emptyConversation, messages: turnMessages(turns), speaker: turns.findLast(({ provider }) => provider)?.provider,
@@ -219,7 +236,7 @@ export function conversationOfPage(turns: Turn[], { standing, frames, told }: Pi
         shown = { ...shown, messages: [
           ...messages.slice(0, -turnMessages([last]).length),
           ...turnMessages([{ ...last, parts: [...parts.slice(0, -1), { messages: end.messages, authors: end.authors, told: end.told }] }]),
-          ...answerMessage(end.text, choices, end.at, several),
+          ...answerMessage(end.text, choices, end.at, several, savedDetails(last)),
         ] };
       }
       // The summary of a run that ended before that turn left with it.

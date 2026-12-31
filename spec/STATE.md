@@ -56,7 +56,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | todo |
+| T926 | Show the tool, model and effort below each web answer | WEB ARCH | T925 | doing@261231.ansmodel |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
