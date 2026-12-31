@@ -13,9 +13,11 @@ test('request instructions fit the previous budget without loading a planning sk
   const instructions = prompt.slice(prompt.indexOf('Run one gusta-start'), prompt.indexOf('Assignment JSON:'))
   assert.ok(instructions.length <= 5260 && Buffer.byteLength(instructions) <= 6998)
   assert.doesNotMatch(instructions, /gusta-(?:update-ssot|create-task)|Do not implement/)
-  assert.match(instructions, /For handoff run vibe task gaps .*impl notes.*SSOT.*vibe plan-push/)
+  assert.match(instructions, /For handoff run cliCommand vibe task gaps .*impl notes.*SSOT.*vibe plan-push/)
   let last = -1
-  for (const step of ['Work', 'vibe status --section summary', 'vibe brief', 'vibe plan-apply --commit', 'vibe plan-push', 'vibe task start', 'vibe check --tier task', 'vibe task done']) {
+  for (const step of ['Work', 'cliCommand vibe status --section summary', 'cliCommand vibe brief <IDs>', 'cliCommand vibe plan-apply --schema',
+    'cliCommand vibe plan-apply --commit --file <json> --tag ab', 'cliCommand vibe plan-push --commit <sha>', 'cliCommand vibe task start <ID> --tag ab',
+    'cliCommand vibe check --tier task --task <ID> -- <command>', 'cliCommand vibe task done <ID> --tag ab']) {
     const index = instructions.indexOf(step)
     assert.ok(index > last, step)
     last = index
@@ -23,7 +25,7 @@ test('request instructions fit the previous budget without loading a planning sk
 })
 
 // Real checkout and task lifecycle, deterministic adapter, no model, external service or integration branch.
-async function runRequest(t, { count = 1, handoff, broken = false, local = false, remote = false } = {}) {
+async function runRequest(t, { count = 1, handoff, broken = false, local = false, remote = false, maxUnits } = {}) {
   const { root, temporary } = await fixture(t, [])
   const requestFile = path.join(temporary, 'request.txt'), file = path.join(temporary, 'plan.json')
   const tasks = Array.from({ length: count }, (_, i) => ({ key: 'item-' + i, title: 'Item ' + i, decisions: ['ARCH-1'],
@@ -43,7 +45,7 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
   const publish = () => !local && git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
   await git(root, 'switch', '-c', 'implementation')
   const events = [], tag = 'test', check = { command: 'node --test item.test.mjs', ok: false }
-  const partial = ['continue', 'partial-cut', 'parked'].includes(handoff)
+  const partial = ['continue', 'partial-cut', 'parked', 'later-park', 'later-wait'].includes(handoff)
   const reviewed = new Set()
   const done = (kind, id) => ({ exitCode: 0, result: { kind, id, outcome: 'completed', next: '', pushed: false } })
   const execute = async (_, job) => {
@@ -91,7 +93,12 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
       id = plan.tasks[0].id
     } else events.push(['implement', id])
     const options = { targetRoot: root, tag, task: id }
-    if (!partial || handoff === 'parked' || job.recovery?.reason === 'request') await vibeTask({ ...options, step: 'start' })
+    if (events.length === 2 && handoff === 'later-park') return { exitCode: 0, result: { ...done('task', id).result, outcome: 'parked' } }
+    if (events.length === 2 && handoff === 'later-wait') {
+      const blocker = { dependency: 'external job', resume: 'job finished', until: 'false' }
+      return { exitCode: 0, result: { ...done('task', id).result, outcome: 'blocked', blocker } }
+    }
+    if (!partial || ['parked', 'later-park'].includes(handoff) || job.recovery?.reason === 'request') await vibeTask({ ...options, step: 'start' })
     const taskFile = path.join(root, 'spec/tasks', id + '.item-' + (Number(id.slice(1)) - 1) + '.md')
     if (partial && job.recovery?.reason === 'request') {
       await writeFile(path.join(root, 'first.txt'), 'first part')
@@ -109,7 +116,8 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
     await commit(root, 'finish ' + id)
     return { ...done('task', id), checks: { last: partial ? [] : [check] } }
   }
-  const run = () => vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: broken ? (partial ? 2 : 1) : 4, integrationWait: false }, {
+  const limit = maxUnits ?? (broken ? (partial ? 2 : 1) : 4)
+  const run = () => vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: limit, integrationWait: false }, {
     prepareWorkspace: async () => ({ root }), preflight: async () => ({ ok: true, checks: [] }), monitor: async () => null,
     catalog: async () => null, ranking: async () => null, syncLand: async () => ({ ok: true, action: 'none' }),
     execute, compare: async ({ before, runs }) => {
@@ -174,10 +182,14 @@ for (const [mode, config] of [['published', {}], ['local', { local: true }], ['l
   })
 }
 
-test('parking a self-claimed implementation releases the claim but holds the commits out of integration', async t => {
-  const { result, events, root, base, check, reviewed, run } = await runRequest(t, { handoff: 'parked' })
-  assert.deepEqual(events, ['request'])
+for (const handoff of ['parked', 'later-park']) test(handoff + ' releases the claim but holds the commits out of integration', async t => {
+  const parkedAt = handoff === 'later-park' ? 2 : 1
+  const { result, events, root, base, check, reviewed, run } = await runRequest(t, { handoff })
   assert.equal(result.reason, 'parked-only')
+  assert.equal(result.units, parkedAt)
+  assert.equal(result.dispatches.at(-1).result.outcome, 'parked')
+  assert.deepEqual(events, parkedAt === 1 ? ['request'] : ['request', ['implement', 'T001']])
+  assert.ok(result.dispatches.every(entry => entry.task === 'T001' && !entry.subject))
   assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /T001 .*todo/)
   assert.match(await readFile(path.join(root, 'spec/tasks/T001.item-0.md'), 'utf8'), /> st:todo /)
   assert.equal(result.request.planned, true)
@@ -192,10 +204,20 @@ test('parking a self-claimed implementation releases the claim but holds the com
   // Once runnable again, the same tag must judge the earlier work before landing it.
   const resumed = await run()
   assert.equal(resumed.reason, 'scope-done', resumed.error)
-  assert.deepEqual(events.slice(1, 3), [['implement', 'T001'], ['compare', base, [check]]])
-  assert.deepEqual(events.slice(3).map(event => Array.isArray(event) ? event[0] : event), ['review', 'merge'])
+  assert.deepEqual(events.slice(parkedAt, parkedAt + 2), [['implement', 'T001'], ['compare', base, [check]]])
+  assert.deepEqual(events.slice(parkedAt + 2).map(event => Array.isArray(event) ? event[0] : event), ['review', 'merge'])
   assert.ok(reviewed.has(result.dispatches[0].head))
   assert.ok(reviewed.has(resumed.integration.landed))
+})
+
+for (const [handoff, maxUnits] of [['continue', 1], ['later-wait', 2]]) test(handoff + ' keeps unfinished implementation out of integration', async t => {
+  const { result, check, events } = await runRequest(t, { handoff, maxUnits })
+  assert.equal(result.dispatches.length, maxUnits)
+  if (handoff === 'later-wait') assert.equal(result.dispatches.at(-1).waiting, true)
+  assert.deepEqual(result.checkGates.T001.runs, [check])
+  assert.equal(result.taskParts.T001.parts.at(-1).head, result.dispatches[0].head)
+  assert.equal(events.includes('merge'), false)
+  assert.equal(result.integration, null)
 })
 
 test('a cut before publication resumes the original plan before implementation', async t => {

@@ -27,7 +27,7 @@ const schema = {
   decisions: [{ key: 'optional alias', id: 'existing ID OR use domain', domain: 'existing domain for an addition',
     base: 'integer revision read', status: 'o (default), ? or x', text: 'one line', points: 'optional array of lines or {text, points}', change: 'one line, old→new for edits' }],
   tasks: [{ key: 'unique alias', title: 'one line', slug: 'optional kebab-case', decisions: ['ID or alias'], dep: 'optional array of task IDs or aliases',
-    touches: 'optional array of paths', lane: 'optional kebab-case', run: 'optional tool/model@effort', kind: TASK_KINDS, goal: 'one line',
+    touches: 'optional array of paths', lane: 'optional kebab-case', run: 'optional tool/model@effort', kind: `optional string, one of: ${TASK_KINDS.join(', ')}`, goal: 'one line',
     acceptance: ['one line per check'], notes: 'optional array of strings' }],
 }
 const example = { schemaVersion: 1,

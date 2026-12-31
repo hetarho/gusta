@@ -114,7 +114,9 @@ test('CLI example previews without reserving, commits only the plan and repeats 
   const cli = async (...args) => JSON.parse((await execute(process.execPath, ['./bin/gusta.mjs', 'vibe', 'plan-apply', '--target', root, ...args],
     { env: { ...process.env, GUSTA_NO_UPDATE_CHECK: '1' } })).stdout)
   const file = path.join(temporary, 'plan.json')
-  await writeFile(file, JSON.stringify((await cli('--schema')).example))
+  const { schema, example } = await cli('--schema')
+  assert.match(schema.tasks[0].kind, /one of: .*\bcode\b/)
+  await writeFile(file, JSON.stringify(example))
   assert.equal((await cli('--file', file, '--dry-run')).dryRun, true)
   assert.equal(await git(root, ['status', '--porcelain']), '')
   assert.equal(await git(root, ['for-each-ref', 'refs/gusta/task-ids']), '')
