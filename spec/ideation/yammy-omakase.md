@@ -31,10 +31,9 @@ gusta-kind: ideation
 - -
 
 ## domains
-- [?] VISION-3: the owner chooses what is adopted; an exception for a project that the owner handed over whole
-- [?] ARCH-4, ARCH-50, ARCH-51: in such a project the orchestrator's pick is final and may land; the end is the first deployment in place of one showcase; its decisions stay marked as an agent's and never become the owner's taste
-- [?] WEB-7, WEB-10, WEB-28, WEB-64: a start from the lobby that makes the project, the purple room row and room
-- [?] WEB-48: the start press covers one first publishing without a publish card
+- [?] VISION: (VISION-3) the owner chooses what is adopted; an exception for a project that the owner handed over whole
+- [?] ARCH: (ARCH-4, ARCH-50, ARCH-51) in such a project the orchestrator's pick is final and may land; the end is the first deployment in place of one showcase; its decisions stay marked as an agent's and never become the owner's taste
+- [?] WEB: (WEB-7, WEB-10, WEB-28, WEB-64) a start from the lobby that makes the project, the purple room row and room; (WEB-48) the start press covers one first publishing without a publish card
 
 ## open
 - Where do the agents discuss: a purple tab of the lobby (a-lobby-tab) or the new purple room itself, on a stage (b-room-stage, recommended)?
