@@ -70,6 +70,11 @@ function record(root, index, primary) {
       folder = path.dirname(folder)
     }
   }
+  // Node reads startup env files before imports, bypassing public fs.
+  for (const [index, arg] of process.execArgv.entries()) {
+    const option = /^--env-file(?:-if-exists)?(?:=(.*))?$/s.exec(arg)
+    if (option) observe(option[1] ?? process.execArgv[index + 1], 'content')
+  }
   observe(process.argv[1], 'content')
   const extensions = createRequire(import.meta.url).extensions
   function observeRequire(specifier, parentURL, url) {
@@ -120,6 +125,7 @@ function record(root, index, primary) {
       },
     })
   }
+  wrap(process, 'loadEnvFile', file => observe(file ?? '.env', 'content'))
   const watch = (name, before) => {
     wrap(fs, name, before)
     wrap(fs, name + 'Sync', before)

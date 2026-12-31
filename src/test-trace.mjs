@@ -7,7 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
-const cacheVersion = 6
+const cacheVersion = 7
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
@@ -67,7 +67,7 @@ function snapshot(root) {
       let value
       if (kind === 'listing' && info.isDirectory()) value = hash(JSON.stringify((await readdir(filename)).sort()))
       else if (info.isSymbolicLink()) value = 'link:' + hash(await readlink(filename, { encoding: 'buffer' }))
-      else if ((kind === 'content' || kind === 'link') && info.isFile()) value = hash(await readFile(filename))
+      else if ((kind === 'content' || kind === 'link') && info.isFile()) value = info.mode + ':' + hash(await readFile(filename))
       else value = String(info.mode)
       return { stamp: String(info.ctimeNs), value }
     } catch (error) {

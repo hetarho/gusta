@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, symlink, unlink, writeFile } from 'node:fs/promises'
 import Module from 'node:module'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
@@ -133,7 +133,7 @@ test('embedded project paths disqualify external programs even outside the check
   counts(await run(), 4, 3, 3)
 })
 
-test('stat and lstat track file bytes and readlink tracks a changed target with identical bytes', traced, async t => {
+test('stat and lstat track file bytes and modes and readlink tracks a changed target with identical bytes', traced, async t => {
   const { root, run, put } = await project(t, {
     'stat.test.mjs': "import {statSync} from 'node:fs'; statSync('data')",
     'lstat.test.mjs': "import {lstat} from 'node:fs/promises'; await lstat('data')",
@@ -145,6 +145,10 @@ test('stat and lstat track file bytes and readlink tracks a changed target with 
   counts(await run(), 3, 3)
   await put('data', 'b')
   counts(await run(), 3, 2)
+  if (process.platform !== 'win32') {
+    await chmod(path.join(root, 'data'), 0o755)
+    counts(await run(), 3, 2)
+  }
   await unlink(link)
   await symlink('second', link)
   counts(await run(), 3, 1)
@@ -243,4 +247,24 @@ test('recursive copies can read a changed descendant without public fs calls', t
   assert.equal(changed.ok, false)
   counts(first, 2, 2, 1)
   assert.deepEqual(changed.testFiles, { total: 2, ran: 1, reused: 1, untraceable: 1 })
+})
+
+test('startup and runtime environment files invalidate their readers', traced, async t => {
+  const { run, put } = await project(t, {
+    'startup.env': 'STARTUP_VALUE=one',
+    '.env': 'RUNTIME_VALUE=one',
+    'startup.test.mjs': 'if (!process.env.STARTUP_VALUE) throw Error()',
+    'runtime.test.mjs': `import { loadEnvFile } from 'node:process'
+      loadEnvFile()
+      if (!process.env.RUNTIME_VALUE) throw Error()`,
+  })
+  await put('plan.json', JSON.stringify(plan({ command: 'node --env-file startup.env --test {files}' })))
+  counts(await run(), 2, 2)
+  counts(await run(), 2, 0)
+  await put('.env', 'RUNTIME_VALUE=two')
+  const runtime = await run()
+  await put('startup.env', 'STARTUP_VALUE=two')
+  const startup = await run()
+  counts(runtime, 2, 1)
+  counts(startup, 2, 2)
 })
