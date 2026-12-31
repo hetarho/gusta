@@ -94,8 +94,11 @@ gusta-kind: sessions
 | T978 | work | gusta-chat-prod | 506f1c7f99c0 | 2026-12-31T10:01Z |
 | T981 | work | gusta-chat-63dd53c3 | 0adb42b620c0 | 2026-12-31T10:06Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
+| T959 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
+| T962 | work | gusta-chat-63dd53c3 | 311889161ca0 | 2026-12-31T10:47Z |
 
 ## log
+- 261231 T959 T962 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:44Z
 - 261231 gusta-update-ssot WEB-59: gusta:file-drafts listed
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:39Z (2)
@@ -115,4 +118,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:40Z
 - 261231 T958 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:39Z
-- 261231 ended the reservation of fb183c37 at 2026-12-31T09:36Z
