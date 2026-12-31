@@ -1,6 +1,6 @@
 # CLI와 설치
 
-[홈페이지](https://gusta.haeram.me/ko/) · [README](../README.ko.md) · [개발 흐름](workflow.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.md) · **CLI**
+[홈페이지](https://gusta.haeram.me/ko/) · [README](../README.ko.md) · [개발 흐름](workflow.ko.md) · [브랜치·검증](branching.md) · [오래 맡기기](autopilot.md) · [병렬 작업](parallel-work.md) · [자가 개선](self-improve.ko.md) · **CLI**
 
 ## 터미널 화면
 
@@ -154,49 +154,32 @@ gusta work run --work feature --status
 
 ## 직접 설치하기
 
+[설치 안내](install.ko.md)에서 준비물부터 첫 요청까지 확인하세요.
+
 ### npx로 설치하기
 
-Node.js 20 이상이 필요합니다. 프로젝트에 `package.json`이 없어도 됩니다. Git 저장소 최상위 폴더에서 먼저 설치 계획을 확인하세요.
-
-```bash
-gusta install --dry-run
-gusta install
-gusta check
-```
-
-설치한 스킬과 `.gusta-lock.json`을 검토한 뒤 함께 커밋하세요. 새 작업 폴더에는 커밋한 파일만 들어갑니다. 설치 후에는 새 대화를 열어야 스킬을 쓸 수 있습니다.
-
-새 설치는 `all`(Claude 전용과 Codex를 포함한 여러 도구의 공용 스킬)을 씁니다. 범위를 좁힐 때는 `--agent claude`, `--agent codex`, `--agent both`(Claude와 Codex), `--agent shared`(공용) 중에서 고르세요. `agy`·`copilot`·`gemini`·`opencode`·`cursor`는 설치할 때 모두 `shared`를 가리키므로 같은 파일을 여러 번 설치하지 않습니다.
-
-기존 프로젝트의 `install`과 `check`는 `.gusta-lock.json`에 기록된 도구만 대상으로 합니다. 공용 스킬만 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 이후 `agent-block`과 `check`로 전체 설치를 확인하세요.
-
-두 도구를 따로 업데이트했다면 `gusta outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `check`로 실제 파일을 확인하세요.
-
-`install`을 다시 실행하면 스킬을 갱신합니다. 기획 문서 이관과 프로젝트 규칙 확인까지 하려면 [기존 프로젝트 이관](#기존-프로젝트-이관)을 참고하세요.
+전역 CLI 없이 설치하려면 [설치 안내의 npx 명령](install.ko.md#설치)을 쓰세요.
 
 ### 개발 의존성으로 버전 고정하기
 
 CI에서 `lint`를 돌리거나 스킬셋 버전 변경을 PR 리뷰로 관리하고 싶은 Node 프로젝트라면 의존성으로 고정할 수 있습니다.
 
 ```bash
-npm install --save-dev @haeram/gusta   # pnpm add --save-dev @haeram/gusta
+npm install --save-dev --save-exact @haeram/gusta   # pnpm add --save-dev --save-exact @haeram/gusta
 npx @haeram/gusta install
 ```
 
 ### 설치 위치
 
-```text
-<project>/
-├── .claude/skills/<skill-name>/...
-├── .agents/skills/gusta/...
-├── .agents/skills/gusta-yammy/...
-├── .agents/gusta/<internal-skill-name>/...
-└── .gusta-lock.json
-```
+도구별 폴더는 [커밋할 파일](install.ko.md#커밋할-파일)을 참고하세요.
 
-Codex는 `.codex/skills`와 `.agents/skills`를 모두 읽습니다. 전용 설치(`--agent codex`·`--agent both`)는 기존 `.codex/skills`와 `.codex/gusta`를 유지합니다. 공용 설치를 추가하면 중복을 막기 위해 잠금 파일에 있는 Codex 사본만 `.agents`로 옮기고 `shared` 버전으로 관리합니다. 이후 `--agent codex`를 지정해도 공용 사본을 갱신합니다. `--dry-run`으로 생성·제거 건수를 먼저 확인하세요. 로컬 수정과 충돌하면 아무 파일도 바꾸지 않습니다.
+### 잠금 파일
 
 잠금 파일에는 마지막 설치에 쓴 패키지 버전과 도구별 버전, 파일 경로, 해시가 기록됩니다. 다른 스킬 폴더는 그대로 둡니다. 직접 수정한 파일과 충돌하면 설치를 중단합니다.
+
+기존 프로젝트의 `install`과 `check`는 기본적으로 `.gusta-lock.json`에 기록된 도구를 대상으로 합니다. 공용 스킬을 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 공용 스킬을 추가하면 잠금 파일로 관리하는 Codex 전용 사본은 공용 사본으로 바뀝니다. 이후에는 `--agent codex`를 지정해도 공용 사본을 갱신합니다.
+
+도구별로 따로 업데이트했다면 `gusta outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `gusta check`로 실제 파일을 확인하세요.
 
 ### 설정 확인하기
 
@@ -450,8 +433,8 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 | `tools[]` | 도구마다 `installed`·`version`·`loggedIn`(`null`=확인 불가)·`allowed`(정책이 쓰는 도구)·`status`·`usage`(`{percent, resetAt, at}`, 모르면 `null` — 리셋이 지났거나, 리셋 시각이 없는 관측이 5시간을 넘긴 것도 `null`)·`models[]{model, tier, efforts, context, superseded?}` — Claude는 패키지가 아는 별칭(haiku·sonnet·opus·fable, `--help`와 교차 확인), Codex는 번들 카탈로그의 표시 모델 |
 | `options[]` | 고를 수 있는 `{tool, model, effort, score, cost, allowed}`, 싼 순서. `score`=능력(계열 순위 1~4와 에포트 low~ultra를 한 척도로, 계열 한 단계≈에포트 세 단계), `cost`=비용 순서(계열 먼저, 그다음 에포트 — 가격이 아님). 대체된(`superseded`) 모델은 빠지고 같은 계열·에포트는 하나만 |
 | `minContext`·`contextUnknown` | 허용 도구가 제안하는 모델 중 가장 작은 context window, 모델 호출 없이 알 수 없는 도구(Claude) |
-| `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow.md#대화의-모델) |
-| `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow.md#대화의-권한-모드) |
+| `conversation[]` | gusta를 여는 대화에 맞는 모델 특성 `{role, entry, fit, basis, why, models}` — `fit`은 `speed`·`balance`·`capability`이고 모델 이름을 적지 않는다. `models`는 읽어 낸 도구별로 그 특성에 해당하는 모델(`balance`=계열 순위 2, `speed`·`capability`=그 도구의 가장 작은·큰 순위, 해당 순위가 없으면 그 도구는 빠진다). `basis`는 `measured`(실측)·`survey`(다른 도구·문헌 조사). [대화의 모델](workflow-reference.ko.md#대화의-모델) |
+| `permission` | gusta를 여는 대화의 권한 모드 추천 `{why, modes}` — `modes`는 설치된 도구마다 그 도구를 `auto`(검토 모델이 승인)·`bypass`(확인 없음)로 여는 옵션이다. [대화의 권한 모드](workflow-reference.ko.md#대화의-권한-모드) |
 
 `vibe loop`·`work run`·`vibe preflight --probe`·`vibe ab run`(변형·scaffold)·`work scout`는 이 카탈로그로 헤드리스 세션의 도구·모델·에포트를 정합니다(모델 호출 없음, 실행 중인 모델이 고르지 않음). 맡김 세션은 기본으로 하는 일의 난이도에 맞는 모델·에포트로 돕니다. 도구마다 [`agents-models`](#맡김-세션의-모델)에서 난이도(기본값), 도구 자체 설정(`<도구>:own`), 모델 하나 중에서 고릅니다. 아래 조합은 난이도로 배정하는 도구의 것입니다. 도구와 계정은 명시 지정(`--provider`, `work run`의 `--providers`·`--reviewer-provider`)이 없으면 [일의 종류별 점수](#일의-종류와-점수)가 고릅니다. 모델·에포트는 명시 지정(`--model`·`--effort`) > [조정자의 선호](#조정자의-선호----prefer)(`--prefer`) > 태스크 `run:` > 난이도 순서입니다. `run:`은 일에 필요한 모델 계열과 에포트를 정하며 적힌 도구는 예시입니다. `plan`·`write`는 [한 계열 위의 모델](#일의-종류와-점수)도 함께 견줍니다. 태스크 `run:`을 지금 쓸 수 없으면(정책이 제외한 도구·로그인 안 됨·호환 안 되는 CLI·목록에 없는 모델·지원 안 하는 에포트) score가 가장 가까운 allowed 조합(같으면 싼 쪽, 그다음 정책 순서), `run:`이 없으면(변형·탐색 포함) 아래 [맡김 세션의 난이도](#맡김-세션의-난이도) 조합으로 돌립니다. 회복·마감 수리 단위와 `work run`의 수정 요청·재시도는 그보다 낮추지 않고, 리뷰어는 [리뷰어의 계열과 에포트](#맡김-세션의-난이도)로 배정하고, 작성자와 같은 도구나 같은 제작사의 모델은 점수를 낮춥니다. probe는 점수를 매기지 않고 정책 첫 도구의 가장 싼 조합입니다. 사용량이 전환 비율 이상인 계정은 그 아래 계정이 있으면 빠집니다. 정책이 제외한 도구는 `run:`이나 명시 지정으로도 쓰지 않습니다. Claude는 `--model`·`--effort`(ultra는 max)와 자식 환경 `CLAUDE_CODE_EFFORT_LEVEL`, Codex는 `--model`(-m)·`-c model_reasoning_effort=<e>`(resume도 같음)로 받고, `--adapter`로 연결한 실행기는 job의 `route`로만 받습니다. `agents`는 미정이 없으므로 이 값 때문에 `vibe loop`·`work run`·`vibe preflight`가 멈추지 않습니다. 해석이 낡았으면 경고만 합니다.
 
@@ -577,7 +560,7 @@ gusta agents strengths restore    # 지난 갱신 전의 표로 되돌림
 
 `--force`는 로컬 수정 내용을 덮어쓸 수 있으므로 충돌 내용을 확인한 뒤 사용하세요.
 
-그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
+그 밖의 명령은 주제별 문서에 있습니다: `vibe loop`·`vibe brief`는 [오래 맡기기](autopilot.md), `vibe check`·`vibe push`·`vibe ci wait`는 [브랜치·검증](branching.md), `vibe sketch`는 [개발 흐름의 gusta-sketch](workflow-reference.ko.md#기획하기--gusta-sketch), `vibe ab`는 [gusta-sketch 프로토타입](workflow-reference.ko.md#프로토타입--vibe-ab)(`vibe ab bench`는 [gusta-improve](self-improve.ko.md#큰-개선을-측정해-고르기--gusta-improve)), `vibe observe`는 [observe](self-improve.ko.md#평소-작업에서-재료-모으기--settings-observe), `work`는 [병렬 작업](parallel-work.md). 전체 옵션은 `npx @haeram/gusta vibe --help`·`npx @haeram/gusta work --help`로 봅니다.
 
 ### 상시 서버의 외부 접속
 
@@ -628,7 +611,7 @@ npx @haeram/gusta toolkit status
 
 ## Yammy
 
-Yammy에서는 기획 에이전트가 제안을 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.md#yammy로-제안-받기)
+Yammy에서는 기획 에이전트가 제안을 만든 뒤 봐 달라고 합니다. 바로 시작하려면 웹 클라이언트의 **Yammy now**, VS Code의 **GUSTA Chat → Yammy**를 누르거나, Claude Code에서 `/gusta-yammy`, Codex에서 `$gusta-yammy`를 입력하세요. 간격으로 시작하려면 늘 켜진 서버에서 `gusta config --set yammy-interval=1d`처럼 정하세요(기본 `off`). 실행의 대화에 글을 쓰면 넘겨받습니다. [실행, 간격, 넘겨받기](self-improve.ko.md#yammy로-제안-받기)
 
 터미널에서 `orchestrator`를 `claude` 또는 `codex`로 설정하고 프로젝트에 스킬을 설치했다면 다음처럼 요청할 수 있습니다. `gusta run`은 요청을 기본 진입 스킬에 전달하고, 이 스킬은 첫 단어 `yammy`를 보고 나머지 요청을 Yammy에 넘깁니다.
 

@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" width="960" height="300" role="img" aria-labelledby="title desc" lang="ko">
+  <title id="title">날짜 필터 고르기</title>
+  <desc id="desc">목록 옆 달력 대신 목록 위 날짜 막대를 고릅니다. 5월 12일을 누르면 작품 두 점이 남습니다.</desc>
+  <style>
+    text { font: 18px system-ui, sans-serif; fill: #f8eee0 }
+    .heading { font: 600 21px system-ui, sans-serif }
+    .small { font-size: 16px; fill: #d0c7bc }
+    .accent { fill: #ffd59a }
+    .ink { fill: #201913; font-weight: 600 }
+    .chosen { opacity: 1 }
+    .other { opacity: .38 }
+    .demo, .filtered, .cursor { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .comparison { animation: compare 8s ease-in-out infinite }
+      .chosen { animation: light 8s ease-in-out infinite }
+      .other { animation: dim 8s ease-in-out infinite }
+      .demo { animation: tryout 8s ease-in-out infinite }
+      .filtered { animation: filterList 8s ease-in-out infinite }
+      .cursor { animation: point 8s ease-in-out infinite }
+    }
+    @keyframes compare { 0%,45%,100% { opacity: 1 } 54%,91% { opacity: 0 } }
+    @keyframes light { 0%,17%,95%,100% { opacity: 0 } 30%,90% { opacity: 1 } }
+    @keyframes dim { 0%,17%,95%,100% { opacity: 1 } 30%,90% { opacity: .38 } }
+    @keyframes tryout { 0%,51%,100% { opacity: 0 } 60%,91% { opacity: 1 } }
+    @keyframes filterList { 0%,70%,100% { opacity: 0 } 75%,91% { opacity: 1 } }
+    @keyframes point {
+      0%,56% { opacity: 0; transform: translate(60px,60px) }
+      62% { opacity: 1 }
+      70%,77% { opacity: 1; transform: translate(0,0) }
+      84%,100% { opacity: 0; transform: translate(8px,12px) }
+    }
+  </style>
+  <defs>
+    <radialGradient id="glow">
+      <stop stop-color="#ffca77" stop-opacity=".65"/>
+      <stop offset="1" stop-color="#ffb75f" stop-opacity="0"/>
+    </radialGradient>
+    <g id="frame">
+      <rect width="428" height="208" rx="13" fill="#211f20" stroke="#625c56"/>
+    </g>
+    <g id="dawn">
+      <rect width="42" height="30" rx="3" fill="#dd8862"/>
+      <circle cx="27" cy="13" r="8" fill="#ffe7a2"/>
+      <path d="M0 19Q16 12 42 21V30H0Z" fill="#863f37"/>
+      <text x="57" y="21">첫빛</text>
+    </g>
+    <g id="tide">
+      <rect width="42" height="30" rx="3" fill="#8fbcb6"/>
+      <path d="M0 9L22 23L42 8V30H0Z" fill="#285c67"/>
+      <path d="M0 23L42 18V30H0Z" fill="#193949"/>
+      <text x="57" y="21">썰물</text>
+    </g>
+    <g id="hill">
+      <rect width="42" height="30" rx="3" fill="#e8cb92"/>
+      <path d="M0 21L18 6L42 28V30H0Z" fill="#788657"/>
+      <path d="M0 30L33 10L42 18V30Z" fill="#354b3f"/>
+      <text x="57" y="21">능선</text>
+    </g>
+    <g id="bar">
+      <use href="#frame"/>
+      <rect x="18" y="14" width="392" height="38" rx="8" fill="#373435"/>
+      <rect x="21" y="17" width="88" height="32" rx="6" fill="#ffda9f"/>
+      <g text-anchor="middle">
+        <text x="65" y="39" class="ink">전체</text>
+        <text x="161" y="39">5월 11일</text>
+        <text x="258" y="39">5월 12일</text>
+        <text x="358" y="39">5월 13일</text>
+      </g>
+      <use href="#dawn" x="20" y="68"/>
+      <use href="#tide" x="20" y="112"/>
+      <use href="#hill" x="20" y="156"/>
+      <g text-anchor="end">
+        <text x="404" y="89" class="small">5월 11일</text>
+        <text x="404" y="133" class="small">5월 12일</text>
+        <text x="404" y="177" class="small">5월 12일</text>
+      </g>
+    </g>
+    <g id="light">
+      <ellipse cx="214" cy="26" rx="310" ry="235" fill="url(#glow)"/>
+    </g>
+    <rect id="outline" width="428" height="208" rx="13" fill="none" stroke="#ffd293" stroke-width="3"/>
+  </defs>
+  <rect width="960" height="300" fill="#110f10"/>
+  <g class="comparison">
+    <g transform="translate(36 63)">
+      <use class="chosen" href="#light"/>
+      <text class="heading" y="-20">목록 위 날짜 막대</text>
+      <use href="#bar"/>
+      <g class="chosen">
+        <use href="#outline"/>
+        <circle cx="408" cy="-27" r="15" fill="#ffda9f"/>
+        <path d="M400 -27l6 6 10 -12" stroke="#201913" fill="none" stroke-width="3"/>
+      </g>
+    </g>
+    <g class="other" transform="translate(496 63)">
+      <text class="heading" y="-20">목록 옆 달력</text>
+      <use href="#frame"/>
+      <rect x="16" y="16" width="190" height="176" rx="8" fill="#353235"/>
+      <text class="accent" x="111" y="46" text-anchor="middle">5월</text>
+      <path d="M29 59H193" stroke="#655e58"/>
+      <g text-anchor="middle">
+        <text y="80" x="37 62 87 112 137 162 187">1234567</text>
+        <text y="105" x="37 62 82 92 107 117 132 142 157 167 182 192">891011121314</text>
+        <text y="130" x="32 42 57 67 82 92 107 117 132 142 157 167 182 192">15161718192021</text>
+        <text y="155" x="32 42 57 67 82 92 107 117 132 142 157 167 182 192">22232425262728</text>
+        <text y="180" x="32 42 57 67 82 92">293031</text>
+      </g>
+      <use href="#dawn" x="230" y="36"/>
+      <use href="#tide" x="230" y="88"/>
+      <use href="#hill" x="230" y="140"/>
+    </g>
+  </g>
+  <g class="demo" transform="translate(266 63)">
+    <use href="#light"/>
+    <text class="heading" y="-20">작품 목록</text>
+    <use href="#bar"/>
+    <g class="filtered">
+      <rect x="20" y="16" width="90" height="34" rx="6" fill="#373435"/>
+      <rect x="211" y="17" width="94" height="32" rx="6" fill="#ffda9f"/>
+      <text x="65" y="39" text-anchor="middle">전체</text>
+      <text x="258" y="39" text-anchor="middle" class="ink">5월 12일</text>
+      <rect x="10" y="60" width="408" height="134" fill="#211f20"/>
+      <use href="#tide" x="20" y="68"/>
+      <use href="#hill" x="20" y="112"/>
+      <text x="404" y="89" class="small" text-anchor="end">5월 12일</text>
+      <text x="404" y="133" class="small" text-anchor="end">5월 12일</text>
+    </g>
+    <use href="#outline"/>
+    <path class="cursor" d="M282 39l2 26 7 -7 6 12 6 -3 -6 -12 10 -1Z" stroke="#171516" stroke-width="2" fill="white"/>
+  </g>
+</svg>

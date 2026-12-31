@@ -19,9 +19,10 @@ const pages = [
     // The places in tab order, then the secondary line.
     labels: ['GUSTA in your agent', 'GUSTA on your VPS', 'GUSTA for VS Code'],
     guides: {
-      agent: 'README.md#two-entry-skills',
+      agent: 'docs/install.md',
       vps: 'docs/vps-setup.md',
-      terminal: 'README.md#coordinate-multiple-tools-from-the-terminal',
+      terminal: 'docs/terminal.md',
+      workflow: 'docs/workflow.md',
     },
     needs: {
       agent: ['Git', 'Node.js 20+'],
@@ -35,9 +36,10 @@ const pages = [
     rooms: ['제1전시실', '제2전시실', '제3전시실', '제4전시실'],
     labels: ['에이전트에서 쓰는 GUSTA', 'VPS에서 쓰는 GUSTA', 'VS Code용 GUSTA'],
     guides: {
-      agent: 'docs/cli.md#직접-설치하기',
+      agent: 'docs/install.ko.md',
       vps: 'docs/vps-setup.md#한국어',
-      terminal: 'README.ko.md#터미널에서-여러-도구에-맡기기',
+      terminal: 'docs/cli.md#터미널-화면',
+      workflow: 'docs/workflow.ko.md',
     },
     needs: {
       agent: ['Git', 'Node.js 20 이상'],
@@ -112,6 +114,12 @@ for (const { file, readme, labels, guides, needs } of pages) {
   const html = read(file);
   const start = html.slice(html.indexOf('id="start"'), html.indexOf('</main>'));
   const panels = rows(start, /<section class="place" id="([^"]+)">([\s\S]*?)<\/section>/g);
+
+  test(`${file}: the footer links to the workflow in the page language`, () => {
+    const footer = html.slice(html.indexOf('<footer'));
+    assert.deepEqual(all(footer, /href="([^"]+\/workflow[^"]*)"/g), [docs + guides.workflow]);
+    assert.doesNotMatch(footer, /Guides \(Korean\)/);
+  });
 
   test(`${file}: the places are one radio group with a tab and a panel each, the first chosen`, () => {
     const inputs = all(start, /<input ([^>]*)>/g);
