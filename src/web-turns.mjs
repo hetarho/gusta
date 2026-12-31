@@ -2,6 +2,7 @@
 // start shows them as cut. Each then goes on once by itself.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { filesIn } from './chat-files.mjs'
 import { guardText, keptTurn } from './chat.mjs'
 import { answerFacts, AUTHOR_NAMES, authorOf, openConversation, OWNER, SERVER, withAuthors, WRITTEN } from './conversations.mjs'
 import { PROJECT_ENV, resultFile, transactionFile } from './web-contract.mjs'
@@ -23,6 +24,7 @@ export function translatorNow() {
 // `messages`: the message that began the turn with the passed ones its session had read. `authors`: who wrote each
 // (ARCH-51). `message`: the caller's id of the first one, if it has any.
 // `request`: the messages joined, or null for a local command.
+// `attached`: the start frame recorded file attachments before messages were joined or image labels were added.
 // `parts`: as `keptTurn` takes them, from the text of each read and the last progress text after it. That one ends
 // where the engine cuts a progress frame. `written`: those texts joined. `times`: when each message after the first was passed.
 // `again`: the turn itself went on after a restart. `session`: the last native session of its conversation that the
@@ -42,7 +44,8 @@ function turnsOf(journal, belongs) {
     if (['start', 'answer', 'fatal'].includes(data?.type)) promised.delete(key)
     // The turn of an earlier version names no conversation. The one it goes on in stands in the mark.
     if (data?.type === 'answer' && data.goesOn && open.has(key)) promised.set(JSON.stringify([stream, data.goesOn]), { ...open.get(key), conversation: data.goesOn })
-    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true, message: data.message, messages: [data.text], authors: [authorOf(data.author)], times: [], parts: [{ messages: 1, text: '' }] })
+    if (data?.type === 'start') open.set(key, { stream, conversation, at, passed: new Map(), speaker: data.speaker, again: data.again === true,
+      attached: data.attached === true, message: data.message, messages: [data.text], authors: [authorOf(data.author)], times: [], parts: [{ messages: 1, text: '' }] })
     else if (['answer', 'fatal'].includes(data?.type)) open.delete(key)
     else if (data?.type === 'progress') {
       const turn = open.get(key)
@@ -73,10 +76,10 @@ function turnsOf(journal, belongs) {
       }
     }
   }
-  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, message, messages, authors, times, parts, answerDetails, completedAnswers }]) => ({
+  const listed = turns => [...turns].map(([key, { stream, conversation, at, speaker, again, attached, message, messages, authors, times, parts, answerDetails, completedAnswers }]) => ({
     stream, conversation, at, again, message, session: sessions.get(key),
     request: speaker ? messages.join('\n\n') : null, [WRITTEN]: parts.map(({ text }) => text).filter(Boolean).join('\n\n'), messages, authors, times, parts,
-    ...(answerDetails && { answerDetails }), ...(completedAnswers && { completedAnswers }) }))
+    ...(attached && { attached }), ...(answerDetails && { answerDetails }), ...(completedAnswers && { completedAnswers }) }))
   return { open: listed(open), promised: listed(promised) }
 }
 
@@ -240,7 +243,8 @@ export function goOnText(request, { resumes = false, interrupted = [], moved, me
  * its words may count as the owner's.
  * `began()`: whether that turn has started.
  */
-export function goingOn({ request, session, moved, message, messages = [request], authors = [] }, given) {
+export function goingOn({ request, session, moved, message, messages = [request], authors = [], attached }, given) {
+  const hasFiles = attached || messages.some(text => filesIn(text).length > 0)
   // Read now: the move has ended.
   const options = { ...given, ...(moved && { moved: moved() }), messages, authors }
   const other = otherIn(authors), named = message ? { message } : {}
@@ -251,7 +255,7 @@ export function goingOn({ request, session, moved, message, messages = [request]
   const marked = ({ author }) => author === OWNER ? {} : { author }
   let delivered = false, began = false
   return {
-    entry: { id, text, images: [], again: true, ...(other && { author: other }), ...named, ...resume },
+    entry: { id, text, images: [], again: true, ...(hasFiles && { attached: true }), ...(other && { author: other }), ...named, ...resume },
     began: () => began,
     shown(frame) {
       if (began) return [frame]
