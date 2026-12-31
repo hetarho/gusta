@@ -3172,8 +3172,8 @@
       "branch": "gusta-chat-894b23e6-3",
       "head": "82cac6b4829fa1f4e203146a44bd31b1ad0154e0",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T13:33:20.480Z",
+      "status": "paused",
+      "at": "2026-12-31T13:33:22.207Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
