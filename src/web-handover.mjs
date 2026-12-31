@@ -1,16 +1,44 @@
 // `gusta web rooms` and `gusta web handover`: how the lobby sees the rooms and gives one a request (WEB-2).
-import { readFile } from 'node:fs/promises'
+import { lstat, open, readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { parseArgs } from 'node:util'
+import { FILE_LIMITS, filesIn, labelOf, listFiles } from './chat-files.mjs'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './web-cli.mjs'
-import { CONTRACT } from './web-contract.mjs'
+import { CONTRACT, webStateDir } from './web-contract.mjs'
 
 const USAGE = 'gusta web rooms [--json]\ngusta web handover --project <id|name> --request-file <file>'
 const line = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
 
-export function routes({ services }) {
+async function copyAttachments(text, folder, place, files, attached, copies) {
+  if (attached.length > FILE_LIMITS.count) throw new Error(`A message can have at most ${FILE_LIMITS.count} files.`)
+  const records = new Map((await listFiles({ folder })).map(file => [file.id, file]))
+  for (const file of attached) {
+    const record = records.get(file.id)
+    const info = record && !record.removedAt && record.path === file.path && await lstat(record.path).catch(error => {
+      if (error.code === 'ENOENT') return null
+      throw error
+    })
+    if (!info || !info.isFile()) {
+      throw new Error(`The attached file ${file.name} is no longer available in the lobby.`)
+    }
+    const handle = await open(record.path)
+    try {
+      const copy = await files.write(place, { name: record.name, stream: handle.createReadStream({ autoClose: false }) })
+      copies.push(copy.id)
+      text = text.replaceAll(labelOf(file), () => copy.label)
+    } finally { await handle.close() }
+  }
+  if (text.trim().length > MESSAGE_LIMIT) throw new Error(`The request with the copied file labels is longer than ${MESSAGE_LIMIT} characters.`)
+  // On a full store a later write can evict an earlier draft.
+  const live = new Set((await files.list(place)).files.filter(file => !file.removed).map(file => file.id))
+  if (copies.some(id => !live.has(id))) throw new Error('There is no room for all the attached files.')
+  return text
+}
+
+export function routes({ env, services }) {
   const service = name => services[name] ?? refuse(409, `This server runs without ${name}.`)
   return [
     { method: 'GET', path: CONTRACT.localRoutes.status, local: true, handler: async () => ({ rooms: await service('rooms').list() }) },
@@ -25,21 +53,34 @@ export function routes({ services }) {
         const names = (await projects.list()).map(({ name }) => name)
         refuse(404, `Unknown project: ${line(wanted)}. ${names.length ? 'Known projects: ' + names.join(', ') : 'No project is added yet'}.`)
       }
-      // The conversation used last takes it unless it works or waits for an answer. Then a new one does, and the working
-      // one gets nothing. `first`: the room had no conversation, so the one that took it was opened for it.
-      const last = await rooms.admission(project.id)
-      let { conversation } = last, opened = Boolean(last.opened)
-      let taken = last.admitted ? await rooms.send(project.id, text, conversation) : last
-      if (!taken.ok) {
-        // No trusted device started it, so it ends no external mark of the room (WEB-33).
-        conversation = (await rooms.newConversation(project.id, { handover: true })).id
-        opened = true
-        taken = await rooms.send(project.id, text, conversation)
+      const folder = path.resolve(webStateDir(env), 'lobby', 'files'), place = `room:${project.id}`
+      const attached = filesIn(text).filter(file => path.dirname(path.dirname(file.path)) === folder)
+      const copies = []
+      let request = text, accepted = false
+      try {
+        if (attached.length) {
+          try { request = await copyAttachments(text, folder, place, service('files'), attached, copies) }
+          catch (error) { refuse(409, `Not handed over. ${line(error.message)}`) }
+        }
+        // The conversation used last takes it unless it works or waits for an answer. `first`: the room had none.
+        const last = await rooms.admission(project.id)
+        let { conversation } = last, opened = Boolean(last.opened)
+        let taken = last.admitted ? await rooms.send(project.id, request, conversation) : last
+        if (!taken.ok) {
+          // No trusted device started it, so it ends no external mark of the room (WEB-33).
+          conversation = (await rooms.newConversation(project.id, { handover: true })).id
+          opened = true
+          taken = await rooms.send(project.id, request, conversation)
+        }
+        const { ok, state, status } = taken
+        // The lobby's model reads only this line, so it says what to do next.
+        if (!ok) refuse(409, `Not handed over. The new conversation in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
+        accepted = true
+        return { id: project.id, name: project.name, conversation, opened, first: opened && conversation === last.conversation }
+      } finally {
+        if (!accepted) await Promise.all(copies.map(id => services.files.remove(place, id)
+          .catch(error => process.emitWarning(`The hand-over could not remove a draft copy: ${line(error.message)}`))))
       }
-      const { ok, state, status } = taken
-      // The lobby's model reads only this line, so it says what to do next.
-      if (!ok) refuse(409, `Not handed over. The new conversation in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
-      return { id: project.id, name: project.name, conversation, opened, first: opened && conversation === last.conversation }
     } },
   ]
 }

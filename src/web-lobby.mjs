@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
+import { filesIn, useFiles } from './chat-files.mjs'
 import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
 import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
@@ -173,6 +174,15 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
+  const filesFolder = path.join(lobbyDirectory(env), 'files')
+  let fileUse = Promise.resolve()
+  function renewFiles(talk, text) {
+    if (String(text ?? '').trimStart().startsWith('/')) return
+    const ids = filesIn(text, { folder: filesFolder }).map(({ id }) => id), at = clock()
+    fileUse = fileUse.then(() => useFiles({ folder: filesFolder, ids, conversation: talk.id, now: () => at }))
+      .catch(error => process.emitWarning(`The lobby could not renew its attached files: ${String(error.message).split('\n')[0]}`))
+    frames.add(fileUse)
+  }
   // An earlier version named no conversation in its events. It had the one in the project folder.
   const cut = endCutTurns(journal, stream => stream === STREAM, { env: cleaned, conversationOf: conversations.folder, foldersOf: async () => [root] })
   // Conversation id → its cut turn that goes on, until an engine has it (WEB-9).
@@ -243,6 +253,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (held.first(talk.id)) setImmediate(() => giveHeld(talk.id))
     }
     const id = journal.append(STREAM, 'frame', frame, talk.id)
+    if (frame.type === 'start' || (frame.type === 'waiting' || frame.type === 'passed') && frame.text !== undefined) {
+      const taken = talk.taken
+      talk.taken = null
+      taken?.()
+    }
     // A `ready` empties the client's waiting list, and what waits outside the engine stays in it.
     if (frame.type === 'ready') showKept(talk.id)
     // A turn the server starts for itself is not the owner's, whatever their message is doing (WEB-22).
@@ -422,7 +437,12 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  const forward = (talk, frame) => work(talk, talk.engine.receive(frame))
+  function forward(talk, frame) {
+    // The web engine acknowledges intake during receive. Subsequent frames can deliver older waiting messages.
+    if (frame.type === 'send') talk.taken = () => renewFiles(talk, frame.text)
+    try { return work(talk, talk.engine.receive(frame)) }
+    finally { talk.taken = null }
+  }
   function work(talk, working) {
     const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
@@ -437,6 +457,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       const entry = frame.type === 'send' && kept.take(talk.id, frame)
       if (!entry) return false
       journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+      renewFiles(talk, entry.text)
     }
     talk.attached = frame.type === 'attach'
     return true
@@ -569,9 +590,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         return await new Promise(resolve => {
           talk.began = () => {
             talk.ends = ended
+            renewFiles(talk)
             resolve(true)
           }
-          forward(talk, { type: 'send', text }).then(() => resolve(false))
+          work(talk, talk.engine.receive({ type: 'send', text })).then(() => resolve(false))
         })
       } finally { talk.began = null }
     },
