@@ -2907,6 +2907,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "995996f1e4b4b8a5d037cf768dd9c58d9fb6dd9d"
+    },
+    "5350c1d8da881acd02bf13dd": {
+      "id": "5350c1d8da881acd02bf13dd",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "omakase",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-omakase-c3f156b2",
+      "head": "ba7d747c633a60ab8c51e41ca373353345aba844",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T02:41:44.772Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
