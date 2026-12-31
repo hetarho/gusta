@@ -2935,10 +2935,11 @@
       "branch": "gusta-session-start-worktitl-547c9c0a",
       "head": "4f659852ebb823de63602b461b9d22aeb0ea38dc",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T02:57:35.304Z",
+      "status": "paused",
+      "at": "2026-12-31T02:58:56.265Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "held-wait"
     }
   },
   "gate": null,
