@@ -224,6 +224,38 @@ it('accepts photos alone in an external session without asking for file limits',
   expect(upload).not.toHaveBeenCalled();
 });
 
+it('leaves a waiting file message in place when an external session tries to withdraw it', async () => {
+  const f = fixture();
+  const store = await f.open(vi.fn<FileUploader>(), true);
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'file', text: label });
+
+  expect(await store.postFrame(f.view, { type: 'withdraw', id: 'file' })).toBe(false);
+  expect(f.post.mock.calls.some(([, frame]) => frame.type === 'withdraw')).toBe(false);
+  expect(store.getState().conversations[f.key].waiting).toContainEqual(expect.objectContaining({ id: 'file', text: label }));
+  expect(store.getState().pressErrors[f.key]?.['withdraw:file']).toMatch(/paired device/);
+  expect(f.getFiles).not.toHaveBeenCalled();
+  f.server.say(f.stream, f.first, { type: 'waiting', id: 'text', text: 'Just text' });
+  expect(await store.postFrame(f.view, { type: 'withdraw', id: 'text' })).toBe(true);
+});
+
+it('uploads the original SVG while preparing a picked raster photo as before', async () => {
+  const f = fixture();
+  const svg = new File(['<svg/>'], 'drawing.svg', { type: 'image/svg+xml' });
+  const svgLabel = labelOf({ name: svg.name, path: `/files/${id}/${svg.name}` });
+  const svgFile = { id, name: svg.name, bytes: svg.size, label: svgLabel };
+  f.getFiles.mockReturnValue({ limits: { bytes: svg.size, count: 1 }, files: [record] });
+  const upload = vi.fn<FileUploader>().mockResolvedValue(svgFile);
+  const store = await f.open(upload);
+  const png = new File(['photo'], 'pic.png', { type: 'image/png' });
+  await store.addImages(f.key, [svg, png]);
+
+  expect(upload).toHaveBeenCalledOnce();
+  expect(upload.mock.calls[0][1]).toBe(svg);
+  expect(f.prepare).toHaveBeenCalledOnce();
+  expect(f.prepare).toHaveBeenCalledWith(png, expect.anything());
+  expect(store.getState().draftAttachments[f.key]).toEqual(expect.arrayContaining([svgFile, photo]));
+});
+
 it('restores the draft and keeps the notice reason when the engine refuses a waiting file message', async () => {
   const f = fixture();
   const store = await f.open(vi.fn<FileUploader>().mockResolvedValue(uploaded));

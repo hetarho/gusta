@@ -49,7 +49,7 @@ import {
   DEFAULT_IMAGE_LIMIT, prepareImage, type Attachment as Photo, type ImageIssue, type ImagePreparer,
 } from '../features/attach/image';
 import {
-  deleteFile, fileLabels, isPhoto, isReady, isUploaded, readDraftAttachments, readFiles, restoreFileLabels,
+  deleteFile, fileLabels, isPhoto, isPhotoMime, isReady, isUploaded, readDraftAttachments, readFiles, restoreFileLabels,
   uploadFile, type Attachment, type FileUploader, type UploadRow,
 } from '../features/attach/file';
 
@@ -2318,9 +2318,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     forgetPresses(stream, (other) => other === key);
     const refuse = (reason: true | string) =>
       set({ pressErrors: { ...state.pressErrors, [stream]: { ...state.pressErrors[stream], [key]: reason } } });
-    if (frame.type === 'withdraw' && photosOutOfReach(stream, frame.id)) {
-      refuse(t(state.lang, 'photosNotHere'));
-      return false;
+    if (frame.type === 'withdraw') {
+      const waiting = waitingMessage(stream, frame.id);
+      if (state.external && waiting && fileLabels(waiting.text.trimEnd().replace(PHOTO_LABELS, '')).length) {
+        refuse(t(state.lang, 'filesNotHere'));
+        return false;
+      }
+      if (photosOutOfReach(stream, frame.id)) {
+        refuse(t(state.lang, 'photosNotHere'));
+        return false;
+      }
     }
     set({ pressed: { ...state.pressed, [stream]: [...state.pressed[stream] ?? [], key] }, sendError: false });
     try {
@@ -3008,7 +3015,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   function addImages(key: string, files: readonly Blob[]) {
     if (state.phase !== 'home') return Promise.resolve();
     // The photo path also accepts unnamed blobs from callers that supply the image bytes directly.
-    const photo = (file: Blob) => file.type.startsWith('image/') || (!file.type && !('name' in file));
+    const photo = (file: Blob) => isPhotoMime(file.type) || (!file.type && !('name' in file));
     const images = files.filter(photo);
     const other = files.filter((file) => !photo(file));
     return Promise.all([prepareImages(key, images), addFiles(realKey(key), other)]).then(() => {});

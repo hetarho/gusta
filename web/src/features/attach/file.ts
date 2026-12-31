@@ -10,6 +10,7 @@ type FileRecord = Omit<UploadedFile, 'label'> & { removesAt: string | null; remo
 type Limits = { bytes: number; count: number };
 
 export const isPhoto = (item: Attachment): item is Photo => 'mediaType' in item;
+export const isPhotoMime = (type: string) => type.startsWith('image/') && type !== 'image/svg+xml';
 export const isUploaded = (item: Attachment): item is UploadedFile => 'label' in item;
 export const isReady = (item: Attachment): item is ReadyAttachment => isPhoto(item) || isUploaded(item);
 
