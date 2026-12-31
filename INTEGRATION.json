@@ -3251,6 +3251,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-closed"
+    },
+    "5e7ba77539c986d5549638a9": {
+      "id": "5e7ba77539c986d5549638a9",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "exthold",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-exthold-adb0dbf4",
+      "head": "a28409018410a96641adf23c3c405d481d82beae",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T17:55:30.853Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
