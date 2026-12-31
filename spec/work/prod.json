@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:17:12.339Z",
-  "sourceCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+  "snapshotAt": "2026-12-31T09:18:39.746Z",
+  "sourceCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -25,7 +25,7 @@
       "T985"
     ],
     "lastRun": {
-      "id": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+      "id": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -46,33 +46,14 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T08:53:13.064Z",
-      "stoppedAt": "2026-12-31T09:17:11.352Z",
-      "dispatched": 16,
+      "startedAt": "2026-12-31T09:17:19.552Z",
+      "stoppedAt": "2026-12-31T09:18:38.912Z",
+      "dispatched": 1,
       "outcome": "interrupted",
       "failures": [
         {
-          "attempt": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
-          "role": "worker",
-          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
-        },
-        {
-          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
-          "role": "worker",
-          "error": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요."
-        },
-        {
           "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
           "role": "reviewer",
-          "error": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
-        },
-        {
-          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
-          "error": "review retry limit"
-        },
-        {
-          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
-          "role": "worker",
           "error": "adapter exited 1: codex 실행 실패 (interrupted)"
         }
       ],
@@ -85,8 +66,8 @@
     "completed": 3,
     "remaining": 6,
     "running": 0,
-    "review": 0,
-    "blocked": 5,
+    "review": 3,
+    "blocked": 2,
     "unassigned": 1
   },
   "tasks": [
@@ -95,7 +76,7 @@
       "title": "A pass of a planned check counts in every worktree",
       "dep": [],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T974",
@@ -104,7 +85,7 @@
         "T973"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T975",
@@ -113,7 +94,7 @@
         "T974"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T977",
@@ -157,27 +138,27 @@
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
       ],
-      "status": "blocked",
-      "reason": "review retry limit; inspect submission",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
       "verifiedCommit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
-      "submittedBase": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
-      "submissionId": "c6ce2452-e165-4129-a54d-30a8b4e374e5",
-      "submittedAt": "2026-12-31T09:10:59.759Z",
+      "submittedBase": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+      "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+      "submittedAt": "2026-12-31T09:17:23.504Z",
       "risk": null,
       "dispatch": {
-        "id": "fa61bbed-3523-44a3-afbf-02a2c426d682",
-        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
-        "role": "worker",
+        "id": "5af9bdfd-f2a8-494c-b209-9c943b3e6630",
+        "runner": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+        "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T09:09:40.890Z",
-        "finishedAt": "2026-12-31T09:10:59.843Z",
-        "error": null,
-        "summary": "T974의 두 결함을 수정했습니다. CommonJS 모듈 탐색에서 우선순위가 높은 후보 파일을 추적하고, 추적이 불완전한 테스트가 실패해도 정상적으로 통과한 다른 파일의 기록을 보존합니다. 수정 전 현상을 재현했으며, 수정 후 회귀 테스트를 포함한 13건과 lint가 통과했습니다. 기존 lint 경고는 남아 있으며 전체 검사와 빌드는 최종 관문에 인계했습니다."
+        "startedAt": "2026-12-31T09:17:29.783Z",
+        "finishedAt": "2026-12-31T09:18:36.684Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
       },
       "reviewHistory": [
         {
@@ -283,6 +264,17 @@
           "createdAt": "2026-12-31T09:11:04.379Z",
           "invalidatedAt": "2026-12-31T09:11:04.920Z",
           "invalidationReason": "review retry limit"
+        },
+        {
+          "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+          "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+          "status": "reviewing",
+          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+          "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+          "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+          "createdAt": "2026-12-31T09:17:26.511Z",
+          "invalidatedAt": "2026-12-31T09:18:36.595Z",
+          "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
         }
       ],
       "steps": [
@@ -313,12 +305,13 @@
         {
           "taskId": "T975",
           "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
-          "at": "2026-12-31T09:10:59.714Z",
+          "at": "2026-12-31T09:17:23.455Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T09:10:59.207Z",
-              "finishedAt": "2026-12-31T09:10:59.432Z"
+              "startedAt": "2026-12-31T09:17:23.325Z",
+              "finishedAt": "2026-12-31T09:17:23.325Z",
+              "cached": "2026-12-31T09:10:59.479Z"
             }
           ]
         }
@@ -326,8 +319,9 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T09:10:59.207Z",
-          "finishedAt": "2026-12-31T09:10:59.432Z"
+          "startedAt": "2026-12-31T09:17:23.325Z",
+          "finishedAt": "2026-12-31T09:17:23.325Z",
+          "cached": "2026-12-31T09:10:59.479Z"
         }
       ]
     },
@@ -425,15 +419,16 @@
         "T978"
       ],
       "lane": "plan-data",
-      "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+      "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
-        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
+        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+        "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1"
       ],
       "status": "blocked",
-      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "reason": "runner stopped before launch",
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
       "submittedBase": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
@@ -7441,6 +7436,503 @@
             {
               "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
               "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2379,
+      "at": "2026-12-31T09:17:21.864Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:17:19.552Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2380,
+      "at": "2026-12-31T09:17:22.425Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2381,
+      "at": "2026-12-31T09:17:22.704Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null,
+        "verifiedCommit": null
+      }
+    },
+    {
+      "sequence": 2382,
+      "at": "2026-12-31T09:17:23.126Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2383,
+      "at": "2026-12-31T09:17:23.504Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+        "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+        "submittedAt": "2026-12-31T09:17:23.504Z",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "at": "2026-12-31T09:17:23.455Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:17:23.325Z",
+                "finishedAt": "2026-12-31T09:17:23.325Z",
+                "cached": "2026-12-31T09:10:59.479Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:17:23.325Z",
+            "finishedAt": "2026-12-31T09:17:23.325Z",
+            "cached": "2026-12-31T09:10:59.479Z"
+          }
+        ],
+        "verifiedCommit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3"
+      }
+    },
+    {
+      "sequence": 2384,
+      "at": "2026-12-31T09:17:26.511Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+          "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+          "status": "reviewing",
+          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+          "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+          "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+          "createdAt": "2026-12-31T09:17:26.511Z"
+        }
+      }
+    },
+    {
+      "sequence": 2385,
+      "at": "2026-12-31T09:17:29.783Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5af9bdfd-f2a8-494c-b209-9c943b3e6630",
+          "runner": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:17:29.783Z"
+        }
+      }
+    },
+    {
+      "sequence": 2386,
+      "at": "2026-12-31T09:17:29.905Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5af9bdfd-f2a8-494c-b209-9c943b3e6630",
+          "runner": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:17:29.783Z"
+        }
+      }
+    },
+    {
+      "sequence": 2387,
+      "at": "2026-12-31T09:18:30.942Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+          "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2388,
+      "at": "2026-12-31T09:18:36.384Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "runner stopped before launch"
+      }
+    },
+    {
+      "sequence": 2389,
+      "at": "2026-12-31T09:18:36.595Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "279cae90-7a51-4344-be72-0f080dc05520",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "a414694d1 검토 결과, 실패한 검사를 통과로 재사용할 수 있어 수정이 필요합니다. 모듈 탐색 누락과 실제 배치 환경의 자식 프로세스 추적 문제도 확인했습니다. 작업자의 영향 테스트 기록을 검토했으며 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 src/test-trace.mjs:135,162-166",
+                "message": "테스트 파일이 모두 성공하고 검사 명령 자체가 실패하면 다음 실행이 cached로 통과합니다. `node --test {files} && false`에 해당하는 결과를 메모리에서 재현했으며, 실패 직후 재실행 대상이 0개였습니다. 실패 원인을 개별 파일에 귀속할 수 없을 때는 전체 검사 성공으로 재사용하지 않도록 하고, 실패한 명령이 다시 실행되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 src/test-trace-hook.mjs:59-64",
+                "message": "CommonJS에서 `require('./optional-plugin')`이 실패하면 확장자 없는 경로만 기록합니다. Node.js 24에서 추적 결과가 complete:true인 것을 확인했습니다. 이후 optional-plugin.js가 생겨도 기존 통과 기록이 유효해져 달라진 동작을 검사하지 않습니다. 실제 탐색 후보를 기록하거나 완전한 추적이 불가능하면 재사용을 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T975 spec/checks.json:24 / test/helpers/hermetic-env.mjs:11-14",
+                "message": "실제 배치 명령의 preload가 GUSTA_TRACE_DIR과 GUSTA_TRACE_FILE을 모두 삭제합니다. 따라서 환경을 그대로 상속하는 Node.js 자식도 추적기를 활성화하지 못하고 해당 테스트는 매번 실행됩니다. 추적에 필요한 두 변수는 유지하도록 조정하고, 실제 preload를 포함한 작은 fixture에서 자식 모듈 변경과 무관한 변경의 재사용 여부를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T973·T974 src/test-trace.mjs:133-135",
+                "message": "서로 다른 커밋에서 통과한 파일들을 함께 재사용하면 provenCommit이 생략됩니다. ARCH-61의 검증 출처를 확인할 수 있도록 복수 커밋의 출처도 결과에 남기는 개선을 권합니다."
+              }
+            ],
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "baseCommit": "0307aff7a5507d1ef20abd18cb71a6401a6f3b49",
+            "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+            "createdAt": "2026-12-31T08:58:15.865Z",
+            "finishedAt": "2026-12-31T09:01:30.789Z",
+            "invalidatedAt": "2026-12-31T09:01:32.317Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "cc3a4305-7368-4967-b687-6ba695454193",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test). These failures are absent on a414694d114b09022430da39414b8f2f016a7063, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "77d43226c66b83c999a08c64c2e2c64d2ee5b1d3",
+            "baseCommit": "a414694d114b09022430da39414b8f2f016a7063",
+            "createdAt": "2026-12-31T09:03:11.563Z",
+            "finishedAt": "2026-12-31T09:03:11.563Z",
+            "invalidatedAt": "2026-12-31T09:03:12.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "189990ea-7001-4eb5-9319-bb1b48521fc0",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "2eef86b5be6a79dee89f0fc3ea71a1df32da92b7",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:03:52.422Z",
+            "invalidatedAt": "2026-12-31T09:06:27.028Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "d99fdc92-3baa-4fa9-b367-2d8ae35810cc",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "6215d27a5의 T973·T975 검증 근거와 T975 재검사 성공을 확인했습니다. T974는 모듈 변경을 놓쳐 잘못된 통과 기록을 재사용하거나, 실패와 무관한 테스트까지 다시 실행하는 문제가 남았습니다. 전체 검증은 호스트에 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:54-67",
+                "message": "CommonJS 모듈 해석이 성공하면 최종 파일만 기록하고 먼저 탐색한 경로는 기록하지 않습니다. Node.js 24에서 require('./package')가 package.json을 읽을 때 package.js의 부재가 기록되지 않는 것을 확인했습니다. 이후 package.js를 추가하면 실제 로드 대상이 바뀌어도 기존 통과 기록이 유효합니다. 해석에 영향을 주는 후보 경로를 추적하거나 완전한 추적이 불가능한 경우 재사용을 막고, 우선순위가 높은 파일을 추가하는 회귀 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:96-100, 163-172",
+                "message": "프로젝트에서 Git을 실행하는 테스트 하나가 실패하고 다른 테스트가 통과하면, 실패한 파일의 complete가 false여서 collect가 실패 여부를 확인하기 전에 null을 반환합니다. 이에 따라 keep이 false가 되어 정상적으로 추적된 통과 파일까지 모두 버립니다. 실패한 파일을 판별하는 단계와 통과 기록의 재사용 가능성을 분리해, 실패 원인이 확인된 경우 성공한 형제 파일의 기록을 보존하세요. 기존의 명령 자체 실패 방어도 유지해야 합니다."
+              }
+            ],
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:06:32.232Z",
+            "finishedAt": "2026-12-31T09:09:39.420Z",
+            "invalidatedAt": "2026-12-31T09:09:40.392Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3eeb8597-7932-4e2e-9b00-ad5ee43e41d1",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "c6ce2452-e165-4129-a54d-30a8b4e374e5",
+            "createdAt": "2026-12-31T09:11:04.379Z",
+            "invalidatedAt": "2026-12-31T09:11:04.920Z",
+            "invalidationReason": "review retry limit"
+          },
+          {
+            "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+            "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:17:26.511Z",
+            "invalidatedAt": "2026-12-31T09:18:36.595Z",
+            "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2390,
+      "at": "2026-12-31T09:18:36.684Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5af9bdfd-f2a8-494c-b209-9c943b3e6630",
+          "runner": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:17:29.783Z",
+          "finishedAt": "2026-12-31T09:18:36.684Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2391,
+      "at": "2026-12-31T09:18:38.912Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:17:19.552Z",
+          "stoppedAt": "2026-12-31T09:18:38.912Z",
+          "dispatched": 1,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+              "role": "reviewer",
               "error": "adapter exited 1: codex 실행 실패 (interrupted)"
             }
           ],
