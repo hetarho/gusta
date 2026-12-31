@@ -666,6 +666,20 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return () => { listeners.delete(listener); };
   }
 
+  // Who holds a room's mark follows the state of the commanded conversations: read again when one changes, opens or closes (WEB-33).
+  const heldStates = new Map<string, string>();
+  listeners.add(() => {
+    for (const [project, rights] of Object.entries(state.rights)) {
+      if (!rights.external || !rights.commanded.length || !rightsLoads.has(project)) { heldStates.delete(project); continue; }
+      const records = state.places[roomStream(project)]?.records ?? {};
+      const seen = rights.commanded.map((id) => `${id}:${records[id]?.open}:${records[id]?.state}`).join(' ');
+      if (heldStates.get(project) === seen) continue;
+      const first = !heldStates.has(project);
+      heldStates.set(project, seen);
+      if (!first) void loadRights(project);
+    }
+  });
+
   function seenId(stream: string) {
     if (!seen.has(stream)) {
       let id = 0;
@@ -3432,11 +3446,22 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     // Only a room that was opened: opening one reads the whole list.
     if (!project || !rightsLoads.has(project)) return;
     if (change) {
-      const { requests = [], always = [], external = false } = state.rights[project] ?? {};
-      set({ rights: { ...state.rights, [project]: { always, external, requests: applyRightsChange(requests, change) } } });
+      const { requests = [], always = [], external = false, commanded = [], holding } = state.rights[project] ?? {};
+      set({ rights: { ...state.rights, [project]: { always, external, commanded, ...(holding && { holding }), requests: applyRightsChange(requests, change) } } });
     }
     // The event does not say what is always allowed now.
     void loadRights(project);
+  }
+
+  // The conversations that keep the room's mark: closed one by one, then a new one starts and ends the mark (WEB-33).
+  // The press stops nothing: the first that cannot be closed ends it, and what was closed stays closed.
+  async function endMark(project: string) {
+    const stream = roomStream(project);
+    const holders = new Set(state.rights[project]?.holding?.map(({ id }) => id));
+    for (const { id } of placeTabs(state.places[stream])) {
+      if (holders.has(id) && !await closeConversation(stream, id)) return false;
+    }
+    return newConversation(stream);
   }
 
   async function answerRights(project: string, request: string, answer: RightsAnswer, words?: string) {
@@ -4064,7 +4089,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     stopYammyRun,
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadAccounts, accountActions,
     changeKit, installToolKit, dismissKitResult,
-    loadRights, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, endMark, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, toolsActions, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),

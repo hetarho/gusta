@@ -20,7 +20,17 @@ export type RightsRequest = {
   result: string;
 };
 /** `external`: an external session commanded the room, so nothing is always allowed there (WEB-33). */
-export type RoomRights = { requests: RightsRequest[]; always: string[]; external: boolean };
+export type RoomRights = {
+  requests: RightsRequest[]; always: string[]; external: boolean;
+  /** The conversations an external session commanded. */
+  commanded: string[];
+  /** Who keeps the mark from ending now, in the order they were commanded. Undefined of a server that does not tell (WEB-33). */
+  holding?: MarkHolder[];
+};
+export type MarkHolder = { id: string; title: string; state: string };
+
+/** Whether the room shows its external mark: something is always allowed that the mark pauses (WEB-33). */
+export const marksRoom = (rights: Pick<RoomRights, 'external' | 'always'> | undefined) => Boolean(rights?.external && rights.always.length);
 
 /** The longest refusal message the server keeps. */
 export const WORDS_LENGTH = 500;
@@ -38,12 +48,17 @@ export function readRightsRequest(data: unknown): RightsRequest | undefined {
 const oldestFirst = (requests: RightsRequest[]) => requests.sort((a, b) => a.at.localeCompare(b.at));
 
 export function readRights(data: unknown): RoomRights | undefined {
-  const { requests, always, external } = (data ?? {}) as Record<string, unknown>;
+  const { requests, always, external, commanded, holding } = (data ?? {}) as Record<string, unknown>;
   if (!Array.isArray(requests) || !Array.isArray(always)) return undefined;
   return {
     requests: oldestFirst(requests.flatMap((item) => readRightsRequest(item) ?? [])),
     always: always.filter((kind) => typeof kind === 'string'),
     external: external === true,
+    commanded: Array.isArray(commanded) ? commanded.filter((id) => typeof id === 'string') : [],
+    ...(Array.isArray(holding) && { holding: holding.flatMap((entry) => {
+      const { id, title, state } = (entry ?? {}) as Record<string, unknown>;
+      return typeof id === 'string' && id ? [{ id, title: text(title), state: text(state) }] : [];
+    }) }),
   };
 }
 

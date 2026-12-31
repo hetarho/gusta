@@ -3,9 +3,10 @@ import { Fragment, useEffect, useLayoutEffect, useRef, useState, type KeyboardEv
 import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
 import { conversationKey, isTemporary, type ConversationRecord } from '../../api/conversations';
 import { REDUCED_FADE, SURFACE_EASE } from '../../app/motion';
+import { marksRoom } from '../../api/rights';
 import { openTabs } from '../../app/places';
 import { isUnreadConversation, type State } from '../../app/store';
-import { CloseIcon, TalkIcon } from '../../chat/icons';
+import { CloseIcon, GlobeIcon, TalkIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 
 const MOVE = 0.18;
@@ -46,9 +47,11 @@ function useSteadyKeys(state: Pick<State, 'places' | 'conversations'>, stream: s
   return (of: string) => keys[of] ?? of;
 }
 
-function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, close, ref }: {
+function Tab({ lang, stream, record, mark, external, shown, stop, blocked, reduced, show, close, ref }: {
   lang: Language; stream: string; record: ConversationRecord; mark: ReturnType<typeof tabState>;
   shown: boolean;
+  /** An external session commanded it while the room shows its mark (WEB-33). */
+  external: boolean;
   /** The keyboard enters the line at this tab. */
   stop: boolean;
   blocked: boolean; reduced: boolean; show: () => void; close?: () => void; ref?: Ref<HTMLDivElement>;
@@ -56,7 +59,7 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
   const title = titleOf(lang, record);
   return (
     // A closed tab that still fades takes no press.
-    <motion.div ref={ref} role="presentation" className="conversation-tab" data-shown={shown} data-mark={record.mark} inert={!useIsPresent()}
+    <motion.div ref={ref} role="presentation" className="conversation-tab" data-shown={shown} data-mark={record.mark} data-external={external || undefined} inert={!useIsPresent()}
       layout={reduced ? false : 'position'} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
       transition={{ duration: reduced ? REDUCED_FADE : MOVE, ease: SURFACE_EASE }}
       // The middle button of a mouse closes a tab, as in a browser. It would start to scroll the line.
@@ -71,6 +74,7 @@ function Tab({ lang, stream, record, mark, shown, stop, blocked, reduced, show, 
         {/* The colour is never the only sign of a Yammy run (WEB-64). */}
         {record.mark && <span className="tab-word"><span className="sr-only">, </span>{t(lang, 'yammy')}</span>}
         {mark && <span className="sr-only">, {t(lang, stateTexts[mark])}</span>}
+        {external && <span className="tab-globe"><GlobeIcon /><span className="sr-only">, {t(lang, 'tabExternal')}</span></span>}
       </button>
       {close && (
         // The other tabs are closed with Delete, so the keyboard does not stop at every button.
@@ -104,6 +108,9 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew, add, 
   const shown = place?.shown;
   const blocked = state.dev || state.connection !== 'online';
   const steadyKey = useSteadyKeys(state, stream);
+  // The mark is a room's and shown to a trusted device only (WEB-33).
+  const rights = stream.startsWith('room:') && !state.external ? state.rights[stream.slice('room:'.length)] : undefined;
+  const commanded = marksRoom(rights) ? rights!.commanded : [];
   // A past conversation that is read has no tab.
   const entry = tabs.find(({ id }) => id === shown) ?? tabs[0];
   const order = tabs.map(({ id }) => id).join(' ');
@@ -186,7 +193,7 @@ export function Tabs({ state, stream, show, close, dismissTab, dismissNew, add, 
                 aria-label={t(lang, 'conversationTabs')} aria-busy={!place.listed} onKeyDown={onKeyDown}>
                 <AnimatePresence initial={false} mode="popLayout">
                   {tabs.map((record) => (
-                    <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)}
+                    <Tab key={steadyKey(record.id)} lang={lang} stream={stream} record={record} mark={tabState(state, record)} external={commanded.includes(record.id)}
                       shown={record.id === shown} stop={record === entry} blocked={blocked} reduced={reduced} show={() => show(record.id)}
                       close={close && (() => closeTab(record.id))} />
                   ))}

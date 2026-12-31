@@ -773,6 +773,9 @@
     border-radius: var(--radius-tab) var(--radius-tab) 0 0;
     background-color: var(--tab-fill);
   }
+  .conversation-tab[data-external="true"] { box-shadow: inset 3px 0 0 var(--tone-caution); }
+  .tab-globe { @apply grid shrink-0 place-items-center self-center; color: var(--tone-caution); }
+  .tab-globe .icon { @apply size-3.5; }
   .conversation-tab[data-shown="true"] { @apply font-semibold text-ink; min-width: var(--tab-least-shown); border-color: var(--stage-edge); background-color: var(--stage); }
   @media (hover: hover) { .conversation-tab:not([data-shown="true"]):hover { @apply text-ink; background-color: color-mix(in srgb, var(--color-ink) 12%, transparent); } }
   /* The tab of a Yammy run, until the owner writes in it. The shown one is lit in the same colour. */
@@ -1211,6 +1214,17 @@
     background-color: var(--glass-dense);
     box-shadow: var(--depth-dense);
   }
+  .toast:has(.toast-extra) { @apply flex-wrap; border-radius: var(--radius-card, 1.25rem); }
+  .toast-extra { @apply flex basis-full flex-col gap-2; }
+  .toast-holders { @apply m-0 flex list-none flex-col p-0; }
+  .toast-holders li { @apply flex items-center gap-2 border-t py-1.5; border-color: var(--edge-dense); }
+  .toast-holders li:first-child { @apply border-t-0; }
+  .toast-holders .holder-title { @apply min-w-0 flex-1 truncate; }
+  .toast-holders .holder-state { @apply shrink-0 text-muted; }
+  .toast-holders .icon { @apply size-4 shrink-0; color: var(--tone-caution); }
+  .toast-end { @apply w-full rounded-full px-3 font-medium text-on-accent; background-color: var(--color-accent); }
+  .toast-end:disabled { @apply opacity-60; }
+  .toast-fail { color: var(--tone-caution); }
   .toast-mark { @apply shrink-0 text-ink; }
   .toast p { @apply min-w-0; overflow-wrap: anywhere; word-break: keep-all; }
   .toast[data-tone="caution"] { border-color: var(--edge-caution); background-color: var(--glass-caution); }

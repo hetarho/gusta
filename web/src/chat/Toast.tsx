@@ -17,7 +17,7 @@ export const REST_MS = 8000;
 /** A push upwards of this many CSS px sends a toast away. */
 const PUSH = 24;
 
-export function Toast({ lang, tone = 'info', passing = false, closable = false, told = false, resting = false, after = 0, children }: {
+export function Toast({ lang, tone = 'info', passing = false, closable = false, told = false, resting = false, after = 0, extra, children }: {
   lang: Language; tone?: 'info' | 'caution';
   /** Leaves by itself. Without this it stays as long as it is drawn. */
   passing?: boolean;
@@ -29,6 +29,8 @@ export function Toast({ lang, tone = 'info', passing = false, closable = false, 
   resting?: boolean;
   /** Milliseconds before it is shown: what is over sooner is not worth a word. */
   after?: number;
+  /** Under the line, drawn in the capsule alone: a screen reader hears the line and not this. */
+  extra?: ReactNode;
   children: ReactNode;
 }) {
   const places = useContext(ToastPlace);
@@ -57,6 +59,7 @@ export function Toast({ lang, tone = 'info', passing = false, closable = false, 
         } })}>
       <span className="toast-mark">{caution ? <WarningIcon /> : <InfoIcon />}</span>
       <p role={told || resting ? undefined : 'status'}>{children}</p>
+      {extra && <div className="toast-extra">{extra}</div>}
       {(closable || caution) && (
         <button type="button" className="toast-close" aria-label={t(lang, 'dismissNotice')} onClick={() => move(away)}>
           <span aria-hidden="true">×</span>

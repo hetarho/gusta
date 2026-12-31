@@ -63,4 +63,8 @@ export const NewestIcon = () => <Icon><path d="M12 4v16M5 13l7 7 7-7" /></Icon>;
 
 export const InfoIcon = () => <Icon><circle cx="12" cy="12" r="9" /><path d="M12 11v5M12 8h.01" /></Icon>;
 
+export const GlobeIcon = () => (
+  <Icon><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.500 18.500 12 21c-2.500-2.500-3.500-5.500-3.500-9S9.500 5.500 12 3z" /></Icon>
+);
+
 export const WarningIcon = () => <Icon><path d="M12 4 2.8 19.5h18.4zM12 10v4M12 17h.01" /></Icon>;
