@@ -129,6 +129,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -204,6 +205,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -326,6 +328,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -470,6 +473,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -607,6 +611,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -744,6 +749,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -898,6 +904,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -1035,6 +1042,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",
@@ -1189,6 +1197,7 @@
       "direction": "",
       "cycle": 1,
       "waitUntil": null,
+      "conversation": "c1",
       "participants": [
         {
           "id": "p1",

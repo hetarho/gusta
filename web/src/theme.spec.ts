@@ -402,6 +402,8 @@ it.each(names)('%s: keeps the colour of a Yammy run readable and apart from the 
     // The marks of the states are told from the tab.
     for (const mark of ['accent', 'warning', 'muted', 'positive']) expect(ratio(colour(tokens, mark), ground), mark).toBeGreaterThanOrEqual(3);
   }
+  // The header of an omakase room and its row on home have buttons and a word in these on the fill (WEB-68).
+  for (const text of ['accent', 'warning']) expect(ratio(colour(tokens, text), fill), text).toBeGreaterThanOrEqual(4.5);
   // The gold is warm, with the least blue. This one has the most, so it is neither the accent nor the ring of a working conversation.
   const [r, g, b] = colour(tokens, 'yammy'), [red, green, blue] = colour(tokens, 'accent');
   expect(b).toBeGreaterThan(Math.max(r, g));
@@ -409,7 +411,7 @@ it.each(names)('%s: keeps the colour of a Yammy run readable and apart from the 
 });
 
 it('gives a Yammy tab a fill, an edge and a word of its colour, and a planning agent\'s message the same', () => {
-  for (const selector of ['.conversation-tab[data-mark="yammy"]', '.planner-message']) {
+  for (const selector of ['.conversation-tab[data-mark="yammy"]', '.planner-message', '.room-row[data-mark="omakase"]', '.conversation-heading[data-mark="omakase"]']) {
     expect(bodies(selector)).toContain('background-color: var(--tone-yammy-fill);');
     expect(bodies(selector)).toMatch(/border-color: color-mix\(in srgb, var\(--tone-yammy\)/);
   }

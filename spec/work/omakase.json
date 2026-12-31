@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T03:34:30.711Z",
-  "sourceCommit": "5714de05efcf6f98dfc7dc7620bc49722ff60b58",
+  "snapshotAt": "2026-12-31T04:51:33.365Z",
+  "sourceCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -29,6 +29,32 @@
       "T948",
       "T949"
     ],
+    "runner": {
+      "id": "c3036292-1612-452c-94cf-01fd3177f7e9",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        },
+        "reviewer": {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      },
+      "workers": [
+        {
+          "provider": "route",
+          "model": null,
+          "version": null
+        }
+      ],
+      "startedAt": "2026-12-31T04:15:40.056Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "025a6918-7936-43b6-8a88-3645de24c75d",
       "adapter": "builtin",
@@ -62,12 +88,12 @@
   },
   "summary": {
     "total": 14,
-    "completed": 6,
-    "remaining": 8,
-    "running": 0,
+    "completed": 10,
+    "remaining": 4,
+    "running": 4,
     "review": 0,
     "blocked": 0,
-    "unassigned": 8
+    "unassigned": 0
   },
   "tasks": [
     {
@@ -78,7 +104,7 @@
         "T941"
       ],
       "lane": "omakase-host",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T943",
@@ -88,7 +114,7 @@
         "T942"
       ],
       "lane": "omakase-host",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T944",
@@ -97,7 +123,7 @@
         "T943"
       ],
       "lane": "omakase-host",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T945",
@@ -106,43 +132,7 @@
         "T944"
       ],
       "lane": "omakase-host",
-      "status": "todo"
-    },
-    {
-      "id": "T946",
-      "title": "The button and the sheet in the lobby",
-      "dep": [
-        "T941"
-      ],
-      "lane": "omakase-web",
-      "status": "todo"
-    },
-    {
-      "id": "T947",
-      "title": "The purple room on home and its line",
-      "dep": [
-        "T946"
-      ],
-      "lane": "omakase-web",
-      "status": "todo"
-    },
-    {
-      "id": "T948",
-      "title": "The stage of the discussion",
-      "dep": [
-        "T947"
-      ],
-      "lane": "omakase-web",
-      "status": "todo"
-    },
-    {
-      "id": "T949",
-      "title": "The request to the owner and what the orchestrator decided",
-      "dep": [
-        "T948"
-      ],
-      "lane": "omakase-web",
-      "status": "todo"
+      "status": "doing"
     }
   ],
   "attempts": [
@@ -484,6 +474,261 @@
           "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
           "startedAt": "2026-12-31T03:18:21.613Z",
           "finishedAt": "2026-12-31T03:18:21.965Z"
+        }
+      ]
+    },
+    {
+      "id": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "group": "omakase",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "lane": "omakase-host",
+      "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/worker-1",
+      "contributors": [
+        "c3036292-1612-452c-94cf-01fd3177f7e9/worker-1"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-31T04:17:47.844Z",
+      "startCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+      "dispatch": {
+        "id": "205ce78d-9cc0-4e29-911e-68c05bdf0a8d",
+        "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+        "role": "worker",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "running",
+        "startedAt": "2026-12-31T04:41:09.026Z"
+      },
+      "steps": [
+        {
+          "taskId": "T942",
+          "commit": "e22a330dfa1395daa9caa152f2643be51da9341b",
+          "at": "2026-12-31T04:24:06.865Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:24:06.405Z",
+              "finishedAt": "2026-12-31T04:24:06.631Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T943",
+          "commit": "3b5cf38e0b657303998270e563b4e87f3b06fbf9",
+          "at": "2026-12-31T04:36:22.126Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:36:21.592Z",
+              "finishedAt": "2026-12-31T04:36:21.855Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T944",
+          "commit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+          "at": "2026-12-31T04:41:08.085Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:41:07.608Z",
+              "finishedAt": "2026-12-31T04:41:07.818Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "group": "omakase",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "lane": "omakase-web",
+      "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/worker-2",
+      "contributors": [
+        "c3036292-1612-452c-94cf-01fd3177f7e9/worker-2"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-31T04:26:11.915Z",
+      "startCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+      "verifiedCommit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+      "submittedBase": "9ff2086347079fe066105ebba78480474bc4e88a",
+      "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
+      "submittedAt": "2026-12-31T04:49:44.721Z",
+      "risk": null,
+      "dispatch": {
+        "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
+        "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-31T04:49:46.245Z",
+        "finishedAt": "2026-12-31T04:51:32.228Z",
+        "error": null,
+        "summary": "T946 to T949 meet their acceptance. Both findings of the earlier review are repaired. The closed stage now stays in its own conversation after a take-over, through `conversation` on the omakase record, and stage.spec.tsx covers a room taken over while open and one opened afterwards. External access now shows the words for a name that is not settled.\n\nThe failed task check is repaired too. The external-mode spec now lists the record's route, which WEB-68 allows an external session to read. The log shows the same command passing on bec6f34a4, and fa1106286 only changes the T948 result text after that.\n\nI read the diff against the core record (src/omakase.mjs) and the host lane at 77bbd2507, and ran no tests myself. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate. The room's record and answer routes were only tried against a fake server, because T945 is still open."
+      },
+      "review": {
+        "id": "9a26dfe0-94bb-49d2-ae9b-2434f8b7023d",
+        "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T946 to T949 meet their acceptance. Both findings of the earlier review are repaired. The closed stage now stays in its own conversation after a take-over, through `conversation` on the omakase record, and stage.spec.tsx covers a room taken over while open and one opened afterwards. External access now shows the words for a name that is not settled.\n\nThe failed task check is repaired too. The external-mode spec now lists the record's route, which WEB-68 allows an external session to read. The log shows the same command passing on bec6f34a4, and fa1106286 only changes the T948 result text after that.\n\nI read the diff against the core record (src/omakase.mjs) and the host lane at 77bbd2507, and ran no tests myself. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate. The room's record and answer routes were only tried against a fake server, because T945 is still open.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T948 · src/web-contract.mjs (OmakaseRecord.conversation), for T945 in lane omakase-host",
+            "message": "Handoff to the coordinator, no change needed in this lane. After a take-over the stage only shows if the server sends `conversation` in `GET /api/rooms/:id/omakase`, in each answer and in the `omakase` event, and lets an external session read it. The T945 task text at 77bbd2507 does not mention this field, and T945 is being worked on now without this lane's contract change. Pass it to T945 before that lane is submitted: the value is `kept.get(id).conversation` in src/web-omakase.mjs. After integration, check that a taken-over room answers its record with that id. Without it WEB-69 is not kept, and the client tests here would not show that because their fake server sends the field."
+          },
+          {
+            "priority": "P3",
+            "where": "T947 · web/src/features/notices/NoticeBody.tsx:58",
+            "message": "Memo only. If the work ends before a plan is settled (no idea left, or the period is over), the one notice to the owner shows `project.name` as the server sends it. That can be the folder name `omakase-xxxxxx` instead of the words that the name is being chosen (WEB-68). It is rare and does not block. If it is taken up, the simplest place is the notice that T945 posts."
+          }
+        ],
+        "commit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+        "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+        "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
+        "createdAt": "2026-12-31T04:49:45.524Z",
+        "finishedAt": "2026-12-31T04:51:32.163Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "17f94354-f40a-4b23-8634-fbe87e7e14de",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer). These failures are absent on 9ff2086347079fe066105ebba78480474bc4e88a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "5a327d19cb29602a5b1cc667b16a3031a3f52f7c",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "createdAt": "2026-12-31T04:30:38.078Z",
+          "finishedAt": "2026-12-31T04:30:38.078Z",
+          "invalidatedAt": "2026-12-31T04:30:38.826Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "16ac245c-a4a4-40dc-8333-723d75769593",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T948 · web/src/chat/Chat.tsx (`discussed` / `discussion`), web/src/features/omakase/OmakaseRequest.tsx (`useOmakaseParts`, `marked`)",
+              "message": "After a take-over the stage is gone from the first conversation. To reproduce: open the first conversation of an omakase room whose plan is settled, so the closed part 'Discussion · <name>' stands on top. Then take over, or open a room that was taken over earlier. `room.omakase` is then null by contract, so `discussed` is false and `Stage` is not rendered. After a reload the record is not even read, because `marked` starts false. WEB-69 says the stage stays in its own conversation, which is kept as every other (WEB-25), and the contract says the record 'for the stage' answers after a take-over too. This happens on every take-over, not in a rare case. The text turns that the host writes into the conversation remain, but the stage with its seats, votes and steps cannot be reached any more.\n\nNeeded: tell the client the conversation of the discussion after a take-over, for example a `conversation` field on OmakaseRecord in src/web-contract.mjs, the fixture and `readOmakaseRecord`. Then show the closed stage part from the record when `room.omakase` is null and the record is `taken`. Add a case to stage.spec.tsx for a room taken over while open and for one opened afterwards. An ordinary room must stay without a stage.\n\nHandoff: the server has to send the field. It already keeps the conversation id per project in src/web-omakase.mjs (`kept`), so the coordinator should pass this to T945 in lane omakase-host, which is still open. If the owner would rather have the stage end with the take-over, WEB-69 has to be changed first through gusta-update-ssot."
+            },
+            {
+              "priority": "P3",
+              "where": "T947 · web/src/features/external/ExternalSheet.tsx:74, web/src/features/external/ExternalCards.tsx:12",
+              "message": "The project picker and the scope line of external access still show `room.name`. For an omakase project without a settled name that is the folder name (`omakase-xxxxxx`), while WEB-68 calls the room by words that say its name is being chosen. Optional: use the new `roomName(lang, room)` there too. It only shows during the discussion and the plan, so it does not block."
+            }
+          ],
+          "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+          "createdAt": "2026-12-31T04:45:11.114Z",
+          "finishedAt": "2026-12-31T04:47:19.719Z",
+          "invalidatedAt": "2026-12-31T04:47:20.378Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "366eb1a9-3c0f-4307-969f-5763db4f2689",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device). These failures are absent on 82a6212b7254df2b5422ba2af9c295d70977495a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "bec6f34a4d30b1f3fe611e1dba82bd34a0c697a7",
+          "baseCommit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+          "createdAt": "2026-12-31T04:49:12.948Z",
+          "finishedAt": "2026-12-31T04:49:12.948Z",
+          "invalidatedAt": "2026-12-31T04:49:13.639Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T946",
+          "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+          "at": "2026-12-31T04:31:16.796Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:31:16.267Z",
+              "finishedAt": "2026-12-31T04:31:16.539Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T947",
+          "commit": "0c0c8100e1c513c62eb282204be058cbf934a5e7",
+          "at": "2026-12-31T04:35:40.744Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:35:39.921Z",
+              "finishedAt": "2026-12-31T04:35:40.371Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T948",
+          "commit": "e5e0442de67653e4a95dab691ddf9789e5f2e98d",
+          "at": "2026-12-31T04:40:40.009Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:40:39.486Z",
+              "finishedAt": "2026-12-31T04:40:39.726Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T949",
+          "commit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+          "at": "2026-12-31T04:49:44.672Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:49:44.223Z",
+              "finishedAt": "2026-12-31T04:49:44.439Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T04:49:44.223Z",
+          "finishedAt": "2026-12-31T04:49:44.439Z"
         }
       ]
     }
@@ -3461,6 +3706,2698 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 1917,
+      "at": "2026-12-31T04:15:42.257Z",
+      "type": "group",
+      "group": "omakase",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-31T04:15:40.056Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 1918,
+      "at": "2026-12-31T04:17:47.844Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+        "group": "omakase",
+        "taskId": "T942",
+        "tasks": [
+          "T942",
+          "T943",
+          "T944",
+          "T945"
+        ],
+        "lane": "omakase-host",
+        "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/worker-1",
+        "contributors": [
+          "c3036292-1612-452c-94cf-01fd3177f7e9/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T04:17:47.844Z",
+        "startCommit": "9ff2086347079fe066105ebba78480474bc4e88a"
+      }
+    },
+    {
+      "sequence": 1919,
+      "at": "2026-12-31T04:17:48.454Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1920,
+      "at": "2026-12-31T04:17:53.339Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c9d7fca7-d990-4a3e-9df2-ab6bc48c90db",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:17:53.339Z"
+        }
+      }
+    },
+    {
+      "sequence": 1921,
+      "at": "2026-12-31T04:17:53.474Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c9d7fca7-d990-4a3e-9df2-ab6bc48c90db",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:17:53.339Z"
+        }
+      }
+    },
+    {
+      "sequence": 1922,
+      "at": "2026-12-31T04:24:05.672Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1923,
+      "at": "2026-12-31T04:24:06.012Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1924,
+      "at": "2026-12-31T04:24:06.125Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T942",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1925,
+      "at": "2026-12-31T04:24:06.894Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T943",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T942",
+            "commit": "e22a330dfa1395daa9caa152f2643be51da9341b",
+            "at": "2026-12-31T04:24:06.865Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:24:06.405Z",
+                "finishedAt": "2026-12-31T04:24:06.631Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1926,
+      "at": "2026-12-31T04:24:06.950Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c9d7fca7-d990-4a3e-9df2-ab6bc48c90db",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:17:53.339Z",
+          "finishedAt": "2026-12-31T04:24:06.950Z",
+          "error": null,
+          "summary": "T942: 신뢰하는 기기에서 시작을 한 번 누르면 서버가 오마카세 프로젝트를 만듭니다. 순서는 폴더, 원격 없는 저장소, 참여 도구용 GUSTA 설치 커밋, 기록, 등록, 방, 공개 동의입니다. 중간에 실패하면 폴더와 등록을 모두 되돌립니다.\n\n- 새 모듈 `src/web-omakase.mjs`가 시작 시트(`GET /api/omakase`)와 시작(`POST /api/omakase`)을 맡습니다. 공개 동의는 프로젝트 밖 서버 상태 폴더의 `omakase-consents.json`(0600)에만 둡니다.\n- `web-projects.mjs`에 `make`를 더했고, `new-project.mjs`에 질문과 VISION 없이 만드는 길을 더했습니다. 정해진 이름은 프로젝트 목록에서 폴더 이름을 대신합니다.\n\n검증: `vibe check --tier task`로 관련 테스트 파일 7개, 90건이 통과했고 `gusta lint`에 오류가 없습니다. 두 사용자 서버는 대역으로만 확인했고 실제 호스트에서는 돌려 보지 않았습니다. 전체 테스트, `gusta check`, 빌드는 최종 관문에 남겼습니다.\n\n남은 것:\n- 방 목록과 방 이벤트에는 아직 `omakase`(`named`) 필드가 없습니다. `web-rooms.mjs`가 touches 밖이라 T943이 `services.omakase.now(id)`로 이어야 합니다.\n- `changeKit`이 도구를 하나씩만 받아, 참여 도구가 여럿이면 설치 커밋도 도구마다 하나씩 생깁니다.\n- 시작 시트는 사용량 한도에 걸린 도구의 이유로 `quota`를 줍니다. 계약의 `toolReasons`에 없는 값이라 T946에서 문구가 필요합니다."
+        }
+      }
+    },
+    {
+      "sequence": 1927,
+      "at": "2026-12-31T04:24:07.725Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ad16f854-c35a-4a1b-984e-000d9243aa37",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:24:07.725Z"
+        }
+      }
+    },
+    {
+      "sequence": 1928,
+      "at": "2026-12-31T04:24:07.801Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ad16f854-c35a-4a1b-984e-000d9243aa37",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:24:07.725Z"
+        }
+      }
+    },
+    {
+      "sequence": 1929,
+      "at": "2026-12-31T04:26:11.915Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+        "group": "omakase",
+        "taskId": "T946",
+        "tasks": [
+          "T946",
+          "T947",
+          "T948",
+          "T949"
+        ],
+        "lane": "omakase-web",
+        "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/worker-2",
+        "contributors": [
+          "c3036292-1612-452c-94cf-01fd3177f7e9/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T04:26:11.915Z",
+        "startCommit": "9ff2086347079fe066105ebba78480474bc4e88a"
+      }
+    },
+    {
+      "sequence": 1930,
+      "at": "2026-12-31T04:26:12.497Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1931,
+      "at": "2026-12-31T04:26:15.088Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "141e411a-669e-44d6-b455-0f26d32be761",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:26:15.088Z"
+        }
+      }
+    },
+    {
+      "sequence": 1932,
+      "at": "2026-12-31T04:26:15.157Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "141e411a-669e-44d6-b455-0f26d32be761",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:26:15.088Z"
+        }
+      }
+    },
+    {
+      "sequence": 1933,
+      "at": "2026-12-31T04:30:35.503Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1934,
+      "at": "2026-12-31T04:30:35.900Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1935,
+      "at": "2026-12-31T04:30:36.032Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1936,
+      "at": "2026-12-31T04:30:38.111Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+        "review": {
+          "id": "17f94354-f40a-4b23-8634-fbe87e7e14de",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer). These failures are absent on 9ff2086347079fe066105ebba78480474bc4e88a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "5a327d19cb29602a5b1cc667b16a3031a3f52f7c",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "createdAt": "2026-12-31T04:30:38.078Z",
+          "finishedAt": "2026-12-31T04:30:38.078Z"
+        }
+      }
+    },
+    {
+      "sequence": 1937,
+      "at": "2026-12-31T04:30:38.183Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "141e411a-669e-44d6-b455-0f26d32be761",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:26:15.088Z",
+          "finishedAt": "2026-12-31T04:30:38.183Z",
+          "error": null,
+          "summary": "The lobby now has the Yammy 오마카세 (Yammy Omakase) button above its input box. It opens a sheet with the agents, the period (3 days selected), the optional direction and an always-visible sentence on what starting allows.\n\n- Starting: one press sends one request, and the new room opens once the server has answered.\n- Refusals: each one shows its reason and next step, and the typed direction stays. The start is dimmed for refusals that need something else to change; after a rejected value or a failed creation the owner can press again.\n- No answer: after 60 seconds or a lost connection, the sheet says the project may have started and checks with the server before another press.\n- External sessions have no button.\n\nVerification: the first task check covered lint, the type check and 44 related web spec files. 812 of 813 tests passed. The failure was an existing test that the lobby has no Yammy now button, because the new button reused its class. I gave the button its own class, and the second check passed: lint, type check, the omakase contract test and 149 tests in 8 web spec files.\n\nLimits:\n- The full test suite and the web build were not run; they are left to the final gate. Nobody has looked at the screen in a browser.\n- The server routes come with T942, so the sheet was only tried against a fake server.\n- App creates its own transport for the sheet, because store.ts is outside this task's files.\n- An agent that cannot run is shown as \"not now\" without the server's reason code, because the contract does not list the possible codes.\n- On a dev server the button is disabled along with the rest of the lobby chat."
+        }
+      }
+    },
+    {
+      "sequence": 1938,
+      "at": "2026-12-31T04:30:38.826Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "17f94354-f40a-4b23-8634-fbe87e7e14de",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer). These failures are absent on 9ff2086347079fe066105ebba78480474bc4e88a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "5a327d19cb29602a5b1cc667b16a3031a3f52f7c",
+            "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+            "createdAt": "2026-12-31T04:30:38.078Z",
+            "finishedAt": "2026-12-31T04:30:38.078Z",
+            "invalidatedAt": "2026-12-31T04:30:38.826Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1939,
+      "at": "2026-12-31T04:30:39.232Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d4d3def8-d1ba-4d37-adfb-1e0766020d9b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:30:39.232Z"
+        }
+      }
+    },
+    {
+      "sequence": 1940,
+      "at": "2026-12-31T04:30:39.332Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d4d3def8-d1ba-4d37-adfb-1e0766020d9b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:30:39.232Z"
+        }
+      }
+    },
+    {
+      "sequence": 1941,
+      "at": "2026-12-31T04:31:15.505Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1942,
+      "at": "2026-12-31T04:31:15.866Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1943,
+      "at": "2026-12-31T04:31:15.991Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T946",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1944,
+      "at": "2026-12-31T04:31:16.838Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T947",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T946",
+            "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+            "at": "2026-12-31T04:31:16.796Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:31:16.267Z",
+                "finishedAt": "2026-12-31T04:31:16.539Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1945,
+      "at": "2026-12-31T04:31:16.917Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d4d3def8-d1ba-4d37-adfb-1e0766020d9b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:30:39.232Z",
+          "finishedAt": "2026-12-31T04:31:16.917Z",
+          "error": null,
+          "summary": "The reported failure is repaired, and the named command now passes when run exactly as written through `vibe check --tier task`: lint, the type check and all 813 tests in 44 web spec files.\n\n- Cause: the new Yammy 오마카세 (Yammy Omakase) button reused the class of the Yammy now button, and an existing test checks that the lobby has no Yammy now button.\n- Repair: the new button has its own class with the same shape. This was already in commit 5a327d19c, so this correction changed no code. The host had read the earlier failing run.\n- Changed now: only the result section of the T946 task file, with the commit and the passing check.\n\nLimits:\n- The full test suite and the web build were not run; they are left to the final gate. Nobody has looked at the screen in a browser.\n- The server routes come with T942, so the sheet was only tried against a fake server."
+        }
+      }
+    },
+    {
+      "sequence": 1946,
+      "at": "2026-12-31T04:31:17.818Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "50d201c6-ce97-4a3c-a6c8-c11fa8720623",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:31:17.818Z"
+        }
+      }
+    },
+    {
+      "sequence": 1947,
+      "at": "2026-12-31T04:31:17.904Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "50d201c6-ce97-4a3c-a6c8-c11fa8720623",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:31:17.818Z"
+        }
+      }
+    },
+    {
+      "sequence": 1948,
+      "at": "2026-12-31T04:35:38.537Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1949,
+      "at": "2026-12-31T04:35:39.165Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1950,
+      "at": "2026-12-31T04:35:39.368Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T947",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1951,
+      "at": "2026-12-31T04:35:40.792Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T948",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T946",
+            "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+            "at": "2026-12-31T04:31:16.796Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:31:16.267Z",
+                "finishedAt": "2026-12-31T04:31:16.539Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T947",
+            "commit": "0c0c8100e1c513c62eb282204be058cbf934a5e7",
+            "at": "2026-12-31T04:35:40.744Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:35:39.921Z",
+                "finishedAt": "2026-12-31T04:35:40.371Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1952,
+      "at": "2026-12-31T04:35:40.868Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "50d201c6-ce97-4a3c-a6c8-c11fa8720623",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:31:17.818Z",
+          "finishedAt": "2026-12-31T04:35:40.868Z",
+          "error": null,
+          "summary": "An omakase project's row on home and its room header now have the Yammy colour and the word 오마카세 (Omakase) until the owner takes over.\n\n- Home row: the status reads like \"Omakase · Building · 1/3 features\", without the count before there is a plan. Until a name is settled, it says \"Choosing a name\". The order of the rows is unchanged.\n- Line above the input box: it replaces Yammy now and the band of a Yammy run. It shows the step, the time left (days and hours from one day on), Stop and Take over. While the work rests it offers Go on, and while it waits for a usage limit it says until when.\n- Take over asks for a yes and says that work that has not landed stays on its branches. The colour goes only when the server has confirmed.\n\nVerification: the final task check passed with lint, the type check and all 1285 tests in the 53 related web spec files. Two failures on the way are repaired: a style rule of the new line, and one left by T946, whose lobby button shared the Yammy button's style rule. The contrast test covers the words on the fill in all four themes.\n\nLimits:\n- For T948: in a conversation whose own loop run is working, Chat.tsx still shows that run's band instead of this line. Chat.tsx is outside this task's files but inside T948's, so T948 should fix it.\n- While the project waits for the owner's answer, the line has no buttons. Take over is then on the card that T949 adds.\n- I added cases to Home.spec.tsx and theme.spec.ts. The acceptance names both files, but the task's touches do not list them.\n- The full test suite and the web build were not run; they are left to the final gate. Nobody has looked at the screen in a browser."
+        }
+      }
+    },
+    {
+      "sequence": 1953,
+      "at": "2026-12-31T04:35:42.004Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "eb14a58e-66a8-46a8-8c90-cb48bbac822b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:35:42.004Z"
+        }
+      }
+    },
+    {
+      "sequence": 1954,
+      "at": "2026-12-31T04:35:42.128Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "eb14a58e-66a8-46a8-8c90-cb48bbac822b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:35:42.004Z"
+        }
+      }
+    },
+    {
+      "sequence": 1955,
+      "at": "2026-12-31T04:36:20.777Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1956,
+      "at": "2026-12-31T04:36:21.159Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1957,
+      "at": "2026-12-31T04:36:21.296Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T943",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1958,
+      "at": "2026-12-31T04:36:22.161Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T944",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T942",
+            "commit": "e22a330dfa1395daa9caa152f2643be51da9341b",
+            "at": "2026-12-31T04:24:06.865Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:24:06.405Z",
+                "finishedAt": "2026-12-31T04:24:06.631Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T943",
+            "commit": "3b5cf38e0b657303998270e563b4e87f3b06fbf9",
+            "at": "2026-12-31T04:36:22.126Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:36:21.592Z",
+                "finishedAt": "2026-12-31T04:36:21.855Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1959,
+      "at": "2026-12-31T04:36:22.233Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "ad16f854-c35a-4a1b-984e-000d9243aa37",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:24:07.725Z",
+          "finishedAt": "2026-12-31T04:36:22.233Z",
+          "error": null,
+          "summary": "T943을 구현했습니다. 오마카세 프로젝트는 시작 버튼을 누른 뒤 토론, 계획, 계획 검토, 기초, 기능별 제안, 배포 전 검토까지 스스로 이어 갑니다. 서버를 재시작해도 메시지를 두 번 보내지 않고 이어 갑니다. 사용량 한도에 걸리면 풀릴 때까지 모델을 부르지 않고, 업데이트를 기다리는 방에서는 멈춰 있습니다.\n\n바뀐 파일\n- `src/web-omakase.mjs`: 프로젝트마다 진행 루프가 하나씩 돕니다.\n- `src/web-yammy.mjs`: 제안 하나만 맡아 끝을 돌려주는 `propose`를 더했습니다. 기존 제안 루프를 그대로 쓰며, 오마카세 방에서는 Yammy now를 `working`으로 거절합니다.\n- `src/web-rooms.mjs`: 방 목록과 이벤트에 `omakase` 필드와 확정된 이름을 싣습니다. 참여자들이 쓴 글은 첫 대화에 한 번만 남깁니다.\n- `test/web-omakase-loop.test.mjs`: 새 테스트 9개입니다.\n\n검증: `vibe check --tier task`에서 490개가 모두 통과했고, lint 오류는 없습니다. 모델 응답은 대역으로 시험했으며, 사용자 둘을 쓰는 실제 호스트에서는 돌려 보지 않았습니다. 전체 테스트, `gusta check`, 빌드는 마지막 관문에 남겼습니다.\n\n다음 태스크에서 이어야 할 것\n- T944: 지금은 배포 제안이 끝나도 실제 공개를 확인하지 못해 공개 실패로 셉니다. 세 번이면 작업이 끝나므로, 공개 여부를 먼저 확인하도록 바꿔야 합니다.\n- T945: 소유자가 제안을 멈추거나 그 대화에 글을 쓰면 작업이 쉬는데, 아직 다시 진행시킬 방법이 없습니다.\n- T945: 오마카세 기록 조회와 `omakase` 이벤트가 아직 없습니다.\n- T945: 권한 요청, 공개 요청, 공개된 제품, 미리보기 실패 알림은 작업 중에도 나갑니다. `src/web-notices.mjs`가 이 태스크의 수정 범위 밖이라 고치지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1960,
+      "at": "2026-12-31T04:36:23.281Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "aa4238c4-60f3-4abb-ad5d-02e25eca48e6",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:36:23.281Z"
+        }
+      }
+    },
+    {
+      "sequence": 1961,
+      "at": "2026-12-31T04:36:23.376Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "aa4238c4-60f3-4abb-ad5d-02e25eca48e6",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:36:23.281Z"
+        }
+      }
+    },
+    {
+      "sequence": 1962,
+      "at": "2026-12-31T04:40:38.700Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1963,
+      "at": "2026-12-31T04:40:39.074Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1964,
+      "at": "2026-12-31T04:40:39.204Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T948",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1965,
+      "at": "2026-12-31T04:40:40.040Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T949",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T946",
+            "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+            "at": "2026-12-31T04:31:16.796Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:31:16.267Z",
+                "finishedAt": "2026-12-31T04:31:16.539Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T947",
+            "commit": "0c0c8100e1c513c62eb282204be058cbf934a5e7",
+            "at": "2026-12-31T04:35:40.744Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:35:39.921Z",
+                "finishedAt": "2026-12-31T04:35:40.371Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T948",
+            "commit": "e5e0442de67653e4a95dab691ddf9789e5f2e98d",
+            "at": "2026-12-31T04:40:40.009Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:40:39.486Z",
+                "finishedAt": "2026-12-31T04:40:39.726Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1966,
+      "at": "2026-12-31T04:40:40.111Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "eb14a58e-66a8-46a8-8c90-cb48bbac822b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:35:42.004Z",
+          "finishedAt": "2026-12-31T04:40:40.111Z",
+          "error": null,
+          "summary": "The agents' discussion now stands on a stage in the first conversation of an omakase room.\n\n- Stage: the speaker's seat is lit and larger, and their main sentence is shown large. The ideas stand below with their votes and withdrawals as they were at that message. Two agents of one tool are told apart by model.\n- Following: new messages appear by themselves until the owner steps back, and again once the newest is reached. The whole discussion opens as plain text.\n- End: the stage shows the settled name, its purpose and the orchestrator. After the plan is settled it becomes a closed part above the conversation's messages that opens with a press.\n- Owner's advice stands below the ideas. A screen reader is told each new message once, with who wrote it. With reduced motion only the light changes.\n- Left from T947: the omakase line now stays in place even in a conversation whose own loop run is working.\n\nVerification: the final task check passed with lint, the type check and all 1303 tests in the 55 related web spec files. Its first run had one failure, a style rule on how the lit seat grows, which is repaired.\n\nLimits:\n- WEB-69 is not fully met after a take-over: the stage is then no longer shown. The server stops sending the room's omakase data, and the record does not say which conversation held the discussion. A `conversation` field in the record, on the server side, would close this.\n- I changed `web/src/app/store.ts`, which the task's touches do not list. It now reads the record and passes on the `omakase` event; no other part of the client gave the stage that event.\n- The full test suite and the web build were not run; they are left to the final gate. Nobody has looked at the stage in a browser.\n- The server routes for the record come from the host lane, so the stage was only tried against a fake server."
+        }
+      }
+    },
+    {
+      "sequence": 1967,
+      "at": "2026-12-31T04:40:40.973Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "539097a4-3791-4f91-84ea-544fa7b6acc5",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:40:40.973Z"
+        }
+      }
+    },
+    {
+      "sequence": 1968,
+      "at": "2026-12-31T04:40:41.087Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "539097a4-3791-4f91-84ea-544fa7b6acc5",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:40:40.973Z"
+        }
+      }
+    },
+    {
+      "sequence": 1969,
+      "at": "2026-12-31T04:41:06.859Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1970,
+      "at": "2026-12-31T04:41:07.228Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1971,
+      "at": "2026-12-31T04:41:07.359Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T944",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1972,
+      "at": "2026-12-31T04:41:08.115Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T945",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T942",
+            "commit": "e22a330dfa1395daa9caa152f2643be51da9341b",
+            "at": "2026-12-31T04:24:06.865Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:24:06.405Z",
+                "finishedAt": "2026-12-31T04:24:06.631Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T943",
+            "commit": "3b5cf38e0b657303998270e563b4e87f3b06fbf9",
+            "at": "2026-12-31T04:36:22.126Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:36:21.592Z",
+                "finishedAt": "2026-12-31T04:36:21.855Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T944",
+            "commit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+            "at": "2026-12-31T04:41:08.085Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:41:07.608Z",
+                "finishedAt": "2026-12-31T04:41:07.818Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1973,
+      "at": "2026-12-31T04:41:08.189Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "aa4238c4-60f3-4abb-ad5d-02e25eca48e6",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:36:23.281Z",
+          "finishedAt": "2026-12-31T04:41:08.189Z",
+          "error": null,
+          "summary": "T944를 구현했습니다. 오마카세 프로젝트의 첫 공개는 카드 없이 한 번만 이뤄지고, 서버가 보관한 동의가 있을 때만 됩니다.\n\n동작\n- **동의 판단:** 서버의 동의 기록, 진행 중인 루프, `publishing` 단계, 서버가 검토 전에 직접 읽은 커밋이 모두 맞아야 바로 공개합니다. 프로젝트 세션이 자기 기록을 고쳐도 동의가 생기지 않습니다. 조건이 맞지 않으면 평소처럼 소유자 카드로 기다립니다.\n- **성공과 실패:** 성공하면 동의를 먼저 없앤 뒤 기록에 남깁니다. 실패하면 동의는 그대로 두고 이유를 오케스트레이터에게 전하며, 세 번 실패하면 `publish` 이유로 작업이 끝납니다.\n- **거절:** 필수 환경 값이 목록에 있으면 이유와 함께 거절합니다.\n- **브랜치 변경:** 검토 뒤 브랜치가 움직였으면 요청을 거절하고 다시 검토합니다.\n- **재시작:** 공개 도중 서버가 재시작되면 검토한 커밋이 이미 공개됐는지부터 확인하므로 두 번 공개하지 않습니다.\n\n검증: `vibe check --tier task`에서 116개가 모두 통과했고, lint 오류는 없습니다. 빌드, 실행, 검토는 대역으로 시험했고 실제 호스트에서 공개해 보지는 않았습니다. 전체 테스트, `gusta check`, 빌드는 마지막 관문에 남겼습니다.\n\n남은 것\n- T945: 공개가 실패하면 작업 중에도 `publish-failed` 알림이 나갑니다. `src/web-notices.mjs`가 이 태스크의 수정 범위 밖이라 고치지 않았습니다.\n- T945: 넘겨받기는 서버의 동의를 지워야 하고, 더 맡기기(`more`)는 새 주기의 동의를 넣어야 합니다.\n- 오케스트레이터가 배포 제안을 포기하면 그것도 공개 실패로 셉니다. 같은 제안의 요청이 이미 실패했다면 두 번 세어져 세 번을 채우기 전에 끝날 수 있습니다. 원인은 범위 밖인 `src/yammy-run.mjs`에 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1974,
+      "at": "2026-12-31T04:41:09.026Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "205ce78d-9cc0-4e29-911e-68c05bdf0a8d",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:41:09.026Z"
+        }
+      }
+    },
+    {
+      "sequence": 1975,
+      "at": "2026-12-31T04:41:09.115Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "205ce78d-9cc0-4e29-911e-68c05bdf0a8d",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:41:09.026Z"
+        }
+      }
+    },
+    {
+      "sequence": 1976,
+      "at": "2026-12-31T04:45:09.071Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1977,
+      "at": "2026-12-31T04:45:09.442Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1978,
+      "at": "2026-12-31T04:45:09.570Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1979,
+      "at": "2026-12-31T04:45:10.327Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T946",
+            "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+            "at": "2026-12-31T04:31:16.796Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:31:16.267Z",
+                "finishedAt": "2026-12-31T04:31:16.539Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T947",
+            "commit": "0c0c8100e1c513c62eb282204be058cbf934a5e7",
+            "at": "2026-12-31T04:35:40.744Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:35:39.921Z",
+                "finishedAt": "2026-12-31T04:35:40.371Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T948",
+            "commit": "e5e0442de67653e4a95dab691ddf9789e5f2e98d",
+            "at": "2026-12-31T04:40:40.009Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:40:39.486Z",
+                "finishedAt": "2026-12-31T04:40:39.726Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T949",
+            "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+            "at": "2026-12-31T04:45:10.287Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:45:09.829Z",
+                "finishedAt": "2026-12-31T04:45:10.040Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+        "submittedBase": "9ff2086347079fe066105ebba78480474bc4e88a",
+        "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+        "submittedAt": "2026-12-31T04:45:10.327Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T04:45:09.829Z",
+            "finishedAt": "2026-12-31T04:45:10.040Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1980,
+      "at": "2026-12-31T04:45:10.390Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "539097a4-3791-4f91-84ea-544fa7b6acc5",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:40:40.973Z",
+          "finishedAt": "2026-12-31T04:45:10.390Z",
+          "error": null,
+          "summary": "T949 is done. When the agents finish, an omakase room shows a card with the product's purpose, its address, what landed, what was left out and why, and what does not work yet. An end without a deployment says so first, with its reason and no address. The owner answers with take over, more (advice and a period) or put away (after a yes). Each press sends one answer, and a refusal is shown in place. An external session has only Take over and sees the other two named without a button. The orchestrator's decisions open from the line above the input box, newest first with their reasons, and from the room's menu after a take-over.\n\nThe task check passed: lint, type check and 1313 tests in the 56 related web spec files, 10 of them new for this task.\n\nLimits:\n- The full suite and the web build are left to the final gate, and the screen was not looked at in a browser.\n- The server routes come with the host lane, so everything was tried against a fake server only.\n- Five files outside the touches needed changes: App.tsx, Chat.tsx, RoomMenu.tsx, OmakaseLine.tsx and OmakaseStart.tsx.\n- The room menu asks for the omakase record each time it opens in a project not at omakase work; an ordinary project answers 404.\n- An external session has no room menu, so it cannot read the decisions after a take-over."
+        }
+      }
+    },
+    {
+      "sequence": 1981,
+      "at": "2026-12-31T04:45:11.114Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "16ac245c-a4a4-40dc-8333-723d75769593",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "reviewing",
+          "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+          "createdAt": "2026-12-31T04:45:11.114Z"
+        }
+      }
+    },
+    {
+      "sequence": 1982,
+      "at": "2026-12-31T04:45:11.828Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4dc3ba65-0101-4af0-be9b-b814c3f91e09",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:45:11.828Z"
+        }
+      }
+    },
+    {
+      "sequence": 1983,
+      "at": "2026-12-31T04:45:11.903Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "4dc3ba65-0101-4af0-be9b-b814c3f91e09",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:45:11.828Z"
+        }
+      }
+    },
+    {
+      "sequence": 1984,
+      "at": "2026-12-31T04:47:19.719Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate.",
+        "review": {
+          "id": "16ac245c-a4a4-40dc-8333-723d75769593",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T948 · web/src/chat/Chat.tsx (`discussed` / `discussion`), web/src/features/omakase/OmakaseRequest.tsx (`useOmakaseParts`, `marked`)",
+              "message": "After a take-over the stage is gone from the first conversation. To reproduce: open the first conversation of an omakase room whose plan is settled, so the closed part 'Discussion · <name>' stands on top. Then take over, or open a room that was taken over earlier. `room.omakase` is then null by contract, so `discussed` is false and `Stage` is not rendered. After a reload the record is not even read, because `marked` starts false. WEB-69 says the stage stays in its own conversation, which is kept as every other (WEB-25), and the contract says the record 'for the stage' answers after a take-over too. This happens on every take-over, not in a rare case. The text turns that the host writes into the conversation remain, but the stage with its seats, votes and steps cannot be reached any more.\n\nNeeded: tell the client the conversation of the discussion after a take-over, for example a `conversation` field on OmakaseRecord in src/web-contract.mjs, the fixture and `readOmakaseRecord`. Then show the closed stage part from the record when `room.omakase` is null and the record is `taken`. Add a case to stage.spec.tsx for a room taken over while open and for one opened afterwards. An ordinary room must stay without a stage.\n\nHandoff: the server has to send the field. It already keeps the conversation id per project in src/web-omakase.mjs (`kept`), so the coordinator should pass this to T945 in lane omakase-host, which is still open. If the owner would rather have the stage end with the take-over, WEB-69 has to be changed first through gusta-update-ssot."
+            },
+            {
+              "priority": "P3",
+              "where": "T947 · web/src/features/external/ExternalSheet.tsx:74, web/src/features/external/ExternalCards.tsx:12",
+              "message": "The project picker and the scope line of external access still show `room.name`. For an omakase project without a settled name that is the folder name (`omakase-xxxxxx`), while WEB-68 calls the room by words that say its name is being chosen. Optional: use the new `roomName(lang, room)` there too. It only shows during the discussion and the plan, so it does not block."
+            }
+          ],
+          "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+          "createdAt": "2026-12-31T04:45:11.114Z",
+          "finishedAt": "2026-12-31T04:47:19.719Z"
+        }
+      }
+    },
+    {
+      "sequence": 1985,
+      "at": "2026-12-31T04:47:19.792Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "4dc3ba65-0101-4af0-be9b-b814c3f91e09",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:45:11.828Z",
+          "finishedAt": "2026-12-31T04:47:19.792Z",
+          "error": null,
+          "summary": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 1986,
+      "at": "2026-12-31T04:47:20.378Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "17f94354-f40a-4b23-8634-fbe87e7e14de",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer). These failures are absent on 9ff2086347079fe066105ebba78480474bc4e88a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "5a327d19cb29602a5b1cc667b16a3031a3f52f7c",
+            "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+            "createdAt": "2026-12-31T04:30:38.078Z",
+            "finishedAt": "2026-12-31T04:30:38.078Z",
+            "invalidatedAt": "2026-12-31T04:30:38.826Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "16ac245c-a4a4-40dc-8333-723d75769593",
+            "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T948 · web/src/chat/Chat.tsx (`discussed` / `discussion`), web/src/features/omakase/OmakaseRequest.tsx (`useOmakaseParts`, `marked`)",
+                "message": "After a take-over the stage is gone from the first conversation. To reproduce: open the first conversation of an omakase room whose plan is settled, so the closed part 'Discussion · <name>' stands on top. Then take over, or open a room that was taken over earlier. `room.omakase` is then null by contract, so `discussed` is false and `Stage` is not rendered. After a reload the record is not even read, because `marked` starts false. WEB-69 says the stage stays in its own conversation, which is kept as every other (WEB-25), and the contract says the record 'for the stage' answers after a take-over too. This happens on every take-over, not in a rare case. The text turns that the host writes into the conversation remain, but the stage with its seats, votes and steps cannot be reached any more.\n\nNeeded: tell the client the conversation of the discussion after a take-over, for example a `conversation` field on OmakaseRecord in src/web-contract.mjs, the fixture and `readOmakaseRecord`. Then show the closed stage part from the record when `room.omakase` is null and the record is `taken`. Add a case to stage.spec.tsx for a room taken over while open and for one opened afterwards. An ordinary room must stay without a stage.\n\nHandoff: the server has to send the field. It already keeps the conversation id per project in src/web-omakase.mjs (`kept`), so the coordinator should pass this to T945 in lane omakase-host, which is still open. If the owner would rather have the stage end with the take-over, WEB-69 has to be changed first through gusta-update-ssot."
+              },
+              {
+                "priority": "P3",
+                "where": "T947 · web/src/features/external/ExternalSheet.tsx:74, web/src/features/external/ExternalCards.tsx:12",
+                "message": "The project picker and the scope line of external access still show `room.name`. For an omakase project without a settled name that is the folder name (`omakase-xxxxxx`), while WEB-68 calls the room by words that say its name is being chosen. Optional: use the new `roomName(lang, room)` there too. It only shows during the discussion and the plan, so it does not block."
+              }
+            ],
+            "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+            "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+            "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+            "createdAt": "2026-12-31T04:45:11.114Z",
+            "finishedAt": "2026-12-31T04:47:19.719Z",
+            "invalidatedAt": "2026-12-31T04:47:20.378Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1987,
+      "at": "2026-12-31T04:47:20.790Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "286f8a48-88a8-4dfe-88bc-465495f94840",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:47:20.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 1988,
+      "at": "2026-12-31T04:47:20.888Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "286f8a48-88a8-4dfe-88bc-465495f94840",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:47:20.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 1989,
+      "at": "2026-12-31T04:49:10.329Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1990,
+      "at": "2026-12-31T04:49:10.705Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1991,
+      "at": "2026-12-31T04:49:10.837Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1992,
+      "at": "2026-12-31T04:49:12.988Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device)",
+        "review": {
+          "id": "366eb1a9-3c0f-4307-969f-5763db4f2689",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device). These failures are absent on 82a6212b7254df2b5422ba2af9c295d70977495a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "bec6f34a4d30b1f3fe611e1dba82bd34a0c697a7",
+          "baseCommit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+          "createdAt": "2026-12-31T04:49:12.948Z",
+          "finishedAt": "2026-12-31T04:49:12.948Z"
+        }
+      }
+    },
+    {
+      "sequence": 1993,
+      "at": "2026-12-31T04:49:13.053Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "286f8a48-88a8-4dfe-88bc-465495f94840",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:47:20.790Z",
+          "finishedAt": "2026-12-31T04:49:13.053Z",
+          "error": null,
+          "summary": "Both review findings are corrected in the client, but the P2 fix only takes effect once the host sends one new field (T945, lane omakase-host).\n\nP2 (WEB-69, T948): After a take-over the stage now stays as a closed part in the conversation of the discussion, both in a room taken over while open and in one opened later. The contract's OmakaseRecord has a new field `conversation`, added in src/web-contract.mjs, the fixture and `readOmakaseRecord`. An ordinary room shows no stage. stage.spec.tsx has cases for all three. The closed \"taken over\" line of the card still goes when the room is opened anew.\n\nP3 (T947): The project picker and the scope lines of external access use `roomName`, so an unnamed omakase project no longer shows its folder name there. No test of its own was added.\n\nHANDOFF to T945: Send `conversation` in `GET /api/rooms/:id/omakase`, in every answer and in the `omakase` event. Take it from the id src/web-omakase.mjs keeps, not from the project's file. Also let an external session read that route and field. Until then the stage is still missing after a take-over on a real server.\n\nBehaviour change: The client now asks for the record in every room it opens, and an ordinary room answers 404. The external-mode test that lists the allowed requests failed on this. I added the record route to its list, because T945 opens that route to external sessions; the host allow-list still refuses it today.\n\nChecks: `vibe check --tier task` ran once with lint, the contract test, the type check and the 56 related web spec files. 1313 of 1314 tests passed, and the one failure was that external-mode case. After the repair I reran that file (13 passed), the type check and lint, all clean, but not the whole task check.\n\nNot run: the full suite, the web build and any look at the screen in a browser (final gate). Everything was tried against a fake server only. Files outside the touches are listed in the results of T947 and T948."
+        }
+      }
+    },
+    {
+      "sequence": 1994,
+      "at": "2026-12-31T04:49:13.639Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "17f94354-f40a-4b23-8634-fbe87e7e14de",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `env -u GUSTA_VIBE_UNIT -u GUSTA_CHAT_TASK -u GUSTA_GLOBAL_SETTINGS sh -c 'node ./bin/gusta.mjs lint && cd web && npx tsc --noEmit && npx vitest related --run src/App.tsx src/features/omakase/OmakaseStart.tsx'` (shows the line only in the room chat above the composer; src/features/yammy/yammy.spec.tsx > shows the line only in the room chat above the composer). These failures are absent on 9ff2086347079fe066105ebba78480474bc4e88a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "5a327d19cb29602a5b1cc667b16a3031a3f52f7c",
+            "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+            "createdAt": "2026-12-31T04:30:38.078Z",
+            "finishedAt": "2026-12-31T04:30:38.078Z",
+            "invalidatedAt": "2026-12-31T04:30:38.826Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "16ac245c-a4a4-40dc-8333-723d75769593",
+            "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T946, T947 and T949 meet their acceptance and match the omakase contract. T948 meets its own acceptance, but WEB-69 is not kept: the stage disappears from its conversation as soon as the owner takes the project over, which is a normal end of an omakase project. The worker disclosed this gap. It needs one contract field, and the host lane's T945 is still open, so it can be closed now. The logged task checks passed on the final state of each task (last one: 56 spec files, 1313 tests). I did not rerun any tests. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T948 · web/src/chat/Chat.tsx (`discussed` / `discussion`), web/src/features/omakase/OmakaseRequest.tsx (`useOmakaseParts`, `marked`)",
+                "message": "After a take-over the stage is gone from the first conversation. To reproduce: open the first conversation of an omakase room whose plan is settled, so the closed part 'Discussion · <name>' stands on top. Then take over, or open a room that was taken over earlier. `room.omakase` is then null by contract, so `discussed` is false and `Stage` is not rendered. After a reload the record is not even read, because `marked` starts false. WEB-69 says the stage stays in its own conversation, which is kept as every other (WEB-25), and the contract says the record 'for the stage' answers after a take-over too. This happens on every take-over, not in a rare case. The text turns that the host writes into the conversation remain, but the stage with its seats, votes and steps cannot be reached any more.\n\nNeeded: tell the client the conversation of the discussion after a take-over, for example a `conversation` field on OmakaseRecord in src/web-contract.mjs, the fixture and `readOmakaseRecord`. Then show the closed stage part from the record when `room.omakase` is null and the record is `taken`. Add a case to stage.spec.tsx for a room taken over while open and for one opened afterwards. An ordinary room must stay without a stage.\n\nHandoff: the server has to send the field. It already keeps the conversation id per project in src/web-omakase.mjs (`kept`), so the coordinator should pass this to T945 in lane omakase-host, which is still open. If the owner would rather have the stage end with the take-over, WEB-69 has to be changed first through gusta-update-ssot."
+              },
+              {
+                "priority": "P3",
+                "where": "T947 · web/src/features/external/ExternalSheet.tsx:74, web/src/features/external/ExternalCards.tsx:12",
+                "message": "The project picker and the scope line of external access still show `room.name`. For an omakase project without a settled name that is the folder name (`omakase-xxxxxx`), while WEB-68 calls the room by words that say its name is being chosen. Optional: use the new `roomName(lang, room)` there too. It only shows during the discussion and the plan, so it does not block."
+              }
+            ],
+            "commit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+            "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+            "submissionId": "d65fa615-3605-49cb-b387-436c4eb86444",
+            "createdAt": "2026-12-31T04:45:11.114Z",
+            "finishedAt": "2026-12-31T04:47:19.719Z",
+            "invalidatedAt": "2026-12-31T04:47:20.378Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "366eb1a9-3c0f-4307-969f-5763db4f2689",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs && cd web && npx --no-install tsc --noEmit && npx --no-install vitest related --run src/api/omakase.ts src/chat/Chat.tsx src/features/external/ExternalCards.tsx src/features/external/ExternalSheet.tsx src/features/omakase/OmakaseRequest.tsx src/features/omakase/request.spec.tsx src/features/omakase/stage.spec.tsx src/api/__fixtures__/omakase.json` (requests nothing outside the external routes and writes nothing on the device; src/screens/external-mode.spec.tsx > requests nothing outside the external routes and writes nothing on the device). These failures are absent on 82a6212b7254df2b5422ba2af9c295d70977495a, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "bec6f34a4d30b1f3fe611e1dba82bd34a0c697a7",
+            "baseCommit": "82a6212b7254df2b5422ba2af9c295d70977495a",
+            "createdAt": "2026-12-31T04:49:12.948Z",
+            "finishedAt": "2026-12-31T04:49:12.948Z",
+            "invalidatedAt": "2026-12-31T04:49:13.639Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1995,
+      "at": "2026-12-31T04:49:13.983Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c025769d-02b1-4ebf-bb37-fb5b51cdcf1b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:49:13.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1996,
+      "at": "2026-12-31T04:49:14.070Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c025769d-02b1-4ebf-bb37-fb5b51cdcf1b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:49:13.983Z"
+        }
+      }
+    },
+    {
+      "sequence": 1997,
+      "at": "2026-12-31T04:49:43.467Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1998,
+      "at": "2026-12-31T04:49:43.816Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1999,
+      "at": "2026-12-31T04:49:43.938Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2000,
+      "at": "2026-12-31T04:49:44.721Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
+        "submittedAt": "2026-12-31T04:49:44.721Z",
+        "steps": [
+          {
+            "taskId": "T946",
+            "commit": "fa6b6a7f54a7c5d91db83b3b8079fd70e36949b0",
+            "at": "2026-12-31T04:31:16.796Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:31:16.267Z",
+                "finishedAt": "2026-12-31T04:31:16.539Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T947",
+            "commit": "0c0c8100e1c513c62eb282204be058cbf934a5e7",
+            "at": "2026-12-31T04:35:40.744Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:35:39.921Z",
+                "finishedAt": "2026-12-31T04:35:40.371Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T948",
+            "commit": "e5e0442de67653e4a95dab691ddf9789e5f2e98d",
+            "at": "2026-12-31T04:40:40.009Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:40:39.486Z",
+                "finishedAt": "2026-12-31T04:40:39.726Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T949",
+            "commit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+            "at": "2026-12-31T04:49:44.672Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:49:44.223Z",
+                "finishedAt": "2026-12-31T04:49:44.439Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T04:49:44.223Z",
+            "finishedAt": "2026-12-31T04:49:44.439Z"
+          }
+        ],
+        "verifiedCommit": "fa110628605c2ea33fbc4c4b528003051fb6ea30"
+      }
+    },
+    {
+      "sequence": 2001,
+      "at": "2026-12-31T04:49:44.793Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "c025769d-02b1-4ebf-bb37-fb5b51cdcf1b",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 2,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:49:13.983Z",
+          "finishedAt": "2026-12-31T04:49:44.793Z",
+          "error": null,
+          "summary": "The failing check now passes. I ran the named command again exactly as written through `vibe check --tier task` on bec6f34a4: lint, the contract test, the type check and all 1314 tests in the 56 related web spec files passed.\n\nThe repair was already in bec6f34a4; the host had read the run from before it. The client now asks for the omakase record in every room it opens, so the external-mode test that lists the allowed requests failed. I added the record route to that list, because T945 is to open it to external sessions. This turn changed only the result text of T948.\n\nHANDOFF to T945 (lane omakase-host), still open: Send `conversation` in `GET /api/rooms/:id/omakase`, in every answer and in the `omakase` event. Take it from the id src/web-omakase.mjs keeps. Also let an external session read that route and field; the host allow-list still refuses it today. Until then the stage is missing after a take-over on a real server.\n\nNot run: the full suite, the web build and any look at the screen in a browser (final gate). Everything was tried against a fake server only."
+        }
+      }
+    },
+    {
+      "sequence": 2002,
+      "at": "2026-12-31T04:49:45.524Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "9a26dfe0-94bb-49d2-ae9b-2434f8b7023d",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "reviewing",
+          "commit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
+          "createdAt": "2026-12-31T04:49:45.524Z"
+        }
+      }
+    },
+    {
+      "sequence": 2003,
+      "at": "2026-12-31T04:49:46.245Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:49:46.245Z"
+        }
+      }
+    },
+    {
+      "sequence": 2004,
+      "at": "2026-12-31T04:49:46.338Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:49:46.245Z"
+        }
+      }
+    },
+    {
+      "sequence": 2005,
+      "at": "2026-12-31T04:51:32.163Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "9a26dfe0-94bb-49d2-ae9b-2434f8b7023d",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T946 to T949 meet their acceptance. Both findings of the earlier review are repaired. The closed stage now stays in its own conversation after a take-over, through `conversation` on the omakase record, and stage.spec.tsx covers a room taken over while open and one opened afterwards. External access now shows the words for a name that is not settled.\n\nThe failed task check is repaired too. The external-mode spec now lists the record's route, which WEB-68 allows an external session to read. The log shows the same command passing on bec6f34a4, and fa1106286 only changes the T948 result text after that.\n\nI read the diff against the core record (src/omakase.mjs) and the host lane at 77bbd2507, and ran no tests myself. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate. The room's record and answer routes were only tried against a fake server, because T945 is still open.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T948 · src/web-contract.mjs (OmakaseRecord.conversation), for T945 in lane omakase-host",
+              "message": "Handoff to the coordinator, no change needed in this lane. After a take-over the stage only shows if the server sends `conversation` in `GET /api/rooms/:id/omakase`, in each answer and in the `omakase` event, and lets an external session read it. The T945 task text at 77bbd2507 does not mention this field, and T945 is being worked on now without this lane's contract change. Pass it to T945 before that lane is submitted: the value is `kept.get(id).conversation` in src/web-omakase.mjs. After integration, check that a taken-over room answers its record with that id. Without it WEB-69 is not kept, and the client tests here would not show that because their fake server sends the field."
+            },
+            {
+              "priority": "P3",
+              "where": "T947 · web/src/features/notices/NoticeBody.tsx:58",
+              "message": "Memo only. If the work ends before a plan is settled (no idea left, or the period is over), the one notice to the owner shows `project.name` as the server sends it. That can be the folder name `omakase-xxxxxx` instead of the words that the name is being chosen (WEB-68). It is rare and does not block. If it is taken up, the simplest place is the notice that T945 posts."
+            }
+          ],
+          "commit": "fa110628605c2ea33fbc4c4b528003051fb6ea30",
+          "baseCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+          "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
+          "createdAt": "2026-12-31T04:49:45.524Z",
+          "finishedAt": "2026-12-31T04:51:32.163Z"
+        }
+      }
+    },
+    {
+      "sequence": 2006,
+      "at": "2026-12-31T04:51:32.228Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:49:46.245Z",
+          "finishedAt": "2026-12-31T04:51:32.228Z",
+          "error": null,
+          "summary": "T946 to T949 meet their acceptance. Both findings of the earlier review are repaired. The closed stage now stays in its own conversation after a take-over, through `conversation` on the omakase record, and stage.spec.tsx covers a room taken over while open and one opened afterwards. External access now shows the words for a name that is not settled.\n\nThe failed task check is repaired too. The external-mode spec now lists the record's route, which WEB-68 allows an external session to read. The log shows the same command passing on bec6f34a4, and fa1106286 only changes the T948 result text after that.\n\nI read the diff against the core record (src/omakase.mjs) and the host lane at 77bbd2507, and ran no tests myself. The full suite, the web build and a look at the screen in a browser are still not run and are left to the final gate. The room's record and answer routes were only tried against a fake server, because T945 is still open."
+        }
+      }
+    },
+    {
+      "sequence": 2007,
+      "at": "2026-12-31T04:51:32.479Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

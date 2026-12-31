@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { externalLengths, type ExternalCode, type ExternalGrant } from '../../api/external';
 import type { Room } from '../../api/transport';
-import { type Language, lengthLabel, t } from '../../i18n/strings';
+import { type Language, lengthLabel, roomName, t } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
 import { idleLine, scopeName } from './ExternalCards';
 import { Countdown } from './ExternalSection';
@@ -71,7 +71,7 @@ export function ExternalSheet({ lang, online, rooms, host, made, expired, busy, 
               }} />
             <span>{t(lang, 'externalEveryProject')}</span>
           </label>
-          {rooms.map(({ id, name }) => (
+          {rooms.map((room) => ({ id: room.id, name: roomName(lang, room) })).map(({ id, name }) => (
             <label key={id} className={ROW}>
               <input type="checkbox" className={MARK} checked={ticked.includes(id)} disabled={every}
                 onChange={({ target }) =>

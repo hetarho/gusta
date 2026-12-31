@@ -1,5 +1,6 @@
 import contract from '@contract';
 import type { ChatFrame } from '../chat/reduce';
+import type { OmakaseRoom } from './omakase';
 
 export const { routes, externalRoutes } = contract;
 const [lobby, room, system] = contract.streams;
@@ -17,6 +18,8 @@ export type Room = {
   result?: number | null;
   /** The Yammy run that works in the room (WEB-64), null without one. */
   yammy?: YammyNow | null;
+  /** The Yammy Omakase project of the room (WEB-68), as sent: `readOmakaseRoom` reads it. null for an ordinary room. */
+  omakase?: OmakaseRoom | null;
 };
 /** One of the contract's `yammyProposalStates`. */
 export type YammyProposalState = 'working' | 'waiting' | 'taken' | 'stopped';
@@ -62,7 +65,7 @@ export type ServerEvent = {
   [Kind in keyof Payloads]: { id: number; at?: string; stream: string; kind: Kind; data: Payloads[Kind]; conversation?: string }
 }[keyof Payloads] | {
   id: number; stream: string; data: unknown; conversation?: string;
-  kind: 'previews' | 'accounts' | 'connection' | 'rights' | 'domain' | 'owner' | 'conversations';
+  kind: 'previews' | 'accounts' | 'connection' | 'rights' | 'domain' | 'owner' | 'conversations' | 'omakase';
 };
 
 export interface Transport {

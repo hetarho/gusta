@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { ConversationRecord } from '../api/conversations';
 import { heldKit } from '../api/kit';
+import { readOmakaseRoom } from '../api/omakase';
 import { lobbyStream, roomStream, type Room } from '../api/transport';
 import { Chevron } from '../components/Chevron';
 import { orderRooms, ownerView, type ExternalMode, type OwnerScreen, type View } from '../app/store';
 import { dayTimeLabel } from '../features/notices/day';
-import { lengthLabel, fill, roomStatusLabel, t, type Language } from '../i18n/strings';
+import { lengthLabel, fill, roomName, roomStatusLabel, t, type Language } from '../i18n/strings';
 
 // What replaces the header's screens in an external session: what this page is, its end and the way out.
 function ExternalBar({ lang, minutes, logout }: { lang: Language; minutes: number; logout: () => Promise<boolean> }) {
@@ -83,14 +84,16 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadRes
         </li>
         {orderRooms(rooms, unread).map((room) => {
           const held = heldKit(room);
+          const name = roomName(lang, room);
           // A server that does not tell the time gets no words about it.
           const chat = room.lastChat === null ? t(lang, 'pastEmpty') : room.lastChat && dayTimeLabel(lang, room.lastChat);
           return (
             <li key={room.id}>
-              <button className="room-row" onClick={() => navigate({ stream: roomStream(room.id), id: room.id, title: room.name })}>
-                <span className="room-mark" aria-hidden="true">{Array.from(room.name)[0]?.toUpperCase()}</span>
+              <button className="room-row" data-mark={readOmakaseRoom(room.omakase) ? 'omakase' : undefined}
+                onClick={() => navigate({ stream: roomStream(room.id), id: room.id, title: name })}>
+                <span className="room-mark" aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}</span>
                 <span className="room-text">
-                  <strong>{room.name}</strong>
+                  <strong>{name}</strong>
                   <span className="flex gap-2">
                     <small className="min-w-0">{roomStatusLabel(lang, room)}</small>
                     {chat && <ChatTime>{chat}</ChatTime>}

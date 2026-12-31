@@ -2,13 +2,14 @@ import { PendingButton } from './ui/PendingButton';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { heldKit } from './api/kit';
-import { lobbyStream, roomStream } from './api/transport';
+import { readOmakaseRoom } from './api/omakase';
+import { createTransport, lobbyStream, roomStream } from './api/transport';
 import { fitAboveKeyboard } from './app/keyboard';
 import { browserWatcher, watchBack } from './app/phoneBack';
 import { conversationRoom, lastConversation, openTabs, shownKey } from './app/places';
 import { holdAtTop } from './app/reveal';
 import { hasUnreadResult, isSendBlocked, isWorking, ownerView, shownConversation, type createStore, type View } from './app/store';
-import { fill, roomStatusLabel, t } from './i18n/strings';
+import { fill, roomName, roomStatusLabel, t } from './i18n/strings';
 import { isPushPlace, type PushPlace } from './features/push/push';
 import { Screen } from './owner/Screen';
 import { Accounts } from './screens/Accounts';
@@ -25,6 +26,8 @@ import { ModelControl } from './features/model/ModelChoice';
 import { PastConversations } from './features/conversations/PastSheet';
 import { ConversationPanel, hasPanel, Tabs, type ReadingPlaces } from './features/conversations/Tabs';
 import { NewConversation } from './features/lobby/NewConversation';
+import { OmakaseLine } from './features/omakase/OmakaseLine';
+import { OmakaseDialog, OmakaseStart, type OmakaseCalls } from './features/omakase/OmakaseStart';
 import { newExhibitMemory, type ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
@@ -39,7 +42,11 @@ const EDGE_WIDTH = 24;
 const BACK_DISTANCE = 72;
 const SLIDE = { type: 'spring', visualDuration: 0.22, bounce: 0 } as const;
 
-export function App({ store, speech }: { store: ReturnType<typeof createStore>; speech?: Speech }) {
+export function App({ store, speech, calls }: {
+  store: ReturnType<typeof createStore>; speech?: Speech;
+  /** What the sheet of Yammy Omakase asks the server through. Without it, the browser's own. */
+  calls?: OmakaseCalls;
+}) {
   const state = useSyncExternalStore(store.subscribe, store.getState);
   const { lang, view, external } = state;
   useLayoutEffect(() => applyTheme(state.theme), [state.theme]);
@@ -59,6 +66,10 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const [lateAnswers, tellLate] = useState<string[]>([]);
   // Where "Stop all" was pressed last, so an error stands in the sheet or in the band (WEB-28).
   const [yammyStopFrom, setYammyStopFrom] = useState<{ room: string; where: 'band' | 'sheet' } | null>(null);
+  const [omakaseCalls] = useState(() => calls ?? createTransport());
+  // The view the sheet of Yammy Omakase is open over, and its direction, which stays while the client is open (WEB-68).
+  const [omakaseOver, openOmakase] = useState<View | null>(null);
+  const [omakaseDirection, setOmakaseDirection] = useState('');
   // The header's place for the switch of a room's views. A view that slides out must not take the next one's away.
   const [switchPlace, setSwitchPlace] = useState<HTMLElement | null>(null);
   // The view of a room that a new conversation turned to the chat, and how often. A new key opens the room at its chat.
@@ -101,7 +112,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     if (phase !== 'home' || wanted === null) return;
     asked.current = null;
     const found = rooms.find((entry) => entry.id === wanted.room);
-    if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name, conversation: wanted.conversation });
+    if (found) openView({ stream: roomStream(found.id), id: found.id, title: roomName(lang, found), conversation: wanted.conversation });
     else store.navigate(null);
   }
 
@@ -195,7 +206,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
     else if (kind === 'accounts' || kind === 'settings') openView({ stream: kind, screen: kind });
     else if (kind === 'room') {
       const found = state.rooms.find((entry) => entry.id === id);
-      if (found) openView({ stream: roomStream(found.id), id: found.id, title: found.name });
+      if (found) openView({ stream: roomStream(found.id), id: found.id, title: roomName(lang, found) });
     } else if (kind === 'screen') {
       const found = state.ownerScreens.find((entry) => entry.id === id);
       if (found) openView(ownerView(found));
@@ -221,6 +232,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   const offered = offeredVersion(version, upgrade, state.dev);
 
   // The room's status or the lobby's version.
+  const omakase = readOmakaseRoom(room?.omakase);
   const statusLine = room ? roomStatusLabel(lang, room)
     : version ? fill(t(lang, 'versionRunning'), { version: version.running }) : '';
   // The control in the input box for the orchestrator's tool and model (WEB-38). An external session has none (WEB-32).
@@ -386,15 +398,16 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                     }
                   }}
                 >
-                  <header className="conversation-heading">
+                  <header className="conversation-heading" data-mark={omakase ? 'omakase' : undefined}>
                     <button aria-label={t(lang, 'back')} onClick={back}>‹</button>
                     {/* The title takes the free width: a long name shortens down to its least width, then the switch scrolls.
                         On larger text the switch has a line of its own. */}
                     <div className={room || view.stream === lobbyStream
                       ? 'heading-name' : undefined}>
-                      <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : room?.name ?? view.title ?? t(lang, 'lobby')}</h1>
+                      <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : (room && roomName(lang, room)) ?? view.title ?? t(lang, 'lobby')}</h1>
+                      {omakase && <span className="tab-word">{t(lang, 'omakaseWord')}</span>}
                       {/* An external session's title has the status under it, as text. */}
-                      {external && (room || view.stream === lobbyStream) && statusLine && <p>{statusLine}</p>}
+                      {external && (room || view.stream === lobbyStream) && statusLine && <p>{room && omakase ? roomStatusLabel(lang, room, true) : statusLine}</p>}
                     </div>
                     {view.stream === lobbyStream && offered && (
                       // The heading's own buttons are square: this one is as wide as its words.
@@ -410,11 +423,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       <RoomMenu lang={lang}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
+                        omakase={omakase ? undefined : store.omakase}
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           counts: state.inboxCounts[room.id],
                           quote: (text, alone) => quoteInRoom(view, chatView, text, alone),
-                          late: (text) => tellLate((all) => [...all, `${room.name}: ${text}`]) }} />
+                          late: (text) => tellLate((all) => [...all, `${roomName(lang, room)}: ${text}`]) }} />
                     )}
                   </header>
                   {view.screen === 'settings' ? (
@@ -457,22 +471,26 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
-                      chat={(link) => <>
+                      omakase={{ room: omakase, source: store.omakase, calls: omakaseCalls, external: isExternal, dev: state.dev, home: back }}
+                      chat={(link, parts) => <>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
-                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
+                          {/* The one line of an omakase room is that of its work, also in the conversation of a proposal: no band of a run (WEB-28). */}
+                          <Chat store={store} state={state} view={chatView} room={omakase && chatRoom ? { ...chatRoom, yammy: null } : chatRoom} speech={speech} secure={secure} link={link} parts={parts}
                             model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
-                            yammy={room && (
-                              <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
+                            yammy={room && (omakase
+                              ? <OmakaseLine key={room.id} lang={lang} project={room.id} omakase={omakase} calls={omakaseCalls}
+                                online={state.connection === 'online'} dev={state.dev}>{parts.decisions}</OmakaseLine>
+                              : <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
                                 open={() => openYammy(view, chatView)} />)}
-                            yammyBand={room && {
+                            yammyBand={room && !omakase ? {
                               open: () => openYammy(view, chatView),
                               stoppingAll: yammyStopping,
                               stopAllError: yammyBandError,
                               stopAll: () => { void stopYammy(room.id, 'band'); },
-                            }} />
+                            } : undefined} />
                         </ConversationPanel>
-                        {room && (
+                        {room && !omakase && (
                           <YammyDialog lang={lang} sheet={state.yammy[chatView.stream] ?? null} run={yammyRun}
                             titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}
                             held={heldReason} online={state.connection === 'online'} dev={state.dev}
@@ -499,8 +517,20 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                         </ConversationPanel>
                       ) : viewOnly(<ConversationPanel state={state} stream={lobbyStream} reading={reading}>
                         <Chat store={store} state={state} view={chatView ?? view} speech={speech} secure={secure}
-                          model={modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)} />
+                          model={modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
+                          yammy={<OmakaseStart lang={lang} open={() => openOmakase(view)} />} />
                       </ConversationPanel>)}
+                      {!external && omakaseOver === view && (
+                        <OmakaseDialog lang={lang} online={state.connection === 'online'} calls={omakaseCalls}
+                          direction={omakaseDirection} setDirection={setOmakaseDirection} close={() => openOmakase(null)}
+                          started={({ room: id, conversation }) => {
+                            setOmakaseDirection('');
+                            openOmakase(null);
+                            // The owner may have gone elsewhere meanwhile.
+                            if (store.getState().view !== view) return;
+                            openView({ stream: roomStream(id), id, title: t(lang, 'omakaseUnnamed'), conversation });
+                          }} />
+                      )}
                     </>
                   )}
                 </motion.section>

@@ -9,12 +9,13 @@ import type { ChipActions } from '../chat/format';
 import { Exhibit, useExhibits, waitingCount, type ExhibitMemory, type ExhibitPicks } from '../features/exhibit/Exhibit';
 import type { RecordPicks } from '../features/live/Record';
 import { Status } from '../features/status/Status';
+import { useOmakaseParts, type OmakaseParts } from '../features/omakase/OmakaseRequest';
 import { t, type Language } from '../i18n/strings';
 
 const views = ['chat', 'sketch', 'showcase', 'status'] as const;
 
 export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, roomState,
-  online, progress, picks, exhibitPicks, exhibitMemory, statusTab, keepStatusTab }: {
+  online, progress, picks, exhibitPicks, exhibitMemory, statusTab, keepStatusTab, omakase }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
   /** The buttons for a new and for the past conversations. They stand after the switch in a chat without a tab line, and
@@ -24,7 +25,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   tabbed: boolean;
   lang: Language;
   /** The chat. `link` opens the topic that an address of this room's Sketch or Showcase view names. */
-  chat: (link: NonNullable<ChipActions['link']>) => ReactNode; roomId: string; roomState?: string;
+  chat: (link: NonNullable<ChipActions['link']>, omakase: OmakaseParts) => ReactNode; roomId: string; roomState?: string;
   progress: RecordReads & ExhibitReads & ReleaseReads & { live: LiveSource };
   /** What the picks of the record in Status lead to (WEB-54). */
   picks: RecordPicks;
@@ -34,6 +35,8 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   exhibitMemory: ExhibitMemory;
   /** The tab of Status that this device showed last, and what keeps the next one. */
   statusTab: () => string | null; keepStatusTab: (tab: string) => void;
+  /** What the request of an omakase project and its record need (WEB-70). */
+  omakase: Pick<Parameters<typeof useOmakaseParts>[0], 'room' | 'source' | 'calls' | 'external' | 'dev' | 'home'>;
 }) {
   const [selected, select] = useState<(typeof views)[number]>('chat');
   // The topic that a link in the chat named. The switch leaves the link and shows what was shown last.
@@ -45,6 +48,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
       select(named.kind);
     });
   };
+  const parts = useOmakaseParts({ lang, project: roomId, online, ...omakase });
   const { live } = progress;
   const exhibited = selected === 'sketch' || selected === 'showcase' ? selected : undefined;
   const first = linked && linked.kind === exhibited ? linked.topic : undefined;
@@ -88,7 +92,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
           </nav>
           {selected === 'chat' && !tabbed && headerButtons}
         </>, switchPlace)}
-      {selected === 'chat' && chat(link)}
+      {selected === 'chat' && chat(link, parts)}
       {exhibited && <Exhibit key={`${exhibited}/${first ?? ''}`} lang={lang} kind={exhibited} first={first} view={exhibits?.[exhibited]} failure={exhibitFailure}
         memory={exhibitMemory}
         picks={{

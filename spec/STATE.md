@@ -58,10 +58,6 @@ gusta-registered: true
 | T943 | The server leads an omakase project from step to step | ARCH WEB | T939 T942 | todo |
 | T944 | The start press covers one publishing | WEB ARCH | T943 | todo |
 | T945 | The owner's advice, stop, take-over and answers | WEB ARCH | T944 | todo |
-| T946 | The button and the sheet in the lobby | WEB | T941 | todo |
-| T947 | The purple room on home and its line | WEB | T946 | todo |
-| T948 | The stage of the discussion | WEB | T947 | todo |
-| T949 | The request to the owner and what the orchestrator decided | WEB | T948 | todo |
 | T953 | A link in an answer shows a conversation of the room | WEB | - | todo |
 | T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | todo |
 | T955 | The client reads the running work of a room | WEB | T951 | todo |
@@ -86,7 +82,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
-| omakase | 3 | 14 | 6 | 8 | 0 | 0 | 0 | 2026-12-31T03:34:30.711Z | [history](work/omakase.json) |
+| omakase | 3 | 14 | 10 | 4 | 4 | 0 | 0 | 2026-12-31T04:51:33.365Z | [history](work/omakase.json) |
 
 ## next
 - gusta-implement-task T953
