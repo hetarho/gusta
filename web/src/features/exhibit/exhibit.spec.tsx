@@ -632,6 +632,18 @@ it('opens a closed conversation and opens Progress from links in an answer', asy
   expect(host().querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Second');
 });
 
+it('says at the pressed link that a conversation is missing without changing the conversation', async () => {
+  const missing = '00000000-0000-4000-8000-000000000099';
+  await start({ said: `[Missing](/rooms/${project.id}?view=chat&conversation=${missing}) [Other](/rooms/other?view=chat&conversation=${missing}) [Outside](https://elsewhere.example/rooms/${project.id}?view=chat&conversation=${missing}) [No ID](/rooms/${project.id}?view=chat)` });
+  const before = shown();
+  const message = host().querySelector('.message-list')!;
+  expect(message.querySelectorAll('.text-link')).toHaveLength(1);
+  await press(message.querySelector('.text-link'));
+  expect(shown()).toBe(before);
+  expect(message.querySelector('.text-link')?.nextElementSibling?.textContent).toBe('There is no such conversation.');
+  expect(host().querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('First');
+});
+
 it('shows the record of a linked topic that was settled, says when it is gone, and never exhibits another one in its place', async () => {
   const settled = { ...PAST[1], slug: 'entry', title: 'Entry screen' };
   const { tell } = await start({ showcase: { waiting: [LIST], past: [settled] },

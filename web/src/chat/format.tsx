@@ -19,7 +19,7 @@ export const COPIED_MS = 2000;
 export type ChipActions = {
   fill?: (text: string) => void;
   /** What pressing a link to this address does. Undefined for one that leads nowhere in the app: it stays text. */
-  link?: (address: string) => (() => void) | undefined;
+  link?: (address: string) => (() => void | Promise<string | void>) | undefined;
 }
   & ({ copy?: undefined } | { copy: (text: string) => Promise<boolean>; lang: Language });
 
@@ -59,8 +59,16 @@ function inline(text: string, actions?: ChipActions): ReactNode[] {
     if (kind === 'strong') return <strong key={key}>{value}</strong>;
     if (kind !== 'link') return value;
     const follow = address && actions?.link?.(address);
-    return follow ? <button type="button" className="text-link" key={key} onClick={follow}>{value}</button> : <span key={key}>{value}</span>;
+    return follow ? <TextLink key={key} follow={follow}>{value}</TextLink> : <span key={key}>{value}</span>;
   });
+}
+
+function TextLink({ follow, children }: { follow: () => void | Promise<string | void>; children: ReactNode }) {
+  const [failure, setFailure] = useState<string>();
+  return <><button type="button" className="text-link" onClick={() => {
+    setFailure(undefined);
+    void Promise.resolve(follow()).then((reason) => setFailure(reason || undefined));
+  }}>{children}</button>{failure && <> <span className="error" role="alert">{failure}</span></>}</>;
 }
 
 /** The trimmed cells of a table line, without its outer pipes. */

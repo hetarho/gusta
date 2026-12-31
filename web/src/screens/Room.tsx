@@ -34,7 +34,7 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   exhibitMemory: ExhibitMemory;
   /** The tab of Status that this device showed last, and what keeps the next one. */
   statusTab: () => string | null; keepStatusTab: (tab: string) => void;
-  showConversation: (id: string) => void;
+  showConversation: (id: string) => Promise<string | void>;
 }) {
   const [selected, select] = useState<(typeof views)[number]>('chat');
   // The topic that a link in the chat named. The switch leaves the link and shows what was shown last.

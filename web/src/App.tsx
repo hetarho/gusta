@@ -459,7 +459,7 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
                       showConversation={(id) => {
                         if (state.connection !== 'online' && state.places[view.stream]?.records[id]) store.showConversation(view.stream, id);
-                        void store.openLinked(view.stream, id);
+                        return store.openLinked(view.stream, id);
                       }}
                       chat={(link) => <>
                         {tabLine(view)}
