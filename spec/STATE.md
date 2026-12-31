@@ -32,7 +32,6 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| external-mark-tabs | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -40,7 +39,7 @@ gusta-registered: true
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
 | ARCH | 114 | 114 | - | 0 |
-| WEB | 123 | 123 | - | 0 |
+| WEB | 124 | 124 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +55,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T0999 | Tell which conversations hold a room's external mark | WEB ARCH | - | todo |
+| T1000 | Name the holding conversations in the warning and close them with one press | WEB ARCH | T0999 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
