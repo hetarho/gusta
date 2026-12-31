@@ -39,7 +39,7 @@ export function parseVerificationPlan(value, { source = null } = {}) {
   const checks = raw.checks.map((check, index) => {
     const label = `checks[${index}]`
     if (!object(check)) fail(`${label} must be an object`)
-    allowedKeys(check, ['id', 'tier', 'command', 'inputs'], label)
+    allowedKeys(check, ['id', 'tier', 'command', 'inputs', 'env'], label)
     if (typeof check.id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(check.id)) fail(`${label}.id must be a stable identifier`)
     if (ids.has(check.id)) fail(`duplicate check id ${check.id}`)
     ids.add(check.id)
@@ -47,7 +47,11 @@ export function parseVerificationPlan(value, { source = null } = {}) {
     if (typeof check.command !== 'string' || !check.command.trim() || check.command.includes('\u0000')) fail(`${label}.command must be a nonempty shell command`)
     const inputs = check.inputs === undefined ? ['.'] : check.inputs
     if (!Array.isArray(inputs) || !inputs.length) fail(`${label}.inputs must be a nonempty array`)
-    return { id: check.id, tier: check.tier, command: check.command.trim(), inputs: [...new Set(inputs.map((input) => inputPath(input, `${label}.inputs`)))].sort() }
+    if (check.env !== undefined && (!Array.isArray(check.env)
+      || check.env.some((name) => typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)))) fail(`${label}.env must be an array of variable names`)
+    return { id: check.id, tier: check.tier, command: check.command.trim(),
+      ...(check.env === undefined ? {} : { env: [...new Set(check.env)].sort() }),
+      inputs: [...new Set(inputs.map((input) => inputPath(input, `${label}.inputs`)))].sort() }
   })
   return { schemaVersion: 1, source, checks }
 }
@@ -194,6 +198,21 @@ async function revisionInputs(root, ref, inputs, deps) {
   return { files: snapshot.files, verifiable: true, deps: historical }
 }
 
+const transientNames = new Set(['TMPDIR', 'TEMP', 'TMP', 'TERM'])
+const basicNames = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SHELL', 'LANG', 'LANGUAGE', 'TZ', 'CI', ...transientNames]
+const windowsNames = ['SYSTEMROOT', 'COMSPEC', 'PATHEXT', 'APPDATA', 'LOCALAPPDATA', 'USERPROFILE']
+
+export function checkEnvironment(check, env, platform = process.platform) {
+  if (check.env === undefined) return env
+  const windows = platform === 'win32'
+  const names = new Set([...basicNames, ...(windows ? windowsNames : []),
+    ...check.env.map((name) => windows ? name.toUpperCase() : name)])
+  return Object.fromEntries(Object.entries(env).filter(([key]) => {
+    const name = windows ? key.toUpperCase() : key
+    return names.has(name) || name.startsWith('LC_')
+  }))
+}
+
 export async function fingerprintVerificationCheck(root, plan, check, { scope = {}, env = process.env,
   runtime = { node: process.version, executable: process.execPath, platform: process.platform, arch: process.arch }, ref = null, deps = {} } = {}) {
   const base = await (deps.realpath ?? realpath)(root)
@@ -203,10 +222,13 @@ export async function fingerprintVerificationCheck(root, plan, check, { scope = 
   const inputFingerprint = snapshot.verifiable ? digest({ files: snapshot.files,
     links: await linkInputs(base, snapshot.files, snapshot.deps), literals: await literalInputs(base, inputs, snapshot.deps) }) : null
   const definitionFingerprint = digest({ schemaVersion: plan.schemaVersion, source: plan.source ?? null,
-    id: check.id, tier: check.tier, command: check.command, inputs })
+    id: check.id, tier: check.tier, command: check.command, inputs, env: check.env })
   // The inherited environment can affect any shell command. Only its digest is
   // persisted or returned, including when values contain credentials.
-  const executionFingerprint = digest({ cwd: base, scope, runtime, environment: digest(env) })
+  const executionFingerprint = check.env === undefined
+    ? digest({ cwd: base, scope, runtime, environment: digest(env) })
+    : digest({ runtime, environment: Object.fromEntries(Object.entries(checkEnvironment(check, env, runtime.platform))
+      .filter(([name]) => !transientNames.has(runtime.platform === 'win32' ? name.toUpperCase() : name))) })
   return { key: snapshot.verifiable ? `plan-check-v1:${digest({ definitionFingerprint, inputFingerprint, executionFingerprint })}` : null,
     inputs, inputFingerprint, definitionFingerprint, executionFingerprint, verifiable: snapshot.verifiable }
 }

@@ -11,7 +11,7 @@ import { checkProgress } from './chat-progress.mjs'
 import { sections, tableRows, SESSION_TAG } from './spec-format.mjs'
 import { readVerification } from './vibe-brief.mjs'
 import { delegatedCheckout } from './work-policy.mjs'
-import { readVerificationPlan, fingerprintVerificationCheck } from './verification-plan.mjs'
+import { checkEnvironment, readVerificationPlan, fingerprintVerificationCheck } from './verification-plan.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { assertIntegrationCandidate } from './integration-gate.mjs'
 import { readE2ePolicy, judgeE2e, e2eHint, E2ePolicyError, NOTHING_RAN } from './e2e-policy.mjs'
@@ -212,7 +212,7 @@ export async function runCheck(options = {}, command, injected = {}) {
       const metadata = plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}
       if (hit) {
         if (plan) observed.set(check.id, identity.key)
-        results.push({ ...metadata, ok: true, status: 'cached', exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...added, ...e2e })
+        results.push({ ...metadata, ok: true, status: 'cached', ...(plan && hit.commit ? { provenCommit: hit.commit } : {}), exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...added, ...e2e })
         continue
       }
       // Waiting for another owned heavy check spends this invocation's time too.
@@ -225,16 +225,18 @@ export async function runCheck(options = {}, command, injected = {}) {
       const attempt = async (timeoutMs, extra = {}) => {
         const log = path.join(directory, `check-${randomUUID()}.log`), stepStart = Date.now()
         const progress = checkProgress({ GUSTA_CHAT_PROGRESS, GUSTA_TIER: scope.TIER }, results.length + 1, checks.length)
-        const ran = await executeCheck({ command: preloaded[index].command, root, env: { ...env, ...extra }, timeout: timeoutMs, signal: options.signal, log, progress })
+        const commandEnv = checkEnvironment(check, { ...env, ...extra })
+        const ran = await executeCheck({ command: preloaded[index].command, root, env: commandEnv, timeout: timeoutMs, signal: options.signal, log, progress })
           .finally(() => progress?.close())
         const ms = Date.now() - stepStart
         const stepCancelled = ran.cancelled || Boolean(options.signal?.aborted), inspect = !stepCancelled && !ran.timedOut
         const sameTree = inspect && await workingTree(root) === tree && (!final || (await git(root, ['rev-parse', 'HEAD'])).trim() === commit)
-        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env }) : null
-        const sameInputs = plan ? inspect && identity.key === current.key : sameTree
+        // A declared rerun variable can change the execution key without changing the inputs.
+        const current = plan && inspect ? await fingerprintVerificationCheck(root, plan, running(index), { scope, env: check.env ? commandEnv : env }) : null
+        const sameInputs = plan ? inspect && identity.inputFingerprint === current.inputFingerprint : sameTree
         const stale = inspect && (final ? !sameTree : Boolean(plan && !sameInputs))
         const ok = ran.code === 0 && !stale && !stepCancelled && !ran.timedOut
-        return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
+        return { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, pass: current ?? identity, failure: !ok && inspect && !stale ? failureKind(ran.evidence) : null }
       }
       let run = await attempt(remaining), flaky = null, reran = false
       if ((final || (scope.TIER === 'task' && !e2e)) && !run.stepCancelled && !run.ran.timedOut) await recordTiming(runtime, timingKey(final ? 'final' : 'task', check.command), run.ms)
@@ -249,10 +251,14 @@ export async function runCheck(options = {}, command, injected = {}) {
         if (run.ok) flaky = { kind: 'timeout', failedTests: first.ran.failedTests, log: first.log, ms: first.ms }
         run.ms += first.ms
       }
-      const { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok } = run
+      const { ran, ms, log, stepCancelled, sameTree, sameInputs, stale, ok, pass } = run
       if (!ok) failedNames = [...new Set([...failedNames, ...ran.failedNames])]
+      if (plan && reran) metadata.executionFingerprint = pass.executionFingerprint
       if (plan && ok) observed.set(check.id, identity.key)
-      if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, identity.key, { command: check.command, ...(plan ? { id: check.id, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}), tree, scope, log, ms })
+      if (ok && sameInputs && (!final || sameTree)) await recordPass(runtime, pass.key, {
+        command: check.command, commit, tree, scope, log, ms,
+        ...(plan ? { id: check.id, inputs: pass.inputs, inputFingerprint: pass.inputFingerprint, executionFingerprint: pass.executionFingerprint } : {}),
+      })
       const slow = scope.TIER === 'task' && !e2e && ms > TASK_SLOW_MS
       results.push({ ...metadata, ok, status: ok ? 'passed' : 'failed', exitCode: stale || stepCancelled ? ran.code || 1 : ran.code, cached: false, timedOut: ran.timedOut, cancelled: stepCancelled, stale, ms, log,
         failedTests: ran.failedTests, tail: ran.tail, cleanup: ran.cleanup, ...added,
