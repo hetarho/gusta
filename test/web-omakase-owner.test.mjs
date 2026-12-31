@@ -228,7 +228,8 @@ test('a message during the work is advice: no turn starts, nothing is taken over
 })
 
 test('the end is asked once: one notice, one notification and a room that needs an answer, also over a restart', async t => {
-  const room = await setup(t, { missing: ['The list is not sorted.'] })
+  // The report does not come here, so the card has its facts alone.
+  const room = await setup(t, { missing: ['The list is not sorted.'], before: name => name === 'report' ? new Promise(() => {}) : undefined })
   await room.start()
   await room.asks()
   const [notice] = room.notices()
