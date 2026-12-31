@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| t929 | srv2304254 | autopilot | 2026-12-31T00:46Z | 2026-12-31T00:46Z | T929 | gusta-session-start-t929-1cdf8a67 | 2176b7624428 | b6e6fd6ecc3516aba6a5b308 |
+| t929 | srv2304254 | autopilot | 2026-12-31T00:46Z | 2026-12-31T00:54Z | - | gusta-session-start-t929-1cdf8a67 | 0874877ee9da | b6e6fd6ecc3516aba6a5b308 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -71,8 +71,10 @@ gusta-kind: sessions
 | T926 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | 2026-12-31T00:38Z |
 | T927 | ymplace | gusta-session-start-ymplace-13eb5f11 | 2e13e8677fed | 2026-12-31T00:43Z |
 | T928 | ymplace | gusta-session-start-ymplace-13eb5f11 | 08ba7d2e9e78 | 2026-12-31T00:50Z |
+| T929 | t929 | gusta-session-start-t929-1cdf8a67 | 0874877ee9da | 2026-12-31T00:54Z |
 
 ## log
+- 261231 T929 done
 - 261231 ended the reservation of ymplace at 2026-12-31T00:53Z
 - 261231 T928 done
 - 261231 gusta-create-task T929 (adopted Yammy proposal)
@@ -92,4 +94,3 @@ gusta-kind: sessions
 - 261231 T923 done
 - 261231 ansmodel: corrected duplicate refs after plan collision. Answer details are WEB-67 r113 T924 T925 T926.
 - 261231 gusta-create-task WEB r112 T924 T925 T926. All three gap readings resolved, including placement after choices.
-- 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
