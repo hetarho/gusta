@@ -61,6 +61,8 @@ In the mood for something special? **Yammy** has a planning agent take your seat
 - **Set an interval:** set `yammy-interval` to `6h`, `3d` or another whole number of hours or days. It is `off` by default, needs the always-on server (`gusta vps`), and each run uses provider quota for up to `yammy-hours`.
 - **Take over:** write a message in the run's conversation. The planning agent leaves and does not return. You do not need to stop a response first, but the terminal chat takes no input while one works.
 
+**Yammy Omakase** is the exception. From a trusted device, press **Yammy Omakase** above the web lobby’s input box and choose 1, 3 or 7 days. When you confirm, agents decide what to build in a new project. Their orchestrator adopts proposals on your behalf. You authorize provider quota for that period and one public deployment accessible to anyone with the link. You judge the result after deployment or hear what stopped it.
+
 [How a Yammy run works](docs/self-improve.md#yammy로-제안-받기) (Korean)
 
 <details>

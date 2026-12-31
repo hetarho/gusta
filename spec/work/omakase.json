@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T03:15:04.405Z",
-  "sourceCommit": "ba7d747c633a60ab8c51e41ca373353345aba844",
+  "snapshotAt": "2026-12-31T03:18:21.228Z",
+  "sourceCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -58,22 +58,14 @@
   },
   "summary": {
     "total": 14,
-    "completed": 4,
-    "remaining": 10,
+    "completed": 5,
+    "remaining": 9,
     "running": 0,
     "review": 0,
     "blocked": 1,
-    "unassigned": 9
+    "unassigned": 8
   },
   "tasks": [
-    {
-      "id": "T940",
-      "title": "The rules of an omakase conversation in the skills",
-      "dep": [
-        "T939"
-      ],
-      "status": "todo"
-    },
     {
       "id": "T941",
       "title": "The contract between the server and the client for omakase",
@@ -210,6 +202,8 @@
       "submittedBase": "ba7d747c633a60ab8c51e41ca373353345aba844",
       "submissionId": "602f7c03-c3ad-4412-8a34-74b09c5c93e7",
       "submittedAt": "2026-12-31T03:13:54.050Z",
+      "integratedCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+      "integratedAt": "2026-12-31T03:15:06.069Z",
       "risk": null,
       "dispatch": {
         "id": "ce3943bc-0799-4c8f-bb10-1cf4098336e0",
@@ -326,6 +320,105 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T03:13:53.572Z",
           "finishedAt": "2026-12-31T03:13:53.776Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T03:15:04.949Z",
+          "finishedAt": "2026-12-31T03:15:05.336Z"
+        }
+      ]
+    },
+    {
+      "id": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "group": "omakase",
+      "taskId": "T940",
+      "tasks": [
+        "T940"
+      ],
+      "lane": null,
+      "owner": "00374820-b31b-4033-9dd5-24251c819438/worker-1",
+      "contributors": [
+        "00374820-b31b-4033-9dd5-24251c819438/worker-1"
+      ],
+      "status": "integrated",
+      "reason": null,
+      "createdAt": "2026-12-31T03:15:10.723Z",
+      "startCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+      "verifiedCommit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+      "submittedBase": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+      "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
+      "submittedAt": "2026-12-31T03:17:56.189Z",
+      "risk": null,
+      "dispatch": {
+        "id": "5daabfd7-56ce-4f50-bc8c-b478372bd4dd",
+        "runner": "00374820-b31b-4033-9dd5-24251c819438",
+        "role": "reviewer",
+        "slot": 1,
+        "provider": "claude",
+        "model": "opus",
+        "status": "finished",
+        "startedAt": "2026-12-31T03:17:57.865Z",
+        "finishedAt": "2026-12-31T03:18:20.178Z",
+        "error": null,
+        "summary": "T940 at 74d6f5c40 is approved. The earlier P2 is fixed: omakase.md now limits the advice-only rule to the time the orchestrator leads. After the final request or a take-over, an owner message is an ordinary request and the owner is asked as usual, and a message alone is not a take-over. This matches WEB-70. The pick, adoption, landing, landed SHA, refusals and one-time publishing consent match ARCH-59, ARCH-51 and WEB-48. The condition for reading omakase.md matches the orchestrator rule that src/tui-coordinator.mjs attaches. I reran both named test files (31 of 31 passed) and `gusta check` (24 skills in sync), and the installed copies and lock are committed. The full suite was not run and is left to the final gate."
+      },
+      "review": {
+        "id": "a7157884-e150-4ec3-8fbd-e1c19c5917b4",
+        "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T940 at 74d6f5c40 is approved. The earlier P2 is fixed: omakase.md now limits the advice-only rule to the time the orchestrator leads. After the final request or a take-over, an owner message is an ordinary request and the owner is asked as usual, and a message alone is not a take-over. This matches WEB-70. The pick, adoption, landing, landed SHA, refusals and one-time publishing consent match ARCH-59, ARCH-51 and WEB-48. The condition for reading omakase.md matches the orchestrator rule that src/tui-coordinator.mjs attaches. I reran both named test files (31 of 31 passed) and `gusta check` (24 skills in sync), and the installed copies and lock are committed. The full suite was not run and is left to the final gate.",
+        "findings": [],
+        "commit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+        "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+        "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
+        "createdAt": "2026-12-31T03:17:57.185Z",
+        "finishedAt": "2026-12-31T03:18:20.089Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "bf3e660a-6a85-4fdc-a4a4-4ce371bf517f",
+          "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T940 at 74837f758 meets its two acceptance items: the two named test files pass (31/31), `gusta check` reports the skills in sync, and the installed copies and lock are committed. One contract gap remains in omakase.md: it tells the coordinator to treat every owner message as advice only, with no end condition. That contradicts WEB-70 for the messages that follow the final request or a take-over.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T940 · skills/gusta-sketch/references/omakase.md:6",
+              "message": "The line `소유자의 메시지는 조언으로만 읽고, 소유자에게 묻거나 답을 기다리지 않는다` has no end condition. WEB-70 says that after the request to the owner a message of the owner is an ordinary one to the coordinator, and that Take over makes the room ordinary. Planned T945 also says that advice during the work starts no coordinator turn and is never passed into a working one. So an owner message that starts a coordinator turn is an ordinary request, which is the case this line gets wrong. Scenario (from reading the spec and code, not run): the coordinator reads omakase.md during a proposal, the project is deployed or taken over, and the owner writes `change X` in that same conversation. The resumed session still holds this rule, and `put()` in src/tui-coordinator.mjs attaches no text to an owner message saying that the mode has ended. The coordinator is then told to treat the request as mere advice and to ask the owner nothing. This is the normal follow-up after an omakase run. Fix: limit the rule to the time the orchestrator leads, and state that after the final request or a take-over an owner message is an ordinary request and the owner is asked as usual. Then run `node ./bin/gusta.mjs install` and commit the copies and the lock. No new test is needed; rerun the two named test files and `gusta check`."
+            }
+          ],
+          "commit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+          "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+          "submissionId": "205ac255-5df3-4b7f-819e-c384e867e8f2",
+          "createdAt": "2026-12-31T03:16:33.579Z",
+          "finishedAt": "2026-12-31T03:17:26.343Z",
+          "invalidatedAt": "2026-12-31T03:17:27.170Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T940",
+          "commit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+          "at": "2026-12-31T03:17:56.152Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T03:17:55.694Z",
+              "finishedAt": "2026-12-31T03:17:55.909Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T03:17:55.694Z",
+          "finishedAt": "2026-12-31T03:17:55.909Z"
         }
       ]
     }
@@ -2029,6 +2122,677 @@
         "T938",
         "T939"
       ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1859,
+      "at": "2026-12-31T03:15:05.708Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "712a96ad-7af8-4c3a-b04c-d78402590523",
+      "taskId": "T939",
+      "tasks": [
+        "T936",
+        "T937",
+        "T938",
+        "T939"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T03:15:04.949Z",
+            "finishedAt": "2026-12-31T03:15:05.336Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1860,
+      "at": "2026-12-31T03:15:06.069Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "712a96ad-7af8-4c3a-b04c-d78402590523",
+      "taskId": "T939",
+      "tasks": [
+        "T936",
+        "T937",
+        "T938",
+        "T939"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+        "integratedAt": "2026-12-31T03:15:06.069Z"
+      }
+    },
+    {
+      "sequence": 1861,
+      "at": "2026-12-31T03:15:10.723Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+        "group": "omakase",
+        "taskId": "T940",
+        "tasks": [
+          "T940"
+        ],
+        "lane": null,
+        "owner": "00374820-b31b-4033-9dd5-24251c819438/worker-1",
+        "contributors": [
+          "00374820-b31b-4033-9dd5-24251c819438/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T03:15:10.723Z",
+        "startCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918"
+      }
+    },
+    {
+      "sequence": 1862,
+      "at": "2026-12-31T03:15:11.332Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 1863,
+      "at": "2026-12-31T03:15:13.902Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "256af121-7d01-4799-9819-754b9e08b8f2",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T03:15:13.902Z"
+        }
+      }
+    },
+    {
+      "sequence": 1864,
+      "at": "2026-12-31T03:15:14.001Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "256af121-7d01-4799-9819-754b9e08b8f2",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T03:15:13.902Z"
+        }
+      }
+    },
+    {
+      "sequence": 1865,
+      "at": "2026-12-31T03:16:31.394Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1866,
+      "at": "2026-12-31T03:16:31.772Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1867,
+      "at": "2026-12-31T03:16:31.889Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1868,
+      "at": "2026-12-31T03:16:32.649Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+        "submittedBase": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+        "submissionId": "205ac255-5df3-4b7f-819e-c384e867e8f2",
+        "submittedAt": "2026-12-31T03:16:32.649Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T940",
+            "commit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+            "at": "2026-12-31T03:16:32.613Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T03:16:32.119Z",
+                "finishedAt": "2026-12-31T03:16:32.323Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T03:16:32.119Z",
+            "finishedAt": "2026-12-31T03:16:32.323Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1869,
+      "at": "2026-12-31T03:16:32.708Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "256af121-7d01-4799-9819-754b9e08b8f2",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T03:15:13.902Z",
+          "finishedAt": "2026-12-31T03:16:32.708Z",
+          "error": null,
+          "summary": "T940 구현을 완료했습니다. 오마카세의 선택·채택·반영 절차와 공개 승인 범위를 문서화하고 로비 안내, 설치 사본, 잠금 파일을 갱신했습니다. 단위 테스트 31건과 구조 검사, spec lint가 통과했습니다. 기존 SSOT 순환 경고 1건과 검토 후보 20건은 범위 밖으로 기록했습니다. 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1870,
+      "at": "2026-12-31T03:16:33.579Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "bf3e660a-6a85-4fdc-a4a4-4ce371bf517f",
+          "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+          "status": "reviewing",
+          "commit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+          "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+          "submissionId": "205ac255-5df3-4b7f-819e-c384e867e8f2",
+          "createdAt": "2026-12-31T03:16:33.579Z"
+        }
+      }
+    },
+    {
+      "sequence": 1871,
+      "at": "2026-12-31T03:16:34.216Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ad6d5ea7-b51f-4eed-a4ac-7540a00a4a34",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T03:16:34.216Z"
+        }
+      }
+    },
+    {
+      "sequence": 1872,
+      "at": "2026-12-31T03:16:34.278Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "ad6d5ea7-b51f-4eed-a4ac-7540a00a4a34",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T03:16:34.216Z"
+        }
+      }
+    },
+    {
+      "sequence": 1873,
+      "at": "2026-12-31T03:17:26.343Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T940 at 74837f758 meets its two acceptance items: the two named test files pass (31/31), `gusta check` reports the skills in sync, and the installed copies and lock are committed. One contract gap remains in omakase.md: it tells the coordinator to treat every owner message as advice only, with no end condition. That contradicts WEB-70 for the messages that follow the final request or a take-over.",
+        "review": {
+          "id": "bf3e660a-6a85-4fdc-a4a4-4ce371bf517f",
+          "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T940 at 74837f758 meets its two acceptance items: the two named test files pass (31/31), `gusta check` reports the skills in sync, and the installed copies and lock are committed. One contract gap remains in omakase.md: it tells the coordinator to treat every owner message as advice only, with no end condition. That contradicts WEB-70 for the messages that follow the final request or a take-over.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T940 · skills/gusta-sketch/references/omakase.md:6",
+              "message": "The line `소유자의 메시지는 조언으로만 읽고, 소유자에게 묻거나 답을 기다리지 않는다` has no end condition. WEB-70 says that after the request to the owner a message of the owner is an ordinary one to the coordinator, and that Take over makes the room ordinary. Planned T945 also says that advice during the work starts no coordinator turn and is never passed into a working one. So an owner message that starts a coordinator turn is an ordinary request, which is the case this line gets wrong. Scenario (from reading the spec and code, not run): the coordinator reads omakase.md during a proposal, the project is deployed or taken over, and the owner writes `change X` in that same conversation. The resumed session still holds this rule, and `put()` in src/tui-coordinator.mjs attaches no text to an owner message saying that the mode has ended. The coordinator is then told to treat the request as mere advice and to ask the owner nothing. This is the normal follow-up after an omakase run. Fix: limit the rule to the time the orchestrator leads, and state that after the final request or a take-over an owner message is an ordinary request and the owner is asked as usual. Then run `node ./bin/gusta.mjs install` and commit the copies and the lock. No new test is needed; rerun the two named test files and `gusta check`."
+            }
+          ],
+          "commit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+          "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+          "submissionId": "205ac255-5df3-4b7f-819e-c384e867e8f2",
+          "createdAt": "2026-12-31T03:16:33.579Z",
+          "finishedAt": "2026-12-31T03:17:26.343Z"
+        }
+      }
+    },
+    {
+      "sequence": 1874,
+      "at": "2026-12-31T03:17:26.420Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "ad6d5ea7-b51f-4eed-a4ac-7540a00a4a34",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T03:16:34.216Z",
+          "finishedAt": "2026-12-31T03:17:26.420Z",
+          "error": null,
+          "summary": "T940 at 74837f758 meets its two acceptance items: the two named test files pass (31/31), `gusta check` reports the skills in sync, and the installed copies and lock are committed. One contract gap remains in omakase.md: it tells the coordinator to treat every owner message as advice only, with no end condition. That contradicts WEB-70 for the messages that follow the final request or a take-over."
+        }
+      }
+    },
+    {
+      "sequence": 1875,
+      "at": "2026-12-31T03:17:27.170Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "bf3e660a-6a85-4fdc-a4a4-4ce371bf517f",
+            "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T940 at 74837f758 meets its two acceptance items: the two named test files pass (31/31), `gusta check` reports the skills in sync, and the installed copies and lock are committed. One contract gap remains in omakase.md: it tells the coordinator to treat every owner message as advice only, with no end condition. That contradicts WEB-70 for the messages that follow the final request or a take-over.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T940 · skills/gusta-sketch/references/omakase.md:6",
+                "message": "The line `소유자의 메시지는 조언으로만 읽고, 소유자에게 묻거나 답을 기다리지 않는다` has no end condition. WEB-70 says that after the request to the owner a message of the owner is an ordinary one to the coordinator, and that Take over makes the room ordinary. Planned T945 also says that advice during the work starts no coordinator turn and is never passed into a working one. So an owner message that starts a coordinator turn is an ordinary request, which is the case this line gets wrong. Scenario (from reading the spec and code, not run): the coordinator reads omakase.md during a proposal, the project is deployed or taken over, and the owner writes `change X` in that same conversation. The resumed session still holds this rule, and `put()` in src/tui-coordinator.mjs attaches no text to an owner message saying that the mode has ended. The coordinator is then told to treat the request as mere advice and to ask the owner nothing. This is the normal follow-up after an omakase run. Fix: limit the rule to the time the orchestrator leads, and state that after the final request or a take-over an owner message is an ordinary request and the owner is asked as usual. Then run `node ./bin/gusta.mjs install` and commit the copies and the lock. No new test is needed; rerun the two named test files and `gusta check`."
+              }
+            ],
+            "commit": "74837f758ed10ab384cb4dd4ab1d5f2b8f967c9f",
+            "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+            "submissionId": "205ac255-5df3-4b7f-819e-c384e867e8f2",
+            "createdAt": "2026-12-31T03:16:33.579Z",
+            "finishedAt": "2026-12-31T03:17:26.343Z",
+            "invalidatedAt": "2026-12-31T03:17:27.170Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1876,
+      "at": "2026-12-31T03:17:27.548Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b13e04f5-7c50-4ee6-995a-7e5164177ace",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T03:17:27.548Z"
+        }
+      }
+    },
+    {
+      "sequence": 1877,
+      "at": "2026-12-31T03:17:27.638Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "b13e04f5-7c50-4ee6-995a-7e5164177ace",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T03:17:27.548Z"
+        }
+      }
+    },
+    {
+      "sequence": 1878,
+      "at": "2026-12-31T03:17:55.009Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 1879,
+      "at": "2026-12-31T03:17:55.322Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 1880,
+      "at": "2026-12-31T03:17:55.445Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 1881,
+      "at": "2026-12-31T03:17:56.189Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
+        "submittedAt": "2026-12-31T03:17:56.189Z",
+        "steps": [
+          {
+            "taskId": "T940",
+            "commit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+            "at": "2026-12-31T03:17:56.152Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T03:17:55.694Z",
+                "finishedAt": "2026-12-31T03:17:55.909Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T03:17:55.694Z",
+            "finishedAt": "2026-12-31T03:17:55.909Z"
+          }
+        ],
+        "verifiedCommit": "74d6f5c405343d6ddc82699295ded32febae2c3f"
+      }
+    },
+    {
+      "sequence": 1882,
+      "at": "2026-12-31T03:17:56.253Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "b13e04f5-7c50-4ee6-995a-7e5164177ace",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T03:17:27.548Z",
+          "finishedAt": "2026-12-31T03:17:56.253Z",
+          "error": null,
+          "summary": "T940 리뷰 지적을 수정했습니다. 오마카세 작업 중에만 소유자 메시지를 조언으로 취급하고, 최종 확인 요청이나 넘겨받기 이후에는 일반 요청으로 처리하도록 명시했습니다. 설치 사본과 잠금 파일을 갱신했습니다. 단위 테스트 31건, 구조 검사, spec lint가 통과했습니다. 기존 경고 1건과 검토 후보 20건은 범위 밖으로 기록했습니다. 전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 1883,
+      "at": "2026-12-31T03:17:57.185Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "a7157884-e150-4ec3-8fbd-e1c19c5917b4",
+          "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+          "status": "reviewing",
+          "commit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+          "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+          "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
+          "createdAt": "2026-12-31T03:17:57.185Z"
+        }
+      }
+    },
+    {
+      "sequence": 1884,
+      "at": "2026-12-31T03:17:57.865Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5daabfd7-56ce-4f50-bc8c-b478372bd4dd",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T03:17:57.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 1885,
+      "at": "2026-12-31T03:17:57.949Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "5daabfd7-56ce-4f50-bc8c-b478372bd4dd",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T03:17:57.865Z"
+        }
+      }
+    },
+    {
+      "sequence": 1886,
+      "at": "2026-12-31T03:18:20.089Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "a7157884-e150-4ec3-8fbd-e1c19c5917b4",
+          "owner": "00374820-b31b-4033-9dd5-24251c819438/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T940 at 74d6f5c40 is approved. The earlier P2 is fixed: omakase.md now limits the advice-only rule to the time the orchestrator leads. After the final request or a take-over, an owner message is an ordinary request and the owner is asked as usual, and a message alone is not a take-over. This matches WEB-70. The pick, adoption, landing, landed SHA, refusals and one-time publishing consent match ARCH-59, ARCH-51 and WEB-48. The condition for reading omakase.md matches the orchestrator rule that src/tui-coordinator.mjs attaches. I reran both named test files (31 of 31 passed) and `gusta check` (24 skills in sync), and the installed copies and lock are committed. The full suite was not run and is left to the final gate.",
+          "findings": [],
+          "commit": "74d6f5c405343d6ddc82699295ded32febae2c3f",
+          "baseCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+          "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
+          "createdAt": "2026-12-31T03:17:57.185Z",
+          "finishedAt": "2026-12-31T03:18:20.089Z"
+        }
+      }
+    },
+    {
+      "sequence": 1887,
+      "at": "2026-12-31T03:18:20.178Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "5daabfd7-56ce-4f50-bc8c-b478372bd4dd",
+          "runner": "00374820-b31b-4033-9dd5-24251c819438",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T03:17:57.865Z",
+          "finishedAt": "2026-12-31T03:18:20.178Z",
+          "error": null,
+          "summary": "T940 at 74d6f5c40 is approved. The earlier P2 is fixed: omakase.md now limits the advice-only rule to the time the orchestrator leads. After the final request or a take-over, an owner message is an ordinary request and the owner is asked as usual, and a message alone is not a take-over. This matches WEB-70. The pick, adoption, landing, landed SHA, refusals and one-time publishing consent match ARCH-59, ARCH-51 and WEB-48. The condition for reading omakase.md matches the orchestrator rule that src/tui-coordinator.mjs attaches. I reran both named test files (31 of 31 passed) and `gusta check` (24 skills in sync), and the installed copies and lock are committed. The full suite was not run and is left to the final gate."
+        }
+      }
+    },
+    {
+      "sequence": 1888,
+      "at": "2026-12-31T03:18:20.423Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {

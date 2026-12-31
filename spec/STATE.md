@@ -55,7 +55,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T940 | The rules of an omakase conversation in the skills | ARCH VISION | T939 | todo |
 | T941 | The contract between the server and the client for omakase | WEB ARCH | - | todo |
 | T942 | The server starts an omakase project | WEB ARCH | T936 T941 | todo |
 | T943 | The server leads an omakase project from step to step | ARCH WEB | T939 T942 | todo |
@@ -80,7 +79,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
-| omakase | 3 | 14 | 4 | 10 | 0 | 0 | 1 | 2026-12-31T03:15:04.405Z | [history](work/omakase.json) |
+| omakase | 3 | 14 | 5 | 9 | 0 | 0 | 1 | 2026-12-31T03:18:21.228Z | [history](work/omakase.json) |
 
 ## next
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
