@@ -61,7 +61,7 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T986 | A loop follows the work mode | ARCH | T979 | todo |
+| T986 | A loop follows the work mode, and a returned task holds no merge | ARCH | T979 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
