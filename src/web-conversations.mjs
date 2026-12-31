@@ -299,13 +299,19 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
 
   return {
     waitingSource: (name, keys) => waitingSources.set(name, keys),
-    busy(place) {
+    async busy(place) {
       const room = place.startsWith(ROOM), source = waitingSources.get(room ? 'rooms' : 'lobby')
       if (!source) throw new Error('Waiting messages are unavailable')
       const prefix = room ? `${place.slice(ROOM.length)}/` : ''
       const waiting = source().filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length))
+      const runs = []
+      if (room) {
+        const saved = await storeOf(place)
+        const { conversations } = await this.list(place, { limit: Infinity })
+        for (const { id } of conversations) if (await saved.runs(id)) runs.push(id)
+      }
       const active = [...known.get(place)?.values() ?? []].filter(entry => !['idle', 'stopped'].includes(entry.state) || entry.waiting.size).map(entry => entry.id)
-      return [...new Set([...waiting, ...active])]
+      return [...new Set([...waiting, ...active, ...runs])]
     },
     async list(place, { limit = PAGE.default, before, open = false, closed = false } = {}) {
       const saved = await storeOf(place)

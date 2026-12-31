@@ -13,14 +13,14 @@ const NOTHING = { removed: {}, freedBytes: 0, keptUnlanded: 0 }
 
 test('busy conversations include active states and kept waiting keys', async () => {
   const journal = { since: () => [], subscribe: () => () => {}, append() {} }
-  const service = createConversations({ dir: '/nonexistent', journal, store: async () => null })
+  const service = createConversations({ dir: '/nonexistent', journal, store: async () => ({ list: async () => ({ conversations: [] }), runs: async () => false }) })
   service.waitingSource('rooms', () => ['p1/cut', 'p2/other'])
   service.waitingSource('lobby', () => ['lobby-wait'])
   service.setState('room:p1', 'active', { state: 'working' })
   service.setState('room:p1', 'stopped', { state: 'stopped' })
   service.setState('room:p1', 'question', { state: 'question' })
-  assert.deepEqual(new Set(service.busy('room:p1')), new Set(['active', 'question', 'cut']))
-  assert.deepEqual(service.busy('lobby'), ['lobby-wait'])
+  assert.deepEqual(new Set(await service.busy('room:p1')), new Set(['active', 'question', 'cut']))
+  assert.deepEqual(await service.busy('lobby'), ['lobby-wait'])
   await service.dispose()
 })
 

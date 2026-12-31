@@ -3,11 +3,25 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import { writeFile } from 'node:fs/promises'
 import test from 'node:test'
-import { FILE_LIMITS, listFiles, saveFile, useFiles } from '../src/chat-files.mjs'
+import { FILE_LIMITS, listFiles, saveFile, sweepFiles, useFiles } from '../src/chat-files.mjs'
 import { vibePrune } from '../src/prune.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
 import { git, machines } from './helpers/vibe-fixture.mjs'
+import { createConversations } from '../src/web-conversations.mjs'
+
+test('a stored active run without an engine protects expired files', async t => {
+  const { a: root } = await machines(t)
+  const folder = path.join(runtimeRoot(await inspectWorkspace({ targetRoot: root })), 'files')
+  const start = Date.parse('2030-01-01T00:00:00Z'), now = () => start + FILE_LIMITS.keepMs
+  const file = await saveFile({ folder, name: 'run.txt', stream: Readable.from(['abc']), now: () => start })
+  await useFiles({ folder, ids: [file.id], conversation: 'run', now: () => start })
+  const journal = { since: () => [], subscribe: () => () => {}, append() {} }
+  const service = createConversations({ dir: path.join(root, 'state'), journal, store: async () => ({ list: async () => ({ conversations: [{ id: 'run' }] }), runs: async id => id === 'run' }) })
+  service.waitingSource('rooms', () => [])
+  assert.deepEqual(await sweepFiles({ folder, busy: await service.busy('room:p1'), now }), { removed: 0, freedBytes: 0 })
+  await service.dispose()
+})
 
 test('prune counts expired files, protects busy conversations and skips comparisons', async t => {
   const { a: root } = await machines(t)
