@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | t929 | srv2304254 | autopilot | 2026-12-31T00:56Z | 2026-12-31T00:59Z | - | gusta-session-start-t929-1cdf8a67 | 8d53aae499eb | b6e6fd6ecc3516aba6a5b308 |
-| jread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | T931 | gusta-session-start-jread-9996e7f9 | 03ca65cefbad | fc560216b90f5ee015e405c2 |
+| jread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:10Z | - | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | fc560216b90f5ee015e405c2 |
 | listread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | T932 | gusta-session-start-listread-86d56372 | 29c5481f173f | aacd3e08eb49d7d145bb2444 |
 
 ## inbox
@@ -77,8 +77,10 @@ gusta-kind: sessions
 | T928 | ymplace | gusta-session-start-ymplace-13eb5f11 | 08ba7d2e9e78 | 2026-12-31T00:50Z |
 | T929 | t929 | gusta-session-start-t929-1cdf8a67 | 0874877ee9da | 2026-12-31T00:54Z |
 | T930 | t929 | gusta-session-start-t929-1cdf8a67 | dbf463cebb64 | 2026-12-31T00:58Z |
+| T931 | jread | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | 2026-12-31T01:10Z |
 
 ## log
+- 261231 T931 done
 - 261231 ideation conversation-list-read converted: T932
 - 261231 ideation journal-partial-read converted
 - 261231 sketch conversation-list-read: branch with measurements ready
@@ -98,4 +100,3 @@ gusta-kind: sessions
 - 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r114 WEB-28✎ WEB-39✎ WEB-64✎ manual Yammy tab placement
-- 261231 gusta-update-ssot WEB start
