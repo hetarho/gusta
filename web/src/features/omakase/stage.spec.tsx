@@ -8,7 +8,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { App } from '../../App';
 import fixture from '../../api/__fixtures__/omakase.json';
 import { conversationServer } from '../../api/conversations.fake';
-import { roomOmakasePath } from '../../api/omakase';
+import { readOmakaseRecord, roomOmakasePath } from '../../api/omakase';
 import { HttpError, lobbyStream, type Connection, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
 import { t } from '../../i18n/strings';
@@ -162,7 +162,7 @@ it('opens the whole discussion as plain text', async () => {
   await app.press('Read the whole discussion');
   const sheet = document.querySelector('[role="dialog"]')!;
   expect([...sheet.querySelectorAll('article')].map((one) => one.querySelector('.stage-note')!.textContent))
-    .toEqual(['Claude · Round 1 of 3 · Ideas', 'Codex · Round 1 of 3 · Ideas', 'Codex · Round 2 of 3 · Objections']);
+    .toEqual(['Claude · Round 1 of 4 · Ideas', 'Codex · Round 1 of 4 · Ideas', 'Codex · Round 2 of 4 · Objections']);
   expect(sheet.querySelector('.stage-text')!.textContent).toBe(text);
   expect(sheet.querySelector('a, b')).toBeNull();
   expect(sheet.textContent).toContain('Sound map Maps exist.');
@@ -271,4 +271,27 @@ it('moves nothing with reduced motion', () => {
   const rules = (css: string) => css.match(/[^{}]*(?:\.stage-|\.omakase-stage)[^{}]*\{[^{}]*\}/g) ?? [];
   expect(rules(theme).filter((rule) => /transition|animation/.test(rule))).toHaveLength(2);
   expect(rules(allowed).filter((rule) => /transition|animation/.test(rule))).toEqual([]);
+});
+
+it('shows rejection only at its last vote, with the leading remaining idea', async () => {
+  const messages = [...talk.slice(0, 3), said('rev', 'revision', 'p1'),
+    said('v1', 'vote', 'p1', { points: { i1: 5, i2: 2 } }), said('v2', 'vote', 'p2', { points: { i1: 7, i2: 4 } })];
+  const ideas = [ { ...idea('i1', 'Sound map', 'm1'), rejected: { reason: 'common', message: 'v2' } }, idea('i2', 'Fridge menu', 'm1') ];
+  const app = await mount(record(4, { messages, ideas }));
+  expect(app.ideas()).toEqual([['Sound map', 'Nobody would miss it'], ['Fridge menu', 'Votes: 4']]);
+  expect(app.all('.stage-table li[data-first]').map(one => one.textContent)).toEqual(['Fridge menuVotes: 4']);
+  await app.press('Previous message');
+  expect(app.ideas()).toEqual([['Sound map', 'Votes: 5'], ['Fridge menu', 'Votes: 2']]);
+  await app.press('Previous message');
+  expect(app.round()).toBe('Round 3 of 4 · Revision');
+});
+
+
+it('accepts only known complete rejection fields from the server', () => {
+  for (const rejected of [undefined, null, {}, { reason: 'unknown', message: 'v2' }, { reason: 'late' }, { reason: 'late', message: 3 }]) {
+    const parsed = readOmakaseRecord(record(1, { ideas: [{ ...idea('i1', 'Sound map', 'm1'), rejected }] }));
+    expect(parsed?.ideas[0]?.rejected).toBeNull();
+  }
+  const parsed = readOmakaseRecord(record(1, { ideas: [{ ...idea('i1', 'Sound map', 'm1'), rejected: { reason: 'late', message: 'v2' } }] }));
+  expect(parsed?.ideas[0]?.rejected).toEqual({ reason: 'late', message: 'v2' });
 });

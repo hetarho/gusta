@@ -122,7 +122,7 @@ function omakaseRecord(value) {
     participants: rows(value.participants, ['id', 'replaces']),
     messages: (Array.isArray(value.messages) ? value.messages : []).map(message => ({ ...pick(message, ['id', 'round', 'participant', 'line', 'text', 'points', 'at']),
       ...(message.objections && { objections: rows(message.objections, ['idea', 'text']) }) })),
-    ideas: rows(value.ideas, ['id', 'name', 'purpose', 'message', 'points', 'barred', 'withdrawn']),
+    ideas: rows(value.ideas, ['id', 'name', 'purpose', 'message', 'points', 'barred', 'withdrawn', 'rejected']).map(idea => ({ ...idea, ...(idea.rejected && { rejected: pick(idea.rejected, ['reason', 'message']) }) })),
     product: pick(value.product, ['name', 'purpose']),
     features: rows(value.features, ['id', 'title', 'want', 'state', 'reason']),
     decisions: rows(value.decisions, ['id', 'at', 'about', 'choice', 'reason']),

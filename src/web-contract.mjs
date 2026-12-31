@@ -162,7 +162,7 @@ import { ENV } from './env-names.mjs'
  *   points: {[idea: string]: number}, at: string}[]} messages `round`: one of CONTRACT.omakaseRounds. `points`: those of the
  *   ideas after this message, as the core computed them
  * @property {{id: string, name: string, purpose: string, message: string, points: number, barred: boolean,
- *   withdrawn: {reason: string, message: string} | null}[]} ideas `message`: the id of the one that named or withdrew it
+ *   withdrawn: {reason: string, message: string} | null, rejected: {reason: string, message: string} | null}[]} ideas `message`: the id of the one that named or withdrew it
  * @property {{name: string, purpose: string}} product both '' before the plan is settled
  * @property {{id: string, title: string, want: string, state: string, reason: string | null}[]} features `state`: one of
  *   CONTRACT.omakaseFeatureStates

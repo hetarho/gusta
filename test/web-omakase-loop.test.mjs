@@ -80,7 +80,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
         // With no step due it writes the report of the end.
         await model(['message', 'final-review'].includes(step) ? `${step} ${round}` : step === 'none' ? 'report' : step, signal)
         if (step === 'message') for (const participant of missing) await change(step, { participant, round, discussion, line: `Line ${round} of ${participant}`, text: `Text ${round} of ${participant}`,
-          ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps' }] }), ...(round === 3 && { ranking: ['i1', 'i2'] }) })
+          ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }), ...(round === 3 && { ranking: ['i1', 'i2'] }) })
         else if (step === 'plan') await change(step, { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: features.map(title => ({ title, want: `The ${title} works.` })) })
         else if (step === 'plan-review') await change(step, { participant: missing[0], findings: [{ text: 'Sounds are late.' }] })
         else if (step === 'settle-plan') await change(step, { answers: [{ finding: '1', answer: 'It comes second.' }] })
@@ -147,7 +147,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     rooms: () => journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => data),
   }
 }
-const CORE = ['message 1', 'message 2', 'message 3', 'plan', 'plan-review', 'settle-plan']
+const CORE = ['message 1', 'message 2', 'message 4', 'message 3', 'plan', 'plan-review', 'settle-plan']
 const proposal = name => [`${name} talk`, `${name} end`]
 const RELEASES = [1, 2, 3].flatMap(() => proposal('release'))
 
@@ -177,11 +177,11 @@ test('the steps go from the discussion to the review, each feature in a marked c
   // The first conversation has what the participants wrote, as the planning agent's, each with its writer.
   const first = await room.turns(conversation)
   assert.deepEqual(first.map(({ parts }) => [parts.length, parts[0].messages.map(text => text.split('\n')[0]), new Set(parts[0].authors)]), [
-    [1, ['Claude · Ideas', 'Codex · Ideas'], new Set([PLANNER])], [1, ['Claude · Objections', 'Codex · Objections'], new Set([PLANNER])], [1, ['Claude · Vote', 'Codex · Vote'], new Set([PLANNER])],
+    [1, ['Claude · Ideas', 'Codex · Ideas'], new Set([PLANNER])], [1, ['Claude · Objections', 'Codex · Objections'], new Set([PLANNER])], [1, ['Claude · Revision', 'Codex · Revision'], new Set([PLANNER])], [1, ['Claude · Vote', 'Codex · Vote'], new Set([PLANNER])],
     [1, ['Claude · Plan'], new Set([PLANNER])], [1, ['Codex · Review of the plan'], new Set([PLANNER])], [1, ['Codex · Review before the deployment'], new Set([PLANNER])]])
   assert.equal(first[0].parts[0].messages[1], 'Codex · Ideas\n\nLine 1 of p2\n\nText 1 of p2')
-  assert.deepEqual(first.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', 'Nothing blocks the deployment.'])
-  assert.match(first[4].answer, /- It comes second\./)
+  assert.deepEqual(first.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'After the revision:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', 'Nothing blocks the deployment.'])
+  assert.match(first[5].answer, /- It comes second\./)
   assert.equal((await room.services.conversations.read(room.place, conversation)).conversation.mark, null)
 
   // Every device followed the steps, and the settled name replaced the first one.
@@ -200,7 +200,7 @@ test('language: a change applies to what is written from then on, and what stand
   await room.asked()
   assert.deepEqual((await room.tabs()).map(({ title }) => title), ['Foundation', 'Timer', '배포', '배포', '배포'])
   const turns = await room.turns(conversation)
-  assert.deepEqual(turns.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', '배포를 막는 문제가 없습니다.'])
+  assert.deepEqual(turns.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'After the revision:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', '배포를 막는 문제가 없습니다.'])
   assert.deepEqual([turns[0], turns.at(-1)].map(({ parts }) => parts[0].messages[0].split('\n')[0]), ['Claude · Ideas', 'Codex · 배포 전 검토'])
   assert.match((await room.read()).end.detail, /공개된 것이 없습니다/)
 })
@@ -232,7 +232,7 @@ test('a restart in each step goes on and sends no message twice', async t => {
   assert.deepEqual(room.calls, [...wanted.flatMap(name => [name, name]), ...RELEASES, 'report'])
   const tabs = await room.tabs(), first = await room.turns(conversation)
   assert.deepEqual(tabs.map(({ title }) => title), ['Foundation', 'Timer', 'Deployment', 'Deployment', 'Deployment'])
-  assert.deepEqual([first.length, new Set(first.map(({ message }) => message)).size], [6, 6])
+  assert.deepEqual([first.length, new Set(first.map(({ message }) => message)).size], [7, 7])
   for (const { id } of tabs) assert.equal((await room.turns(id)).length, 2)
   assert.equal(room.prompts().length, tabs.length)
   const started = room.journal.since(0, [room.place]).filter(({ data }) => data.type === 'start').map(({ data }) => data.message)

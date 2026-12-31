@@ -90,7 +90,7 @@ const timer = setInterval(() => {
           await model('report', signal)
           return begun.ok ? changeOmakase(runtime, 'report', { id: begun.record.id, cycle: begun.record.cycle, end: begun.record.end, report: report(begun.record.cycle) }) : { ok: true }
         }
-        if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps' }] }) })
+        if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }) })
         else if (step === 'plan') await change(step, { name: 'Other name', purpose: 'Other', vision: [], features: [{ title: 'Themes', want: 'Two themes.' }] })
         else if (step === 'settle-plan') await change(step, {})
         else await change(step, { participant, findings: missing.map(text => ({ text })), ...(step === 'final-review' && { commit: TIP }) })
@@ -493,7 +493,7 @@ test('an external session reads the record and its events without the agents, an
   await held.reached
   const HIDDEN = /"(?:tool|account|model|effort)"|claude|codex|opus|gpt-sol/i
   const record = await room.external('roomOmakase')
-  assert.deepEqual([record.state, record.participants, record.features[0].title, record.messages.length], ['building', [{ id: 'p1' }, { id: 'p2' }], 'Title 1', 6])
+  assert.deepEqual([record.state, record.participants, record.features[0].title, record.messages.length], ['building', [{ id: 'p1' }, { id: 'p2' }], 'Title 1', 8])
   assert.equal(record.conversation, room.conversation)
   assert.doesNotMatch(JSON.stringify(record), HIDDEN)
   // The same record names them for a paired device.

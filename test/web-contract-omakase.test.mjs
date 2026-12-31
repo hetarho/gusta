@@ -51,3 +51,30 @@ test('the fixture has every state and step, in the words of the contract', () =>
   assert.ok(Object.hasOwn(CONTRACT.omakaseRefusals, fixture.sheet.refusal))
   assert.ok(Object.hasOwn(CONTRACT.omakaseRefusals, fixture.refusal.reason))
 })
+
+test('the stage reads completed votes per discussion and preserves older discussions', async () => {
+  const { viewOf, turnsOf } = await import('../src/web-omakase.mjs')
+  const { translator } = await import('../src/ui-language.mjs')
+  const message = (id, round, participant, extra = {}) => ({ id, discussion: 1, round, participant, line: id, text: id, ideas: [], objections: [], withdraw: [], ranking: [], rejections: [], at: '2030-01-01', ...extra })
+  const participants = ['p1', 'p2', 'p3'].map((id, i) => ({ id, seat: i + 1, tool: ['claude', 'codex', 'agy'][i], out: null }))
+  const messages = [message('m1', 1, 'p1', { ideas: [{ id: 'i1', name: 'First', purpose: 'Purpose' }] }),
+    message('m2', 1, 'p2', { ideas: [{ id: 'i2', name: 'Second', purpose: 'Purpose' }] }),
+    ...participants.map(({ id }, i) => message(`o${i}`, 2, id)), ...participants.map(({ id }, i) => message(`r${i}`, 4, id)),
+    message('v1', 3, 'p1', { ranking: ['i1', 'i2'] }), message('v2', 3, 'p2', { ranking: ['i2', 'i1'], rejections: [{ idea: 'i1', reason: 'common' }] }),
+    message('v3', 3, 'p3', { ranking: ['i2', 'i1'], rejections: [{ idea: 'i1', reason: 'common' }] })]
+  const record = { id: 'record', state: 'planning', deadline: '2099-01-01', hours: 24, cycle: 1, discussion: 1, participants, messages, skips: [], orchestrator: 'p1', features: [], decisions: [], advice: [], reviews: [], product: null, plan: null, end: null }
+  const english = translator('en'), korean = translator('ko')
+  assert.deepEqual(viewOf(record, 0, english).ideas[0].rejected, { reason: 'common', message: 'v3' })
+  const turns = turnsOf(record, 0, english)
+  assert.deepEqual(turns.map(({ key }) => key), ['talk/1/1', 'talk/1/2', 'talk/1/4', 'talk/1/3'])
+  assert.match(turns[2].answer, /^After the revision:/)
+  assert.match(turns[3].answer, /First: rejected\. Nobody would miss it/)
+  assert.match(turnsOf(record, 0, korean)[3].answer, /제외\. 아쉬워할 사람이 없음/)
+  const incomplete = { ...record, state: 'discussing', messages: messages.slice(0, -1) }
+  assert.equal(viewOf(incomplete, 0, english).ideas[0].rejected, null)
+  assert.equal(turnsOf(incomplete, 0, english).some(({ key }) => key === 'talk/1/3'), false)
+  const old = { ...record, messages: messages.filter(({ round }) => round !== 4) }
+  assert.deepEqual(turnsOf(old, 0, english).map(({ key }) => key), ['talk/1/1', 'talk/1/2', 'talk/1/3'])
+  const dueRevision = { ...old, state: 'discussing' }
+  assert.equal(viewOf(dueRevision, 0, english).ideas[0].rejected, null)
+})

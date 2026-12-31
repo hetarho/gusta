@@ -18,7 +18,7 @@ import { OWNER } from './conversations.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { changeOmakase, chooseParticipants, completeReport, IDEAS, isOmakase, isOmakaseLanguage, limitsEnd, missingOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
+import { changeOmakase, chooseParticipants, completeReport, IDEAS, isBefore, isOmakase, isOmakaseLanguage, limitsEnd, missingOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, REVISION, reviewsOf, ROUND_ORDER, seated, tally, VOTE } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
 import { toolLabel } from './providers.mjs'
@@ -69,9 +69,19 @@ function roomOf(record, at) {
 // Whether the owner is still to be asked: what they write is advice, and nothing is told.
 const atWorkIn = record => isOmakase(record) && record.state !== 'asking'
 
+// A complete vote has at least one message and an answer or skip for each current seat.
+function completedVote(record, discussion, due) {
+  const votes = record.messages.filter(message => message.discussion === discussion && message.round === VOTE)
+  if (!votes.length || due.step === 'message' && due.discussion === discussion && isBefore(due.round, VOTE)) return null
+  const skips = record.skips.filter(skip => skip.kind === 'message' && skip.discussion === discussion && skip.round === VOTE)
+  const seats = new Set([...votes, ...skips].map(({ participant }) => record.participants.find(one => one.id === participant)?.seat))
+  return seated(record).every(({ seat }) => seats.has(seat)) ? votes.at(-1) : null
+}
+const rejectionText = (reason, t) => reason === 'common' ? t('Nobody would miss it', '아쉬워할 사람이 없음') : t('Cannot be finished in time', '시간 안에 끝낼 수 없음')
+
 // An OmakaseRecord of web-contract.mjs. `address`: that of the hosted product, or null.
 export function viewOf(record, at, t, address = null) {
-  const due = nextOmakase(record, at), { orchestrator, end } = record, product = record.product ?? { name: '', purpose: '' }, report = completeReport(end?.report)
+  const due = nextOmakase(record, at), voteDue = nextOmakase({ ...record, waitUntil: null }, at), { orchestrator, end } = record, product = record.product ?? { name: '', purpose: '' }, report = completeReport(end?.report)
   const said = discussion => record.messages.filter(message => message.discussion === discussion)
   const discussions = Array.from({ length: record.discussion }, (_, index) => said(index + 1))
   const until = message => said(message.discussion).slice(0, said(message.discussion).indexOf(message) + 1)
@@ -85,7 +95,8 @@ export function viewOf(record, at, t, address = null) {
     messages: record.messages.map(message => ({ id: message.id, round: CONTRACT.omakaseRounds[message.round - 1], participant: message.participant, line: message.line, text: message.text,
       ...(message.objections.length && { objections: message.objections }),
       points: Object.fromEntries(tally(until(message), orchestrator).ideas.filter(({ points }) => points > 0).map(({ id, points }) => [id, points])), at: message.at })),
-    ideas: discussions.flatMap(messages => tally(messages, orchestrator).ideas.map(({ id, name, purpose, points, barred, withdrawn, participant }) => ({ id, name, purpose, points, barred,
+    ideas: discussions.flatMap((messages, index) => tally(messages, orchestrator).ideas.map(({ id, name, purpose, points, barred, withdrawn, rejected, participant }) => ({ id, name, purpose, points, barred,
+      rejected: rejected && completedVote(record, index + 1, voteDue) ? { reason: rejected, message: completedVote(record, index + 1, voteDue).id } : null,
       message: messages.find(({ ideas }) => ideas.some(idea => idea.id === id)).id,
       withdrawn: withdrawn === null ? null : { reason: withdrawn, message: messages.find(message => message.participant === participant && message.withdraw.some(({ idea }) => idea === id)).id } }))),
     product: { name: settledName(record) ?? '', purpose: product.purpose },
@@ -114,16 +125,16 @@ export function turnsOf(record, at, t) {
   const found = findings => list(findings.map(({ text, blocking }) => text + (blocking ? t(' (blocks)', ' (막는 문제)') : '')), t('Nothing to change.', '고칠 것이 없습니다.'))
   const features = ({ features }) => features.map(({ title, want }, index) => `${index + 1}. ${title}: ${want}`).join('\n')
 
-  const rounds = [t('Ideas', '아이디어'), t('Objections', '반론'), t('Vote', '투표')]
-  for (let discussion = 1; discussion <= record.discussion; discussion++) for (const [index, what] of rounds.entries()) {
-    const round = index + 1, messages = record.messages.filter(message => message.discussion === discussion && message.round === round)
-    if (!messages.length || due.step === 'message' && due.discussion === discussion && due.round === round) continue
-    const { ideas, winner } = tally(record.messages.filter(message => message.discussion === discussion && message.round <= round), record.orchestrator)
+  const rounds = { [IDEAS]: t('Ideas', '아이디어'), [OBJECTIONS]: t('Objections', '반론'), [REVISION]: t('Revision', '다듬기'), [VOTE]: t('Vote', '투표') }
+  for (let discussion = 1; discussion <= record.discussion; discussion++) for (const round of ROUND_ORDER) {
+    const messages = record.messages.filter(message => message.discussion === discussion && message.round === round)
+    if (!messages.length || due.step === 'message' && due.discussion === discussion && due.round === round || round === VOTE && !completedVote(record, discussion, due)) continue
+    const { ideas, winner } = tally(ROUND_ORDER.filter(other => other === round || isBefore(other, round)).flatMap(other => record.messages.filter(message => message.discussion === discussion && message.round === other)), record.orchestrator)
     const chosen = ideas.find(({ id }) => id === winner)
-    const standing = list(ideas.map(({ name, purpose, needs, withdrawn, points }) => `${name}: ${withdrawn !== null ? t(`withdrawn. ${withdrawn}`, `철회. ${withdrawn}`)
-      : needs?.length ? t(`out, because it needs ${needs.join(', ')}`, `제외. 필요한 것: ${needs.join(', ')}`) : round > OBJECTIONS ? t(`${points} points`, `${points}점`) : purpose}`), '-')
-    turns.push({ key: `talk/${discussion}/${round}`, messages: messages.map(({ participant, line, text }) => said(participant, what, `${line}\n\n${text}`)),
-      answer: `${round === IDEAS ? t('The ideas:', '나온 아이디어:') : !chosen ? t('No idea is left.', '남은 아이디어가 없습니다.') : round === OBJECTIONS ? t('After the objections:', '반론 뒤:')
+    const standing = list(ideas.map(({ name, purpose, needs, withdrawn, rejected, points }) => `${name}: ${withdrawn !== null ? t(`withdrawn. ${withdrawn}`, `철회. ${withdrawn}`)
+      : needs?.length ? t(`out, because it needs ${needs.join(', ')}`, `제외. 필요한 것: ${needs.join(', ')}`) : round === VOTE && rejected ? t(`rejected. ${rejectionText(rejected, t)}`, `제외. ${rejectionText(rejected, t)}`) : round === VOTE ? t(`${points} points`, `${points}점`) : purpose}`), '-')
+    turns.push({ key: `talk/${discussion}/${round}`, messages: messages.map(({ participant, line, text }) => said(participant, rounds[round], `${line}\n\n${text}`)),
+      answer: `${round === IDEAS ? t('The ideas:', '나온 아이디어:') : round === OBJECTIONS ? t('After the objections:', '반론 뒤:') : round === REVISION ? t('After the revision:', '다듬은 뒤:') : !chosen ? t('No idea is left.', '남은 아이디어가 없습니다.')
         : t(`The choice is "${chosen.name}".`, `고른 아이디어는 "${chosen.name}"입니다.`)}\n\n${standing}` })
   }
 

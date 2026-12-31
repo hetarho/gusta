@@ -58,6 +58,7 @@ export type OmakaseMessage = {
 export type OmakaseIdea = {
   id: string; name: string; purpose: string; message: string; points: number; barred: boolean;
   withdrawn: { reason: string; message: string } | null;
+  rejected: { reason: 'common' | 'late'; message: string } | null;
 };
 export type OmakaseFeature = { id: string; title: string; want: string; state: OmakaseFeatureState; reason: string | null };
 export type OmakaseDecision = { id: string; at: string; about: string; choice: string; reason: string };
@@ -154,12 +155,14 @@ function readMessage(data: unknown): OmakaseMessage | undefined {
 }
 
 function readIdea(data: unknown): OmakaseIdea | undefined {
-  const { id, name, purpose, message, points, barred, withdrawn } = fields(data);
+  const { id, name, purpose, message, points, barred, withdrawn, rejected } = fields(data);
   if (!text(id)) return undefined;
-  const gone = fields(withdrawn);
+  const gone = fields(withdrawn), rejection = fields(rejected);
+  const reason = oneOf<'common' | 'late'>(contract.omakaseRejections, rejection.reason);
   return {
     id: text(id), name: text(name), purpose: text(purpose), message: text(message), points: count(points), barred: barred === true,
     withdrawn: withdrawn ? { reason: text(gone.reason), message: text(gone.message) } : null,
+    rejected: reason && typeof rejection.message === 'string' && rejection.message ? { reason, message: rejection.message } : null,
   };
 }
 

@@ -69,7 +69,7 @@ export function useOmakaseRecord(source: Source, project: string | undefined, on
   return { ...own, retry: () => readAgain.current() };
 }
 
-const ROUNDS = { ideas: 'stageIdeas', objections: 'stageObjections', vote: 'stageVote' } as const satisfies Record<string, Key>;
+const ROUNDS = { ideas: 'stageIdeas', objections: 'stageObjections', revision: 'stageRevision', vote: 'stageVote' } as const satisfies Record<string, Key>;
 /** The place after the last message, where the settled product stands. */
 const END = 'end';
 
@@ -101,21 +101,22 @@ function ideasAt({ messages, ideas }: OmakaseRecord, at: number) {
   const placeOf = (message: string) => messages.findIndex(({ id }) => id === message);
   return ideas.filter(({ message }) => { const place = placeOf(message); return place < 0 || (place >= from && place <= at); })
     .map((idea) => ({ ...idea, points: messages[at]?.points[idea.id] ?? 0,
-      withdrawn: idea.withdrawn && placeOf(idea.withdrawn.message) <= at ? idea.withdrawn : null }));
+      withdrawn: idea.withdrawn && placeOf(idea.withdrawn.message) >= from && placeOf(idea.withdrawn.message) <= at ? idea.withdrawn : null,
+      rejected: idea.rejected && placeOf(idea.rejected.message) >= from && placeOf(idea.rejected.message) <= at ? idea.rejected : null }));
 }
 
 function Ideas({ lang, ideas, voted }: { lang: Language; ideas: OmakaseIdea[]; voted: boolean }) {
-  const most = Math.max(1, ...ideas.map(({ points }) => points));
+  const most = Math.max(1, ...ideas.filter(({ withdrawn, barred, rejected }) => !withdrawn && !barred && !rejected).map(({ points }) => points));
   return (
     <section className="stage-table" aria-label={t(lang, 'stageTable')}>
       <p className="stage-note">{t(lang, 'stageTable')}</p>
       <ul>
-        {ideas.map(({ id, name, points, barred, withdrawn }) => {
-          const out = Boolean(withdrawn) || barred;
+        {ideas.map(({ id, name, points, barred, withdrawn, rejected }) => {
+          const out = Boolean(withdrawn) || barred || Boolean(rejected);
           return (
             <li key={id} data-out={out || undefined} data-first={(voted && !out && points === most) || undefined}>
               {out ? <s>{name}</s> : <span>{name}</span>}
-              {out ? <span className="stage-why">{[withdrawn && t(lang, 'stageWithdrawn'), withdrawn?.reason || (barred && t(lang, 'stageBarred'))].filter(Boolean).join(' · ')}</span>
+              {out ? <span className="stage-why">{[withdrawn && t(lang, 'stageWithdrawn'), withdrawn ? withdrawn.reason : barred ? t(lang, 'stageBarred') : rejected && t(lang, rejected.reason === 'common' ? 'stageRejectedCommon' : 'stageRejectedLate')].filter(Boolean).join(' · ')}</span>
                 : voted && <span className="stage-points">{fill(t(lang, 'stagePoints'), { n: points })}</span>}
             </li>
           );
