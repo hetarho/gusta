@@ -414,7 +414,7 @@ export function orderRooms(rooms: Room[], unread: State['unread']) {
   return [...rooms].sort((a, b) => rank(a) - rank(b) || at(b).localeCompare(at(a)));
 }
 
-const FILE_DRAFTS_KEY = 'hyper:file-drafts';
+const FILE_DRAFTS_KEY = 'gusta:file-drafts';
 
 function tabStorage() {
   try { return globalThis.sessionStorage; } catch { return undefined; }

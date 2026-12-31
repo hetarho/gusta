@@ -10,8 +10,8 @@ const KEPT = [
   'hyper:theme', 'hyper:language', 'hyper:conversations-read', 'hyper:notices-read', 'hyper:upgrade-closed',
   'hyper:reloaded-for', 'hyper:handover', 'hyper:shown:', 'hyper:seen:',
 ];
-/** New with the tabs of Status (WEB-54): no older build holds it. */
-const ADDED = ['gusta:status-tab'];
+/** Keys introduced for Status tabs and drafts with files. */
+const ADDED = ['gusta:status-tab', 'gusta:file-drafts'];
 
 const client = new URL('../../', import.meta.url);
 const sources = ['src', 'public'].flatMap((folder) =>

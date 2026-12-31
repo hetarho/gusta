@@ -513,7 +513,7 @@
   .file-row-body { @apply min-w-0 flex-1; }
   .file-row-name { @apply truncate; }
   .file-row-meta { @apply type-secondary text-muted; }
-  .file-row button { @apply grid shrink-0 place-items-center rounded-lg hover:bg-raised; width: 44px; height: 44px; }
+  .file-row button { @apply grid size-(--size-target) shrink-0 place-items-center rounded-lg hover:bg-raised; }
   .file-row progress { @apply block h-1 w-full; accent-color: var(--color-accent); }
 
   .attachments { @apply flex flex-wrap gap-(--space-tools) p-1; }
