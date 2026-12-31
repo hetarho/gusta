@@ -11,7 +11,7 @@ import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
-import { FILE_LIMITS, useFiles } from '../src/chat-files.mjs'
+import { FILE_LIMITS, saveFile, sweepFiles, useFiles } from '../src/chat-files.mjs'
 import * as externalModule from '../src/publish-external.mjs'
 import { callLocal } from '../src/web-cli.mjs'
 import { CONTRACT, SERVICES, webStateDir } from '../src/web-contract.mjs'
@@ -259,27 +259,54 @@ test('the list gives retention and limits, and only an unsent file can be remove
   assert.deepEqual(await entries(lobbyFolder), [sent.id, draft.id].sort())
 })
 
-test('quota eviction uses the conversations busy at the end of the upload', async t => {
+test('quota eviction uses the conversations busy at the end of the upload under the store lock', async t => {
   for (const twoUsers of [false, true]) {
     await t.test(twoUsers ? 'project worker' : 'lobby', async t => {
-      let active = false
-      const { write, lobbyFolder, projectFolder } = await setup(t, { twoUsers, busy: () => active ? ['c'] : [] })
+      let lock, protects = true
+      const reads = []
+      const { write, lobbyFolder, projectFolder } = await setup(t, { twoUsers, async busy() {
+        const locked = await stat(lock).then(() => true, error => {
+          if (error.code === 'ENOENT') return false
+          throw error
+        })
+        reads.push(locked)
+        return locked && protects ? ['c'] : []
+      } })
       const place = twoUsers ? 'room:a' : 'lobby'
       const folder = twoUsers ? projectFolder : lobbyFolder
+      lock = path.join(folder, '.store.lock')
       const old = await write(place, { name: 'old', stream: Readable.from([Buffer.from('old')]) })
       await useFiles({ folder, ids: [old.id], conversation: 'c' })
       const saved = path.join(folder, old.id, old.name)
       await truncate(saved, FILE_LIMITS.total)
-      const newer = write(place, { name: 'new', stream: Readable.from((async function* () {
-        yield Buffer.from('first')
-        active = true
-        yield Buffer.from('last')
-      })()) })
-      await assert.rejects(newer, { statusCode: 507 })
+      const upload = () => write(place, { name: 'new', stream: Readable.from([Buffer.from('new')]) })
+      await assert.rejects(upload(), { statusCode: 507 })
       assert.equal((await stat(saved)).size, FILE_LIMITS.total)
       assert.deepEqual(await entries(folder), [old.id])
+      protects = false
+      assert.equal((await upload()).bytes, 3)
+      await assert.rejects(stat(saved), { code: 'ENOENT' })
+      assert.deepEqual(reads, [true, true])
     })
   }
+})
+
+test('expiry reads busy under the store lock and keeps sent attachments when the read fails', async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-expiry-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const save = name => saveFile({ folder, name, stream: Readable.from([Buffer.from('x')]), now: () => 0 })
+  const sent = await save('sent'), unsent = await save('unsent')
+  await useFiles({ folder, ids: [sent.id], conversation: 'c', now: () => 0 })
+  let checkedLock = false
+  const busy = async () => {
+    await stat(path.join(folder, '.store.lock'))
+    checkedLock = true
+    throw new Error('unavailable')
+  }
+  assert.deepEqual(await sweepFiles({ folder, busy, now: () => FILE_LIMITS.keepMs }), { removed: 1, freedBytes: 1 })
+  assert.equal(checkedLock, true)
+  assert.equal((await stat(sent.path)).size, 1)
+  await assert.rejects(stat(unsent.path), { code: 'ENOENT' })
 })
 
 test('JSON keeps an absolute body deadline and uploads use the idle deadline', async t => {

@@ -162,8 +162,9 @@ async function makeRoom(folder, bytes, { busy, now }) {
     .map(async record => ({ record, size: await sizeOf(path.join(folder, record.id)) })))
   let over = live.reduce((sum, { size }) => sum + size, bytes) - FILE_LIMITS.total
   if (over <= 0) return
+  const active = await busyIds(busy)
   const going = []
-  for (const { record, size } of live.filter(({ record }) => mayGo(record, busy))
+  for (const { record, size } of live.filter(({ record }) => mayGo(record, active))
     .sort((a, b) => a.record.usedAt.localeCompare(b.record.usedAt) || a.record.at.localeCompare(b.record.at) || a.record.id.localeCompare(b.record.id))) {
     if (over <= 0) break
     going.push(record)
@@ -171,6 +172,14 @@ async function makeRoom(folder, bytes, { busy, now }) {
   }
   if (over > 0) throw refuse('FILE_NO_ROOM', 'There is no room for this file: the files that are kept are still in use.')
   for (const record of going) await removeContent(folder, record, now)
+}
+
+// A caller may defer reading conversation state until the store has locked and found eviction candidates.
+async function busyIds(source) {
+  try {
+    const ids = typeof source === 'function' ? await source() : source
+    return Array.isArray(ids) ? ids : undefined
+  } catch { return undefined }
 }
 
 const mayGo = (record, busy) => record.conversation === null || Boolean(busy) && !busy.includes(record.conversation)
@@ -247,6 +256,7 @@ export async function sweepFiles({ folder, busy, now = Date.now }) {
   if (!names.length) return { removed: 0, freedBytes: 0 }
   return locked(folder, async () => {
     let removed = 0, freedBytes = 0
+    const expired = []
     for (const name of names) {
       const dir = path.join(folder, name)
       // One that another sweep or the end of its transfer took away meanwhile is no error.
@@ -263,10 +273,14 @@ export async function sweepFiles({ folder, busy, now = Date.now }) {
           await walk(dir, () => {})
           await rm(dir, { recursive: true, force: true })
         }
-      } else if (now() - Date.parse(record.usedAt) >= FILE_LIMITS.keepMs && mayGo(record, busy)) {
-        freedBytes += await removeContent(folder, record, now)
-        removed++
+      } else if (now() - Date.parse(record.usedAt) >= FILE_LIMITS.keepMs) {
+        expired.push(record)
       }
+    }
+    const active = expired.some(record => record.conversation !== null) ? await busyIds(busy) : undefined
+    for (const record of expired.filter(record => mayGo(record, active))) {
+      freedBytes += await removeContent(folder, record, now)
+      removed++
     }
     return { removed, freedBytes }
   })
