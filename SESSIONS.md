@@ -70,6 +70,7 @@ gusta-kind: sessions
 | T894 | repair2 | gusta-session-start-repair2-a635e884 | b80c6102f607 | 2026-12-31T02:10Z |
 
 ## log
+- 261231 sketch running-work-by-name start
 - 261231 T894 done
 - 261231 gusta-update-ssot VISION ARCH WEB start
 - 261231 ideation yammy-omakase: two wireframes wait for the choice
@@ -89,4 +90,3 @@ gusta-kind: sessions
 - 261231 T932 done
 - 261231 ended the reservation of jread at 2026-12-31T01:11Z
 - 261231 T931 done
-- 261231 ideation conversation-list-read converted: T932
