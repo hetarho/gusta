@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit |
 |---|---|---|---|---|---|---|---|
-| fb183c37 | srv2304254 | autopilot | 2026-12-31T10:40Z | 2026-12-31T10:40Z | - | gusta-chat-63dd53c3 | aebcb805f334 |
+| fb183c37 | srv2304254 | autopilot | 2026-12-31T10:40Z | 2026-12-31T10:47Z | - | gusta-chat-63dd53c3 | 311889161ca0 |
 | c541bb59 | srv2304254 | autopilot | 2026-12-31T10:44Z | 2026-12-31T10:44Z | - | gusta-chat-prod | add82ecf0aec |
 
 ## inbox
@@ -70,7 +70,7 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| fb183c37 | 2026-12-31T10:40Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T959 T960 T961 T962 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
+| fb183c37 | 2026-12-31T10:40Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T960 T961 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
 | c541bb59 | 2026-12-31T10:44Z | request-replay | T989 | T989 | T989:src/vibe-loop.mjs,test/vibe-loop-one-session.test.mjs |
 
 ## unlanded
