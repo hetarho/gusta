@@ -101,3 +101,51 @@ test('a unit session gets its task beside the turn folder, so its checks name th
   assert.equal(receipt.exitCode, 0, receipt.error)
   assert.equal(JSON.parse(await readFile(path.join(temporary, 'seen.json'), 'utf8')).task, 'T001')
 })
+
+const record = async (file) => JSON.parse(await readFile(file, 'utf8'))
+
+test('the record of a loop has the conversation that started or resumed it, and none without one', async (t) => {
+  const { root } = await fixture(t)
+  const started = '11111111-1111-4111-8111-111111111111', resumed = '22222222-2222-4222-8222-222222222222'
+  const go = async (conversation) => {
+    const result = await vibeLoop(opts(root, { review: undefined, maxUnits: 1, env: { GUSTA_WEB_CONVERSATION: conversation } }), { preflight: passed,
+      push: async () => ({ ok: true, pushed: null }), check: async () => ({ ok: true }), execute: async (options, job) => completeTask(root, job.brief.taskId) })
+    assert.equal(result.ok, true, result.error)
+    return record(result.manifest)
+  }
+  assert.equal((await go(started)).conversation, started)
+  assert.equal((await go(resumed)).conversation, resumed)
+  assert.equal('conversation' in await go(''), false)
+})
+
+test('the record of a loop names its task and phase while a unit, a review, an integration and a verification run, without a turn folder', async (t) => {
+  const { root } = await fixture(t, 2)
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: delivery\n- push: false\n')
+  await git(root, 'add', '-A'); await git(root, 'commit', '-qm', 'settings')
+  await git(root, 'branch', 'delivery'); await git(root, 'switch', '-qc', 'session-work')
+  const seen = []
+  let manifest
+  const look = async (at) => {
+    const { step } = await record(manifest)
+    assert.equal(new Date(step.at).toISOString(), step.at)
+    seen.push([at, step.task, step.phase])
+  }
+  const result = await vibeLoop(opts(root), { preflight: passed, push: async () => ({ ok: true, pushed: null }), check: async () => ({ ok: true }),
+    merge: async () => { await look('merge'); return { ok: true, merged: (await git(root, 'rev-parse', 'HEAD')).trim() } },
+    integration: async () => { await look('closing'); return { ok: true, verified: true, landed: null, pushed: null } },
+    execute: async (options, job, directory) => {
+      manifest = path.join(directory, 'loop.json')
+      if (job.role === 'reviewer') {
+        await look('review')
+        return { exitCode: 0, result: { verdict: 'approved', summary: 'reviewed', findings: [] } }
+      }
+      await look('unit')
+      return completeTask(root, job.brief.taskId)
+    } })
+  assert.equal(result.ok, true, result.error)
+  assert.deepEqual(seen, [
+    ['unit', 'T001', 'implementation'], ['review', 'T001', 'review'], ['merge', 'T001', 'integration'],
+    ['unit', 'T002', 'implementation'], ['review', 'T002', 'review'], ['merge', 'T002', 'integration'],
+    ['closing', 'T002', 'verification'],
+  ])
+})

@@ -349,6 +349,22 @@ test('a scout is on record while it runs, whether it answers or fails', async t 
   }
 })
 
+test('the record of a running scout has its conversation, and none without one', async t => {
+  const { options, deps } = await repeats(t, [])
+  const runtime = runtimeRoot({ git: { commonDir: path.join(options.targetRoot, '.git') } })
+  const conversation = '11111111-1111-4111-8111-111111111111'
+  const onRecord = async value => {
+    let seen
+    await workScout({ ...options, provider: 'claude', model: 'sonnet', env: { GUSTA_WEB_CONVERSATION: value } }, { ...deps, execute: async () => {
+      [seen] = await runningScouts(runtime)
+      return { summary: 'found', proposals: [] }
+    } })
+    return seen
+  }
+  assert.equal((await onRecord(conversation)).conversation, conversation)
+  assert.equal('conversation' in await onRecord(''), false)
+})
+
 test('a scout in a folder without Git answers as before', async t => {
   const { options, deps } = await repeats(t, [])
   await rm(path.join(options.targetRoot, '.git'), { recursive: true, force: true })

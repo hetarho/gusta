@@ -68,7 +68,7 @@ gusta-registered: true
 | T947 | The purple room on home and its line | WEB | T946 | todo |
 | T948 | The stage of the discussion | WEB | T947 | todo |
 | T949 | The request to the owner and what the orchestrator decided | WEB | T948 | todo |
-| T950 | A run records its conversation, and a loop its task and phase | ARCH | - | todo |
+| T950 | A run records its conversation, and a loop its task and phase | ARCH | - | doing@261231.worktitl |
 | T951 | The server gives the running work of a room by conversation | ARCH WEB | T950 | todo |
 | T952 | The coordinator is told the titles of work that runs elsewhere | ARCH WEB | T951 | todo |
 | T953 | A link in an answer shows a conversation of the room | WEB | - | todo |
