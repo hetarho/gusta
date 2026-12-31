@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:18:39.746Z",
-  "sourceCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+  "snapshotAt": "2026-12-31T09:34:27.223Z",
+  "sourceCommit": "61459da51ac78a89ee08875664422daf0456219c",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -24,6 +24,32 @@
       "T980",
       "T985"
     ],
+    "runner": {
+      "id": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T09:18:45.582Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
       "adapter": "builtin",
@@ -63,45 +89,20 @@
   },
   "summary": {
     "total": 9,
-    "completed": 3,
-    "remaining": 6,
-    "running": 0,
-    "review": 3,
-    "blocked": 2,
+    "completed": 6,
+    "remaining": 3,
+    "running": 2,
+    "review": 0,
+    "blocked": 0,
     "unassigned": 1
   },
   "tasks": [
-    {
-      "id": "T973",
-      "title": "A pass of a planned check counts in every worktree",
-      "dep": [],
-      "lane": "checks",
-      "status": "ready"
-    },
-    {
-      "id": "T974",
-      "title": "A planned Node.js test check reuses the pass of each test file",
-      "dep": [
-        "T973"
-      ],
-      "lane": "checks",
-      "status": "ready"
-    },
-    {
-      "id": "T975",
-      "title": "This project declares its full check as parts",
-      "dep": [
-        "T974"
-      ],
-      "lane": "checks",
-      "status": "ready"
-    },
     {
       "id": "T977",
       "title": "`vibe plan-apply` writes decisions, tasks and STATE from data",
       "dep": [],
       "lane": "plan-data",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T978",
@@ -110,7 +111,7 @@
         "T977"
       ],
       "lane": "plan-data",
-      "status": "blocked"
+      "status": "doing"
     },
     {
       "id": "T979",
@@ -131,34 +132,55 @@
         "T975"
       ],
       "lane": "checks",
-      "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+      "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
         "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
-        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
+        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+        "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-2",
+        "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
-      "verifiedCommit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
-      "submittedBase": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
-      "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
-      "submittedAt": "2026-12-31T09:17:23.504Z",
+      "verifiedCommit": "4014737dee25f848daa4e8439609b15450bdff04",
+      "submittedBase": "61459da51ac78a89ee08875664422daf0456219c",
+      "submissionId": "d3dc9f02-fe2f-4c59-81a8-745b60e3efae",
+      "submittedAt": "2026-12-31T09:31:43.005Z",
       "risk": null,
       "dispatch": {
-        "id": "5af9bdfd-f2a8-494c-b209-9c943b3e6630",
-        "runner": "8d316ff7-db7e-46b8-878e-a390e8ac6338",
+        "id": "a7b1b15e-d15b-4e7d-8d35-1a4033a16bc2",
+        "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
         "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T09:17:29.783Z",
-        "finishedAt": "2026-12-31T09:18:36.684Z",
-        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
-        "summary": null
+        "startedAt": "2026-12-31T09:31:53.043Z",
+        "finishedAt": "2026-12-31T09:34:24.394Z",
+        "error": null,
+        "summary": "4014737de의 T973·T974·T975를 승인합니다. 이전 환경 파일 추적과 파일 권한 비교 지적이 수정됐으며 작업자의 영향 테스트 통과 기록을 확인했습니다. 전체 검증은 조정자에게 맡겼습니다."
+      },
+      "review": {
+        "id": "7c981961-9a9a-4e38-9ed5-b97819baefce",
+        "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "4014737de의 T973·T974·T975를 승인합니다. 이전 환경 파일 추적과 파일 권한 비교 지적이 수정됐으며 작업자의 영향 테스트 통과 기록을 확인했습니다. 전체 검증은 조정자에게 맡겼습니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T974 · src/test-trace-hook.mjs:136, src/test-trace.mjs:66-72",
+            "message": "Node.js 24.24.0에서 fs.promises.realpath() 호출이 존재 여부로만 기록되는 것을 확인했습니다. 심볼릭 링크가 권한이 같은 다른 파일을 가리키도록 바뀌면 반환 경로 변경을 놓칠 수 있습니다. 실제 해석된 경로도 비교하는 개선을 권합니다."
+          }
+        ],
+        "commit": "4014737dee25f848daa4e8439609b15450bdff04",
+        "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+        "submissionId": "d3dc9f02-fe2f-4c59-81a8-745b60e3efae",
+        "createdAt": "2026-12-31T09:31:51.994Z",
+        "finishedAt": "2026-12-31T09:34:24.267Z"
       },
       "reviewHistory": [
         {
@@ -275,6 +297,84 @@
           "createdAt": "2026-12-31T09:17:26.511Z",
           "invalidatedAt": "2026-12-31T09:18:36.595Z",
           "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+        },
+        {
+          "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace-hook.mjs:70-88",
+              "message": "ESM 패키지 해석에 사용한 package.json이 추적되지 않습니다. Node.js 24에서 패키지 이름으로 import했을 때 complete:true인 기록에 로드된 모듈은 있지만 package.json은 없음을 확인했습니다. 공통 inputs 밖의 하위 패키지에서 imports 또는 exports 매핑을 바꾸면 이전 모듈이 그대로 존재하는 한 잘못된 통과 기록을 재사용할 수 있습니다. 해석에 영향을 주는 패키지 설정을 추적하거나 완전한 추적이 어려우면 재사용을 막고, 매핑 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T974 · src/test-trace.mjs:93-112, 165-174",
+              "message": "테스트 하나만 신호로 종료되고 나머지가 통과하면 빈 기록의 JSON 파싱이 실패해 keep이 false가 됩니다. 메모리에서 정상 기록 하나와 빈 기록 하나로 재현했으며 다음 실행에서 두 파일 모두 재실행됐습니다. 기존 테스트는 일반 실패도 함께 발생시켜 이 문제를 가립니다. 신호 종료가 유일한 실패인 경우에도 확인된 성공 파일의 기록을 보존하고, 명령 자체의 실패를 통과로 재사용하지 않는 방어는 유지하세요."
+            }
+          ],
+          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+          "createdAt": "2026-12-31T09:18:57.478Z",
+          "finishedAt": "2026-12-31T09:22:22.633Z",
+          "invalidatedAt": "2026-12-31T09:22:24.338Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "096b79b7-054f-44eb-8efe-6bc0ce13169a",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace.mjs:158-159, src/test-trace-hook.mjs:84-106",
+              "message": "Node.js는 --require 프리로드를 --import 추적기보다 먼저 실행합니다. Node.js 24.24.0에서 --require로 로드한 모듈과 그 모듈이 읽은 JSON이 기록에서 빠졌는데도 complete가 true임을 메모리에서 확인했습니다. 해당 설정이 공통 inputs 밖에 있으면 변경 후에도 기존 통과 기록이 재사용됩니다. 프리로드의 읽기까지 추적하거나 추적할 수 없는 실행은 재사용에서 제외하고, 설정 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T974 · src/test-trace-hook.mjs:136-139, src/test-trace.mjs:68-71",
+              "message": "테스트가 프로젝트의 fixture 디렉터리를 cpSync로 외부 임시 폴더에 재귀 복사해 검증하면 원본 디렉터리의 모드만 기록됩니다. Node.js 24에서 필터 없는 재귀 복사는 네이티브 코드가 처리하므로 하위 파일 읽기가 공개 fs 래퍼를 거치지 않습니다. 원본 파일 내용이 바뀌어도 기존 통과 기록을 재사용할 수 있습니다. 재귀 복사의 원본 트리를 추적하거나 해당 테스트를 재사용에서 제외하고, 하위 파일 변경 사례를 검증하세요."
+            }
+          ],
+          "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+          "createdAt": "2026-12-31T09:24:07.552Z",
+          "finishedAt": "2026-12-31T09:26:40.139Z",
+          "invalidatedAt": "2026-12-31T09:26:40.966Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "b4bed4e9-df9f-436e-93c0-7fe8b661a4f7",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "738867e55에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 Node.js의 환경 파일 변경을 놓쳐 통과 기록을 잘못 재사용할 수 있습니다. 전체 검증은 조정자에게 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace-hook.mjs:26-32,123-148",
+              "message": "Node.js 24.24.0에서 --env-file과 process.loadEnvFile()을 각각 사용해 환경 파일을 읽었을 때, 설정값이 적용됐지만 해당 경로는 추적 기록에서 빠지고 complete가 true로 남는 것을 메모리에서 확인했습니다. 공통 inputs 밖의 환경 파일만 변경하면 영향을 받는 테스트가 다시 실행되지 않습니다. 두 경로 모두 파일을 추적하거나 해당 실행을 재사용에서 제외하고 설정 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T974 · src/test-trace.mjs:68-71,85-89",
+              "message": "stat·lstat으로 일반 파일의 실행 권한을 검사하는 테스트는 파일 내용이 같으면 권한이 바뀌어도 통과 기록을 재사용합니다. 메타데이터를 검사하는 경우 파일 모드도 비교하는 개선을 권합니다."
+            }
+          ],
+          "commit": "738867e5531025cdd4fd0ebc87afe84256e56747",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "e9b3701b-7a95-4692-ad8e-4a304e624105",
+          "createdAt": "2026-12-31T09:28:16.527Z",
+          "finishedAt": "2026-12-31T09:30:25.429Z",
+          "invalidatedAt": "2026-12-31T09:30:26.754Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
@@ -304,14 +404,13 @@
         },
         {
           "taskId": "T975",
-          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
-          "at": "2026-12-31T09:17:23.455Z",
+          "commit": "4014737dee25f848daa4e8439609b15450bdff04",
+          "at": "2026-12-31T09:31:42.926Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T09:17:23.325Z",
-              "finishedAt": "2026-12-31T09:17:23.325Z",
-              "cached": "2026-12-31T09:10:59.479Z"
+              "startedAt": "2026-12-31T09:31:42.017Z",
+              "finishedAt": "2026-12-31T09:31:42.493Z"
             }
           ]
         }
@@ -319,9 +418,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T09:17:23.325Z",
-          "finishedAt": "2026-12-31T09:17:23.325Z",
-          "cached": "2026-12-31T09:10:59.479Z"
+          "startedAt": "2026-12-31T09:31:42.017Z",
+          "finishedAt": "2026-12-31T09:31:42.493Z"
         }
       ]
     },
@@ -419,34 +517,32 @@
         "T978"
       ],
       "lane": "plan-data",
-      "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
+      "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
-        "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1"
+        "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
+        "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1"
       ],
-      "status": "blocked",
-      "reason": "runner stopped before launch",
+      "status": "doing",
+      "reason": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다.",
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
-      "submittedBase": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
-      "submissionId": "75aabae9-ce07-48c1-bd62-953e7153c9d3",
-      "submittedAt": "2026-12-31T09:14:05.674Z",
+      "submittedBase": "61459da51ac78a89ee08875664422daf0456219c",
+      "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+      "submittedAt": "2026-12-31T09:29:53.501Z",
       "risk": null,
       "dispatch": {
-        "id": "5c6ffa62-3f5c-4c3c-8f24-fe9c1d6437a6",
-        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+        "id": "34b66626-c257-4d8f-a12d-07fc5bbe78ef",
+        "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
-        "status": "finished",
-        "startedAt": "2026-12-31T09:16:53.232Z",
-        "finishedAt": "2026-12-31T09:17:05.988Z",
-        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
-        "summary": null
+        "status": "running",
+        "startedAt": "2026-12-31T09:32:27.852Z"
       },
       "reviewHistory": [
         {
@@ -556,6 +652,53 @@
           "finishedAt": "2026-12-31T09:16:51.786Z",
           "invalidatedAt": "2026-12-31T09:16:52.746Z",
           "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "3426f29c-179f-4380-9f87-3fff13b7081c",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T978 · src/vibe-loop.mjs:250-276, 1649, 2882-2890",
+              "message": "원격 저장소가 있지만 기획 브랜치는 로컬에만 있으면 plan-push는 로컬 브랜치를 갱신하고 성공합니다. 그러나 requestPublished는 원격 추적 브랜치만 조회합니다. 이 상태에서 일부 구현을 커밋하고 continue하거나 중단되면 첫 검사와 구현 커밋이 기록되지 않아 후속 마감에서 실패를 놓치고 리뷰 범위가 줄어듭니다. plan-push와 동일한 브랜치 선택 규칙을 적용하고 이 구성에서도 검사와 리뷰 범위가 유지되는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T978 · src/vibe-loop.mjs:1641-1643, 2925-2934, 2965-2969",
+              "message": "기획 게시와 선점에 성공한 뒤 구현 중 권한 부족 등으로 kind task, outcome parked를 반환하면 게시 실패와 같은 기획 복구 경로로 들어갑니다. 이미 수행한 검사와 구현 커밋이 기록되지 않고 일반 주차 처리의 releaseTask도 건너뛰어 doing 상태가 남습니다. 게시 전 기획 주차와 선점 후 구현 주차를 구분하고, 후자는 검사·리뷰 기록을 보존하면서 선점을 해제하도록 검증하세요."
+            }
+          ],
+          "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+          "createdAt": "2026-12-31T09:23:37.686Z",
+          "finishedAt": "2026-12-31T09:26:18.247Z",
+          "invalidatedAt": "2026-12-31T09:26:19.216Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "a0e5a197-55c5-4c0f-9c51-ca84117ec53f",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T978 · src/vibe-loop.mjs:2932-2935, 2972-2975, 3101-3105",
+              "message": "기획 게시와 선점 후 일부 코드를 커밋하고 검사에 실패한 채 parked를 반환하면, releaseTask가 상태를 todo로 되돌립니다. 이때 checkGates에는 실패 기록만 있고 broken은 아직 없어 병합 보류가 설정되지 않습니다. requestPlanned도 true여서 종료 시 flush(true)가 실행되고, unfinishedWork는 이 커밋을 막지 못합니다. 기존 주차 테스트의 가짜 integration도 HEAD를 landed로 반환하지만 이를 검사하지 않습니다. 선점은 해제하되 미완료 구현 커밋은 검사와 리뷰가 끝날 때까지 통합에서 제외하고, 주차 후 해당 커밋이 합쳐지지 않는지 검증하세요."
+            }
+          ],
+          "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+          "createdAt": "2026-12-31T09:30:02.780Z",
+          "finishedAt": "2026-12-31T09:32:25.351Z",
+          "invalidatedAt": "2026-12-31T09:32:26.890Z",
+          "invalidationReason": "correction assigned"
         }
       ],
       "steps": [
@@ -573,13 +716,13 @@
         },
         {
           "taskId": "T978",
-          "commit": "49f10c06791fe895fc04a43caaa8549f44f5544c",
-          "at": "2026-12-31T09:14:05.614Z",
+          "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+          "at": "2026-12-31T09:29:53.434Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T09:14:04.921Z",
-              "finishedAt": "2026-12-31T09:14:05.311Z"
+              "startedAt": "2026-12-31T09:29:52.467Z",
+              "finishedAt": "2026-12-31T09:29:53.038Z"
             }
           ]
         }
@@ -587,8 +730,8 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T09:14:04.921Z",
-          "finishedAt": "2026-12-31T09:14:05.311Z"
+          "startedAt": "2026-12-31T09:29:52.467Z",
+          "finishedAt": "2026-12-31T09:29:53.038Z"
         }
       ]
     },
@@ -7939,6 +8082,2961 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 2392,
+      "at": "2026-12-31T09:18:44.474Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2393,
+      "at": "2026-12-31T09:18:48.297Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:18:45.582Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2394,
+      "at": "2026-12-31T09:18:48.929Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+          "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
+          "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2396,
+      "at": "2026-12-31T09:18:53.771Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "10da2d19-3fb3-4fe4-9b6e-ee8446211c43",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:18:53.770Z"
+        }
+      }
+    },
+    {
+      "sequence": 2397,
+      "at": "2026-12-31T09:18:53.897Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "10da2d19-3fb3-4fe4-9b6e-ee8446211c43",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:18:53.770Z"
+        }
+      }
+    },
+    {
+      "sequence": 2398,
+      "at": "2026-12-31T09:18:57.478Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "reviewing",
+          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+          "createdAt": "2026-12-31T09:18:57.478Z"
+        }
+      }
+    },
+    {
+      "sequence": 2399,
+      "at": "2026-12-31T09:18:58.284Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2ed02f23-05e4-445b-8eaa-f11ab1e652d1",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:18:58.284Z"
+        }
+      }
+    },
+    {
+      "sequence": 2402,
+      "at": "2026-12-31T09:18:58.825Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "2ed02f23-05e4-445b-8eaa-f11ab1e652d1",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:18:58.284Z"
+        }
+      }
+    },
+    {
+      "sequence": 2411,
+      "at": "2026-12-31T09:22:22.633Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+        "review": {
+          "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace-hook.mjs:70-88",
+              "message": "ESM 패키지 해석에 사용한 package.json이 추적되지 않습니다. Node.js 24에서 패키지 이름으로 import했을 때 complete:true인 기록에 로드된 모듈은 있지만 package.json은 없음을 확인했습니다. 공통 inputs 밖의 하위 패키지에서 imports 또는 exports 매핑을 바꾸면 이전 모듈이 그대로 존재하는 한 잘못된 통과 기록을 재사용할 수 있습니다. 해석에 영향을 주는 패키지 설정을 추적하거나 완전한 추적이 어려우면 재사용을 막고, 매핑 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T974 · src/test-trace.mjs:93-112, 165-174",
+              "message": "테스트 하나만 신호로 종료되고 나머지가 통과하면 빈 기록의 JSON 파싱이 실패해 keep이 false가 됩니다. 메모리에서 정상 기록 하나와 빈 기록 하나로 재현했으며 다음 실행에서 두 파일 모두 재실행됐습니다. 기존 테스트는 일반 실패도 함께 발생시켜 이 문제를 가립니다. 신호 종료가 유일한 실패인 경우에도 확인된 성공 파일의 기록을 보존하고, 명령 자체의 실패를 통과로 재사용하지 않는 방어는 유지하세요."
+            }
+          ],
+          "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+          "createdAt": "2026-12-31T09:18:57.478Z",
+          "finishedAt": "2026-12-31T09:22:22.633Z"
+        }
+      }
+    },
+    {
+      "sequence": 2412,
+      "at": "2026-12-31T09:22:22.837Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "2ed02f23-05e4-445b-8eaa-f11ab1e652d1",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:18:58.284Z",
+          "finishedAt": "2026-12-31T09:22:22.837Z",
+          "error": null,
+          "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2413,
+      "at": "2026-12-31T09:22:24.338Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-2",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+          "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-2"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "279cae90-7a51-4344-be72-0f080dc05520",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "a414694d1 검토 결과, 실패한 검사를 통과로 재사용할 수 있어 수정이 필요합니다. 모듈 탐색 누락과 실제 배치 환경의 자식 프로세스 추적 문제도 확인했습니다. 작업자의 영향 테스트 기록을 검토했으며 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 src/test-trace.mjs:135,162-166",
+                "message": "테스트 파일이 모두 성공하고 검사 명령 자체가 실패하면 다음 실행이 cached로 통과합니다. `node --test {files} && false`에 해당하는 결과를 메모리에서 재현했으며, 실패 직후 재실행 대상이 0개였습니다. 실패 원인을 개별 파일에 귀속할 수 없을 때는 전체 검사 성공으로 재사용하지 않도록 하고, 실패한 명령이 다시 실행되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 src/test-trace-hook.mjs:59-64",
+                "message": "CommonJS에서 `require('./optional-plugin')`이 실패하면 확장자 없는 경로만 기록합니다. Node.js 24에서 추적 결과가 complete:true인 것을 확인했습니다. 이후 optional-plugin.js가 생겨도 기존 통과 기록이 유효해져 달라진 동작을 검사하지 않습니다. 실제 탐색 후보를 기록하거나 완전한 추적이 불가능하면 재사용을 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T975 spec/checks.json:24 / test/helpers/hermetic-env.mjs:11-14",
+                "message": "실제 배치 명령의 preload가 GUSTA_TRACE_DIR과 GUSTA_TRACE_FILE을 모두 삭제합니다. 따라서 환경을 그대로 상속하는 Node.js 자식도 추적기를 활성화하지 못하고 해당 테스트는 매번 실행됩니다. 추적에 필요한 두 변수는 유지하도록 조정하고, 실제 preload를 포함한 작은 fixture에서 자식 모듈 변경과 무관한 변경의 재사용 여부를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T973·T974 src/test-trace.mjs:133-135",
+                "message": "서로 다른 커밋에서 통과한 파일들을 함께 재사용하면 provenCommit이 생략됩니다. ARCH-61의 검증 출처를 확인할 수 있도록 복수 커밋의 출처도 결과에 남기는 개선을 권합니다."
+              }
+            ],
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "baseCommit": "0307aff7a5507d1ef20abd18cb71a6401a6f3b49",
+            "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+            "createdAt": "2026-12-31T08:58:15.865Z",
+            "finishedAt": "2026-12-31T09:01:30.789Z",
+            "invalidatedAt": "2026-12-31T09:01:32.317Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "cc3a4305-7368-4967-b687-6ba695454193",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test). These failures are absent on a414694d114b09022430da39414b8f2f016a7063, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "77d43226c66b83c999a08c64c2e2c64d2ee5b1d3",
+            "baseCommit": "a414694d114b09022430da39414b8f2f016a7063",
+            "createdAt": "2026-12-31T09:03:11.563Z",
+            "finishedAt": "2026-12-31T09:03:11.563Z",
+            "invalidatedAt": "2026-12-31T09:03:12.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "189990ea-7001-4eb5-9319-bb1b48521fc0",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "2eef86b5be6a79dee89f0fc3ea71a1df32da92b7",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:03:52.422Z",
+            "invalidatedAt": "2026-12-31T09:06:27.028Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "d99fdc92-3baa-4fa9-b367-2d8ae35810cc",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "6215d27a5의 T973·T975 검증 근거와 T975 재검사 성공을 확인했습니다. T974는 모듈 변경을 놓쳐 잘못된 통과 기록을 재사용하거나, 실패와 무관한 테스트까지 다시 실행하는 문제가 남았습니다. 전체 검증은 호스트에 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:54-67",
+                "message": "CommonJS 모듈 해석이 성공하면 최종 파일만 기록하고 먼저 탐색한 경로는 기록하지 않습니다. Node.js 24에서 require('./package')가 package.json을 읽을 때 package.js의 부재가 기록되지 않는 것을 확인했습니다. 이후 package.js를 추가하면 실제 로드 대상이 바뀌어도 기존 통과 기록이 유효합니다. 해석에 영향을 주는 후보 경로를 추적하거나 완전한 추적이 불가능한 경우 재사용을 막고, 우선순위가 높은 파일을 추가하는 회귀 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:96-100, 163-172",
+                "message": "프로젝트에서 Git을 실행하는 테스트 하나가 실패하고 다른 테스트가 통과하면, 실패한 파일의 complete가 false여서 collect가 실패 여부를 확인하기 전에 null을 반환합니다. 이에 따라 keep이 false가 되어 정상적으로 추적된 통과 파일까지 모두 버립니다. 실패한 파일을 판별하는 단계와 통과 기록의 재사용 가능성을 분리해, 실패 원인이 확인된 경우 성공한 형제 파일의 기록을 보존하세요. 기존의 명령 자체 실패 방어도 유지해야 합니다."
+              }
+            ],
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:06:32.232Z",
+            "finishedAt": "2026-12-31T09:09:39.420Z",
+            "invalidatedAt": "2026-12-31T09:09:40.392Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3eeb8597-7932-4e2e-9b00-ad5ee43e41d1",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "c6ce2452-e165-4129-a54d-30a8b4e374e5",
+            "createdAt": "2026-12-31T09:11:04.379Z",
+            "invalidatedAt": "2026-12-31T09:11:04.920Z",
+            "invalidationReason": "review retry limit"
+          },
+          {
+            "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+            "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:17:26.511Z",
+            "invalidatedAt": "2026-12-31T09:18:36.595Z",
+            "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+          },
+          {
+            "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:70-88",
+                "message": "ESM 패키지 해석에 사용한 package.json이 추적되지 않습니다. Node.js 24에서 패키지 이름으로 import했을 때 complete:true인 기록에 로드된 모듈은 있지만 package.json은 없음을 확인했습니다. 공통 inputs 밖의 하위 패키지에서 imports 또는 exports 매핑을 바꾸면 이전 모듈이 그대로 존재하는 한 잘못된 통과 기록을 재사용할 수 있습니다. 해석에 영향을 주는 패키지 설정을 추적하거나 완전한 추적이 어려우면 재사용을 막고, 매핑 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:93-112, 165-174",
+                "message": "테스트 하나만 신호로 종료되고 나머지가 통과하면 빈 기록의 JSON 파싱이 실패해 keep이 false가 됩니다. 메모리에서 정상 기록 하나와 빈 기록 하나로 재현했으며 다음 실행에서 두 파일 모두 재실행됐습니다. 기존 테스트는 일반 실패도 함께 발생시켜 이 문제를 가립니다. 신호 종료가 유일한 실패인 경우에도 확인된 성공 파일의 기록을 보존하고, 명령 자체의 실패를 통과로 재사용하지 않는 방어는 유지하세요."
+              }
+            ],
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:18:57.478Z",
+            "finishedAt": "2026-12-31T09:22:22.633Z",
+            "invalidatedAt": "2026-12-31T09:22:24.338Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2414,
+      "at": "2026-12-31T09:22:29.091Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "89f41b4a-0c47-4c2d-821e-6b5b64f6acc4",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:22:29.091Z"
+        }
+      }
+    },
+    {
+      "sequence": 2415,
+      "at": "2026-12-31T09:22:29.258Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "89f41b4a-0c47-4c2d-821e-6b5b64f6acc4",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:22:29.091Z"
+        }
+      }
+    },
+    {
+      "sequence": 2416,
+      "at": "2026-12-31T09:23:31.560Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2417,
+      "at": "2026-12-31T09:23:32.164Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2418,
+      "at": "2026-12-31T09:23:32.345Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2419,
+      "at": "2026-12-31T09:23:33.269Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "61459da51ac78a89ee08875664422daf0456219c",
+        "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+        "submittedAt": "2026-12-31T09:23:33.269Z",
+        "steps": [
+          {
+            "taskId": "T977",
+            "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "at": "2026-12-31T08:35:52.832Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:35:50.515Z",
+                "finishedAt": "2026-12-31T08:35:50.927Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T978",
+            "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+            "at": "2026-12-31T09:23:33.218Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:23:32.635Z",
+                "finishedAt": "2026-12-31T09:23:32.913Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:23:32.635Z",
+            "finishedAt": "2026-12-31T09:23:32.913Z"
+          }
+        ],
+        "verifiedCommit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b"
+      }
+    },
+    {
+      "sequence": 2420,
+      "at": "2026-12-31T09:23:33.354Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "10da2d19-3fb3-4fe4-9b6e-ee8446211c43",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:18:53.770Z",
+          "finishedAt": "2026-12-31T09:23:33.354Z",
+          "error": null,
+          "summary": "T978의 두 지적을 수정했습니다. 로컬 기획에서도 중단 전 검사와 구현 커밋을 보존하며, 미완료 기획은 동기화로 들어온 다른 태스크를 선택하지 않고 재개합니다. 수정 전 회귀 검사 4개가 실패했고, 수정 후 영향 검사 19개와 린트가 통과했습니다. 기존 경고 5건과 검토 후보 24건은 남아 있습니다. 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2421,
+      "at": "2026-12-31T09:23:37.686Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3426f29c-179f-4380-9f87-3fff13b7081c",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "reviewing",
+          "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+          "createdAt": "2026-12-31T09:23:37.686Z"
+        }
+      }
+    },
+    {
+      "sequence": 2422,
+      "at": "2026-12-31T09:23:38.607Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "95972564-da76-44a3-adc2-db731067b331",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:23:38.607Z"
+        }
+      }
+    },
+    {
+      "sequence": 2423,
+      "at": "2026-12-31T09:23:38.796Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "95972564-da76-44a3-adc2-db731067b331",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:23:38.607Z"
+        }
+      }
+    },
+    {
+      "sequence": 2424,
+      "at": "2026-12-31T09:24:01.193Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2425,
+      "at": "2026-12-31T09:24:01.887Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2426,
+      "at": "2026-12-31T09:24:02.037Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2427,
+      "at": "2026-12-31T09:24:02.824Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "61459da51ac78a89ee08875664422daf0456219c",
+        "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+        "submittedAt": "2026-12-31T09:24:02.823Z",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+            "at": "2026-12-31T09:24:02.762Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:24:02.331Z",
+                "finishedAt": "2026-12-31T09:24:02.552Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:24:02.331Z",
+            "finishedAt": "2026-12-31T09:24:02.552Z"
+          }
+        ],
+        "verifiedCommit": "ade6c57c7ae81b20bb2316a962c23393365335b0"
+      }
+    },
+    {
+      "sequence": 2428,
+      "at": "2026-12-31T09:24:02.918Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "89f41b4a-0c47-4c2d-821e-6b5b64f6acc4",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:22:29.091Z",
+          "finishedAt": "2026-12-31T09:24:02.918Z",
+          "error": null,
+          "summary": "T974의 두 결함을 수정했습니다. 하위 패키지의 ESM 매핑 변경을 추적하고, 신호로 종료된 테스트만 다시 실행하도록 했습니다. 수정 전 두 문제를 재현했으며, 수정 후 영향 테스트 14건과 lint가 통과했습니다. 기존 lint 경고는 남아 있습니다. 빌드와 전체 검사는 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2429,
+      "at": "2026-12-31T09:24:07.552Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "096b79b7-054f-44eb-8efe-6bc0ce13169a",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "reviewing",
+          "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+          "createdAt": "2026-12-31T09:24:07.552Z"
+        }
+      }
+    },
+    {
+      "sequence": 2430,
+      "at": "2026-12-31T09:24:08.227Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b9e39607-8036-4713-a525-c92de60e01f2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:24:08.227Z"
+        }
+      }
+    },
+    {
+      "sequence": 2431,
+      "at": "2026-12-31T09:24:08.312Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b9e39607-8036-4713-a525-c92de60e01f2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:24:08.227Z"
+        }
+      }
+    },
+    {
+      "sequence": 2437,
+      "at": "2026-12-31T09:26:18.247Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+        "review": {
+          "id": "3426f29c-179f-4380-9f87-3fff13b7081c",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T978 · src/vibe-loop.mjs:250-276, 1649, 2882-2890",
+              "message": "원격 저장소가 있지만 기획 브랜치는 로컬에만 있으면 plan-push는 로컬 브랜치를 갱신하고 성공합니다. 그러나 requestPublished는 원격 추적 브랜치만 조회합니다. 이 상태에서 일부 구현을 커밋하고 continue하거나 중단되면 첫 검사와 구현 커밋이 기록되지 않아 후속 마감에서 실패를 놓치고 리뷰 범위가 줄어듭니다. plan-push와 동일한 브랜치 선택 규칙을 적용하고 이 구성에서도 검사와 리뷰 범위가 유지되는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T978 · src/vibe-loop.mjs:1641-1643, 2925-2934, 2965-2969",
+              "message": "기획 게시와 선점에 성공한 뒤 구현 중 권한 부족 등으로 kind task, outcome parked를 반환하면 게시 실패와 같은 기획 복구 경로로 들어갑니다. 이미 수행한 검사와 구현 커밋이 기록되지 않고 일반 주차 처리의 releaseTask도 건너뛰어 doing 상태가 남습니다. 게시 전 기획 주차와 선점 후 구현 주차를 구분하고, 후자는 검사·리뷰 기록을 보존하면서 선점을 해제하도록 검증하세요."
+            }
+          ],
+          "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+          "createdAt": "2026-12-31T09:23:37.686Z",
+          "finishedAt": "2026-12-31T09:26:18.247Z"
+        }
+      }
+    },
+    {
+      "sequence": 2438,
+      "at": "2026-12-31T09:26:18.329Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "95972564-da76-44a3-adc2-db731067b331",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:23:38.607Z",
+          "finishedAt": "2026-12-31T09:26:18.329Z",
+          "error": null,
+          "summary": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2439,
+      "at": "2026-12-31T09:26:19.216Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "b4938530-164a-48db-9455-e471f17940a3",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다). These failures are absent on a87a23d0a7e8b19f81bdf2658870e5e472722275, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "604b3d62868d13bd2d903dcc90a0ccbd9f5a6f1e",
+            "baseCommit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "createdAt": "2026-12-31T08:44:04.672Z",
+            "finishedAt": "2026-12-31T08:44:04.672Z",
+            "invalidatedAt": "2026-12-31T08:44:09.664Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3b2bde64-2a0a-40ea-ba0e-519a013fa53e",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T977의 문서 생성·롤백·중복 방지 근거와 T978의 수정 후 검사 통과 기록을 확인했습니다. 6bcbdaa31에서 T978의 미게시 기획 복구, 구현 인계 전 빈틈 읽기, 기존 회귀 검사 호환성에 수정이 필요합니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:1614-1626, 1663-1670, 2851-2852",
+                "message": "plan-apply --commit 직후 plan-push 전에 단위가 중단되면, 로컬에 생성된 태스크만으로 requestPlanned를 true로 설정하고 구현을 시작합니다. 게시 실패 직후 중단된 경우에도 같은 문제가 생깁니다. 기존 기획 커밋을 보존하고 게시 여부를 확인한 뒤, 미게시 상태라면 재기획 없이 게시를 마치거나 실패 시 주차하세요. 중단 및 호스트 재시작 양쪽에서 확인해야 합니다."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/agent-adapter.mjs:295, skills/gusta-start/references/request.md:21-22",
+                "message": "태스크가 여러 개이거나 다른 도구·모델에 넘겨야 하는 경우에도 기획 결과를 바로 반환합니다. 기존 gusta-create-task가 수행하던 빈틈 읽기와 충돌 정리가 빠졌습니다. ARCH-64의 생략 예외는 같은 단위가 직접 구현하는 단일 태스크에만 적용됩니다. 다른 단위에 넘기는 새 태스크에는 ARCH-46의 읽기와 결과 정리 절차를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · test/agent-adapter.test.mjs:625-629, test/vibe-loop-restart.test.mjs:15-38",
+                "message": "작업자가 통과를 기록한 검사 목록에 두 기존 회귀 검사가 빠졌습니다. 첫 검사는 새 프롬프트에서 사라진 문구를 요구하고, 재시작 검사는 미완성 기획의 복구 순서와 스냅샷 인계를 검증하는데 변경된 분기와 기대값이 충돌합니다. 새 계약에 맞게 기존 검사를 정리하고, 미완성 기획 보존과 게시 완료 후 재기획 방지를 구분해 해당 검사들의 통과 근거를 남기세요."
+              }
+            ],
+            "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+            "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+            "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+            "createdAt": "2026-12-31T08:55:31.980Z",
+            "finishedAt": "2026-12-31T08:58:23.695Z",
+            "invalidatedAt": "2026-12-31T09:00:37.688Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "82f5645b-8ce1-4840-9e74-5e951cbfa267",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "eb23634d0에서 이전 수정 요청과 작업자의 검사 통과 기록을 확인했습니다. T978의 중단 복구에서 검사·리뷰 누락과 완료 판정 오류가 남았고, T977은 결과를 작성하지 않은 태스크도 마감할 수 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:256-265, 1628-1641, 2866-2874",
+                "message": "게시한 태스크를 시작하고 doing 상태와 일부 구현을 커밋한 뒤 continue하거나 중단되면, 현재 태스크 파일이 게시 당시의 todo 파일과 달라 미게시 기획으로 판정됩니다. 이때 첫 단위의 검사와 구현 커밋을 기록하지 않아 다음 단위가 마감하면 실패한 검사와 리뷰 범위에서 첫 구현이 빠집니다. 게시 당시의 기획을 기준으로 게시 여부를 확인하고, 이어서 마감할 때 모든 구현 커밋과 검사 결과가 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:1014-1018, 1639, 2904",
+                "message": "두 태스크를 게시한 직후 기획 단위가 시간 초과로 끝나면 호스트가 기획을 인수해 두 태스크를 모두 완료해도 실패한 request 기록이 미해결로 남습니다. 후속 단위는 태스크 ID로 기록되므로 objectiveComplete가 false가 됩니다. 호스트가 인수한 기획은 완료 판정에 반영하고, 두 태스크 게시 후 중단되는 경우까지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T977 · src/spec-apply.mjs:246-250",
+                "message": "생성한 태스크의 result 네 줄을 모두 '-'로 채워 두면 기존 vibe task done이 이를 작성된 결과로 인정합니다. acceptance만 체크하고 결과와 검증 근거를 전혀 쓰지 않아도 마감할 수 있습니다. assets/task.md의 기존 미작성 표시를 사용하고, 생성 직후 acceptance만 체크한 태스크의 마감이 거절되는지 확인하세요."
+              }
+            ],
+            "commit": "eb23634d01d2b96b3f08970087fa4cd2a8f419e7",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "8c780e95-f982-4c15-9e34-cc8fb20dcc10",
+            "createdAt": "2026-12-31T09:06:33.195Z",
+            "finishedAt": "2026-12-31T09:09:48.019Z",
+            "invalidatedAt": "2026-12-31T09:09:48.839Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "f0014d73-272d-460b-aaf4-0432599c3d8c",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "49f10c067에서 T977의 미작성 결과 마감 방지와 T978의 게시 후 복구 수정을 확인했습니다. 작업자가 기록한 20개 검사 통과에도 로컬 기획 설정에서 검사와 리뷰가 누락되는 문제가 남았습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:256-261, 1645-1648, 2883-2891",
+                "message": "SETTINGS가 `plan: -`이면 `vibe plan-push`가 정상적으로 성공해도 requestPublished는 항상 false입니다. 단일 태스크를 선점하고 일부 구현을 커밋한 뒤 continue하거나 중단되면 첫 단위의 검사와 구현 커밋이 기록되지 않습니다. 다음 단위가 마감하면서 첫 검사 실패를 놓치고 리뷰에서도 첫 구현이 빠질 수 있습니다. 로컬 기획의 성공 조건을 반영하고, 해당 설정에서도 중단 전 검사와 모든 구현 커밋이 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:231-248, 1645-1653, 2883-2884",
+                "message": "기획 단위가 아직 태스크를 만들지 못하고 `kind: planning`, `id: -`, `outcome: continue`로 반환하면 완료된 기획처럼 배정을 검증해 실행이 실패합니다. 이때 plan-sync로 다른 세션의 태스크 하나가 들어왔다면 그 태스크를 요청 범위로 잘못 채택할 수도 있습니다. 미완료 기획에 자체 생성 태스크가 없으면 기획 복구를 이어 가고, 동기화로 들어온 태스크가 선택되지 않는지 확인하세요."
+              }
+            ],
+            "commit": "49f10c06791fe895fc04a43caaa8549f44f5544c",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "75aabae9-ce07-48c1-bd62-953e7153c9d3",
+            "createdAt": "2026-12-31T09:14:11.199Z",
+            "finishedAt": "2026-12-31T09:16:51.786Z",
+            "invalidatedAt": "2026-12-31T09:16:52.746Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3426f29c-179f-4380-9f87-3fff13b7081c",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:250-276, 1649, 2882-2890",
+                "message": "원격 저장소가 있지만 기획 브랜치는 로컬에만 있으면 plan-push는 로컬 브랜치를 갱신하고 성공합니다. 그러나 requestPublished는 원격 추적 브랜치만 조회합니다. 이 상태에서 일부 구현을 커밋하고 continue하거나 중단되면 첫 검사와 구현 커밋이 기록되지 않아 후속 마감에서 실패를 놓치고 리뷰 범위가 줄어듭니다. plan-push와 동일한 브랜치 선택 규칙을 적용하고 이 구성에서도 검사와 리뷰 범위가 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:1641-1643, 2925-2934, 2965-2969",
+                "message": "기획 게시와 선점에 성공한 뒤 구현 중 권한 부족 등으로 kind task, outcome parked를 반환하면 게시 실패와 같은 기획 복구 경로로 들어갑니다. 이미 수행한 검사와 구현 커밋이 기록되지 않고 일반 주차 처리의 releaseTask도 건너뛰어 doing 상태가 남습니다. 게시 전 기획 주차와 선점 후 구현 주차를 구분하고, 후자는 검사·리뷰 기록을 보존하면서 선점을 해제하도록 검증하세요."
+              }
+            ],
+            "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+            "createdAt": "2026-12-31T09:23:37.686Z",
+            "finishedAt": "2026-12-31T09:26:18.247Z",
+            "invalidatedAt": "2026-12-31T09:26:19.216Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2440,
+      "at": "2026-12-31T09:26:19.611Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9a2b02b9-78c4-4f52-bdb3-2e0003e39635",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:26:19.611Z"
+        }
+      }
+    },
+    {
+      "sequence": 2441,
+      "at": "2026-12-31T09:26:19.695Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "9a2b02b9-78c4-4f52-bdb3-2e0003e39635",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:26:19.611Z"
+        }
+      }
+    },
+    {
+      "sequence": 2442,
+      "at": "2026-12-31T09:26:40.139Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다.",
+        "review": {
+          "id": "096b79b7-054f-44eb-8efe-6bc0ce13169a",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace.mjs:158-159, src/test-trace-hook.mjs:84-106",
+              "message": "Node.js는 --require 프리로드를 --import 추적기보다 먼저 실행합니다. Node.js 24.24.0에서 --require로 로드한 모듈과 그 모듈이 읽은 JSON이 기록에서 빠졌는데도 complete가 true임을 메모리에서 확인했습니다. 해당 설정이 공통 inputs 밖에 있으면 변경 후에도 기존 통과 기록이 재사용됩니다. 프리로드의 읽기까지 추적하거나 추적할 수 없는 실행은 재사용에서 제외하고, 설정 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T974 · src/test-trace-hook.mjs:136-139, src/test-trace.mjs:68-71",
+              "message": "테스트가 프로젝트의 fixture 디렉터리를 cpSync로 외부 임시 폴더에 재귀 복사해 검증하면 원본 디렉터리의 모드만 기록됩니다. Node.js 24에서 필터 없는 재귀 복사는 네이티브 코드가 처리하므로 하위 파일 읽기가 공개 fs 래퍼를 거치지 않습니다. 원본 파일 내용이 바뀌어도 기존 통과 기록을 재사용할 수 있습니다. 재귀 복사의 원본 트리를 추적하거나 해당 테스트를 재사용에서 제외하고, 하위 파일 변경 사례를 검증하세요."
+            }
+          ],
+          "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+          "createdAt": "2026-12-31T09:24:07.552Z",
+          "finishedAt": "2026-12-31T09:26:40.139Z"
+        }
+      }
+    },
+    {
+      "sequence": 2443,
+      "at": "2026-12-31T09:26:40.224Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "b9e39607-8036-4713-a525-c92de60e01f2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:24:08.227Z",
+          "finishedAt": "2026-12-31T09:26:40.224Z",
+          "error": null,
+          "summary": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2444,
+      "at": "2026-12-31T09:26:40.966Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "279cae90-7a51-4344-be72-0f080dc05520",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "a414694d1 검토 결과, 실패한 검사를 통과로 재사용할 수 있어 수정이 필요합니다. 모듈 탐색 누락과 실제 배치 환경의 자식 프로세스 추적 문제도 확인했습니다. 작업자의 영향 테스트 기록을 검토했으며 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 src/test-trace.mjs:135,162-166",
+                "message": "테스트 파일이 모두 성공하고 검사 명령 자체가 실패하면 다음 실행이 cached로 통과합니다. `node --test {files} && false`에 해당하는 결과를 메모리에서 재현했으며, 실패 직후 재실행 대상이 0개였습니다. 실패 원인을 개별 파일에 귀속할 수 없을 때는 전체 검사 성공으로 재사용하지 않도록 하고, 실패한 명령이 다시 실행되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 src/test-trace-hook.mjs:59-64",
+                "message": "CommonJS에서 `require('./optional-plugin')`이 실패하면 확장자 없는 경로만 기록합니다. Node.js 24에서 추적 결과가 complete:true인 것을 확인했습니다. 이후 optional-plugin.js가 생겨도 기존 통과 기록이 유효해져 달라진 동작을 검사하지 않습니다. 실제 탐색 후보를 기록하거나 완전한 추적이 불가능하면 재사용을 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T975 spec/checks.json:24 / test/helpers/hermetic-env.mjs:11-14",
+                "message": "실제 배치 명령의 preload가 GUSTA_TRACE_DIR과 GUSTA_TRACE_FILE을 모두 삭제합니다. 따라서 환경을 그대로 상속하는 Node.js 자식도 추적기를 활성화하지 못하고 해당 테스트는 매번 실행됩니다. 추적에 필요한 두 변수는 유지하도록 조정하고, 실제 preload를 포함한 작은 fixture에서 자식 모듈 변경과 무관한 변경의 재사용 여부를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T973·T974 src/test-trace.mjs:133-135",
+                "message": "서로 다른 커밋에서 통과한 파일들을 함께 재사용하면 provenCommit이 생략됩니다. ARCH-61의 검증 출처를 확인할 수 있도록 복수 커밋의 출처도 결과에 남기는 개선을 권합니다."
+              }
+            ],
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "baseCommit": "0307aff7a5507d1ef20abd18cb71a6401a6f3b49",
+            "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+            "createdAt": "2026-12-31T08:58:15.865Z",
+            "finishedAt": "2026-12-31T09:01:30.789Z",
+            "invalidatedAt": "2026-12-31T09:01:32.317Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "cc3a4305-7368-4967-b687-6ba695454193",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test). These failures are absent on a414694d114b09022430da39414b8f2f016a7063, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "77d43226c66b83c999a08c64c2e2c64d2ee5b1d3",
+            "baseCommit": "a414694d114b09022430da39414b8f2f016a7063",
+            "createdAt": "2026-12-31T09:03:11.563Z",
+            "finishedAt": "2026-12-31T09:03:11.563Z",
+            "invalidatedAt": "2026-12-31T09:03:12.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "189990ea-7001-4eb5-9319-bb1b48521fc0",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "2eef86b5be6a79dee89f0fc3ea71a1df32da92b7",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:03:52.422Z",
+            "invalidatedAt": "2026-12-31T09:06:27.028Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "d99fdc92-3baa-4fa9-b367-2d8ae35810cc",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "6215d27a5의 T973·T975 검증 근거와 T975 재검사 성공을 확인했습니다. T974는 모듈 변경을 놓쳐 잘못된 통과 기록을 재사용하거나, 실패와 무관한 테스트까지 다시 실행하는 문제가 남았습니다. 전체 검증은 호스트에 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:54-67",
+                "message": "CommonJS 모듈 해석이 성공하면 최종 파일만 기록하고 먼저 탐색한 경로는 기록하지 않습니다. Node.js 24에서 require('./package')가 package.json을 읽을 때 package.js의 부재가 기록되지 않는 것을 확인했습니다. 이후 package.js를 추가하면 실제 로드 대상이 바뀌어도 기존 통과 기록이 유효합니다. 해석에 영향을 주는 후보 경로를 추적하거나 완전한 추적이 불가능한 경우 재사용을 막고, 우선순위가 높은 파일을 추가하는 회귀 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:96-100, 163-172",
+                "message": "프로젝트에서 Git을 실행하는 테스트 하나가 실패하고 다른 테스트가 통과하면, 실패한 파일의 complete가 false여서 collect가 실패 여부를 확인하기 전에 null을 반환합니다. 이에 따라 keep이 false가 되어 정상적으로 추적된 통과 파일까지 모두 버립니다. 실패한 파일을 판별하는 단계와 통과 기록의 재사용 가능성을 분리해, 실패 원인이 확인된 경우 성공한 형제 파일의 기록을 보존하세요. 기존의 명령 자체 실패 방어도 유지해야 합니다."
+              }
+            ],
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:06:32.232Z",
+            "finishedAt": "2026-12-31T09:09:39.420Z",
+            "invalidatedAt": "2026-12-31T09:09:40.392Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3eeb8597-7932-4e2e-9b00-ad5ee43e41d1",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "c6ce2452-e165-4129-a54d-30a8b4e374e5",
+            "createdAt": "2026-12-31T09:11:04.379Z",
+            "invalidatedAt": "2026-12-31T09:11:04.920Z",
+            "invalidationReason": "review retry limit"
+          },
+          {
+            "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+            "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:17:26.511Z",
+            "invalidatedAt": "2026-12-31T09:18:36.595Z",
+            "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+          },
+          {
+            "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:70-88",
+                "message": "ESM 패키지 해석에 사용한 package.json이 추적되지 않습니다. Node.js 24에서 패키지 이름으로 import했을 때 complete:true인 기록에 로드된 모듈은 있지만 package.json은 없음을 확인했습니다. 공통 inputs 밖의 하위 패키지에서 imports 또는 exports 매핑을 바꾸면 이전 모듈이 그대로 존재하는 한 잘못된 통과 기록을 재사용할 수 있습니다. 해석에 영향을 주는 패키지 설정을 추적하거나 완전한 추적이 어려우면 재사용을 막고, 매핑 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:93-112, 165-174",
+                "message": "테스트 하나만 신호로 종료되고 나머지가 통과하면 빈 기록의 JSON 파싱이 실패해 keep이 false가 됩니다. 메모리에서 정상 기록 하나와 빈 기록 하나로 재현했으며 다음 실행에서 두 파일 모두 재실행됐습니다. 기존 테스트는 일반 실패도 함께 발생시켜 이 문제를 가립니다. 신호 종료가 유일한 실패인 경우에도 확인된 성공 파일의 기록을 보존하고, 명령 자체의 실패를 통과로 재사용하지 않는 방어는 유지하세요."
+              }
+            ],
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:18:57.478Z",
+            "finishedAt": "2026-12-31T09:22:22.633Z",
+            "invalidatedAt": "2026-12-31T09:22:24.338Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "096b79b7-054f-44eb-8efe-6bc0ce13169a",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace.mjs:158-159, src/test-trace-hook.mjs:84-106",
+                "message": "Node.js는 --require 프리로드를 --import 추적기보다 먼저 실행합니다. Node.js 24.24.0에서 --require로 로드한 모듈과 그 모듈이 읽은 JSON이 기록에서 빠졌는데도 complete가 true임을 메모리에서 확인했습니다. 해당 설정이 공통 inputs 밖에 있으면 변경 후에도 기존 통과 기록이 재사용됩니다. 프리로드의 읽기까지 추적하거나 추적할 수 없는 실행은 재사용에서 제외하고, 설정 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace-hook.mjs:136-139, src/test-trace.mjs:68-71",
+                "message": "테스트가 프로젝트의 fixture 디렉터리를 cpSync로 외부 임시 폴더에 재귀 복사해 검증하면 원본 디렉터리의 모드만 기록됩니다. Node.js 24에서 필터 없는 재귀 복사는 네이티브 코드가 처리하므로 하위 파일 읽기가 공개 fs 래퍼를 거치지 않습니다. 원본 파일 내용이 바뀌어도 기존 통과 기록을 재사용할 수 있습니다. 재귀 복사의 원본 트리를 추적하거나 해당 테스트를 재사용에서 제외하고, 하위 파일 변경 사례를 검증하세요."
+              }
+            ],
+            "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+            "createdAt": "2026-12-31T09:24:07.552Z",
+            "finishedAt": "2026-12-31T09:26:40.139Z",
+            "invalidatedAt": "2026-12-31T09:26:40.966Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2445,
+      "at": "2026-12-31T09:26:41.290Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e99485-d65a-4e84-aa52-b5ac4ef24631",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:26:41.290Z"
+        }
+      }
+    },
+    {
+      "sequence": 2446,
+      "at": "2026-12-31T09:26:41.387Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "09e99485-d65a-4e84-aa52-b5ac4ef24631",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:26:41.290Z"
+        }
+      }
+    },
+    {
+      "sequence": 2454,
+      "at": "2026-12-31T09:28:07.321Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2455,
+      "at": "2026-12-31T09:28:08.115Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2456,
+      "at": "2026-12-31T09:28:08.360Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2457,
+      "at": "2026-12-31T09:28:09.790Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "e9b3701b-7a95-4692-ad8e-4a304e624105",
+        "submittedAt": "2026-12-31T09:28:09.790Z",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "738867e5531025cdd4fd0ebc87afe84256e56747",
+            "at": "2026-12-31T09:28:09.711Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:28:08.970Z",
+                "finishedAt": "2026-12-31T09:28:09.321Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:28:08.970Z",
+            "finishedAt": "2026-12-31T09:28:09.321Z"
+          }
+        ],
+        "verifiedCommit": "738867e5531025cdd4fd0ebc87afe84256e56747"
+      }
+    },
+    {
+      "sequence": 2458,
+      "at": "2026-12-31T09:28:09.906Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "09e99485-d65a-4e84-aa52-b5ac4ef24631",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:26:41.290Z",
+          "finishedAt": "2026-12-31T09:28:09.906Z",
+          "error": null,
+          "summary": "T974의 두 결함을 수정했습니다. 추적기보다 먼저 실행되는 프리로드와 프로젝트 내부 재귀 복사는 통과 기록을 재사용하지 않으며, 기존 캐시도 무효화했습니다. 수정 전 실패한 회귀 사례 2건을 포함해 테스트 16건과 lint가 통과했습니다. 테스트 실행 시간은 19.41초였습니다. 기존 무관한 lint 경고가 남아 있으며, 빌드와 전체 검증은 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2459,
+      "at": "2026-12-31T09:28:16.527Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "b4bed4e9-df9f-436e-93c0-7fe8b661a4f7",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "reviewing",
+          "commit": "738867e5531025cdd4fd0ebc87afe84256e56747",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "e9b3701b-7a95-4692-ad8e-4a304e624105",
+          "createdAt": "2026-12-31T09:28:16.527Z"
+        }
+      }
+    },
+    {
+      "sequence": 2460,
+      "at": "2026-12-31T09:28:17.514Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0a25657f-0fe7-4fef-adfc-ba0042b8132b",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:28:17.514Z"
+        }
+      }
+    },
+    {
+      "sequence": 2461,
+      "at": "2026-12-31T09:28:17.641Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "0a25657f-0fe7-4fef-adfc-ba0042b8132b",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:28:17.514Z"
+        }
+      }
+    },
+    {
+      "sequence": 2462,
+      "at": "2026-12-31T09:29:50.942Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2463,
+      "at": "2026-12-31T09:29:51.613Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2464,
+      "at": "2026-12-31T09:29:51.960Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2465,
+      "at": "2026-12-31T09:29:53.501Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+        "submittedAt": "2026-12-31T09:29:53.501Z",
+        "steps": [
+          {
+            "taskId": "T977",
+            "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "at": "2026-12-31T08:35:52.832Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:35:50.515Z",
+                "finishedAt": "2026-12-31T08:35:50.927Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T978",
+            "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+            "at": "2026-12-31T09:29:53.434Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:29:52.467Z",
+                "finishedAt": "2026-12-31T09:29:53.038Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:29:52.467Z",
+            "finishedAt": "2026-12-31T09:29:53.038Z"
+          }
+        ],
+        "verifiedCommit": "b2da243317482b7ac966d39f1d687b4e1746601b"
+      }
+    },
+    {
+      "sequence": 2466,
+      "at": "2026-12-31T09:29:53.606Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "9a2b02b9-78c4-4f52-bdb3-2e0003e39635",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:26:19.611Z",
+          "finishedAt": "2026-12-31T09:29:53.606Z",
+          "error": null,
+          "summary": "T978의 두 지적을 수정했습니다. 원격 기획 브랜치가 없으면 로컬 브랜치를 확인하고, 선점 후 주차한 태스크는 검사와 리뷰 기록을 보존하면서 선점을 해제합니다. 수정 전 회귀 검사 3개가 실패했고 수정 후 영향 검사 19개와 린트가 통과했습니다. 기존 경고 5건과 검토 후보 24건은 남아 있습니다. 실제 원격 게시와 통합은 모의 처리했으며 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2467,
+      "at": "2026-12-31T09:30:02.780Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "a0e5a197-55c5-4c0f-9c51-ca84117ec53f",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "reviewing",
+          "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+          "createdAt": "2026-12-31T09:30:02.780Z"
+        }
+      }
+    },
+    {
+      "sequence": 2468,
+      "at": "2026-12-31T09:30:03.962Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "94db4838-3255-459e-8fb1-b247400f3f72",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:30:03.962Z"
+        }
+      }
+    },
+    {
+      "sequence": 2469,
+      "at": "2026-12-31T09:30:04.128Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "94db4838-3255-459e-8fb1-b247400f3f72",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:30:03.962Z"
+        }
+      }
+    },
+    {
+      "sequence": 2470,
+      "at": "2026-12-31T09:30:25.429Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "738867e55에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 Node.js의 환경 파일 변경을 놓쳐 통과 기록을 잘못 재사용할 수 있습니다. 전체 검증은 조정자에게 맡겼습니다.",
+        "review": {
+          "id": "b4bed4e9-df9f-436e-93c0-7fe8b661a4f7",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "738867e55에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 Node.js의 환경 파일 변경을 놓쳐 통과 기록을 잘못 재사용할 수 있습니다. 전체 검증은 조정자에게 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T974 · src/test-trace-hook.mjs:26-32,123-148",
+              "message": "Node.js 24.24.0에서 --env-file과 process.loadEnvFile()을 각각 사용해 환경 파일을 읽었을 때, 설정값이 적용됐지만 해당 경로는 추적 기록에서 빠지고 complete가 true로 남는 것을 메모리에서 확인했습니다. 공통 inputs 밖의 환경 파일만 변경하면 영향을 받는 테스트가 다시 실행되지 않습니다. 두 경로 모두 파일을 추적하거나 해당 실행을 재사용에서 제외하고 설정 변경 사례를 검증하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T974 · src/test-trace.mjs:68-71,85-89",
+              "message": "stat·lstat으로 일반 파일의 실행 권한을 검사하는 테스트는 파일 내용이 같으면 권한이 바뀌어도 통과 기록을 재사용합니다. 메타데이터를 검사하는 경우 파일 모드도 비교하는 개선을 권합니다."
+            }
+          ],
+          "commit": "738867e5531025cdd4fd0ebc87afe84256e56747",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "e9b3701b-7a95-4692-ad8e-4a304e624105",
+          "createdAt": "2026-12-31T09:28:16.527Z",
+          "finishedAt": "2026-12-31T09:30:25.429Z"
+        }
+      }
+    },
+    {
+      "sequence": 2471,
+      "at": "2026-12-31T09:30:25.535Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "0a25657f-0fe7-4fef-adfc-ba0042b8132b",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:28:17.514Z",
+          "finishedAt": "2026-12-31T09:30:25.535Z",
+          "error": null,
+          "summary": "738867e55에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 Node.js의 환경 파일 변경을 놓쳐 통과 기록을 잘못 재사용할 수 있습니다. 전체 검증은 조정자에게 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2472,
+      "at": "2026-12-31T09:30:26.754Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+          "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-2",
+          "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1"
+        ],
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "279cae90-7a51-4344-be72-0f080dc05520",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "a414694d1 검토 결과, 실패한 검사를 통과로 재사용할 수 있어 수정이 필요합니다. 모듈 탐색 누락과 실제 배치 환경의 자식 프로세스 추적 문제도 확인했습니다. 작업자의 영향 테스트 기록을 검토했으며 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 src/test-trace.mjs:135,162-166",
+                "message": "테스트 파일이 모두 성공하고 검사 명령 자체가 실패하면 다음 실행이 cached로 통과합니다. `node --test {files} && false`에 해당하는 결과를 메모리에서 재현했으며, 실패 직후 재실행 대상이 0개였습니다. 실패 원인을 개별 파일에 귀속할 수 없을 때는 전체 검사 성공으로 재사용하지 않도록 하고, 실패한 명령이 다시 실행되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 src/test-trace-hook.mjs:59-64",
+                "message": "CommonJS에서 `require('./optional-plugin')`이 실패하면 확장자 없는 경로만 기록합니다. Node.js 24에서 추적 결과가 complete:true인 것을 확인했습니다. 이후 optional-plugin.js가 생겨도 기존 통과 기록이 유효해져 달라진 동작을 검사하지 않습니다. 실제 탐색 후보를 기록하거나 완전한 추적이 불가능하면 재사용을 제외하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T975 spec/checks.json:24 / test/helpers/hermetic-env.mjs:11-14",
+                "message": "실제 배치 명령의 preload가 GUSTA_TRACE_DIR과 GUSTA_TRACE_FILE을 모두 삭제합니다. 따라서 환경을 그대로 상속하는 Node.js 자식도 추적기를 활성화하지 못하고 해당 테스트는 매번 실행됩니다. 추적에 필요한 두 변수는 유지하도록 조정하고, 실제 preload를 포함한 작은 fixture에서 자식 모듈 변경과 무관한 변경의 재사용 여부를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T973·T974 src/test-trace.mjs:133-135",
+                "message": "서로 다른 커밋에서 통과한 파일들을 함께 재사용하면 provenCommit이 생략됩니다. ARCH-61의 검증 출처를 확인할 수 있도록 복수 커밋의 출처도 결과에 남기는 개선을 권합니다."
+              }
+            ],
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "baseCommit": "0307aff7a5507d1ef20abd18cb71a6401a6f3b49",
+            "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+            "createdAt": "2026-12-31T08:58:15.865Z",
+            "finishedAt": "2026-12-31T09:01:30.789Z",
+            "invalidatedAt": "2026-12-31T09:01:32.317Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "cc3a4305-7368-4967-b687-6ba695454193",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node --test test/own-check-plan.test.mjs` (its output names no test). These failures are absent on a414694d114b09022430da39414b8f2f016a7063, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "77d43226c66b83c999a08c64c2e2c64d2ee5b1d3",
+            "baseCommit": "a414694d114b09022430da39414b8f2f016a7063",
+            "createdAt": "2026-12-31T09:03:11.563Z",
+            "finishedAt": "2026-12-31T09:03:11.563Z",
+            "invalidatedAt": "2026-12-31T09:03:12.649Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "189990ea-7001-4eb5-9319-bb1b48521fc0",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "2eef86b5be6a79dee89f0fc3ea71a1df32da92b7",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:03:52.422Z",
+            "invalidatedAt": "2026-12-31T09:06:27.028Z",
+            "invalidationReason": "리뷰 중 제출 커밋 또는 겹치는 상위 변경이 바뀌었습니다."
+          },
+          {
+            "id": "d99fdc92-3baa-4fa9-b367-2d8ae35810cc",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "6215d27a5의 T973·T975 검증 근거와 T975 재검사 성공을 확인했습니다. T974는 모듈 변경을 놓쳐 잘못된 통과 기록을 재사용하거나, 실패와 무관한 테스트까지 다시 실행하는 문제가 남았습니다. 전체 검증은 호스트에 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:54-67",
+                "message": "CommonJS 모듈 해석이 성공하면 최종 파일만 기록하고 먼저 탐색한 경로는 기록하지 않습니다. Node.js 24에서 require('./package')가 package.json을 읽을 때 package.js의 부재가 기록되지 않는 것을 확인했습니다. 이후 package.js를 추가하면 실제 로드 대상이 바뀌어도 기존 통과 기록이 유효합니다. 해석에 영향을 주는 후보 경로를 추적하거나 완전한 추적이 불가능한 경우 재사용을 막고, 우선순위가 높은 파일을 추가하는 회귀 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:96-100, 163-172",
+                "message": "프로젝트에서 Git을 실행하는 테스트 하나가 실패하고 다른 테스트가 통과하면, 실패한 파일의 complete가 false여서 collect가 실패 여부를 확인하기 전에 null을 반환합니다. 이에 따라 keep이 false가 되어 정상적으로 추적된 통과 파일까지 모두 버립니다. 실패한 파일을 판별하는 단계와 통과 기록의 재사용 가능성을 분리해, 실패 원인이 확인된 경우 성공한 형제 파일의 기록을 보존하세요. 기존의 명령 자체 실패 방어도 유지해야 합니다."
+              }
+            ],
+            "commit": "6215d27a5b4e9414f82f8453df9712ced62a93a3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "406a6efe-86cf-47b6-ba50-729227bb47f0",
+            "createdAt": "2026-12-31T09:06:32.232Z",
+            "finishedAt": "2026-12-31T09:09:39.420Z",
+            "invalidatedAt": "2026-12-31T09:09:40.392Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3eeb8597-7932-4e2e-9b00-ad5ee43e41d1",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "c6ce2452-e165-4129-a54d-30a8b4e374e5",
+            "createdAt": "2026-12-31T09:11:04.379Z",
+            "invalidatedAt": "2026-12-31T09:11:04.920Z",
+            "invalidationReason": "review retry limit"
+          },
+          {
+            "id": "58e73738-0ab4-41cc-b9e1-4f34c4e72dc7",
+            "owner": "8d316ff7-db7e-46b8-878e-a390e8ac6338/reviewer-1",
+            "status": "reviewing",
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "d0474a7c7fd109e48f1dd1d342f6c18f8b8affce",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:17:26.511Z",
+            "invalidatedAt": "2026-12-31T09:18:36.595Z",
+            "invalidationReason": "adapter exited 1: codex 실행 실패 (interrupted)"
+          },
+          {
+            "id": "5f9ccf48-2dfa-4831-ac50-0796dce2ba41",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "16342a6a1에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 ESM 모듈 변경을 놓치는 문제와 신호 종료 후 통과 기록을 잃는 문제가 남았습니다. 전체 검증은 조정자에게 위임했습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:70-88",
+                "message": "ESM 패키지 해석에 사용한 package.json이 추적되지 않습니다. Node.js 24에서 패키지 이름으로 import했을 때 complete:true인 기록에 로드된 모듈은 있지만 package.json은 없음을 확인했습니다. 공통 inputs 밖의 하위 패키지에서 imports 또는 exports 매핑을 바꾸면 이전 모듈이 그대로 존재하는 한 잘못된 통과 기록을 재사용할 수 있습니다. 해석에 영향을 주는 패키지 설정을 추적하거나 완전한 추적이 어려우면 재사용을 막고, 매핑 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace.mjs:93-112, 165-174",
+                "message": "테스트 하나만 신호로 종료되고 나머지가 통과하면 빈 기록의 JSON 파싱이 실패해 keep이 false가 됩니다. 메모리에서 정상 기록 하나와 빈 기록 하나로 재현했으며 다음 실행에서 두 파일 모두 재실행됐습니다. 기존 테스트는 일반 실패도 함께 발생시켜 이 문제를 가립니다. 신호 종료가 유일한 실패인 경우에도 확인된 성공 파일의 기록을 보존하고, 명령 자체의 실패를 통과로 재사용하지 않는 방어는 유지하세요."
+              }
+            ],
+            "commit": "16342a6a1d28d7e5871c5c67f9012bab379f0fa3",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "fc11a471-4eb3-43cb-87ef-9ecf322d2cee",
+            "createdAt": "2026-12-31T09:18:57.478Z",
+            "finishedAt": "2026-12-31T09:22:22.633Z",
+            "invalidatedAt": "2026-12-31T09:22:24.338Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "096b79b7-054f-44eb-8efe-6bc0ce13169a",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "ade6c57c7에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974에는 변경된 입력을 놓쳐 통과 기록을 잘못 재사용하는 경로가 두 곳 남았습니다. 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace.mjs:158-159, src/test-trace-hook.mjs:84-106",
+                "message": "Node.js는 --require 프리로드를 --import 추적기보다 먼저 실행합니다. Node.js 24.24.0에서 --require로 로드한 모듈과 그 모듈이 읽은 JSON이 기록에서 빠졌는데도 complete가 true임을 메모리에서 확인했습니다. 해당 설정이 공통 inputs 밖에 있으면 변경 후에도 기존 통과 기록이 재사용됩니다. 프리로드의 읽기까지 추적하거나 추적할 수 없는 실행은 재사용에서 제외하고, 설정 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T974 · src/test-trace-hook.mjs:136-139, src/test-trace.mjs:68-71",
+                "message": "테스트가 프로젝트의 fixture 디렉터리를 cpSync로 외부 임시 폴더에 재귀 복사해 검증하면 원본 디렉터리의 모드만 기록됩니다. Node.js 24에서 필터 없는 재귀 복사는 네이티브 코드가 처리하므로 하위 파일 읽기가 공개 fs 래퍼를 거치지 않습니다. 원본 파일 내용이 바뀌어도 기존 통과 기록을 재사용할 수 있습니다. 재귀 복사의 원본 트리를 추적하거나 해당 테스트를 재사용에서 제외하고, 하위 파일 변경 사례를 검증하세요."
+              }
+            ],
+            "commit": "ade6c57c7ae81b20bb2316a962c23393365335b0",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "8fec7968-cad2-461e-90d3-ee812528d8c3",
+            "createdAt": "2026-12-31T09:24:07.552Z",
+            "finishedAt": "2026-12-31T09:26:40.139Z",
+            "invalidatedAt": "2026-12-31T09:26:40.966Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "b4bed4e9-df9f-436e-93c0-7fe8b661a4f7",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "738867e55에서 이전 T974 지적 두 건의 수정과 작업자 검증 기록을 확인했습니다. T973·T975는 승인 기준에 부합합니다. T974는 Node.js의 환경 파일 변경을 놓쳐 통과 기록을 잘못 재사용할 수 있습니다. 전체 검증은 조정자에게 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T974 · src/test-trace-hook.mjs:26-32,123-148",
+                "message": "Node.js 24.24.0에서 --env-file과 process.loadEnvFile()을 각각 사용해 환경 파일을 읽었을 때, 설정값이 적용됐지만 해당 경로는 추적 기록에서 빠지고 complete가 true로 남는 것을 메모리에서 확인했습니다. 공통 inputs 밖의 환경 파일만 변경하면 영향을 받는 테스트가 다시 실행되지 않습니다. 두 경로 모두 파일을 추적하거나 해당 실행을 재사용에서 제외하고 설정 변경 사례를 검증하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T974 · src/test-trace.mjs:68-71,85-89",
+                "message": "stat·lstat으로 일반 파일의 실행 권한을 검사하는 테스트는 파일 내용이 같으면 권한이 바뀌어도 통과 기록을 재사용합니다. 메타데이터를 검사하는 경우 파일 모드도 비교하는 개선을 권합니다."
+              }
+            ],
+            "commit": "738867e5531025cdd4fd0ebc87afe84256e56747",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "e9b3701b-7a95-4692-ad8e-4a304e624105",
+            "createdAt": "2026-12-31T09:28:16.527Z",
+            "finishedAt": "2026-12-31T09:30:25.429Z",
+            "invalidatedAt": "2026-12-31T09:30:26.754Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2473,
+      "at": "2026-12-31T09:30:27.371Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "dc1409e2-c21c-437f-9442-aca524c8b63d",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:30:27.371Z"
+        }
+      }
+    },
+    {
+      "sequence": 2474,
+      "at": "2026-12-31T09:30:27.518Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "dc1409e2-c21c-437f-9442-aca524c8b63d",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:30:27.371Z"
+        }
+      }
+    },
+    {
+      "sequence": 2483,
+      "at": "2026-12-31T09:31:40.302Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2484,
+      "at": "2026-12-31T09:31:41.171Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2485,
+      "at": "2026-12-31T09:31:41.442Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2486,
+      "at": "2026-12-31T09:31:43.005Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "d3dc9f02-fe2f-4c59-81a8-745b60e3efae",
+        "submittedAt": "2026-12-31T09:31:43.005Z",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "4014737dee25f848daa4e8439609b15450bdff04",
+            "at": "2026-12-31T09:31:42.926Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T09:31:42.017Z",
+                "finishedAt": "2026-12-31T09:31:42.493Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T09:31:42.017Z",
+            "finishedAt": "2026-12-31T09:31:42.493Z"
+          }
+        ],
+        "verifiedCommit": "4014737dee25f848daa4e8439609b15450bdff04"
+      }
+    },
+    {
+      "sequence": 2487,
+      "at": "2026-12-31T09:31:43.104Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "dc1409e2-c21c-437f-9442-aca524c8b63d",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:30:27.371Z",
+          "finishedAt": "2026-12-31T09:31:43.104Z",
+          "error": null,
+          "summary": "T974의 환경 파일 추적과 파일 권한 변경 감지를 수정했습니다. 기존 캐시를 무효화하고 회귀 테스트를 추가했습니다. 수정 전 실패한 두 사례를 포함해 테스트 17건이 16.74초에 통과했고 lint도 성공했습니다. 기존의 무관한 lint 경고는 남아 있습니다. 빌드와 전체 검증은 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2488,
+      "at": "2026-12-31T09:31:51.994Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "7c981961-9a9a-4e38-9ed5-b97819baefce",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "reviewing",
+          "commit": "4014737dee25f848daa4e8439609b15450bdff04",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "d3dc9f02-fe2f-4c59-81a8-745b60e3efae",
+          "createdAt": "2026-12-31T09:31:51.994Z"
+        }
+      }
+    },
+    {
+      "sequence": 2489,
+      "at": "2026-12-31T09:31:53.043Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a7b1b15e-d15b-4e7d-8d35-1a4033a16bc2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:31:53.043Z"
+        }
+      }
+    },
+    {
+      "sequence": 2490,
+      "at": "2026-12-31T09:31:53.174Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "a7b1b15e-d15b-4e7d-8d35-1a4033a16bc2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:31:53.043Z"
+        }
+      }
+    },
+    {
+      "sequence": 2491,
+      "at": "2026-12-31T09:32:25.352Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다.",
+        "review": {
+          "id": "a0e5a197-55c5-4c0f-9c51-ca84117ec53f",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T978 · src/vibe-loop.mjs:2932-2935, 2972-2975, 3101-3105",
+              "message": "기획 게시와 선점 후 일부 코드를 커밋하고 검사에 실패한 채 parked를 반환하면, releaseTask가 상태를 todo로 되돌립니다. 이때 checkGates에는 실패 기록만 있고 broken은 아직 없어 병합 보류가 설정되지 않습니다. requestPlanned도 true여서 종료 시 flush(true)가 실행되고, unfinishedWork는 이 커밋을 막지 못합니다. 기존 주차 테스트의 가짜 integration도 HEAD를 landed로 반환하지만 이를 검사하지 않습니다. 선점은 해제하되 미완료 구현 커밋은 검사와 리뷰가 끝날 때까지 통합에서 제외하고, 주차 후 해당 커밋이 합쳐지지 않는지 검증하세요."
+            }
+          ],
+          "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+          "createdAt": "2026-12-31T09:30:02.780Z",
+          "finishedAt": "2026-12-31T09:32:25.351Z"
+        }
+      }
+    },
+    {
+      "sequence": 2492,
+      "at": "2026-12-31T09:32:25.459Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "94db4838-3255-459e-8fb1-b247400f3f72",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:30:03.962Z",
+          "finishedAt": "2026-12-31T09:32:25.459Z",
+          "error": null,
+          "summary": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2495,
+      "at": "2026-12-31T09:32:26.890Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "b4938530-164a-48db-9455-e471f17940a3",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다). These failures are absent on a87a23d0a7e8b19f81bdf2658870e5e472722275, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "604b3d62868d13bd2d903dcc90a0ccbd9f5a6f1e",
+            "baseCommit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "createdAt": "2026-12-31T08:44:04.672Z",
+            "finishedAt": "2026-12-31T08:44:04.672Z",
+            "invalidatedAt": "2026-12-31T08:44:09.664Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3b2bde64-2a0a-40ea-ba0e-519a013fa53e",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T977의 문서 생성·롤백·중복 방지 근거와 T978의 수정 후 검사 통과 기록을 확인했습니다. 6bcbdaa31에서 T978의 미게시 기획 복구, 구현 인계 전 빈틈 읽기, 기존 회귀 검사 호환성에 수정이 필요합니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:1614-1626, 1663-1670, 2851-2852",
+                "message": "plan-apply --commit 직후 plan-push 전에 단위가 중단되면, 로컬에 생성된 태스크만으로 requestPlanned를 true로 설정하고 구현을 시작합니다. 게시 실패 직후 중단된 경우에도 같은 문제가 생깁니다. 기존 기획 커밋을 보존하고 게시 여부를 확인한 뒤, 미게시 상태라면 재기획 없이 게시를 마치거나 실패 시 주차하세요. 중단 및 호스트 재시작 양쪽에서 확인해야 합니다."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/agent-adapter.mjs:295, skills/gusta-start/references/request.md:21-22",
+                "message": "태스크가 여러 개이거나 다른 도구·모델에 넘겨야 하는 경우에도 기획 결과를 바로 반환합니다. 기존 gusta-create-task가 수행하던 빈틈 읽기와 충돌 정리가 빠졌습니다. ARCH-64의 생략 예외는 같은 단위가 직접 구현하는 단일 태스크에만 적용됩니다. 다른 단위에 넘기는 새 태스크에는 ARCH-46의 읽기와 결과 정리 절차를 유지하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · test/agent-adapter.test.mjs:625-629, test/vibe-loop-restart.test.mjs:15-38",
+                "message": "작업자가 통과를 기록한 검사 목록에 두 기존 회귀 검사가 빠졌습니다. 첫 검사는 새 프롬프트에서 사라진 문구를 요구하고, 재시작 검사는 미완성 기획의 복구 순서와 스냅샷 인계를 검증하는데 변경된 분기와 기대값이 충돌합니다. 새 계약에 맞게 기존 검사를 정리하고, 미완성 기획 보존과 게시 완료 후 재기획 방지를 구분해 해당 검사들의 통과 근거를 남기세요."
+              }
+            ],
+            "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+            "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+            "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+            "createdAt": "2026-12-31T08:55:31.980Z",
+            "finishedAt": "2026-12-31T08:58:23.695Z",
+            "invalidatedAt": "2026-12-31T09:00:37.688Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "82f5645b-8ce1-4840-9e74-5e951cbfa267",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "eb23634d0에서 이전 수정 요청과 작업자의 검사 통과 기록을 확인했습니다. T978의 중단 복구에서 검사·리뷰 누락과 완료 판정 오류가 남았고, T977은 결과를 작성하지 않은 태스크도 마감할 수 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:256-265, 1628-1641, 2866-2874",
+                "message": "게시한 태스크를 시작하고 doing 상태와 일부 구현을 커밋한 뒤 continue하거나 중단되면, 현재 태스크 파일이 게시 당시의 todo 파일과 달라 미게시 기획으로 판정됩니다. 이때 첫 단위의 검사와 구현 커밋을 기록하지 않아 다음 단위가 마감하면 실패한 검사와 리뷰 범위에서 첫 구현이 빠집니다. 게시 당시의 기획을 기준으로 게시 여부를 확인하고, 이어서 마감할 때 모든 구현 커밋과 검사 결과가 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:1014-1018, 1639, 2904",
+                "message": "두 태스크를 게시한 직후 기획 단위가 시간 초과로 끝나면 호스트가 기획을 인수해 두 태스크를 모두 완료해도 실패한 request 기록이 미해결로 남습니다. 후속 단위는 태스크 ID로 기록되므로 objectiveComplete가 false가 됩니다. 호스트가 인수한 기획은 완료 판정에 반영하고, 두 태스크 게시 후 중단되는 경우까지 확인하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T977 · src/spec-apply.mjs:246-250",
+                "message": "생성한 태스크의 result 네 줄을 모두 '-'로 채워 두면 기존 vibe task done이 이를 작성된 결과로 인정합니다. acceptance만 체크하고 결과와 검증 근거를 전혀 쓰지 않아도 마감할 수 있습니다. assets/task.md의 기존 미작성 표시를 사용하고, 생성 직후 acceptance만 체크한 태스크의 마감이 거절되는지 확인하세요."
+              }
+            ],
+            "commit": "eb23634d01d2b96b3f08970087fa4cd2a8f419e7",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "8c780e95-f982-4c15-9e34-cc8fb20dcc10",
+            "createdAt": "2026-12-31T09:06:33.195Z",
+            "finishedAt": "2026-12-31T09:09:48.019Z",
+            "invalidatedAt": "2026-12-31T09:09:48.839Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "f0014d73-272d-460b-aaf4-0432599c3d8c",
+            "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "49f10c067에서 T977의 미작성 결과 마감 방지와 T978의 게시 후 복구 수정을 확인했습니다. 작업자가 기록한 20개 검사 통과에도 로컬 기획 설정에서 검사와 리뷰가 누락되는 문제가 남았습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:256-261, 1645-1648, 2883-2891",
+                "message": "SETTINGS가 `plan: -`이면 `vibe plan-push`가 정상적으로 성공해도 requestPublished는 항상 false입니다. 단일 태스크를 선점하고 일부 구현을 커밋한 뒤 continue하거나 중단되면 첫 단위의 검사와 구현 커밋이 기록되지 않습니다. 다음 단위가 마감하면서 첫 검사 실패를 놓치고 리뷰에서도 첫 구현이 빠질 수 있습니다. 로컬 기획의 성공 조건을 반영하고, 해당 설정에서도 중단 전 검사와 모든 구현 커밋이 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:231-248, 1645-1653, 2883-2884",
+                "message": "기획 단위가 아직 태스크를 만들지 못하고 `kind: planning`, `id: -`, `outcome: continue`로 반환하면 완료된 기획처럼 배정을 검증해 실행이 실패합니다. 이때 plan-sync로 다른 세션의 태스크 하나가 들어왔다면 그 태스크를 요청 범위로 잘못 채택할 수도 있습니다. 미완료 기획에 자체 생성 태스크가 없으면 기획 복구를 이어 가고, 동기화로 들어온 태스크가 선택되지 않는지 확인하세요."
+              }
+            ],
+            "commit": "49f10c06791fe895fc04a43caaa8549f44f5544c",
+            "baseCommit": "ccbbdba0c8dc7f92cd1a5db27c49d9d95a32de65",
+            "submissionId": "75aabae9-ce07-48c1-bd62-953e7153c9d3",
+            "createdAt": "2026-12-31T09:14:11.199Z",
+            "finishedAt": "2026-12-31T09:16:51.786Z",
+            "invalidatedAt": "2026-12-31T09:16:52.746Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "3426f29c-179f-4380-9f87-3fff13b7081c",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "d02a1f8ee에서 T977과 이전 지적 두 건의 수정 및 작업자 검증 기록을 확인했습니다. T978에는 게시 후 중단과 주차 시 검사·리뷰 기록이 누락되는 경로가 남아 있습니다. 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:250-276, 1649, 2882-2890",
+                "message": "원격 저장소가 있지만 기획 브랜치는 로컬에만 있으면 plan-push는 로컬 브랜치를 갱신하고 성공합니다. 그러나 requestPublished는 원격 추적 브랜치만 조회합니다. 이 상태에서 일부 구현을 커밋하고 continue하거나 중단되면 첫 검사와 구현 커밋이 기록되지 않아 후속 마감에서 실패를 놓치고 리뷰 범위가 줄어듭니다. plan-push와 동일한 브랜치 선택 규칙을 적용하고 이 구성에서도 검사와 리뷰 범위가 유지되는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T978 · src/vibe-loop.mjs:1641-1643, 2925-2934, 2965-2969",
+                "message": "기획 게시와 선점에 성공한 뒤 구현 중 권한 부족 등으로 kind task, outcome parked를 반환하면 게시 실패와 같은 기획 복구 경로로 들어갑니다. 이미 수행한 검사와 구현 커밋이 기록되지 않고 일반 주차 처리의 releaseTask도 건너뛰어 doing 상태가 남습니다. 게시 전 기획 주차와 선점 후 구현 주차를 구분하고, 후자는 검사·리뷰 기록을 보존하면서 선점을 해제하도록 검증하세요."
+              }
+            ],
+            "commit": "d02a1f8ee75e2dea31cf06d2b07d5cb5efcf864b",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "45804095-64d2-4116-8eaa-b2df6ac5c255",
+            "createdAt": "2026-12-31T09:23:37.686Z",
+            "finishedAt": "2026-12-31T09:26:18.247Z",
+            "invalidatedAt": "2026-12-31T09:26:19.216Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "a0e5a197-55c5-4c0f-9c51-ca84117ec53f",
+            "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-2",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "b2da24331에서 T977과 이전 수정 요청 두 건의 반영을 확인했습니다. T978은 주차한 구현 커밋이 검사·리뷰 없이 통합될 수 있어 수정이 필요합니다. 작업자 검증 기록을 검토했고 최종 검사는 호스트에 맡겼습니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T978 · src/vibe-loop.mjs:2932-2935, 2972-2975, 3101-3105",
+                "message": "기획 게시와 선점 후 일부 코드를 커밋하고 검사에 실패한 채 parked를 반환하면, releaseTask가 상태를 todo로 되돌립니다. 이때 checkGates에는 실패 기록만 있고 broken은 아직 없어 병합 보류가 설정되지 않습니다. requestPlanned도 true여서 종료 시 flush(true)가 실행되고, unfinishedWork는 이 커밋을 막지 못합니다. 기존 주차 테스트의 가짜 integration도 HEAD를 landed로 반환하지만 이를 검사하지 않습니다. 선점은 해제하되 미완료 구현 커밋은 검사와 리뷰가 끝날 때까지 통합에서 제외하고, 주차 후 해당 커밋이 합쳐지지 않는지 검증하세요."
+              }
+            ],
+            "commit": "b2da243317482b7ac966d39f1d687b4e1746601b",
+            "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+            "submissionId": "eabf1620-d50d-47c9-9ee1-5ed65fdefc12",
+            "createdAt": "2026-12-31T09:30:02.780Z",
+            "finishedAt": "2026-12-31T09:32:25.351Z",
+            "invalidatedAt": "2026-12-31T09:32:26.890Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2498,
+      "at": "2026-12-31T09:32:27.852Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34b66626-c257-4d8f-a12d-07fc5bbe78ef",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:32:27.852Z"
+        }
+      }
+    },
+    {
+      "sequence": 2500,
+      "at": "2026-12-31T09:32:28.288Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34b66626-c257-4d8f-a12d-07fc5bbe78ef",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:32:27.852Z"
+        }
+      }
+    },
+    {
+      "sequence": 2504,
+      "at": "2026-12-31T09:34:24.267Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "7c981961-9a9a-4e38-9ed5-b97819baefce",
+          "owner": "1978da9a-de3e-48e3-a94a-e6412ea19148/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "4014737de의 T973·T974·T975를 승인합니다. 이전 환경 파일 추적과 파일 권한 비교 지적이 수정됐으며 작업자의 영향 테스트 통과 기록을 확인했습니다. 전체 검증은 조정자에게 맡겼습니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T974 · src/test-trace-hook.mjs:136, src/test-trace.mjs:66-72",
+              "message": "Node.js 24.24.0에서 fs.promises.realpath() 호출이 존재 여부로만 기록되는 것을 확인했습니다. 심볼릭 링크가 권한이 같은 다른 파일을 가리키도록 바뀌면 반환 경로 변경을 놓칠 수 있습니다. 실제 해석된 경로도 비교하는 개선을 권합니다."
+            }
+          ],
+          "commit": "4014737dee25f848daa4e8439609b15450bdff04",
+          "baseCommit": "61459da51ac78a89ee08875664422daf0456219c",
+          "submissionId": "d3dc9f02-fe2f-4c59-81a8-745b60e3efae",
+          "createdAt": "2026-12-31T09:31:51.994Z",
+          "finishedAt": "2026-12-31T09:34:24.267Z"
+        }
+      }
+    },
+    {
+      "sequence": 2505,
+      "at": "2026-12-31T09:34:24.394Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "a7b1b15e-d15b-4e7d-8d35-1a4033a16bc2",
+          "runner": "1978da9a-de3e-48e3-a94a-e6412ea19148",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:31:53.043Z",
+          "finishedAt": "2026-12-31T09:34:24.394Z",
+          "error": null,
+          "summary": "4014737de의 T973·T974·T975를 승인합니다. 이전 환경 파일 추적과 파일 권한 비교 지적이 수정됐으며 작업자의 영향 테스트 통과 기록을 확인했습니다. 전체 검증은 조정자에게 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2506,
+      "at": "2026-12-31T09:34:24.868Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]
