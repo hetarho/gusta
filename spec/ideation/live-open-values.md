@@ -6,7 +6,7 @@ gusta-kind: ideation
 
 ## vision
 The owner said on 261231: the agent cannot adjust environment values at all now. Let it change them unless they are private, like an API key.
-Today (HYPER-48): the coordinator names the values, and only the owner enters one. No value is shown again after it is saved.
+Today (WEB-48): the coordinator names the values, and only the owner enters one. No value is shown again after it is saved.
 
 ## explored
 - [o] The coordinator reads and changes a value that is not secret. A secret value stays with the owner alone ← the owner's request
@@ -28,7 +28,7 @@ Today (HYPER-48): the coordinator names the values, and only the owner enters on
 - -
 
 ## domains
-- [o] HYPER: environment values, HYPER-48 with its two constraints, and the store in ARCH-32 →HYPER
+- [o] WEB: environment values, WEB-48 with its two constraints, and the store in ARCH-32 →WEB
 
 ## open
 - Which view stays: one list, or two shelves?
