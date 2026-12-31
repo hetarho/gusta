@@ -2851,6 +2851,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "7e4dedbc2e845ff5898a17f41a57ed1704c2ae8c"
+    },
+    "5da5316ebd90b63b60981dde": {
+      "id": "5da5316ebd90b63b60981dde",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "scanlive",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-scanlive-4a7106ad",
+      "head": "7e4dedbc2e845ff5898a17f41a57ed1704c2ae8c",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T01:50:14.132Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
