@@ -61,7 +61,7 @@ async function setup(t) {
           received.push(frame)
           if (frame.type !== 'send') return
           if (frame.text.startsWith('Refuse ')) return emit({ type: 'notice', text: 'Message refused.' })
-          onAccepted?.()
+          await onAccepted?.()
           if (running) return emit({ type: 'waiting', id: 'wait-' + received.length, text: frame.text })
           emit({ type: 'start', text: frame.text, speaker: frame.text.startsWith('/') ? null : provider })
           running = !frame.text.startsWith('/')
@@ -164,6 +164,78 @@ test('a hand-over rolls back earlier copies if a later file exceeds the protecte
   const records = await listFiles({ folder: roomFolder })
   assert.deepEqual(records.filter(file => !file.removedAt).map(file => file.id), [filler.id])
   assert.ok(records.some(file => file.name === 'first.txt' && file.removedAt))
+})
+
+test('a route failure saved by the real engine binds the draft and renews prior attachments', async t => {
+  const { context, services, start, upload, advance, roomFolder } = await setup(t)
+  context.deps.editorChat = options => editorChat({ ...options, instructions: 'Answer the message.', selectRoute() {
+    throw Object.assign(new Error('No account has quota.'), { failure: { kind: 'usage-limit' } })
+  } })
+  const rooms = start(createRooms)
+  const prior = await upload(place, 'prior.txt'), draft = await upload(place, 'new.txt')
+  const { id } = await services.conversations.create(place)
+  await useFiles({ folder: roomFolder, conversation: id, ids: [prior.id], now: advance })
+  const now = time(advance())
+  const answer = new Promise(resolve => {
+    const unlisten = context.journal.subscribe(({ conversation, data }) => {
+      if (conversation === id && data?.type === 'answer') { unlisten(); resolve(data) }
+    })
+  })
+  await rooms.receive('sample', { ...message(draft.label), conversation: id })
+  assert.equal((await answer).text, 'No account has quota.')
+  const store = await openConversation(context.root, id)
+  assert.equal((await store.read(id)).turns[0].request, draft.label)
+  await rooms.dispose()
+  const entries = await listFiles({ folder: roomFolder })
+  for (const item of entries) assert.deepEqual([item.conversation, item.usedAt], [id, now])
+})
+
+test('a secret refused by the room engine fails the hand-over and removes the copy', async t => {
+  const { context, services, start, upload, roomFolder } = await setup(t)
+  context.deps.editorChat = options => editorChat({ ...options, instructions: 'Answer the message.' })
+  services.rooms = start(createRooms)
+  const file = await upload('lobby', 'refused.txt')
+  const { handler } = routes(context).find(({ method }) => method === 'POST')
+  await assert.rejects(handler({ body: { project: 'sample', text: `-----BEGIN TEST PRIVATE KEY-----\n${file.label}` } }),
+    { statusCode: 409, message: /Not handed over\. .*비밀 값/s })
+  const [copy] = await listFiles({ folder: roomFolder })
+  assert.ok(copy.removedAt)
+})
+
+test('a competing upload cannot evict a hand-over copy between the copy and room admission', async t => {
+  const { context, services, start, upload, roomFolder } = await setup(t)
+  const filler = await upload(place, 'busy.txt')
+  await useFiles({ folder: roomFolder, ids: [filler.id], conversation: 'busy' })
+  await truncate(path.join(roomFolder, filler.id, filler.name), FILE_LIMITS.total - 1)
+  services.conversations.busy = () => ['busy']
+  const rooms = start(createRooms)
+  let competingError
+  services.rooms = { ...rooms, async admission(id) {
+    await upload(place, 'competing.txt', 'a').catch(error => { competingError = error })
+    return rooms.admission(id)
+  } }
+  const file = await upload('lobby', 'protected.txt', 'a')
+  const { handler } = routes(context).find(({ method }) => method === 'POST')
+  const result = await handler({ body: { project: 'sample', text: file.label } })
+  await rooms.dispose()
+  assert.equal(competingError?.statusCode, 507)
+  const copy = (await listFiles({ folder: roomFolder })).find(({ name }) => name === file.name)
+  assert.equal(copy.conversation, result.conversation)
+  assert.equal(await readFile(copy.path, 'utf8'), 'a')
+})
+
+test('an agent-written turn renews existing attachments without claiming its labels', async t => {
+  const { services, start, upload, advance, roomFolder } = await setup(t)
+  const rooms = start(createRooms)
+  const prior = await upload(place, 'prior.txt'), draft = await upload(place, 'draft.txt')
+  const { id } = await services.conversations.create(place)
+  await useFiles({ folder: roomFolder, conversation: id, ids: [prior.id], now: advance })
+  const now = time(advance())
+  assert.equal(await rooms.write('sample', id, { message: '00000000-0000-4000-8000-000000000001', messages: [draft.label], answer: 'Done.', provider }), true)
+  await rooms.dispose()
+  const files = new Map((await listFiles({ folder: roomFolder })).map(file => [file.id, file]))
+  assert.equal(files.get(prior.id).usedAt, now)
+  assert.equal(files.get(draft.id).conversation, null)
 })
 
 for (const channel of ['room', 'lobby']) {

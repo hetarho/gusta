@@ -313,7 +313,19 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     if (shared) guard(shared)
     else unanswered = { request, read: taking?.read ?? [], author }
     signal?.throwIfAborted()
-    coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator
+    const accept = async () => {
+      try { await onAccepted?.() }
+      catch (error) {
+        unanswered = undefined
+        throw error
+      }
+    }
+    try { coordinator = coordinatorForTurn ? await coordinatorForTurn() : coordinator }
+    catch (error) {
+      // A route failure still leaves the checked request as a failed turn.
+      if (unanswered) await accept()
+      throw error
+    }
     if (!coordinator) {
       unanswered = undefined
       fail(t('Choose a coordinator first.', '대화할 조정자를 먼저 선택하세요.'))
@@ -324,6 +336,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
       if (shared) last = shared
       throw notSent(error)
     })
+    await accept()
     // A turn that goes on after a restart takes the session of the turn that was cut, when its tool is still the same.
     // Otherwise the owner's message starts it as it was sent.
     const resumed = resuming
@@ -383,7 +396,6 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     let text
     try {
       signal?.throwIfAborted()
-      onAccepted?.()
       const asked = yammy ? coordinator.askYammy(put(request)[0], signal, history) : coordinator.ask(...put(request))
       // The tool refused the session: the owner's message starts a new one, with the saved history (WEB-9).
       const answering = !goesOn ? asked : asked.catch(error => {

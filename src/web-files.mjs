@@ -10,6 +10,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import { FILE_LIMITS, labelOf, listFiles, removeFile, saveFile } from './chat-files.mjs'
 import { asProjectUser, projectAccess } from './host-users.mjs'
+import { ownProcess } from './process-identity.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { git } from './workspace.mjs'
 
@@ -34,11 +35,11 @@ export async function projectFilesFolder(root) {
   return path.join(await realpath(path.resolve(root, common)), 'gusta', 'v1', 'files')
 }
 
-export async function removeDraftFile({ folder, id }) {
+export async function removeDraftFile({ folder, id, reservation }) {
   const record = (await listFiles({ folder })).find(file => file.id === id)
   if (!record) return 404
   if (record.conversation !== null) return 409
-  if (!record.removedAt) await removeFile({ folder, id })
+  if (!record.removedAt) await removeFile({ folder, id, reservation })
   return 204
 }
 
@@ -186,10 +187,10 @@ export function create({ env, services, deps = {} }) {
     return { folder, users }
   }
 
-  async function write(place, { name, stream }) {
+  async function write(place, { name, stream, reservation }) {
     try {
       const { folder, users } = await store(place)
-      const metadata = { folder, name }
+      const metadata = { folder, name, ...(reservation && { reservedBy: { ...ownProcess, id: reservation } }) }
       const readBusy = () => services.conversations.busy(place)
       let file
       if (users) {
@@ -223,9 +224,13 @@ export function create({ env, services, deps = {} }) {
     })), limits }
   }
 
-  async function remove(place, id) {
+  async function remove(place, id, reservation) {
     const { folder, users } = await store(place)
-    const status = await (users ? users.invoke(WORKER, 'removeDraftFile', { folder, id }) : removeDraftFile({ folder, id }))
+    const options = { folder, id, reservation }
+    const status = await (users ? users.invoke(WORKER, 'removeDraftFile', options) : removeDraftFile(options)).catch(error => {
+      if (error.code === 'FILE_RESERVED') throw refusal(409, error.message)
+      throw error
+    })
     if (status === 404) throw refusal(404, 'No attached file has this id.')
     if (status === 409) throw refusal(409, 'This file has already been sent.')
   }

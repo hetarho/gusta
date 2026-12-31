@@ -1,4 +1,5 @@
 // `gusta web rooms` and `gusta web handover`: how the lobby sees the rooms and gives one a request (WEB-2).
+import { randomUUID } from 'node:crypto'
 import { lstat, open, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
@@ -12,7 +13,7 @@ const USAGE = 'gusta web rooms [--json]\ngusta web handover --project <id|name> 
 const line = value => String(value ?? '').replace(/\s+/gu, ' ').trim()
 const refuse = (statusCode, message, data) => { throw Object.assign(new Error(message), { statusCode, data }) }
 
-async function copyAttachments(text, folder, place, files, attached, copies) {
+async function copyAttachments(text, folder, place, files, attached, copies, reservation) {
   if (attached.length > FILE_LIMITS.count) throw new Error(`A message can have at most ${FILE_LIMITS.count} files.`)
   const records = new Map((await listFiles({ folder })).map(file => [file.id, file]))
   const labels = []
@@ -27,16 +28,13 @@ async function copyAttachments(text, folder, place, files, attached, copies) {
     }
     const handle = await open(record.path)
     try {
-      const copy = await files.write(place, { name: record.name, stream: handle.createReadStream({ autoClose: false }) })
+      const copy = await files.write(place, { name: record.name, stream: handle.createReadStream({ autoClose: false }), reservation })
       copies.push(copy.id)
       labels.push(copy.label)
     } finally { await handle.close() }
   }
   text = [text.trimEnd(), ...labels].filter(Boolean).join('\n')
   if (text.trim().length > MESSAGE_LIMIT) throw new Error(`The request with the copied file labels is longer than ${MESSAGE_LIMIT} characters.`)
-  // On a full store a later write can evict an earlier draft.
-  const live = new Set((await files.list(place)).files.filter(file => !file.removed).map(file => file.id))
-  if (copies.some(id => !live.has(id))) throw new Error('There is no room for all the attached files.')
   return text
 }
 
@@ -63,30 +61,32 @@ export function routes({ env, services }) {
         if (file) attached.set(file.id, file)
         else words.push(row)
       }
-      const copies = []
+      const copies = [], reservation = attached.size ? randomUUID() : undefined
       let request = text, accepted = false
       try {
         if (attached.size) {
-          try { request = await copyAttachments(words.join('\n'), folder, place, service('files'), [...attached.values()], copies) }
+          try { request = await copyAttachments(words.join('\n'), folder, place, service('files'), [...attached.values()], copies, reservation) }
           catch (error) { refuse(409, `Not handed over. ${line(error.message)}`) }
         }
         // The conversation used last takes it unless it works or waits for an answer. `first`: the room had none.
         const last = await rooms.admission(project.id)
         let { conversation } = last, opened = Boolean(last.opened)
-        let taken = last.admitted ? await rooms.send(project.id, request, conversation) : last
-        if (!taken.ok) {
+        const options = { handover: true, ...(reservation && { attachments: { reservation, ids: copies } }) }
+        let taken = last.admitted ? await rooms.send(project.id, request, conversation, options) : last
+        if (!taken.ok && !taken.refused) {
           // No trusted device started it, so it ends no external mark of the room (WEB-33).
           conversation = (await rooms.newConversation(project.id, { handover: true })).id
           opened = true
-          taken = await rooms.send(project.id, request, conversation)
+          taken = await rooms.send(project.id, request, conversation, options)
         }
         const { ok, state, status } = taken
+        if (taken.refused) refuse(409, `Not handed over. ${line(status) || 'The room refused the message.'}`, { state, status })
         // The lobby's model reads only this line, so it says what to do next.
         if (!ok) refuse(409, `Not handed over. The new conversation in ${project.name} is ${state}${line(status) && `: ${line(status)}`} — tell the owner; do not retry.`, { state, status })
         accepted = true
         return { id: project.id, name: project.name, conversation, opened, first: opened && conversation === last.conversation }
       } finally {
-        if (!accepted) await Promise.all(copies.map(id => services.files.remove(place, id)
+        if (!accepted) await Promise.all(copies.map(id => services.files.remove(place, id, reservation)
           .catch(error => process.emitWarning(`The hand-over could not remove a draft copy: ${line(error.message)}`))))
       }
     } },
