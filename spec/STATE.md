@@ -61,7 +61,7 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T970 | Carry only the trial result into a fresh follow-up session | EVAL | T967 T968 | todo |
+| T970 | Carry only the trial result into a fresh follow-up session | EVAL | T967 T968 | doing@261231.engpilot |
 | T972 | Run a bounded engineering pilot and reproduce its comparison offline | EVAL | T967 T968 T969 T970 T971 | todo |
 
 ## work

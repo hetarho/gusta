@@ -25,7 +25,7 @@ const texts = (value) => Array.isArray(value) && value.every(text) ? [...value] 
 const words = (value) => ` ${String(value ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `
 
 // A fact is released only when exactly one declared fact matches. The match is kept for blind review.
-function matchFacts(question, declared) {
+export function matchFacts(question, declared) {
   const asked = words(question)
   const matched = [declared].flat().filter(Boolean)
     .map((fact) => ({ fact, aliases: fact.aliases.filter((alias) => asked.includes(words(alias))) }))
