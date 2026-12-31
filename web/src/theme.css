@@ -1215,7 +1215,9 @@
     box-shadow: var(--depth-dense);
   }
   .toast:has(.toast-extra) { @apply flex-wrap; border-radius: var(--radius-card, 1.25rem); }
-  .toast-extra { @apply flex basis-full flex-col gap-2; }
+  /* The close button stays in the first line, beside the sentence. */
+  .toast:has(.toast-extra) p:not(.toast-fail) { flex: 1 1 0; }
+  .toast-extra { @apply order-1 flex basis-full flex-col gap-2; }
   .toast-holders { @apply m-0 flex list-none flex-col p-0; }
   .toast-holders li { @apply flex items-center gap-2 border-t py-1.5; border-color: var(--edge-dense); }
   .toast-holders li:first-child { @apply border-t-0; }

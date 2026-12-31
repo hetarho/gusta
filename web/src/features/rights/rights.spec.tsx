@@ -383,7 +383,7 @@ it('starts no conversation when a close fails and tells it in the warning', asyn
   app.post.mockRejectedValueOnce(new HttpError(500, null));
   await act(async () => { app.host.querySelector<HTMLButtonElement>('.toast-end')!.click(); await new Promise((done) => setTimeout(done, 20)); });
   expect(app.post.mock.calls.some(([path]) => String(path).endsWith('/conversation'))).toBe(false);
-  expect(app.host.querySelector('.toast-fail')!.textContent).toBe('Could not close them, so no new conversation was started.');
+  expect(app.host.querySelector('.toast-fail')!.textContent).toBe('Could not finish, so no new conversation was started. Press again.');
   expect(app.host.querySelector('.toast-end')).not.toBeNull();
 });
 
