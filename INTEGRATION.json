@@ -2793,6 +2793,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "fc560216b90f5ee015e405c2": {
+      "id": "fc560216b90f5ee015e405c2",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "jread",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-jread-9996e7f9",
+      "head": "d70686d3902a6ad24f74917393fb3874651c8f8a",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T01:07:01.487Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
