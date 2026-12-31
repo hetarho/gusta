@@ -5,7 +5,7 @@ import { minPaceFromSettings } from './agent-policy.mjs'
 import { filesIn } from './chat-files.mjs'
 import { attachedFileNote } from './chat.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { changeOmakase, IDEAS, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
+import { changeOmakase, IDEAS, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { tasteContext } from './taste.mjs'
@@ -70,7 +70,7 @@ ${round === IDEAS ? '' : `\n## The discussion so far\n${foreign}\n${data(lines(s
 ${ROUNDS[round](left)}
 - \`line\`: the main sentence of your message, ${OMAKASE_TALK.line} characters at most. It is shown large to the owner.
 - \`text\`: the whole message in at most 150 words, written to the others.
-- Write every text in ${tongue(facts)}, for people who do not program. You need no file for this.`
+- Write \`line\`, \`text\`, the \`name\`, \`purpose\` and \`why\` of an idea, the \`text\` of an objection and the \`reason\` of a withdrawal in ${tongue(facts)}, for people who do not program, whatever language the texts above have. You need no file for this.`
 }
 
 const winnerOf = (record) => tally(messagesOf(record), record.orchestrator).ideas.find(({ id }) => id === record.winner)
@@ -78,7 +78,7 @@ const planForm = (facts) => `- \`name\`: the name of the product${facts.record.p
 - \`purpose\`: what it is for, in one line.
 - \`vision\`: two to four lines in English for the product purpose in the spec: who has which need, and what the product does for them.
 - \`features\`: one to ${OMAKASE.features}, in the order in which they are built. Each one is usable by itself once it has landed, so that the product can be deployed after any of them. \`title\` in a few words, \`want\` in two or three sentences as an owner would say it. The foundation (architecture, checks, settings) comes before them and is none of them.
-- Write \`name\`, \`purpose\`, the features and the answers in ${tongue(facts)}.`
+- Write \`name\`, \`purpose\`, the \`title\` and \`want\` of every feature and every \`answer\` in ${tongue(facts)}, whatever language the texts above have. Only \`vision\` is always in English.`
 export function planPrompt(facts) {
   const { record } = facts, winner = winnerOf(record), before = record.features.map(({ title, state, reason }) => ({ title, state, ...(reason ? { reason } : {}) }))
   const open = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle - 1).flatMap(({ findings }) => findings).map(({ text }) => text)
@@ -116,7 +116,7 @@ ${planForm(facts)}
 - \`answers\`: one for each finding: \`finding\` is its number, \`answer\` what you changed or why you did not.`
 }
 
-const FINDINGS = (facts) => `\`findings\`: each one with \`text\` in one or two sentences, in ${tongue(facts)}, and \`blocking\`. Leave the list empty when nothing is wrong. Name only what is likely and matters, and no matter of taste.`
+const FINDINGS = (facts) => `\`findings\`: each one with \`text\` in one or two sentences, in ${tongue(facts)} whatever language the texts above have, and \`blocking\`. Leave the list empty when nothing is wrong. Name only what is likely and matters, and no matter of taste.`
 export function planReviewPrompt(facts) {
   const { name, purpose, vision, features } = facts.record.plan
   return `${opening(facts)} The orchestrator wrote the plan. You review it once.
@@ -199,14 +199,15 @@ export async function omakaseStep(context, { now = Date.now, env = process.env, 
   if (!Object.hasOwn(SPOKEN, step)) return { record, did: null }
   const desk = await readerDesk({ root, settings }, { env, catalog, inspect })
   const scores = await ranking(), { global } = await taste({ root, runtime, recent: false, vision: false })
-  const shared = { principles: global.map(({ key, principle }) => [key, principle]), language: await language() }
+  const principles = global.map(({ key, principle }) => [key, principle])
   // Models that failed here for another reason than a limit, and the routes that could not run. No seat goes to either again
   // in this step, so that it comes to an end.
   const spoiled = new Set(), closed = []
 
   // One participant's part. null: recorded, or not wanted any more. Else { participant, error }.
   async function speak(me, due, release) {
-    const facts = { ...shared, record, me, at: now(), release }
+    // The language saved now, for this whole message: an answer asked for again keeps it.
+    const facts = { principles, language: await omakaseLanguage(await read(), language), record, me, at: now(), release }
     const { role, prompt, save } = SPOKEN[step](facts, due), seat = record.participants.find(({ id }) => id === me), seen = unread(record, me).map(({ id }) => id)
     // What the orchestrator read counts as read with the answer that it wrote after it.
     const keep = async (name, input) => {

@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
@@ -20,7 +21,7 @@ const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', v
 
 // A project in its discussion with stubbed sessions. `reply({ tool, role, prompt })` may give or throw the answer of a
 // session, else each one says something that fits its step. calls: what each session was started with.
-async function project(t, { tools = TOOLS, isolate = async () => [], direction = null, reply = () => undefined } = {}) {
+async function project(t, { tools = TOOLS, isolate = async () => [], direction = null, saved = 'ko', display = 'en', reply = () => undefined } = {}) {
   const { root } = await fixture(t, 0), names = Object.keys(tools)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', `agents=${names.join(',')}`] })
   await git(root, 'add', '.')
@@ -30,7 +31,7 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
     : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false }] }
       : { line: `line of ${tool}`, text: 'text', withdraw: [], objections: [], ideas: /round of ideas/.test(prompt) ? [{ name: `idea-of-${tool}`, purpose: 'p', why: 'w', needs: [] }] : [],
         ranking: /This is the vote/.test(prompt) ? prompt.match(/the best first: (.*)\./)[1].split(', ') : [] }
-  const deps = { now, env: {}, catalog: async (policy) => buildCatalog(tools, policy.tools), ranking: async () => null, isolate, language: async () => 'ko', flags: async () => [],
+  const deps = { now, env: {}, catalog: async (policy) => buildCatalog(tools, policy.tools), ranking: async () => null, isolate, language: async () => display, flags: async () => [],
     inspect: async () => ({ providers: names.map((provider) => ({ provider, compatible: true })) }),
     taste: async () => ({ vision: [], project: [], global: [{ key: 'design/calm', principle: 'Keep lists still.' }] }),
     execute: async ({ provider, model, job }) => {
@@ -43,9 +44,11 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
   p.change = (step, input) => changeOmakase(runtime, step, input, { now })
   // The sessions of one `next`, and its answer.
   p.next = async () => { calls.length = 0; return p.run('next') }
-  assert.equal((await p.run('start', { hours: '72', ...(direction ? { direction } : {}) })).ok, true)
+  assert.equal((await p.run('start', { hours: '72', language: saved, ...(direction ? { direction } : {}) })).ok, true)
   return p
 }
+// The language that each session was told to write in.
+const tongues = (p) => p.calls.map(({ prompt }) => prompt.match(/in (Korean|English)(?:, for people who do not program)?,? whatever language/)[1])
 const asked = (p) => p.calls.map(({ tool }) => tool).sort()
 
 test('the round of ideas shows nobody the ideas of the others, and the later rounds hold every message before them', async (t) => {
@@ -221,6 +224,65 @@ test('the review before the deployment reads the commit of the release branch, a
   p.reply = () => undefined
   assert.equal((await p.next()).next.step, 'publish')
   assert.ok(p.calls[0].prompt.includes('broken for agy') && !p.calls[0].prompt.includes('broken for codex'))
+})
+
+for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'English']]) {
+  test(`every writing step is told the saved language ${saved} under the display language ${display}`, async (t) => {
+    const p = await project(t, { saved, display }), steps = []
+    const next = async () => {
+      const { did } = await p.next()
+      steps.push(did.step)
+      assert.deepEqual([...new Set(tongues(p))], [tongue], did.step)
+      return p.calls[0].prompt
+    }
+    const first = await next()
+    for (const part of ['`line`, `text`', '`name`, `purpose` and `why` of an idea', '`text` of an objection', '`reason` of a withdrawal']) assert.ok(first.includes(part), part)
+    for (const wanted of ['plan', 'plan-review', 'settle-plan']) {
+      while (steps.at(-1) === 'message' && (await p.read()).state === 'discussing') await next()
+      const prompt = await next()
+      assert.equal(steps.at(-1), wanted)
+      if (wanted !== 'plan-review') assert.match(prompt, /`name`, `purpose`, the `title` and `want` of every feature and every `answer` in [\s\S]*Only `vision` is always in English/)
+    }
+    for (const state of ['working', 'landed']) await p.change('foundation', { state })
+    for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
+    await next()
+    assert.equal(steps.at(-1), 'final-review')
+  })
+}
+
+test('a switch reaches the next message and a replacement, and a message asked for again keeps its language', async (t) => {
+  const p = await project(t, { tools: { claude: tool('opus', 'sonnet'), codex: tool('gpt-sol') } })
+  // codex begins in Korean and meets its limit after the switch, so the one that takes its seat begins in English.
+  p.reply = async ({ tool }) => {
+    if (tool !== 'codex') return undefined
+    await p.change('language', { language: 'en' })
+    throw limit('codex')
+  }
+  await p.next()
+  assert.deepEqual(p.calls.map(({ model }, index) => [model, tongues(p)[index]]).sort(), [['gpt-sol', 'Korean'], ['opus', 'Korean'], ['sonnet', 'English']])
+  const before = (await p.read()).messages
+  p.reply = () => undefined
+  await p.next()
+  assert.deepEqual([asked(p).length, [...new Set(tongues(p))], (await p.read()).messages.slice(0, before.length)], [2, ['English'], before])
+  await p.next()
+  const counts = [6, 2]
+  p.reply = async ({ role }) => {
+    if (role !== 'omakase-plan') return undefined
+    await p.change('language', { language: 'ko' })
+    return plan(counts.shift())
+  }
+  await p.next()
+  assert.deepEqual(tongues(p), ['English', 'English'])
+  await p.next()
+  assert.deepEqual([...new Set(tongues(p))], ['Korean'])
+})
+
+test('an older record without a language keeps the language of the display and gets none', async (t) => {
+  const p = await project(t, { display: 'ko', saved: 'en' }), file = path.join(p.runtime, 'omakase.json')
+  const { language, ...older } = JSON.parse(await readFile(file, 'utf8'))
+  await writeFile(file, JSON.stringify(older))
+  await p.next()
+  assert.deepEqual([language, [...new Set(tongues(p))], 'language' in await p.read()], ['en', ['Korean'], false])
 })
 
 test('the reading sessions have a strict answer, the mark and the limits of the planning agent', () => {

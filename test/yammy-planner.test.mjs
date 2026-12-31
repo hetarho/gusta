@@ -22,13 +22,13 @@ const limit = (tool, models = {}) => Object.assign(new SkillPackageError('limit'
 
 // A project with a working run, an injected clock and a planning agent that gives `answers` in order (a function is called,
 // an Error is thrown). calls: what each session was started with.
-async function project(t, answers, { agents = 'codex', efforts = '-', probes = {}, isolate = async () => [], begin = () => ({ focus: 'the start screen' }) } = {}) {
+async function project(t, answers, { agents = 'codex', efforts = '-', probes = {}, isolate = async () => [], display = 'en', begin = () => ({ focus: 'the start screen' }) } = {}) {
   const { root } = await fixture(t, 0)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', `agents=${agents}`, `agents-efforts=${efforts}`, 'yammy-level=ux'] })
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'settings')
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: Date.parse('2030-01-01T00:00:00Z') }, calls = []
-  const deps = { ranking: async () => null, language: async () => 'en', now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, probes[tool] ?? TOOL])), policy.tools), isolate,
+  const deps = { ranking: async () => null, language: async () => display, now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, probes[tool] ?? TOOL])), policy.tools), isolate,
     inspect: async () => ({ providers: agents.split(',').map((provider) => ({ provider, compatible: true })) }), flags: async () => [],
     taste: async () => ({ vision: ['VISION-1 [o] Owners compare proposals.'], project: [{ key: 'design/calm', principle: 'Keep lists still.' }], global: [] }),
     execute: async (call) => {
@@ -339,10 +339,10 @@ test('a malformed answer goes back to the same session once with the error and t
 const step = (action, text, more = {}) => ({ action, text, pick: null, reason: 'it serves the want', decisions: [], ...more })
 const PROBES = { claude: { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['high'] }] }, codex: { installed: true, loggedIn: true, models: [{ model: 'gpt-sol', efforts: ['high'] }] } }
 // A working proposal of the omakase project for `on`: the first feature, else the foundation.
-async function omakase(t, answers, { on = 'f1', prepare = async () => {}, ...options } = {}) {
+async function omakase(t, answers, { on = 'f1', prepare = async () => {}, saved, ...options } = {}) {
   let change
   const made = await project(t, answers, { agents: 'claude,codex', probes: PROBES, ...options, begin: async ({ runtime, now }) => {
-    change = await plannedOmakase(runtime, now)
+    change = await plannedOmakase(runtime, now, { language: saved })
     if (on !== 'foundation') await builtFoundation(change)
     await prepare(change)
     return { omakase: on }
@@ -435,6 +435,53 @@ test('a release and a repair are told what they are for, and their ends count as
   assert.match(repair.calls[0].job.prompt, /"It does not start\."/)
   const { state, repairs, features } = await repair.record()
   assert.deepEqual([state, repairs, features.map((feature) => feature.state)], ['checking', 1, ['landed', 'landed']])
+})
+
+const tongues = (p) => p.calls.map(({ job }) => job.prompt.match(/of every decision in (Korean|English), whatever language/)[1])
+const KOREAN = /[가-힣]/
+
+test('the orchestrator writes in the saved language, also the reason of a feature it leaves out, and has the vision written in English', async (t) => {
+  for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'English'], [undefined, 'ko', 'Korean']]) {
+    const p = await omakase(t, [step('leave', 'No way.')], { on: 'foundation', saved, display })
+    await p.next()
+    assert.deepEqual([tongues(p), (await p.record()).language], [[tongue], saved])
+    assert.match(p.calls[0].job.prompt, /write its prose in English from `vision`/)
+    assert.match(p.calls[0].job.prompt, /Write `text`, `reason` and the `about`, `choice` and `reason` of every decision/)
+  }
+})
+
+test('a switch reaches the next turn of the orchestrator, also after an early completion and in another seat', async (t) => {
+  let p
+  const to = (language, answer) => async () => { await p.change('language', { language }); if (answer instanceof Error) throw answer; return answer }
+  p = await omakase(t, [to('en', step('complete', 'A timer')), to('ko', limit('claude')), step('say', 'Land it.')], { saved: 'ko' })
+  await p.next()
+  assert.deepEqual([tongues(p), p.calls.map(({ provider }) => provider)], [['Korean', 'English', 'Korean'], ['claude', 'claude', 'codex']])
+  // A message that was not delivered is given again as it is.
+  await p.change('language', { language: 'en' })
+  assert.deepEqual([(await p.next()).next.text, p.calls.length], ['Land it.', 3])
+})
+
+test('the reasons that the server gives for a feature left out are in the saved language', async (t) => {
+  for (const [saved, display] of [['ko', 'en'], ['en', 'ko']]) {
+    const reason = async (p, stopped) => {
+      const { reason } = (await p.record()).features[0]
+      assert.deepEqual([stopped.reason, stopped.detail, KOREAN.test(reason)], ['repeat', reason, saved === 'ko'])
+      return reason
+    }
+    const twice = await omakase(t, [step('say', 'Go on.'), step('say', 'Go on.')], { saved, display })
+    await twice.next()
+    await reason(twice, await twice.next('Yes.'))
+    const early = () => Array.from({ length: YAMMY_TALK.early }, () => step('complete', 'A timer'))
+    const none = await omakase(t, early(), { saved, display })
+    assert.doesNotMatch(await reason(none, await none.next()), saved === 'ko' ? /[a-z]/ : KOREAN)
+    const open = await omakase(t, early(), { saved, display })
+    await open.land({ 'spec/tasks/T900.timer.md': 'open' })
+    assert.match(await reason(open, await open.next()), /T900/)
+    const long = await omakase(t, Array.from({ length: YAMMY_TALK.maxTurns }, (_, index) => step('say', `message ${index}`)), { saved, display })
+    let last = await long.next()
+    for (let turn = 0; turn < YAMMY_TALK.maxTurns; turn++) last = await long.next('Go on.')
+    assert.match(await reason(long, last), new RegExp(YAMMY_TALK.maxTurns))
+  }
 })
 
 test('the answer of the orchestrator has a strict form', () => {

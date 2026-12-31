@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T991 | Use the recorded language for Omakase agents and their reasons | ARCH WEB | T990 | todo |
+| T991 | Use the recorded language for Omakase agents and their reasons | ARCH WEB | T990 | doing@261231.omklang |
 | T992 | Accept a trusted screen language at start, on change and on Give more | ARCH WEB | T990 | todo |
 | T993 | Use the project language for Omakase cards, conversation text and alerts | ARCH WEB | T992 | todo |
 | T994 | Send the current screen language when starting, continuing or switching Omakase | ARCH WEB | T992 | todo |
