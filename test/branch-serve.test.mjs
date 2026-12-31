@@ -59,7 +59,10 @@ async function project(t) {
   // The records by name. The log of a run stands beside its record.
   const records = async () => {
     const names = (await readdir(store).catch(() => [])).filter(name => name.endsWith('.json'))
-    return Object.fromEntries(await Promise.all(names.map(async name => [name, JSON.parse(await readFile(path.join(store, name), 'utf8'))])))
+    // A watcher may remove a record after the folder was listed: it is gone, as if it had not been listed.
+    const read = name => readFile(path.join(store, name), 'utf8').catch(error => { if (error.code !== 'ENOENT') throw error })
+    const texts = await Promise.all(names.map(async name => [name, await read(name)]))
+    return Object.fromEntries(texts.filter(([, text]) => text !== undefined).map(([name, text]) => [name, JSON.parse(text)]))
   }
   t.after(async () => { for (const { pid } of Object.values(await records())) try { process.kill(-pid, 'SIGKILL') } catch { /* It ended. */ } })
   return {
