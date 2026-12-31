@@ -85,10 +85,32 @@ test('retry starts at hard and passes even an equal option on another tool when 
   }
 })
 
+test('a tool-only pin keeps a speed retry on the tool and raises its capability', async () => {
+  for (const kind of ['code', 'plan']) {
+    const options = { agents, kind, mode: 'speed', explicit: { tool: 'codex' } }
+    const workerRoute = routeRecord(route(options))
+    assert.equal(runLabel(workerRoute), 'codex/astra@medium')
+    const retry = { ...options, ...workerRetry({ workerRoute }, 1) }
+    assert.equal(runLabel(route(retry).chosen), 'codex/astra@high')
+    assert.equal(runLabel((await routeNamed(retry, () => catalog)).chosen), 'codex/astra@high')
+  }
+})
+
+test('a task run keeps the higher scoring class available in every mode', async () => {
+  for (const kind of ['plan', 'write']) {
+    const ranking = { [kind]: { 'sonnet@5.6': 60, 'opus@5.6': 80 } }
+    for (const mode of ['auto', ...modes]) {
+      const options = { agents, kind, mode, ranking, recommended: 'claude/sonnet@medium', explicit: { tool: 'claude' } }
+      assert.equal(runLabel(route(options).chosen), 'claude/opus@medium')
+      assert.equal(runLabel((await routeNamed(options, () => catalog)).chosen), 'claude/opus@medium')
+    }
+  }
+})
+
 test('work retries preserve higher-priority starts in every mode', () => {
   for (const choice of [
     { recommended: 'claude/haiku@medium' }, { models: { claude: 'sonnet' } },
-    { preferred: [{ tool: 'claude', model: 'sonnet' }] }, { explicit: { tool: 'claude' } },
+    { preferred: [{ tool: 'claude', model: 'sonnet' }] }, { explicit: { tool: 'claude', model: 'sonnet' } },
   ]) {
     const options = { policy: { tools: ['claude'] }, ...choice }
     const workerRoute = routeRecord(route(options))
