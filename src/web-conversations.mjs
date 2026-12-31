@@ -4,12 +4,11 @@
 import { randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
-import { openConversation } from './conversations.mjs'
+import { conversationTitle as titleOf, openConversation } from './conversations.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 
 const LOBBY = 'lobby', ROOM = 'room:'
 export const PAGE = { default: 40, max: 100 }
-const TITLE_CHARS = 80
 // The mark of the conversation of a Yammy run until the owner writes there (WEB-64).
 const YAMMY = 'yammy'
 const UUID = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -21,12 +20,6 @@ const isId = id => typeof id === 'string' && UUID.test(id)
 const isPlace = stream => stream === LOBBY || stream.startsWith(ROOM)
 const cursor = record => record.at + '~' + record.id
 const newestFirst = (a, b) => cursor(a) < cursor(b) ? 1 : -1
-
-// As the store makes it of the first saved turn.
-function titleOf(text) {
-  const line = String(text ?? '').trim().replace(/\s+/gu, ' ')
-  return line.length > TITLE_CHARS ? line.slice(0, TITLE_CHARS - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : line
-}
 
 /**
  * @param {object} options

@@ -8,12 +8,14 @@ import { isDeepStrictEqual, stripVTControlCharacters } from 'node:util'
 import { accounts, DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { accountSignIn, agentCatalog, NOT_INSTALLED } from './agent-catalog.mjs'
 import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { filesIn, useFiles } from './chat-files.mjs'
 import { framed, guardText } from './chat.mjs'
 import { openConversation, OWNER, PLANNER, SERVER } from './conversations.mjs'
-import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { asSent, editorChat, fileCountRefusal, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, topicAddress, webStateDir } from './web-contract.mjs'
 import { askedCard } from './web-defaults.mjs'
+import { projectFilesFolder } from './web-files.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
 import { heldReason, isHeld, lacksTool, oneLine, readKit, toolKits, unfitOutside, unfitReason } from './web-kit.mjs'
 import { closedToProjects, projectLauncher, refuseLobbyTool } from './host-launch.mjs'
@@ -531,6 +533,7 @@ export function create(context) {
         break
       case 'answer':
         talk.turn = false
+        if (frame.error && session.confirming) session.notice = frame.text
         // Before the engine starts its next turn with what waits.
         tellShown(id, talk.id)
         workEnded(room, talk)
@@ -718,16 +721,15 @@ export function create(context) {
     if (!session.waiting.size || talk.locked || talk.approval || !left && session.chosen === ownerModels.chosen(talk.key)) return
     // Photos leave only after the checks. The engine asks for them next.
     if (hasPhotos(session)) return
-    const text = takeWaiting(room, talk, session)
-    underway({ room, talk, text }, async way => {
+    const { text, attached } = takeWaiting(room, talk, session)
+    underway({ room, talk, text, attached }, async way => {
       await checkKit(room, talk)
       const next = await arrive(room, talk)
       way.text = undefined
-      await forward(room, talk, next, { type: 'send', text })
+      await forward(room, talk, next, { type: 'send', text }, attached ? { attached } : undefined)
     }).catch(error => keepRefused(room, talk, text, error))
   }
 
-  const waitingText = session => [...session.waiting.values()].map(({ text }) => text).join('\n\n')
   const hasPhotos = session => [...session.waiting.values()].some(({ photos }) => photos)
 
   // Photos are only in the engine, so what waits with them stays there until nothing refuses it (ARCH-13).
@@ -886,9 +888,10 @@ export function create(context) {
   }
 
   function takeWaiting(room, talk, session) {
-    const text = waitingText(session)
+    const messages = [...session.waiting.values()].map(({ text }) => text)
+    const attached = messages.some(text => filesIn(text).length > 0)
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
-    return text
+    return { text: messages.join('\n\n'), attached }
   }
 
   // The message was taken before, so it stays in the conversation with the reason.
@@ -923,7 +926,7 @@ export function create(context) {
     } catch (error) {
       if (talk.session !== session || !session.waiting.size) return false
       if (hasPhotos(session)) await tellHeld(room, talk, error)
-      else await keepRefused(room, talk, takeWaiting(room, talk, session), error)
+      else await keepRefused(room, talk, takeWaiting(room, talk, session).text, error)
       return false
     }
     if (talk.session !== session) return false
@@ -1364,7 +1367,7 @@ export function create(context) {
   // `author`: OWNER for the one message of the owner that no coordinator answers (WEB-70), with `advice` as its mark in the
   // frames. That one is written beside a turn that works too, which never gets it: its frame says nothing of a read.
   async function write(id, conversation, { message, messages, answer, provider, author = PLANNER, advice = false }) {
-    const { root } = await projectOf(id), guard = await agentGuard([root], env), t = translator(await readUiLanguage())
+    const room = await roomOf(id), { root } = room.project, guard = await agentGuard([root], env), t = translator(await readUiLanguage())
     const fit = text => {
       // A request that begins with `/` would be a command.
       const line = framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')).replace(/^[\s/]+/u, '') || '-'
@@ -1393,19 +1396,21 @@ export function create(context) {
     const parts = author === OWNER ? undefined : [{ messages: texts, authors: texts.map(() => author), text }]
     await store.append({ user: request, answer: text, provider, history: { id: randomUUID(), provider, request, answer: text, previous: (await store.context(root)).last, ...(parts && { parts }) }, at, message })
     if (!await stands()) throw new Error('The turn is not in the history.')
+    if (author !== OWNER) renewFiles(room, { id: conversation }, '', false)
     return true
   }
 
   // A message of the owner in the room of an omakase project at work is advice for its orchestrator (WEB-70): it is kept where
   // it was written, starts no turn, reaches none that works and takes nothing over. null: the owner was asked meanwhile or
   // has the project, so it is an ordinary message.
-  async function advise(id, conversation, { type, text, images }, { external = false } = {}) {
+  async function advise(id, conversation, { type, text, images }, { external = false, attachments } = {}) {
     const { omakase } = context.services, room = await roomOf(id), t = translator(await readUiLanguage()), line = String(text ?? '').trim()
     const no = (english, korean) => { throw refuse(409, t(english, korean), roomView(id)) }
     if (type === 'attach' || images > 0) no('While Yammy Omakase works here, a message is advice and takes no photos.', '오마카세가 진행하는 동안 메시지는 조언으로 전하며, 사진은 받지 않습니다.')
     if (!line || line.startsWith('/')) no('While Yammy Omakase works here, a message is advice in words. Take the project over for a command.', '오마카세가 진행하는 동안 메시지는 조언으로 전합니다. 명령은 넘겨받은 뒤에 쓸 수 있습니다.')
     const talk = await target(room, conversation, talk => markFor(room, talk, external)), advised = await omakase.advise(id, line)
     if (!advised) return null
+    await renewFiles(room, talk, line, !external, attachments)
     const at = conversations.coming(room.place, talk.id)
     // The record has it already, so a history that cannot be written refuses nothing.
     await write(id, talk.id, { message: randomUUID(), messages: [line], author: OWNER, advice: true, provider: advised.provider,
@@ -1476,6 +1481,31 @@ export function create(context) {
   // What goes to the engine beside the message: the line of the take-over and the images secured for it.
   const withPhotos = (told, photos) => photos ? { ...told, photos } : told
 
+  function renewFiles(room, talk, text, labels, attachments) {
+    if (String(text ?? '').trimStart().startsWith('/')) return
+    const { root } = room.project, at = clock()
+    // Preserve intake order for two messages that name the same draft. The session can work during these writes.
+    const done = (room.fileUse ?? Promise.resolve()).then(async () => {
+      const users = await access()
+      const folder = users ? await users.invoke('./web-files.mjs', 'projectFilesFolder', root) : await projectFilesFolder(root)
+      const ids = labels ? filesIn(text, { folder }).map(({ id }) => id) : []
+      const args = { folder, ids, conversation: talk.id }
+      if (attachments) {
+        if (ids.length !== attachments.ids.length || !attachments.ids.every(id => ids.includes(id))) {
+          throw new Error('The hand-over attachment labels do not match the copied files.')
+        }
+        args.reservation = attachments.reservation
+      }
+      if (users) await users.invoke('./chat-files.mjs', 'useFiles', args)
+      else await useFiles({ ...args, now: () => at })
+    })
+    room.fileUse = done.catch(error => {
+      if (!attachments) process.emitWarning(`The room could not renew its attached files: ${oneLine(error)}`)
+    })
+    frames.add(done)
+    if (attachments) return done
+  }
+
   // Gives the conversation a message of the planning agent of its Yammy run (ARCH-51). It starts a turn, or it is refused to
   // the caller alone with a `reason`: `text`: it is a command, too long or empty. `ended`: the run is over or the owner took the
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
@@ -1506,7 +1536,9 @@ export function create(context) {
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
-        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, { author, message })
+        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, {
+          author, message, onAccepted: () => renewFiles(room, talk, text, false),
+        })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })
       if (answer) return answer
@@ -1516,19 +1548,31 @@ export function create(context) {
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
-  // `accepted` runs in the moment it is taken.
-  async function deliver(room, talk, session, frame, own, accepted) {
+  // Hand-overs with copied files wait for checked input and binding before acknowledging delivery.
+  async function deliver(room, talk, session, frame, own, accepted, confirm = false) {
     session.notice = null
+    let accept
     const taken = await new Promise(resolve => {
-      session.taken = () => {
+      const complete = () => {
+        if (session.taken === accept) session.taken = null
         accepted?.()
         resolve(true)
       }
+      if (confirm) {
+        const onAccepted = own?.onAccepted
+        own = { ...own, async onAccepted() {
+          await onAccepted?.()
+          complete()
+        } }
+        session.confirming = true
+      }
+      accept = session.taken = confirm ? () => {} : complete
       forward(room, talk, session, frame, own).then(() => resolve(false), () => resolve(false))
     })
-    session.taken = null
+    if (confirm) session.confirming = false
+    if (session.taken === accept) session.taken = null
     const now = view(room, talk)
-    return taken ? { ok: true, ...now } : { ok: false, state: now.state, status: session.notice ?? now.status }
+    return taken ? { ok: true, ...now } : { ok: false, ...(confirm && { refused: true }), state: now.state, status: session.notice ?? now.status }
   }
 
   // Something goes into the conversation. From an external session it marks the conversation and its room, and into a
@@ -1575,6 +1619,10 @@ export function create(context) {
     const { conversation, replaceEmpty, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
     if (Object.hasOwn(frame, 'author')) throw refuse(400, 'A frame cannot name the author of a message.')
+    if (frame.type === 'send') {
+      const reason = fileCountRefusal(frame.text)
+      if (reason) throw refuse(400, reason)
+    }
     const { yammy } = context.services
     // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
     if (frame.type === 'send' && yammy?.starts(frame.text)) {
@@ -1616,10 +1664,15 @@ export function create(context) {
       claimed = true
     }
     const used = () => { if (writes) conversations.used(room.place, talk.id, at) }
+    const onAccepted = () => renewFiles(room, talk, frame.text, !external)
     const keepFrame = async () => {
+      if (frame.type === 'send' && typeof frame.text === 'string' && keeps(talk)) {
+        try { guardText(frame.text, await agentGuard(await foldersOf(room.project, talk.id), env)) }
+        catch (error) { throw refuse(409, oneLine(error), view(room, talk)) }
+      }
       const secured = !claimed && keeps(talk) && kept.secure(talk.key, frame)
       if (secured) await claim(secured)
-      return keep(room, talk, frame, photos, used)
+      return keep(room, talk, frame, photos, () => { used(); onAccepted() })
     }
     // No engine has it yet, and a held room opens none.
     if (frame.type === 'withdraw' && !talk.session?.waiting.has(frame.id) && kept.find(talk.key, frame.id)) {
@@ -1682,6 +1735,7 @@ export function create(context) {
     // The engine that opened for it can have begun the turn of what waited longer, and would refuse a command into it.
     if (again && turning(talk)) return HELD
     // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
+    if (frame.type === 'send') own = { ...own, onAccepted }
     if (frame.type === 'send' && !busy(talk)) {
       const { ok, ...now } = await deliver(room, talk, session, frame, own, used)
       if (!ok) throw refuse(409, now.status || 'The room did not take the message.', now)
@@ -1801,8 +1855,17 @@ export function create(context) {
     // A hand-over (WEB-2). Only its own conversation holds it back. One that stopped opens again. It counts as the owner's.
     // `author`: PLANNER for a message of the planning agent, with its id as `message`, see `plan`.
     // `fromServer`: the server's own message, such as how a rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
-    send: (id, text, conversation, { author, message, fromServer = false } = {}) => author === PLANNER ? plan(id, text, conversation, { message }) : underway({ talk: null }, async way => {
-      const advised = !fromServer && context.services.omakase?.works(id) ? await advise(id, conversation, { text }) : null
+    send: (id, text, conversation, { author, message, fromServer = false, handover = false, attachments } = {}) => author === PLANNER ? plan(id, text, conversation, { message }) : underway({ talk: null }, async way => {
+      const command = text.trimStart().startsWith('/')
+      if (attachments && command) return { ok: false, refused: true, status: 'Send attachments with a message.' }
+      let advised
+      if (!fromServer && context.services.omakase?.works(id)) {
+        try { advised = await advise(id, conversation, { text }, { attachments }) }
+        catch (error) {
+          if (handover) return { ok: false, refused: true, status: oneLine(error) }
+          throw error
+        }
+      }
       if (advised) return { ok: true, ...advised }
       const room = way.room = await roomOf(id), isFree = talk => admits(room, talk)
       let admitted = false, checked, at
@@ -1831,7 +1894,9 @@ export function create(context) {
           claimed = true
           if (!free()) return { ok: false, ...view(room, talk) }
         }
-        if (ready()) return deliver(room, talk, session, { type: 'send', text }, own, fromServer ? undefined : () => conversations.used(room.place, talk.id, at))
+        if (ready()) return deliver(room, talk, session, { type: 'send', text }, {
+          ...own, onAccepted: () => renewFiles(room, talk, text, !fromServer, attachments),
+        }, fromServer ? undefined : () => conversations.used(room.place, talk.id, at), handover && Boolean(attachments))
         checked = await checkAgain(room, talk)
       }
     }),
@@ -1993,7 +2058,9 @@ export function create(context) {
     async dispose() {
       const stopped = new Map()
       const add = (talk, entries) => stopped.set(talk.key, [...stopped.get(talk.key) ?? [], ...entries])
-      for (const { talk, text } of onWay) if (text) add(talk, [{ id: randomUUID(), text, images: [] }])
+      for (const { talk, text, attached } of onWay) {
+        if (text) add(talk, [{ id: randomUUID(), text, images: [], ...(attached && { attached }) }])
+      }
       for (const { talks } of rooms.values()) for (const talk of talks.values()) add(talk, (talk.session?.engine?.park?.() ?? []).filter(({ again }) => !again))
       kept.stop(stopped)
       disposed = true

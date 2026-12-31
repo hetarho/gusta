@@ -9,9 +9,11 @@ import { execFile } from 'node:child_process'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { skillBody } from './agent-adapter.mjs'
+import { filesIn, useFiles } from './chat-files.mjs'
 import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
-import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { asSent, editorChat, fileCountRefusal, waitingFrame } from './editor-chat.mjs'
+import { guardText } from './chat.mjs'
 import { ENV, envNames, underBothNames } from './env-names.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
@@ -24,6 +26,7 @@ import { conversationTools, runnableLabels, scoreConversation, toolOrder } from 
 import { readRanking } from './route-score.mjs'
 import { accountKey, earliestReset, latestLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -173,6 +176,15 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
   const frames = openFrames()
+  const filesFolder = path.join(lobbyDirectory(env), 'files')
+  let fileUse = Promise.resolve()
+  function renewFiles(talk, text) {
+    if (String(text ?? '').trimStart().startsWith('/')) return
+    const ids = filesIn(text, { folder: filesFolder }).map(({ id }) => id), at = clock()
+    fileUse = fileUse.then(() => useFiles({ folder: filesFolder, ids, conversation: talk.id, now: () => at }))
+      .catch(error => process.emitWarning(`The lobby could not renew its attached files: ${String(error.message).split('\n')[0]}`))
+    frames.add(fileUse)
+  }
   // An earlier version named no conversation in its events. It had the one in the project folder.
   const cut = endCutTurns(journal, stream => stream === STREAM, { env: cleaned, conversationOf: conversations.folder, foldersOf: async () => [root] })
   // Conversation id → its cut turn that goes on, until an engine has it (WEB-9).
@@ -422,7 +434,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) })
     throw error
   })
-  const forward = (talk, frame) => work(talk, talk.engine.receive(frame))
+  function forward(talk, frame) {
+    const own = frame.type === 'send' ? { onAccepted: () => renewFiles(talk, frame.text) } : undefined
+    return work(talk, talk.engine.receive(frame, own))
+  }
   function work(talk, working) {
     const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
     frames.add(done)
@@ -430,13 +445,18 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   }
   // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
   // outlast this server. Returns whether it did.
-  function keep(talk, frame) {
+  async function keep(talk, frame) {
     if (talk.engine || disposed || !paused()) return false
     if (frame.type === 'attach') kept.attach(talk.id, frame)
     else {
-      const entry = frame.type === 'send' && kept.take(talk.id, frame)
+      if (frame.type !== 'send' || typeof frame.text !== 'string') return false
+      try { guardText(frame.text, await agentGuard([root], cleaned)) }
+      catch (error) { refuse(409, error.message) }
+      if (talk.engine || disposed || !paused()) return false
+      const entry = kept.take(talk.id, frame)
       if (!entry) return false
       journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
+      renewFiles(talk, entry.text)
     }
     talk.attached = frame.type === 'attach'
     return true
@@ -473,6 +493,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   async function take(body, again = false) {
     const { conversation, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.includes(frame.type)) refuse(400, 'The lobby does not take this frame.')
+    if (frame.type === 'send') {
+      const reason = fileCountRefusal(frame.text)
+      if (reason) refuse(400, reason)
+    }
     // The root folder is not a project: it has no settings file of its own.
     if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
     const message = frame.type === 'send', way = { id: null }
@@ -496,11 +520,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       }
       // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
       if (again && frame.type === 'decision' && talk.approval !== frame.id) refuse(409, proposalGone())
-      if (keep(talk, frame)) return
+      if (await keep(talk, frame)) return
       // The move can begin while the engine opens.
       if (message || frame.type === 'attach') {
         await Promise.race([ready(talk), services.owner?.pausing?.() ?? ready(talk)])
-        if (keep(talk, frame)) return
+        if (await keep(talk, frame)) return
       }
       await ready(talk)
     } finally { arriving.delete(way) }
@@ -571,7 +595,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
             talk.ends = ended
             resolve(true)
           }
-          forward(talk, { type: 'send', text }).then(() => resolve(false))
+          work(talk, talk.engine.receive({ type: 'send', text }, { onAccepted: () => renewFiles(talk) })).then(() => resolve(false))
         })
       } finally { talk.began = null }
     },

@@ -2,6 +2,8 @@
 // message is one fresh session that only reads. The record and what is due are omakase.mjs's.
 import { executeAgentAdapter, IDEA_NEEDS, plannerFlags } from './agent-adapter.mjs'
 import { minPaceFromSettings } from './agent-policy.mjs'
+import { filesIn } from './chat-files.mjs'
+import { attachedFileNote } from './chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { changeOmakase, IDEAS, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
 import { readLimits } from './provider-limits.mjs'
@@ -30,7 +32,7 @@ function frame({ record, me, principles, at }) {
   const hours = Math.max(0, Math.floor((Date.parse(record.deadline) - at) / HOUR)), advice = unread(record, me)
   return `## The owner's direction
 ${record.direction ? list([JSON.stringify(record.direction)]) : '- None was given: you are free to choose.'}
-${advice.length ? `\n## Advice of the owner that you have not answered yet\n${list(advice.map(({ text }) => JSON.stringify(text)))}\nFollow it where it fits. It lifts none of the limits below.\n` : ''}
+${advice.length ? `\n## Advice of the owner that you have not answered yet\n${list(advice.map(({ text }) => JSON.stringify(text)))}\nFollow it where it fits. It lifts none of the limits below.${advice.some(({ text }) => filesIn(text).length) ? attachedFileNote : ''}\n` : ''}
 ## The owner's taste
 ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
 
