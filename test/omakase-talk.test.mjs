@@ -1,0 +1,239 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { SkillPackageError } from '../src/errors.mjs'
+import { changeOmakase, readOmakase, tally } from '../src/omakase.mjs'
+import { recordLimit } from '../src/provider-limits.mjs'
+import { vibeSettings } from '../src/settings.mjs'
+import { vibeOmakase } from '../src/vibe.mjs'
+
+const HOUR = 3600000, START = Date.parse('2030-01-01T00:00:00Z')
+const tool = (...models) => ({ installed: true, loggedIn: true, models: models.map((model) => ({ model, efforts: ['medium', 'high'] })) })
+const TOOLS = { claude: tool('opus'), codex: tool('gpt-sol'), agy: tool('neon') }
+const limit = (tool, resetAt = null) => Object.assign(new SkillPackageError('limit'), { failure: { kind: 'usage-limit', tool, resetAt } })
+const unreadable = () => Object.assign(new SkillPackageError('no JSON'), { format: true })
+const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], answers: [],
+  features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })), ...more })
+
+// A project in its discussion with stubbed sessions. `reply({ tool, role, prompt })` may give or throw the answer of a
+// session, else each one says something that fits its step. calls: what each session was started with.
+async function project(t, { tools = TOOLS, isolate = async () => [], direction = null, reply = () => undefined } = {}) {
+  const { root } = await fixture(t, 0), names = Object.keys(tools)
+  await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', `agents=${names.join(',')}`] })
+  await git(root, 'add', '.')
+  await git(root, 'commit', '-qm', 'settings')
+  const runtime = path.join(root, '.git/gusta/v1'), clock = { at: START }, now = () => clock.at, calls = [], p = { root, runtime, clock, calls, reply }
+  const usual = ({ tool, role, prompt }) => role === 'omakase-plan' ? plan(3, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) })
+    : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false }] }
+      : { line: `line of ${tool}`, text: 'text', withdraw: [], objections: [], ideas: /round of ideas/.test(prompt) ? [{ name: `idea-of-${tool}`, purpose: 'p', why: 'w', needs: [] }] : [],
+        ranking: /This is the vote/.test(prompt) ? prompt.match(/the best first: (.*)\./)[1].split(', ') : [] }
+  const deps = { now, env: {}, catalog: async (policy) => buildCatalog(tools, policy.tools), ranking: async () => null, isolate, language: async () => 'ko', flags: async () => [],
+    inspect: async () => ({ providers: names.map((provider) => ({ provider, compatible: true })) }),
+    taste: async () => ({ vision: [], project: [], global: [{ key: 'design/calm', principle: 'Keep lists still.' }] }),
+    execute: async ({ provider, model, job }) => {
+      const call = { tool: provider, model, role: job.role, prompt: job.prompt, timeoutMs: job.timeoutMs }
+      calls.push(call)
+      return await p.reply(call) ?? usual(call)
+    } }
+  p.run = (step, options) => vibeOmakase({ step, targetRoot: root, ...options }, deps)
+  p.read = () => readOmakase(runtime, { now })
+  p.change = (step, input) => changeOmakase(runtime, step, input, { now })
+  // The sessions of one `next`, and its answer.
+  p.next = async () => { calls.length = 0; return p.run('next') }
+  assert.equal((await p.run('start', { hours: '72', ...(direction ? { direction } : {}) })).ok, true)
+  return p
+}
+const asked = (p) => p.calls.map(({ tool }) => tool).sort()
+
+test('the round of ideas shows nobody the ideas of the others, and the later rounds hold every message before them', async (t) => {
+  const p = await project(t, { direction: 'something calm' })
+  const first = await p.next()
+  assert.deepEqual([first.did.step, first.did.round, first.next.round, asked(p)], ['message', 1, 2, ['agy', 'claude', 'codex']])
+  for (const { prompt, role, timeoutMs } of p.calls) {
+    assert.deepEqual([role, timeoutMs, /idea-of|line of/.test(prompt)], ['omakase-talk', 15 * 60000, false])
+    for (const part of ['"something calm"', 'design/calm: Keep lists still.', 'no payment, no secret value, no personal data of users and no account', 'one process', '$PORT', 'in Korean']) assert.ok(prompt.includes(part), part)
+  }
+  await p.next()
+  for (const { prompt } of p.calls) for (const name of ['claude', 'codex', 'agy']) assert.ok(prompt.includes(`idea-of-${name}`) && prompt.includes(`line of ${name}`))
+  const third = await p.next()
+  for (const { prompt } of p.calls) assert.equal(prompt.match(/"round":[12]/g).length, 6)
+  assert.deepEqual([third.record.state, third.next.step], ['planning', 'plan'])
+  assert.equal((await p.read()).messages.length, 9)
+})
+
+test('a step called again asks nobody whose message is recorded, and the first message is kept as it arrives', async (t) => {
+  const p = await project(t)
+  let seen
+  p.reply = async ({ tool }) => {
+    if (tool !== 'agy') return undefined
+    // The other two are recorded while this one still writes.
+    while ((await p.read()).messages.length < 2) await new Promise((resolve) => setTimeout(resolve, 5))
+    seen = (await p.read()).messages.length
+    // The owner stops the work: what this one says is not taken.
+    await p.change('stop')
+    return undefined
+  }
+  await p.next()
+  assert.deepEqual([seen, (await p.read()).messages.length, (await p.read()).state], [2, 2, 'resting'])
+  await p.change('go-on')
+  p.reply = () => undefined
+  assert.equal((await p.next()).next.round, 2)
+  assert.deepEqual(asked(p), ['agy'])
+})
+
+test('the sentence for the stage and the reason of a withdrawal are cut, and only its author withdraws an idea', async (t) => {
+  const p = await project(t)
+  await p.next()
+  const ids = Object.fromEntries((await p.read()).messages.map(({ participant, ideas }) => [participant, ideas[0].id]))
+  p.reply = ({ tool }) => ({ line: 'x'.repeat(200), text: 'text', ideas: [], objections: [], ranking: [], withdraw: tool === 'claude' ? Object.values(ids).map((idea) => ({ idea, reason: 'y'.repeat(200) })) : [] })
+  await p.next()
+  const record = await p.read(), message = record.messages.find(({ round, participant }) => round === 2 && participant === 'p1')
+  assert.deepEqual([message.line.length, message.withdraw], [90, [{ idea: ids.p1, reason: 'y'.repeat(60) }]])
+  p.reply = () => undefined
+  await p.next()
+  assert.ok(p.calls.every(({ prompt }) => !prompt.match(/the best first: (.*)\./)[1].split(', ').includes(ids.p1)))
+})
+
+test('a participant at a limit gives its seat to the next route that can run', async (t) => {
+  const p = await project(t, { tools: { claude: tool('opus', 'sonnet'), codex: tool('gpt-sol') } })
+  p.reply = ({ tool }) => { if (tool === 'codex') throw limit('codex', new Date(START + HOUR).toISOString()) }
+  const { record, next } = await p.next()
+  assert.deepEqual(p.calls.map(({ tool, model }) => `${tool}/${model}`).sort(), ['claude/opus', 'claude/sonnet', 'codex/gpt-sol'])
+  assert.deepEqual(record.participants.map(({ id, tool, model, seat, out }) => [id, tool, model, seat, Boolean(out)]), [['p1', 'claude', 'opus', 1, false], ['p2', 'codex', 'gpt-sol', 2, true], ['p3', 'claude', 'sonnet', 2, false]])
+  assert.deepEqual([next.round, next.missing], [2, ['p1', 'p3']])
+})
+
+test('a seat that nobody can take stays empty while two go on, and with fewer the discussion waits without a session', async (t) => {
+  const p = await project(t), reset = new Date(START + 2 * HOUR).toISOString()
+  p.reply = ({ tool }) => { if (tool === 'agy') throw limit('agy', new Date(START + 3 * HOUR).toISOString()) }
+  assert.deepEqual((await p.next()).next, { state: 'discussing', step: 'message', discussion: 1, round: 2, missing: ['p1', 'p2'] })
+  await recordLimit(p.runtime, { kind: 'usage-limit', tool: 'codex', resetAt: reset }, { now: START })
+  const waits = await p.next()
+  assert.deepEqual([asked(p), waits.next.step, waits.next.until], [['claude'], 'wait', reset])
+  assert.equal(waits.record.waitUntil, reset)
+  assert.equal((await p.next()).did, null)
+  assert.deepEqual(asked(p), [])
+  // It goes on by itself, and asks only the one that is missing.
+  p.clock.at = Date.parse(reset)
+  assert.equal((await p.next()).next.round, 3)
+  assert.deepEqual(asked(p), ['codex'])
+})
+
+test('a session that cannot be kept to reading is not started', async (t) => {
+  const p = await project(t, { isolate: async (tool) => tool === 'codex' ? null : [] })
+  const { record } = await p.next()
+  assert.deepEqual([asked(p), record.participants.filter(({ out }) => out).map(({ tool }) => tool)], [['agy', 'claude'], ['codex']])
+  const alone = await project(t, { tools: { claude: TOOLS.claude, codex: TOOLS.codex }, isolate: async (tool) => tool === 'codex' ? null : [] })
+  // No reset is known, so the usual guess stands.
+  assert.equal((await alone.next()).next.until, new Date(START + HOUR / 2).toISOString())
+  assert.deepEqual(asked(alone), ['claude'])
+})
+
+test('the round goes on without an answer that cannot be read while two others answered, else the next route is asked', async (t) => {
+  const p = await project(t)
+  p.reply = ({ tool }) => { if (tool === 'agy') throw unreadable() }
+  assert.equal((await p.next()).next.round, 2)
+  p.reply = () => undefined
+  await p.next()
+  assert.deepEqual(asked(p), ['agy', 'claude', 'codex'])
+  const two = await project(t, { tools: { claude: tool('opus', 'sonnet'), codex: tool('gpt-sol') } })
+  two.reply = ({ tool }) => { if (tool === 'codex') throw unreadable() }
+  assert.deepEqual((await two.next()).record.participants.at(-1).model, 'sonnet')
+  // With nobody left to ask the work ends at the error.
+  const none = await project(t, { tools: { claude: TOOLS.claude, codex: TOOLS.codex } })
+  none.reply = ({ tool }) => { if (tool === 'codex') throw unreadable() }
+  assert.deepEqual([(await none.next()).record.end.reason, (await none.read()).end.detail], ['error', 'no JSON'])
+})
+
+test('a barred idea is not ranked, and a second discussion without an idea ends the work', async (t) => {
+  const p = await project(t), barred = (tool, needs) => ({ line: 'l', text: 't', withdraw: [], objections: [], ranking: [], ideas: [{ name: `idea-of-${tool}`, purpose: 'p', why: 'w', needs }] })
+  p.reply = ({ tool }) => tool === 'claude' ? barred(tool, ['payment']) : undefined
+  await p.next()
+  p.reply = () => undefined
+  await p.next()
+  const { record } = await p.next(), { ideas, winner } = tally(record.messages, record.orchestrator)
+  const out = ideas.find(({ barred }) => barred)
+  assert.deepEqual([out.name, out.points, winner === out.id], ['idea-of-claude', 0, false])
+  assert.ok(p.calls.every(({ prompt }) => !prompt.match(/the best first: (.*)\./)[1].includes(out.id)))
+
+  const none = await project(t)
+  none.reply = ({ tool }) => barred(tool, ['secret'])
+  assert.deepEqual([(await none.next()).next.discussion, (await none.read()).state], [2, 'discussing'])
+  const last = await none.next()
+  // Each one sees its own earlier idea, and nobody those of the others.
+  for (const { tool, prompt } of none.calls) assert.deepEqual(prompt.match(/idea-of-\w+/g), [`idea-of-${tool}`])
+  assert.equal(last.record.end.reason, 'no-idea')
+})
+
+const toPlan = async (p) => { for (let round = 0; round < 3; round++) await p.next() }
+
+test('a plan of more than five features is refused and asked for once more, and the reviews settle it', async (t) => {
+  const p = await project(t), counts = [6, 2]
+  await toPlan(p)
+  await p.run('advice', { text: 'larger type' })
+  p.reply = ({ role }) => role === 'omakase-plan' ? plan(counts.shift()) : undefined
+  const planned = await p.next()
+  assert.deepEqual([asked(p), planned.next.step, planned.record.plan.features.length], [['claude', 'claude'], 'plan-review', 2])
+  assert.match(p.calls[1].prompt, /Your last answer was refused: A plan has one to 5 features/)
+  assert.ok(p.calls[0].prompt.includes('"larger type"') && p.calls[0].prompt.includes('idea-of-codex'))
+  assert.ok(planned.record.advice[0].readAt)
+  p.reply = () => undefined
+  assert.equal((await p.next()).next.step, 'settle-plan')
+  assert.deepEqual([asked(p), p.calls[0].role], [['agy', 'codex'], 'omakase-review'])
+  const settled = await p.next()
+  assert.ok(p.calls[0].prompt.includes('note of codex') && !p.calls[0].prompt.includes('larger type'))
+  assert.deepEqual([settled.record.product, settled.record.features.length, settled.record.plan.answers.length, settled.next.step], [{ name: 'Tea Timer', purpose: 'Times tea' }, 3, 2, 'foundation'])
+  // The steps of the others are only named.
+  assert.deepEqual([(await p.next()).did, p.calls.length], [null, 0])
+})
+
+test('the seat of the orchestrator goes to the next route at a limit, also to another participant', async (t) => {
+  const p = await project(t)
+  await toPlan(p)
+  p.reply = ({ tool }) => { if (tool === 'claude') throw limit('claude') }
+  const { record, next } = await p.next()
+  assert.deepEqual([asked(p), record.orchestrator, next.missing], [['claude', 'codex'], 'p2', ['p1', 'p3']])
+})
+
+test('an answer that arrives after the deadline is dropped', async (t) => {
+  const p = await project(t)
+  await toPlan(p)
+  p.reply = () => { p.clock.at = START + 73 * HOUR }
+  const { record } = await p.next()
+  assert.deepEqual([record.end.reason, record.plan], ['period', null])
+})
+
+test('the review before the deployment reads the commit of the release branch, and a finding that blocks gives a repair', async (t) => {
+  const p = await project(t)
+  await toPlan(p)
+  for (let step = 0; step < 3; step++) await p.next()
+  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
+  p.reply = ({ tool }) => ({ findings: [{ text: `broken for ${tool}`, blocking: tool === 'agy' }] })
+  const { next, record } = await p.next(), tip = await git(p.root, 'rev-parse', 'main')
+  assert.deepEqual([asked(p), next.step, next.findings.length], [['agy', 'codex'], 'repair', 1])
+  assert.ok(p.calls.every(({ prompt }) => prompt.includes(`git show ${tip}:<path>`) && prompt.includes('"F1"')))
+  assert.ok(record.reviews.filter(({ kind }) => kind === 'final').every(({ commit }) => commit === tip))
+  await p.change('repair')
+  p.reply = () => undefined
+  assert.equal((await p.next()).next.step, 'publish')
+  assert.ok(p.calls[0].prompt.includes('broken for agy') && !p.calls[0].prompt.includes('broken for codex'))
+})
+
+test('the reading sessions have a strict answer, the mark and the limits of the planning agent', () => {
+  const talk = { line: 'l', text: 't', ideas: [{ name: 'n', purpose: 'p', why: 'w', needs: ['payment'] }], withdraw: [], objections: [], ranking: ['i1'] }
+  assert.deepEqual(validateAgentResult('omakase-talk', talk), talk)
+  assert.throws(() => validateAgentResult('omakase-talk', { ...talk, ideas: [{ ...talk.ideas[0], needs: ['luck'] }] }), /ideas/)
+  assert.throws(() => validateAgentResult('omakase-plan', { ...plan(1), features: null }), /features/)
+  assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
+  const files = { schema: 's.json', result: 'r.json' }
+  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-review']) {
+    assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')
+    for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, role, files, null), providerArguments(provider, 'planner', files, null))
+    const claude = providerArguments('claude', role, files, null, { flags: ['--strict-mcp-config'], headlessMcp: 'inherit' })
+    assert.ok(claude.includes('--strict-mcp-config') && claude[claude.indexOf('--permission-mode') + 1] === 'plan')
+  }
+})

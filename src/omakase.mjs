@@ -1,5 +1,6 @@
 // The record of an omakase project (ARCH-59), in one file of the clone, and the one answer to what its next step is.
-// The steps are carried out elsewhere: this module only says which one is due and writes what came of it.
+// The steps are carried out elsewhere (omakase-talk.mjs, the host): this module says which one is due and writes what came
+// of it.
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
@@ -20,7 +21,7 @@ import { vibeSession } from './vibe-session.mjs'
 export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, rounds: 3, discussions: 2, ideas: 2, features: 5,
   leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000 })
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
-const [IDEAS, OBJECTIONS, VOTE] = [1, 2, 3]
+export const [IDEAS, OBJECTIONS, VOTE] = [1, 2, 3]
 const HOUR = 3600000
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -34,11 +35,11 @@ export const isOmakase = (record) => Boolean(record) && !['taken', 'away'].inclu
 // ---- Who takes part
 
 // Two versions of one family count as one model. A tool at its own setting has no name for its model.
-const modelOf = ({ tool, model }) => model ? modelFamily(tool, model) ?? model : `${tool}:own`
+export const modelOf = ({ tool, model }) => model ? modelFamily(tool, model) ?? model : `${tool}:own`
 
-// Every account and model that can run now for the kind orchestrate, the best first (ARCH-52). An account that the score
-// drops stands behind the others, and one past the switch rule behind all that are under it.
-export function omakaseRoutes({ catalog, limits, policy, minPace = null, ranking = null, efforts = {}, now }) {
+// Every account and model that can run now, the best first for the kind of work (ARCH-52). An account that the score drops
+// stands behind the others, and one past the switch rule behind all that are under it. author: the route under review.
+export function omakaseRoutes({ catalog, limits, policy, minPace = null, ranking = null, efforts = {}, kind = 'orchestrate', author = null, now }) {
   const store = limits ?? { entries: [] }, active = activeLimits(store, now), wanted = EFFORTS.indexOf(efforts.coordinator)
   const effortFor = (list = []) => {
     const known = wanted < 0 ? [] : EFFORTS.filter((effort) => list.includes(effort))
@@ -57,7 +58,7 @@ export function omakaseRoutes({ catalog, limits, policy, minPace = null, ranking
     }))
   }).filter((seat) => !active.some((limit) => (limit.account ?? DEFAULT_ACCOUNT) === seat.account && limitHolds(limit, seat)))
   return [seats.filter(({ past }) => !past), seats.filter(({ past }) => past)].flatMap((entries) => {
-    const { ordered, dropped } = scoreRoutes(entries, { kind: 'orchestrate', ranking, minPace: minPace ?? MIN_PACE })
+    const { ordered, dropped } = scoreRoutes(entries, { kind, ranking, minPace: minPace ?? MIN_PACE, author })
     return ordered[0]?.lastResort ? ordered : [...ordered, ...dropped]
   }).map(({ tool, account, model, effort }) => ({ tool, account, model, effort }))
 }
@@ -76,7 +77,7 @@ export function chooseParticipants(routes) {
   return chosen
 }
 
-const seated = (record) => record.participants.filter(({ out }) => !out)
+export const seated = (record) => record.participants.filter(({ out }) => !out)
 // Of `among`, those whose seat has no entry yet. An entry of the one who sat there before counts for the seat.
 function missingFrom(record, entries, among = seated(record)) {
   const seatOf = (id) => record.participants.find((participant) => participant.id === id)?.seat
@@ -103,11 +104,14 @@ export function tally(messages, orchestrator) {
   return { ideas, winner: [...left].sort((a, b) => b.points - a.points || place(a) - place(b))[0]?.id ?? null }
 }
 
-const messagesOf = (record) => record.messages.filter(({ discussion }) => discussion === record.discussion)
+// Those of the discussion that runs, or that settled the winner.
+export const messagesOf = (record) => record.messages.filter(({ discussion }) => discussion === record.discussion)
+// The rounds and reviews that go on without a participant, whose answers there could not be read.
+const skipsOf = (record, kind, round) => record.skips.filter((skip) => skip.kind === kind && skip.round === round && skip.cycle === record.cycle && skip.discussion === record.discussion)
 // The round that still lacks a message, with the participants it lacks. null: all rounds are complete.
 function openRound(record) {
   for (let round = IDEAS; round <= OMAKASE.rounds; round++) {
-    const missing = missingFrom(record, messagesOf(record).filter((message) => message.round === round))
+    const missing = missingFrom(record, [...messagesOf(record).filter((message) => message.round === round), ...skipsOf(record, 'message', round)])
     if (missing.length) return { discussion: record.discussion, round, missing }
   }
   return null
@@ -116,8 +120,9 @@ function openRound(record) {
 // ---- What is due
 
 // Entries of `reviews`: one of a participant on the plan of a cycle, or on the whole in one round before the deployment.
-const reviewsOf = (record, kind) => record.reviews.filter((review) => review.kind === kind && review.cycle === record.cycle && review.round === (kind === 'plan' ? 1 : record.check))
-const toReview = (record, kind) => missingFrom(record, reviewsOf(record, kind), seated(record).filter(({ id }) => id !== record.orchestrator))
+const reviewRound = (record, kind) => kind === 'plan' ? 1 : record.check
+export const reviewsOf = (record, kind) => record.reviews.filter((review) => review.kind === kind && review.cycle === record.cycle && review.round === reviewRound(record, kind))
+const toReview = (record, kind) => missingFrom(record, [...reviewsOf(record, kind), ...skipsOf(record, kind, reviewRound(record, kind))], seated(record).filter(({ id }) => id !== record.orchestrator))
 const blocking = (record) => reviewsOf(record, 'final').flatMap(({ findings }) => findings).filter((finding) => finding.blocking)
 const cycleFeatures = (record) => record.features.filter(({ cycle }) => cycle === record.cycle)
 const lastPartAt = (record) => Date.parse(record.deadline) - record.hours * HOUR * OMAKASE.lastPart
@@ -220,7 +225,7 @@ function begin({ hours, direction = null, participants, startedAt = null }, at) 
   return { ok: true, record: {
     schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + hours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
     state: 'discussing', resume: null, waitUntil: null, changedAt: iso(at), participants: seats, orchestrator: seats[0].id,
-    discussion: 1, messages: [], winner: null, plan: null, product: null, foundation: { state: 'planned', at: null }, features: [],
+    discussion: 1, messages: [], skips: [], winner: null, plan: null, product: null, foundation: { state: 'planned', at: null }, features: [],
     check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null,
   } }
 }
@@ -240,7 +245,7 @@ function proceed(entry, { state, reason = null, proposal, commit = null }, at) {
 function review(record, kind, { participant, findings, commit = null }, at) {
   if (!readable(findings)) return refuse('value')
   if (!toReview(record, kind).includes(participant)) return refuse(seated(record).some(({ id }) => id === participant && id !== record.orchestrator) ? 'recorded' : 'participant')
-  record.reviews.push({ id: newId('r', record.reviews), kind, cycle: record.cycle, round: kind === 'plan' ? 1 : record.check, participant, commit, findings: findingsOf(findings), at: iso(at) })
+  record.reviews.push({ id: newId('r', record.reviews), kind, cycle: record.cycle, round: reviewRound(record, kind), participant, commit, findings: findingsOf(findings), at: iso(at) })
   return OK
 }
 const again = (record) => { Object.assign(record, { state: 'checking', check: record.check + 1 }); return OK }
@@ -345,6 +350,19 @@ const CHANGES = {
     if (record.orchestrator === participant) record.orchestrator = next.id
     return OK
   }),
+  // The step that `next` names goes on without the participant, whose answer could not be read.
+  skip: working((record, { participant }, at) => {
+    const { step, round = 1, missing } = dueStep(record, at)
+    if (!missing?.includes(participant)) return refuse('not-next')
+    record.skips.push({ kind: { message: 'message', 'plan-review': 'plan', 'final-review': 'final' }[step], cycle: record.cycle, discussion: record.discussion, round, participant, at: iso(at) })
+    return OK
+  }),
+  // Another participant takes the seat of the orchestrator, whose tool is at a limit.
+  orchestrator: working((record, { participant }) => {
+    if (!seated(record).some(({ id }) => id === participant)) return refuse('participant')
+    record.orchestrator = participant
+    return OK
+  }),
   // The release branch moved after the review: it looks again.
   moved: (record, input, at) => ['final-review', 'publish'].includes(dueStep(record, at).step) ? again(record) : refuse('not-next'),
   // A decision of the orchestrator, never the owner's.
@@ -416,7 +434,7 @@ async function routesHere({ root, runtime, settings }, { now, env, catalog, rank
 }
 
 // `vibe omakase`: the state of an omakase project without a screen (ARCH-43).
-export async function vibeOmakase(options = {}, { now = Date.now, env = process.env, catalog, ranking } = {}) {
+export async function vibeOmakase(options = {}, { now = Date.now, env = process.env, catalog, ranking, ...deps } = {}) {
   const { step, targetRoot, remote, json, ...rest } = options
   if (!Object.hasOwn(STEPS, step ?? '')) fail(`vibe omakase ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
@@ -424,7 +442,8 @@ export async function vibeOmakase(options = {}, { now = Date.now, env = process.
   const context = await vibeSession({ targetRoot, remote }), { runtime } = context
   const answer = ({ ok, record, ...result }) => ({ schemaVersion: 1, ok, ...result, ...(ok ? { record, next: nextOmakase(record, now()) } : {}) })
   if (step === 'status') return answer({ ok: true, record: await readOmakase(runtime, { now }) })
-  if (step === 'next') return { schemaVersion: 1, ok: true, next: nextOmakase(await readOmakase(runtime, { now }), now()) }
+  // Carries out what the participants write themselves. Every other step is only named.
+  if (step === 'next') return answer({ ok: true, ...await (await import('./omakase-talk.mjs')).omakaseStep(context, { now, env, catalog, ranking, ...deps }) })
   const { hours, started, ...input } = rest
   if (hours !== undefined) input.hours = Number(hours)
   if (step === 'start') {

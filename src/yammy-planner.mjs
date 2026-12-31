@@ -104,18 +104,30 @@ Propose a refused one again only with new evidence, and name that evidence in yo
 ${said.length ? said.join('\n\n') : 'Nothing yet. Your first message opens the conversation with the want you propose and why.'}`
 }
 
-// The session on the first route of a coordinator that can run (ARCH-15), without a difficulty. A tool at a limit or signed
-// out gives its place to the next account, model or tool by the usual record: a limit holds the models it names and no
-// more. Any other failure ends the try. deadline: the end of the run in ms. Every session gets what is left of it then,
-// and none starts after it (error.late). isolate: plannerFlags, null where the session could not be kept to reading.
-async function ask(prompt, { root, runtime, settings, deadline }, { now, env, catalog, inspect, flags, isolate, execute }) {
+// What the sessions of one command choose their routes from: the allowed tools as they are now, and `out`, the routes that
+// one of them could not use.
+export async function readerDesk({ root, settings }, { env, catalog, inspect }) {
   const policy = policyFromSettings(settings), efforts = effortsFromSettings(settings)
   const listing = await (catalog ?? ((policy) => agentCatalog({ targetRoot: root, env }, { agents: policy.tools.join(','), limits: () => null })))(policy)
   const { providers } = await inspect({ targetRoot: root, env })
   const out = AGENT_TOOLS.filter((tool) => !providers.some((entry) => entry.provider === tool && entry.compatible)).map((tool) => ({ tool, reason: 'incompatible' }))
+  return { policy, efforts, listing, out }
+}
+
+// A session that only reads, on the first route of a coordinator that can run (ARCH-15), without a difficulty. A tool at a
+// limit or signed out gives its place to the next account, model or tool by the usual record: a limit holds the models it
+// names and no more. Any other failure ends the try. Returns { answer, route }, the route it ran on.
+// role: the one of the session. route: { tool, account, model, effort }, the seat of an omakase project: its account first,
+// then the others of that tool on that model, and nothing else. error.noRoute: none is left.
+// deadline: the end of the run in ms. Every session gets what is left of it then, and none starts after it (error.late).
+// isolate: plannerFlags, null where the session could not be kept to reading.
+export async function askReader(prompt, { root, runtime, settings, deadline, role = 'planner', route = null, desk = null }, { now, env, catalog, inspect, flags, isolate, execute }) {
+  const { policy, efforts, listing, out } = desk ?? await readerDesk({ root, settings }, { env, catalog, inspect })
   for (;;) {
     const { held, usage, pace } = routingLimits(await readLimits(runtime), policy.tools, now())
-    const { chosen, skipped } = routeAgent({ role: 'coordinator', policy, catalog: listing, usage, pace, efforts, blocked: [...out, ...limitBlocks(held)] })
+    const routed = (explicit) => routeAgent({ role: 'coordinator', policy, catalog: listing, usage, pace, efforts, explicit, blocked: [...out, ...limitBlocks(held)] })
+    const own = route && routed(route)
+    const { chosen, skipped } = !route ? routed({}) : own.chosen ? own : routed({ ...route, account: null })
     if (!chosen) throw Object.assign(new SkillPackageError(`No allowed tool can run the planning agent: ${skipped.map(({ option, reason }) => `${runLabel(option)} ${reason}`).join(', ') || 'none is installed and signed in'}`), { noRoute: true })
     const { tool, model, effort, account } = chosen, on = { tool, account: account ?? DEFAULT_ACCOUNT }
     // What is left of the run, read again after each check that waits for the tool: the session starts with it.
@@ -128,9 +140,9 @@ async function ask(prompt, { root, runtime, settings, deadline }, { now, env, ca
     const isolation = await isolate(tool, { account, cwd: root, env })
     if (!isolation) { out.push({ ...on, reason: 'incompatible' }); continue }
     const options = [...await flags(tool, { cwd: root, env }), ...isolation]
-    const job = { schemaVersion: 1, role: 'planner', workspace: root, prompt, timeoutMs: left(), ...(account ? { account } : {}) }
+    const job = { schemaVersion: 1, role, workspace: root, prompt, timeoutMs: left(), ...(account ? { account } : {}) }
     try {
-      return await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: options, log: () => {} })
+      return { answer: await execute({ provider: tool, model: model ?? undefined, effort: effort ?? null, job, env, flags: options, log: () => {} }), route: chosen }
     } catch (error) {
       const { failure } = error
       if (!LIMIT_KINDS.includes(failure?.kind)) throw error
@@ -194,7 +206,7 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, ...proposedBefore(state, id), talk, at: now() })
   let result
   try {
-    result = await ask(prompt, { root, runtime, settings: settings.settings, deadline: Date.parse(begun.run.deadline) }, { now, env, catalog, inspect, flags, isolate, execute })
+    ({ answer: result } = await askReader(prompt, { root, runtime, settings: settings.settings, deadline: Date.parse(begun.run.deadline) }, { now, env, catalog, inspect, flags, isolate, execute }))
   } catch (error) {
     // The adapter asked the session once more for an answer it could not read (error.format) before this.
     return error.late ? stop('time-limit', null) : error.noRoute ? stop('usage-limit', error.message)
