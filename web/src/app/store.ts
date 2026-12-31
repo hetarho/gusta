@@ -3313,7 +3313,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     addHost: (project, host) => ask(() => transport.post(liveHostsPath(project), { host }), readHosts),
     removeHost: (project, host) => ask(() => transport.del(liveHostPath(project, host)), readHosts),
     readValues: (project) => ask(() => transport.get(liveValuesPath(project)), readValues),
-    setValue: (project, name, value) => ask(() => transport.post(liveValuesPath(project), { name, value }), readValueNames),
+    setValue: (project, name, value, open) => ask(() => transport.post(liveValuesPath(project), { name, value, ...(open && { open }) }), readValueNames),
+    secretValue: (project, name) => ask(() => transport.post(liveValuesPath(project), { name, open: false }), readValueNames),
+    undoValue: (project, name, undo) => ask(() => transport.post(liveValuesPath(project), { name, undo }), readValueNames),
     removeValue: (project, name) => ask(() => transport.del(liveValuePath(project, name)), readValueNames),
     readBuild: (project, version) => ask(() => transport.get(liveBuildPath(project, version)), readBuild),
   };

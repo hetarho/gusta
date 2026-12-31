@@ -1,4 +1,4 @@
-import type { LiveHosts } from '../api/live';
+import type { LiveHosts, LiveValue } from '../api/live';
 import type { PublishAnswer, PublishRequest } from '../api/publish';
 import { baseAddress, fallbackProjectId, hostZone, initialState, MOCK_START, neededEmpty, notSetUp, previewLink, routeWords, runReport, script } from './data';
 import type { Message, MockMode, MockProduct, MockState, Notice, ProgressStep, Question, Room, RoomStatus, TimelineEntry } from './types';
@@ -53,6 +53,12 @@ export function createEngine(mode: MockMode) {
   const timers = new Map<string, Set<ReturnType<typeof setTimeout>>>();
   const present = new Map<string, number>();
   const played = new Set<string>();
+  // The mock retains open values only; secret values are never kept.
+  const openValues = new Map<string, Map<string, Pick<LiveValue, 'open' | 'value' | 'change'>>>([['shop', new Map([
+    ['PAGE_SIZE', { open: true, value: '50', change: { at: new Date(MOCK_START).toISOString(), previous: '20' } }],
+    ['SITE_TITLE', { open: true, value: 'Welcome' }],
+    ['WELCOME_TEXT', { open: true }],
+  ])]]);
   const runs = new Map<string, string[]>([['api', script.apiRunSteps]]);
 
   const nextId = (prefix: string) => `${prefix}-n${++lastId}`;
@@ -458,9 +464,22 @@ export function createEngine(mode: MockMode) {
     setHosts(id, (hosts) => hosts.filter((name) => name.host !== host));
   }
 
-  /** Only the name is kept: the mock holds no value. */
-  function setValue(id: string, name: string, saved: boolean): string | undefined {
+  function valueDetails(id: string, name: string) { return openValues.get(id)?.get(name); }
+  /** Secret text is never retained by the mock. */
+  function setValue(id: string, name: string, saved: boolean, value?: string, open?: boolean, undo?: string): string | undefined {
     if (!/^[A-Za-z_]\w*$/.test(name)) return 'A name has letters, digits and _ and does not start with a digit.';
+    const items = openValues.get(id) ?? new Map();
+    const current = items.get(name);
+    if (undo !== undefined && (!current?.change || current.change.at !== undo)) return 'The value has changed since.';
+    if (undo !== undefined && current?.change) {
+      saved = current.change.previous !== null;
+      items.set(name, { open: true, ...(saved && { value: current.change.previous! }) });
+    } else if (open === false) {
+      saved = state.live[id]?.values.includes(name) ?? false;
+      items.set(name, { open: false });
+    } else if (!saved) items.set(name, current?.open ? { open: true } : { open: false });
+    else if (open === true || current?.open) items.set(name, { open: true, value });
+    openValues.set(id, items);
     patchProduct(id, ({ values, live, requests }) => {
       const names = [...values.filter((item) => item !== name), ...(saved ? [name] : [])].sort();
       const empty = neededEmpty(id, names);
@@ -540,7 +559,7 @@ export function createEngine(mode: MockMode) {
     answerPublish,
     addHost,
     removeHost,
-    setValue,
+    setValue, valueDetails,
     reconnect: () => connect(() => {}),
     markNoticeRead(noticeId: string) {
       const notices = state.lobby.notices.map((item) => (item.id === noticeId ? { ...item, read: true } : item));

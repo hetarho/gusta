@@ -152,7 +152,7 @@ it('lists one line per value, the named ones first, and counts the needed ones t
   answers[VALUES] = valuesOf(named);
   await openSheet('Environment values');
   expect([...sheet().querySelectorAll('h3')].map(({ textContent }) => textContent))
-    .toEqual(['Asked for by the project', 'Added by you', 'Add a value of your own']);
+    .toEqual(['The agent can change these too', 'Only you enter these', 'Add a value of your own']);
   expect(valueLines()).toEqual([
     'DB_URLneeded · empty', 'SENTRY_DSNoptional · empty', 'API_KEYneeded · saved', 'MAIL_KEYneeded · empty', 'OLD_TITLEnot asked for now · saved',
   ]);
@@ -161,7 +161,7 @@ it('lists one line per value, the named ones first, and counts the needed ones t
   expect(sheet().querySelector('[role="status"]')!.textContent).toBe('Needed values that are empty: 2');
   expect(inSheet('Fill the empty values · 3')).toBeDefined();
   expect(sheet().textContent).toContain('A changed value applies from the next publishing.');
-  expect(sheet().textContent).toContain('could read these values from the running product');
+  expect(sheet().textContent).toContain('could read these values, including secret values, from the running product');
 
   // With none empty neither the count nor the button is there.
   answers[VALUES] = savedNow('DB_URL', 'SENTRY_DSN', 'MAIL_KEY');
@@ -169,6 +169,90 @@ it('lists one line per value, the named ones first, and counts the needed ones t
   expect(valueLines()[0]).toBe('DB_URLneeded · saved');
   expect(sheet().querySelector('[role="status"]')).toBeNull();
   expect([...sheet().querySelectorAll('button')].some(({ textContent }) => textContent!.startsWith('Fill the empty values'))).toBe(false);
+});
+
+it('shows open cards above secret lines, takes back changes and shows refusals on the card', async () => {
+  const answers = await openLive(running);
+  const entries = [
+    { name: 'COUNT', asked: true, saved: true, needed: true, open: true, value: '50', about: 'Items per page', change: { at: '2026-01-05T03:00:00.000Z', previous: '20' } },
+    { name: 'TITLE', asked: true, saved: true, open: true, value: 'Hello', about: 'Title' },
+    { name: 'EMPTY', asked: true, saved: false, open: true, about: 'Greeting' },
+    ...named,
+  ];
+  answers[VALUES] = valuesOf(entries);
+  await openSheet('Environment values');
+  const cards = [...sheet().querySelectorAll<HTMLElement>('.value-card')];
+  expect(cards.map((card) => card.querySelector('code')!.textContent)).toEqual(['COUNT', 'TITLE', 'EMPTY']);
+  expect(cards[0].textContent).toContain('20 → 50');
+  expect(cards[0].getAttribute('data-changed')).toBe('true');
+  expect(cards[1].textContent).not.toContain('Take back');
+  expect(cards[2].textContent).toContain('empty');
+  expect(sheet().querySelector('.value-secret')!.textContent).toContain('API_KEY');
+  app!.post.mockRejectedValueOnce(new HttpError(409, { error: 'Changed since.' }));
+  await pressSheet('Take back', cards[0]);
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'COUNT', undo: '2026-01-05T03:00:00.000Z' });
+  expect(cards[0].querySelector('[role="alert"]')!.textContent).toBe('Changed since.');
+  app!.post.mockResolvedValueOnce({ names: [] });
+  answers[VALUES] = valuesOf([{ ...entries[0], value: '20', change: undefined }, ...entries.slice(1)]);
+  await pressSheet('Take back', cards[0]);
+  expect(sheet().querySelector('.value-card')!.textContent).not.toContain('Take back');
+});
+
+it('edits open values, converts kinds, escapes controls and fills both kinds in order', async () => {
+  const answers = await openLive(running);
+  const entries = [
+    { name: 'COUNT', asked: true, saved: true, open: true, value: '50', about: 'Count' },
+    { name: 'ODD', asked: true, saved: true, open: true, value: 'a\\u0001b'.replace('\\u0001', String.fromCharCode(1)), about: 'Odd' },
+    { name: 'OPTIONAL', asked: true, saved: false, needed: false, open: true, about: 'Optional' },
+    { name: 'REQUIRED', asked: true, saved: false, needed: true, about: 'Required' },
+  ];
+  answers[VALUES] = valuesOf(entries);
+  await openSheet('Environment values');
+  expect(line('ODD').textContent).toContain('a\\u0001b');
+  await pressSheet('Change', line('ODD'));
+  expect([field('value')!.type, field('value')!.value]).toEqual(['text', '']);
+  await act(async () => alone()!.querySelector<HTMLButtonElement>('.value-back')!.click());
+  await pressSheet('Change', line('COUNT'));
+  expect([field('value')!.type, field('value')!.value, sheet().querySelector('.value-rest')!.hasAttribute('inert')]).toEqual(['text', '50', true]);
+  app!.post.mockResolvedValueOnce({ names: [] });
+  answers[VALUES] = valuesOf([{ ...entries[0], open: false }, ...entries.slice(1)]);
+  await pressSheet('Make secret');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'COUNT', open: false });
+  await openLine('COUNT');
+  expect([field('value')!.type, field('value')!.value]).toEqual(['password', '']);
+  await enter('value', 'New count');
+  await act(async () => sheet().querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  app!.post.mockResolvedValueOnce({ names: [] });
+  await pressSheet('Save');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'COUNT', value: 'New count', open: true });
+  await pressSheet('Fill the empty values · 2');
+  expect(alone()!.getAttribute('aria-label')).toBe('REQUIRED');
+  await pressSheet('Skip');
+  expect(alone()!.getAttribute('aria-label')).toBe('OPTIONAL');
+  expect(field('value')!.type).toBe('text');
+});
+
+it('keeps the open part when empty, and adds a name as open only when chosen', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = valuesOf([]);
+  await openSheet('Environment values');
+  expect(sheet().textContent).toContain('The agent can change these too');
+  expect(sheet().querySelector('.value-secret')).toBeNull();
+  await enter('name', 'LABEL');
+  await enter('value', 'Hello');
+  await act(async () => sheet().querySelector<HTMLInputElement>('input[type=checkbox]')!.click());
+  app!.post.mockResolvedValueOnce({ names: ['LABEL'] });
+  await pressSheet('Save');
+  expect(app!.post).toHaveBeenLastCalledWith(VALUES, { name: 'LABEL', value: 'Hello', open: true });
+});
+
+it('shows an empty previous value in a coordinator change', async () => {
+  const answers = await openLive(running);
+  answers[VALUES] = valuesOf([{ name: 'LABEL', asked: true, saved: true, open: true, value: 'Hi', about: 'Label',
+    change: { at: '2026-01-05T03:00:00.000Z', previous: null } }]);
+  await openSheet('Environment values');
+  expect(line('LABEL').textContent).toContain('empty → Hi');
+  expect(inSheet('Take back', line('LABEL'))).toBeDefined();
 });
 
 it('shows a pressed value alone above the dimmer list, with what the project wrote as plain text', async () => {
@@ -191,7 +275,7 @@ it('shows a pressed value alone above the dimmer list, with what the project wro
   expect([rest.hasAttribute('inert'), lines().length, line('DB_URL').querySelector('button')!.getAttribute('aria-current')])
     .toEqual([true, 5, 'true']);
   expect(alone()!.compareDocumentPosition(rest) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  expect([field('name'), sheet().querySelectorAll('input').length, inSheet('Skip')]).toEqual([null, 1, undefined]);
+  expect([field('name'), sheet().querySelectorAll('input').length, inSheet('Skip')]).toEqual([null, 2, undefined]);
 
   await act(async () => alone()!.querySelector<HTMLButtonElement>('.value-back')!.click());
   expect([alone(), rest.hasAttribute('inert')]).toEqual([null, false]);
@@ -284,7 +368,7 @@ it('lists the saved names of an older server that answers names alone', async ()
   answers[VALUES] = { names: ['API_KEY', 'SHOP_TITLE'] };
   await openSheet('Environment values');
   expect(valueLines()).toEqual(['API_KEYnot asked for now · saved', 'SHOP_TITLEnot asked for now · saved']);
-  expect([...sheet().querySelectorAll('h3')].map(({ textContent }) => textContent)).toEqual(['Added by you', 'Add a value of your own']);
+  expect([...sheet().querySelectorAll('h3')].map(({ textContent }) => textContent)).toEqual(['The agent can change these too', 'Only you enter these', 'Add a value of your own']);
   expect(sheet().querySelector('[role="status"]')).toBeNull();
   await openLine('API_KEY');
   expect([Boolean(inSheet('Remove')), field('value')!.type]).toEqual([true, 'password']);
