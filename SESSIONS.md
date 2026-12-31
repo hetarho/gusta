@@ -80,11 +80,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T0999 | exthold | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 2026-12-31T18:01Z |
-| T1000 | exthold | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 2026-12-31T18:08Z |
-| T1001 | omkworth | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 2026-12-31T18:29Z |
-| T1002 | omkworth | gusta-session-start-omkworth-0e16724e | 8804834a9a8a | 2026-12-31T18:34Z |
-| T1003 | omkworth | gusta-session-start-omkworth-0e16724e | d3fc6ee11de9 | 2026-12-31T22:13Z |
 
 ## log
 - 261231 sketch omakase-owner-approval start
