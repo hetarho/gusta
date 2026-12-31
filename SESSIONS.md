@@ -69,6 +69,7 @@ gusta-kind: sessions
 | T896 | repair2 | gusta-session-start-repair2-a635e884 | 9e659054a16b | 2026-12-31T02:02Z |
 
 ## log
+- 261231 ideation yammy-omakase: two wireframes wait for the choice
 - 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
 - 261231 T896 done
 - 261231 T935 done
@@ -88,4 +89,3 @@ gusta-kind: sessions
 - 261231 ideation conversation-list-read converted: T932
 - 261231 ideation journal-partial-read converted
 - 261231 sketch conversation-list-read: branch with measurements ready
-- 261231 T930 done
