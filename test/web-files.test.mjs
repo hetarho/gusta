@@ -12,6 +12,7 @@ import { pipeline } from 'node:stream/promises'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { FILE_LIMITS, saveFile, sweepFiles, useFiles } from '../src/chat-files.mjs'
+import { create as createHostSweep } from '../src/host-sweep.mjs'
 import * as externalModule from '../src/publish-external.mjs'
 import { callLocal } from '../src/web-cli.mjs'
 import { CONTRACT, SERVICES, webStateDir } from '../src/web-contract.mjs'
@@ -330,6 +331,36 @@ test('expiry keeps remaining attachments when their conversation becomes busy du
   const busy = () => sent.every(file => existsSync(file.path)) ? [] : ['c']
   assert.deepEqual(await sweepFiles({ folder, busy, now: () => FILE_LIMITS.keepMs }), { removed: 1, freedBytes: 1 })
   assert.equal(sent.filter(file => existsSync(file.path)).length, 1)
+})
+
+test('the scheduled lobby sweep keeps attachments when their conversation becomes busy mid-pass', async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'gusta-scheduled-expiry-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const env = { XDG_STATE_HOME: dir }
+  const folder = path.join(webStateDir(env), 'lobby', 'files')
+  const sent = []
+  let tick, reads = 0
+  const sweep = await createHostSweep({
+    env,
+    services: {
+      projects: { list: () => [] },
+      conversations: { busy() {
+        reads++
+        return sent.every(file => existsSync(file.path)) ? [] : ['c']
+      } },
+    },
+    deps: { sweep: { removeDeadFolders: () => 0, timers: { set: run => { tick = run }, clear: () => {} } } },
+    log: () => {},
+  })
+  t.after(() => sweep.dispose())
+  await sweep.started
+  reads = 0
+  for (const name of ['first', 'second']) {
+    sent.push(await saveFile({ folder, name, stream: Readable.from(['x']), now: () => 0 }))
+  }
+  await useFiles({ folder, ids: sent.map(file => file.id), conversation: 'c', now: () => 0 })
+  await tick()
+  assert.equal(sent.filter(file => existsSync(file.path)).length, 1, `scheduled sweep read busy ${reads} time(s)`)
 })
 
 test('expiry reads busy under the store lock and keeps sent attachments when the read fails', async t => {
