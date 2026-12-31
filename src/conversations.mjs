@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from 'node:crypto'
-import { appendFile, lstat, mkdir, readFile, readdir, realpath, rm, stat, truncate } from 'node:fs/promises'
+import { access, appendFile, constants, lstat, mkdir, readFile, readdir, realpath, rm, stat, truncate } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
@@ -123,16 +123,23 @@ async function readLegacy(file) {
 const withKnownAuthors = turn => !turn.parts?.some(({ authors }) => authors !== undefined) ? turn
   : { ...turn, parts: turn.parts.map(({ authors, ...part }) => ({ ...part, ...authorsIn({ ...part, authors }) })) }
 
-// One conversation: one turn per line, oldest first. `end` is where its last whole line ends: a write
-// that broke off leaves a rest behind it. Throws for a damaged file.
-async function readTurns(file) {
+// Undefined without the file. Throws for one that others can open.
+async function turnsInfo(file) {
   const info = await lstat(file).catch(error => { if (error.code !== 'ENOENT') throw error })
+  if (info && (!info.isFile() || !privateToUser(info))) throw new Error('Unsafe conversation file')
+  return info
+}
+const sameFile = (a, b) => a?.size === b?.size && a?.mtimeMs === b?.mtimeMs
+
+// One conversation: one turn per line, oldest first. `end` is where its last whole line ends: a write
+// that broke off leaves a rest behind it. `info` is of the file before it was read. Throws for a damaged file.
+async function readTurns(file) {
+  const info = await turnsInfo(file)
   if (!info) return { turns: [], end: 0, size: 0 }
-  if (!info.isFile() || !privateToUser(info)) throw new Error('Unsafe conversation file')
   const data = await readFile(file), end = data.lastIndexOf(10) + 1
   const turns = data.toString('utf8', 0, end).split('\n').slice(0, -1).map(line => JSON.parse(line))
   if (!turns.every(validLine)) throw new Error('Invalid conversation file')
-  return { turns: turns.map(withKnownAuthors), end, size: data.length }
+  return { turns: turns.map(withKnownAuthors), end, size: data.length, info }
 }
 
 async function writeTurns(file, prior, turns) {
@@ -285,7 +292,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       // A damaged file hides its own conversation only.
       try {
         const info = await lstat(fileOf(id)), entry = known.get(id)
-        if (entry?.size === info.size && entry.mtimeMs === info.mtimeMs) conversations.push(entry)
+        if (entry && sameFile(entry, info)) conversations.push(entry)
         else {
           const { turns } = await readTurns(fileOf(id))
           if (turns.length) conversations.push({ ...summary(id, turns, CONVERSATION_LIMITS), size: info.size, mtimeMs: info.mtimeMs })
@@ -337,20 +344,29 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
 
   // What was read last, for a store that cannot be read or written: the entries and the turns of this conversation.
-  let entries = [], own = [], unreadable = false
+  // `ownInfo` is of the file `own` was read from, undefined when `own` is not what a file holds.
+  let entries = [], own = [], ownInfo, unreadable = false
   // Changes of this conversation that could not be saved yet, oldest first. The next change tries them again.
   const unsaved = []
   if (!blocked) {
     await takeOver().catch(() => {})
     try { entries = (await readIndex()).conversations } catch { unreadable = true }
   }
-  async function refresh() {
+  // Whether `own` is what the file holds, by its size and time as for an entry of the index. Throws where reading it would.
+  async function ownIsCurrent() {
+    const info = await turnsInfo(fileOf(id))
+    if (!info || !ownInfo || !sameFile(info, ownInfo)) return false
+    await access(fileOf(id), constants.R_OK)
+    return true
+  }
+  // `changed`: read the turns of this conversation only when their file changed since.
+  async function refresh({ changed = false } = {}) {
     if (blocked || unsaved.length) return
     try {
-      const index = await readIndex(), { turns } = await readTurns(fileOf(id))
+      const index = await readIndex(), read = changed && await ownIsCurrent() ? null : await readTurns(fileOf(id))
       if (unsaved.length) return
       entries = index.conversations
-      own = turns
+      if (read) [own, ownInfo] = [read.turns, read.info]
       unreadable = false
     } catch { unreadable = true }
   }
@@ -405,7 +421,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
       if (!unsaved.includes(change)) return refresh()
     }
     const turn = change(own)
-    if (turn !== undefined) own = turn ? [...own, turn] : []
+    if (turn !== undefined) [own, ownInfo] = [turn ? [...own, turn] : [], undefined]
   }
   // The file of an earlier version stays as it is, so remember that this conversation must not come back from it.
   async function erase() {
@@ -476,7 +492,7 @@ export async function openConversation(root, requested, { limits: chosen, keepId
   }
   // Every conversation of the folder, newest first. `next` is the `before` of the following page, or null.
   async function list({ limit = limits.listPage, before } = {}) {
-    await refresh()
+    await refresh({ changed: true })
     const rest = before === undefined ? listed() : listed().filter(entry => cursor(entry) < before)
     const page = rest.slice(0, limit)
     return {
