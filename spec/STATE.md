@@ -56,7 +56,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T894 | A bug is shown failing before its repair | ARCH | - | todo |
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
-| T935 | One read of Progress starts one process of the project user | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -132,4 +131,3 @@ gusta-registered: true
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
 - gusta-implement-task T932 (after T924)
 - gusta-implement-task T934 (after T931)
-- gusta-implement-task T935
