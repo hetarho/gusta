@@ -416,6 +416,9 @@ export async function createWebServer({ env = process.env, root, settings, insta
     } catch (error) { if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error }
   }
   const close = () => closing ??= shutdown()
+  // The services read the whole log one after the other as they are created. The parsed events are let go once the last
+  // one has, or once the start fails.
+  const release = journal?.hold()
 
   try {
     pairing = await pairingModule.create(context)
@@ -457,6 +460,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
       // After every service: a pass sweeps the rooms' workspaces and tells the rooms (ARCH-33).
       const sweep = context.services.projects && context.services.rooms && await load('./host-sweep.mjs')
       if (sweep) started.push(await sweep.create({ ...context, log }))
+      release()
     }
     server = createServer(handle)
     const portKey = instance === 'dev' ? 'host-dev-port' : 'web-port'
@@ -512,6 +516,7 @@ export async function createWebServer({ env = process.env, root, settings, insta
     ])).catch(told('What waited over the restart is not delivered yet'))
     return { context, control, close }
   } catch (error) {
+    release?.()
     await close()
     throw error
   }
