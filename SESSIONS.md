@@ -52,6 +52,7 @@ gusta-kind: sessions
 
 ## log
 - 261231 gusta-update-ssot WEB start
+- 261231 gusta-update-ssot WEB start
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r112 WEB-66+ phone Back, no overlapping active tasks
 - 261231 gusta-update-ssot WEB start
@@ -70,4 +71,3 @@ gusta-kind: sessions
 - 261230 T914 done
 - 261230 T913 done
 - 261230 T693 done
-- 261230 inbox approve: decided T853 ARCH-8 선택: 끊긴 턴의 진행 폴더를 지우지 않고 이어진 턴이 그대로 넘겨받는다(이름에 대화 ID를 넣고 소유자·권한을 확인). 이미 도는 loop를 바꾸지 않아도 되기 때문이다. 대안: 대화별 기록을 따로 두고 읽기 — 도는 명령이 두 번째 위치를 알아야 해서 고르지 않았다. 영향: 소유자가 Stop
