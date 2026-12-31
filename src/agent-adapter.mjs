@@ -62,12 +62,33 @@ export const PLANNER_ROLE = 'planner'
 const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
+// The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs): a message of the discussion, the plan and a review.
+// needs: what bars an idea.
+export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
+const listOf = (items) => ({ type: 'array', items })
+// The orchestrator in the planning agent's seat (src/yammy-planner.mjs): `leave` in place of `empty` and `ask`.
+export const SEAT_ACTIONS = ['say', 'complete', 'leave']
+RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, action: { type: 'string', enum: SEAT_ACTIONS },
+  decisions: listOf(object({ about: string, choice: string, reason: string })) })
+RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, purpose: string, why: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })),
+  withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), ranking: listOf(string) })
+RESULT_SCHEMAS['omakase-plan'] = object({ name: string, purpose: string, vision: listOf(string), features: listOf(object({ title: string, want: string })), answers: listOf(object({ finding: string, answer: string })) })
+RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
+// They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-review']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
-const READERS = ['reviewer', 'scout', 'gaps', 'planner']
+const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]
 // Their result carries the usage of the run.
 const REPORTS_USAGE = ['unit', 'scout', 'gaps', 'variant', 'scaffold', 'bench']
 const PROPOSAL = ['title', 'where', 'problem', 'evidence', 'change', 'preserves', 'checks', 'cost', 'risk']
+
+// Whether a value has the form of a schema made with `object` and `listOf`.
+function fits(schema, value) {
+  if (schema.type === 'array') return Array.isArray(value) && value.every((item) => fits(schema.items, item))
+  if (schema.type === 'object') return Boolean(value) && typeof value === 'object' && !Array.isArray(value) && Object.entries(schema.properties).every(([key, own]) => fits(own, value[key]))
+  return typeof value === schema.type && (!schema.enum || schema.enum.includes(value))
+}
 
 export function validateAgentResult(role, result) {
   if (role === 'unit') {
@@ -85,15 +106,22 @@ export function validateAgentResult(role, result) {
     if (!Array.isArray(result?.entries) || !result.entries.length || Object.keys(result).length !== 1 || !result.entries.every(valid)) fail('The answer does not have the form of the strengths table.')
     return { entries: result.entries }
   }
-  if (role === 'planner') {
-    const { action, text, pick, reason } = result ?? {}
-    if (!PLANNER_ACTIONS.includes(action) || typeof text !== 'string' || typeof reason !== 'string') fail('The answer needs action (say|complete|empty|ask), text and reason.')
+  if (role === 'planner' || role === 'omakase-seat') {
+    // An `ask` of the orchestrator is read, and its caller leaves the proposal with it.
+    const { action, text, pick, reason } = result ?? {}, orchestrator = role === 'omakase-seat', actions = orchestrator ? SEAT_ACTIONS : PLANNER_ACTIONS
+    if (!(actions.includes(action) || orchestrator && action === 'ask') || typeof text !== 'string' || typeof reason !== 'string') fail(`The answer needs action (${actions.join('|')}), text and reason.`)
+    if (orchestrator && !fits(RESULT_SCHEMAS[role].properties.decisions, result.decisions)) fail('decisions is a list of about, choice and reason, empty for none.')
     if (!text.trim()) fail('text is empty: it holds the message, the title of the proposal, the last message or the question.')
     const fields = ['kind', 'slug', 'option'].map((key) => pick?.[key])
     if (!pick || fields.some((value) => typeof value !== 'string')) fail('pick needs kind, slug and option, each empty for no pick.')
     const [kind, slug, option] = fields.map((value) => value.trim()), picked = [kind, slug, option].some(Boolean)
     if (picked && (action !== 'say' || !PLANNER_PICKS.includes(kind) || !slug || !option)) fail('A pick goes with action say alone and names kind (sketch|showcase), slug and option. Leave all three empty otherwise.')
-    return { action, text, pick: picked ? { kind, slug, option } : null, reason }
+    return { action, text, pick: picked ? { kind, slug, option } : null, reason, ...(orchestrator ? { decisions: result.decisions } : {}) }
+  }
+  if (SEATS.includes(role)) {
+    const wrong = Object.entries(RESULT_SCHEMAS[role].properties).filter(([key, schema]) => !fits(schema, result?.[key])).map(([key]) => key)
+    if (wrong.length) fail(`The answer lacks these fields or gives them another form than the schema: ${wrong.join(', ')}.`)
+    return Object.fromEntries(Object.keys(RESULT_SCHEMAS[role].properties).map((key) => [key, result[key]]))
   }
   if (role === 'gaps') {
     if (!Array.isArray(result?.open) || !Array.isArray(result.conflicts)) fail('빈틈 읽기 결과에 open/conflicts가 없습니다.')
@@ -356,8 +384,8 @@ async function rolePrompt(job, provider) {
     if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('탐색은 workspace·prompt와 새 세션이 필요합니다.')
     return `You are a read-only scout started by an orchestrator. Do NOT edit files, change Git or runtime, run long or full checks, or spawn subagents. Read scoped code with rg and line ranges, not whole large files.${provider === 'agy' ? ` ${readOnlyNote}` : ''}${provider === 'codex' ? ` ${codexReadNote}` : ''} Label inference and unknowns; cite file:line or log paths as evidence. An empty proposals array is a valid answer when nothing is worth changing. Return only the final JSON matching the output schema.\n\n${job.prompt}`
   }
-  if (job.role === 'planner') {
-    if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('The planning agent needs a workspace, a prompt and a new session.')
+  if (SEATS.includes(job.role)) {
+    if (!job.workspace || typeof job.prompt !== 'string' || !job.prompt.trim() || job.resume) fail('A session in the owner\'s seat needs a workspace, a prompt and a new session.')
     return `You only read in this session: files with your file tools and Git with git diff, show, log, status and ls-files. Edit no file, change no Git state, start no browser, server or subagent, and run no gusta command: such a call is refused.${provider === 'agy' ? ` ${readOnlyNote}` : ''} Return only the final JSON matching the output schema.\n\n${job.prompt}`
   }
   if (job.role === 'strengths') {
@@ -443,7 +471,7 @@ export function providerEnvironment(provider, env, effort = null, role = null, a
   if (provider === 'claude' && effort) childEnv.CLAUDE_CODE_EFFORT_LEVEL = claudeEffort(effort)
   if (provider === 'claude' && shortCache) childEnv.CLAUDE_CODE_PROMPT_CACHE_TTL ??= '5m'
   // The gusta CLI refuses every command of a session with this mark (bin/gusta.mjs).
-  if (role === 'planner') childEnv.GUSTA_ROLE = PLANNER_ROLE
+  if (SEATS.includes(role)) childEnv.GUSTA_ROLE = PLANNER_ROLE
   return childEnv
 }
 
@@ -523,7 +551,7 @@ export async function strengthsFlags(provider, { account, env = process.env, cwd
 // flags: optional provider flags the installed CLI was found to support (PROVIDERS);
 // headlessMcp: see claudeOptionalFlags. A strengths session takes the flags of strengthsFlags. effort: the routed reasoning effort (null: the CLI's setting).
 export function providerArguments(provider, role, files, model, { allowTools = [], resume = null, session = null, permissionMode = 'acceptEdits', flags = [], headlessMcp = 'isolate', effort = null } = {}) {
-  const writes = WRITES.includes(role), bare = role === 'strengths', planner = role === 'planner'
+  const writes = WRITES.includes(role), bare = role === 'strengths', planner = SEATS.includes(role)
   // Codex's sandbox cannot start where the host forbids user namespaces, and a reader must still read. The planning agent
   // of a Yammy run stands in for the owner, so its sandbox keeps it from writing (ARCH-51) and it runs only where that
   // sandbox holds (plannerFlags). Its shell stays for reading.
@@ -742,7 +770,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       }
       const envelope = claudeEnvelope(run.output)
       // The planning agent is asked once more for an answer that is missing too.
-      if (!envelope.structured_output) throw Object.assign(new SkillPackageError('Claude 응답에 structured_output이 없습니다. JSON schema를 지원하는 CLI인지 확인하세요.'), job.role === 'planner' ? { format: true } : {})
+      if (!envelope.structured_output) throw Object.assign(new SkillPackageError('Claude 응답에 structured_output이 없습니다. JSON schema를 지원하는 CLI인지 확인하세요.'), SEATS.includes(job.role) ? { format: true } : {})
       return { ...checked(job.role, await expand(envelope.structured_output), salvage), session, ...(REPORTS_USAGE.includes(job.role) ? { usage: run.envelope?.usage ?? null } : {}) }
     }
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
@@ -753,7 +781,7 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)
       // The planning agent's time is what is left of its run: the second try takes the rest of it and never more.
-      const left = job.role === 'planner' && job.timeoutMs ? job.timeoutMs - (Date.now() - started) : Infinity
+      const left = SEATS.includes(job.role) && job.timeoutMs ? job.timeoutMs - (Date.now() - started) : Infinity
       if (left <= 0) throw error
       returned = await read(await launch(error.denied ? deniedPrompt(job.role) : error.work ? resumePrompt() : repairPrompt(error), resume, secondTryMs(goOn, job.timeoutMs, left)), true)
       returned.repaired = error.message

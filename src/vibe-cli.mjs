@@ -14,6 +14,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 없으면 첫 제안으로 끝난다. --interval이면 yammy-interval의 때가 됐고 실행 중인 것이 없을 때만
   vibe yammy run-continue [--conversation <id>] --series 실행의 다음 제안을 같은 마감·범위·초점으로 시작. 20분이 안 남았거나 질문·되풀이로
                                                 끝난 제안이 셋 이어지면 시작하지 않고 실행을 끝냄
+  vibe yammy run-start --omakase <feature id|foundation|repair|release> [--conversation <id>]
+                                                오마카세가 지금 할 단계의 제안을 시작. vibe omakase next가 말한 단계가 아니면 거절. 기간은 오마카세 기록을 따른다
   vibe yammy run-status|run-due                 실행과 그 제안들(series)·기다리는 제안·간격 확인 | 간격에 따라 지금 시작할 때인지와 그 이유(off|working|proposal|quota|unchanged|early|due)
   vibe yammy run-finish --id <run> --state complete|empty [--title <text>]            완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
   vibe yammy run-stop --reason owner|time-limit|usage-limit|error|repeat|question [--detail <text>] [--all]
@@ -210,6 +212,13 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
                                                 있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나거나, 원격이 정리를 거절하면 통째로 보존하고
                                                 다음 실행에서 다시 한다. 선택은 기본 원격의 것을 따르므로 --remote를 받지 않는다. 언제나 summary 한 줄을 낸다
+  vibe omakase start --hours 24|72|168 [--direction <text>] [--started <time>]
+                                                오마카세 시작: 에이전트들이 무엇을 만들지 정하고 첫 배포까지 간다. 프로젝트에 기록은 하나다
+  vibe omakase status | next                    기록과 다음 단계 확인 | 다음 단계가 토론·기획·리뷰면 실행하고, 그 밖의 단계는 이름만 알린다
+  vibe omakase advice --text <text>             오케스트레이터에게 조언을 남긴다
+  vibe omakase stop | go-on | take | away       멈춤 | 이어 가기 | 소유자가 넘겨받음 | 그만두기
+  vibe omakase more --hours 24|72|168 --text <text>
+                                                끝난 뒤 같은 프로젝트를 더 만든다
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...] [--json]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원. --json이 없으면 값 아래에 설명
   vibe usage start --tag <tag> (--session <id> | --marker <literal-32-hex>) [--project-dir <dir>]
   vibe usage report (--tag <tag> | --session <id>) [--project-dir <dir>]
@@ -307,7 +316,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 `
 
 const allowed = {
-  yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail'],
+  omakase: ['hours', 'direction', 'started', 'text', 'remote'],
+  yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail', 'omakase'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
@@ -330,6 +340,7 @@ const checkChoices = async (options) => {
 }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {
+  omakase: async options => (await import('./vibe.mjs')).vibeOmakase(options),
   yammy: async options => {
     const { isRunStep, refuseRunOptions, vibeYammyRun } = await import('./yammy-run.mjs')
     if (isRunStep(options.step)) return vibeYammyRun(options)
@@ -454,7 +465,7 @@ export async function runVibeCLI(args, { check } = {}) {
   if (action === 'ci' && args.shift() !== 'wait') throw new SkillPackageError('vibe ci wait [옵션]')
   const options = {}
   if (action === 'brief') while (args[0] && !args[0].startsWith('--')) (options.roots ??= []).push(args.shift())
-  if (['yammy', 'session', 'integration', 'design', 'usage', 'inbox', 'observe'].includes(action) && args[0] && !args[0].startsWith('--')) options.step = args.shift()
+  if (['omakase', 'yammy', 'session', 'integration', 'design', 'usage', 'inbox', 'observe'].includes(action) && args[0] && !args[0].startsWith('--')) options.step = args.shift()
   if (action === 'task') {
     options.step = args.shift()
     if (options.step === 'gaps') while (args[0] && !args[0].startsWith('--')) (options.tasks ??= []).push(args.shift())

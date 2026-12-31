@@ -1,14 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { builtFoundation, plannedOmakase } from './helpers/omakase-record.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { executeAgentAdapter, plannerFlags, secondTryMs, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
+import { readOmakase } from '../src/omakase.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { YAMMY_TALK, plannerPrompt } from '../src/yammy-planner.mjs'
 import { changeYammyRun, readYammyRun, vibeYammyRun } from '../src/yammy-run.mjs'
@@ -20,13 +22,13 @@ const limit = (tool, models = {}) => Object.assign(new SkillPackageError('limit'
 
 // A project with a working run, an injected clock and a planning agent that gives `answers` in order (a function is called,
 // an Error is thrown). calls: what each session was started with.
-async function project(t, answers, { agents = 'codex', efforts = '-', probes = {}, isolate = async () => [] } = {}) {
+async function project(t, answers, { agents = 'codex', efforts = '-', probes = {}, isolate = async () => [], begin = () => ({ focus: 'the start screen' }) } = {}) {
   const { root } = await fixture(t, 0)
   await vibeSettings({ targetRoot: root, set: ['land=main', 'push=false', `agents=${agents}`, `agents-efforts=${efforts}`, 'yammy-level=ux'] })
   await git(root, 'add', '.')
   await git(root, 'commit', '-qm', 'settings')
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: Date.parse('2030-01-01T00:00:00Z') }, calls = []
-  const deps = { now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, probes[tool] ?? TOOL])), policy.tools), isolate,
+  const deps = { ranking: async () => null, language: async () => 'en', now: () => clock.at, env: {}, catalog: async (policy) => buildCatalog(Object.fromEntries(policy.tools.map((tool) => [tool, probes[tool] ?? TOOL])), policy.tools), isolate,
     inspect: async () => ({ providers: agents.split(',').map((provider) => ({ provider, compatible: true })) }), flags: async () => [],
     taste: async () => ({ vision: ['VISION-1 [o] Owners compare proposals.'], project: [{ key: 'design/calm', principle: 'Keep lists still.' }], global: [] }),
     execute: async (call) => {
@@ -36,7 +38,7 @@ async function project(t, answers, { agents = 'codex', efforts = '-', probes = {
       return typeof answer === 'function' ? answer(call) : answer
     } }
   const call = (step, options = {}) => vibeYammyRun({ step: `run-${step}`, targetRoot: root, ...options }, deps)
-  const { run } = await call('start', { focus: 'the start screen' })
+  const { run } = await call('start', await begin({ root, runtime, now: deps.now }))
   const answer = async (text) => { const file = path.join(runtime, 'answer.txt'); await writeFile(file, text); return file }
   const next = async (text) => call('next', { id: run.id, ...(text ? { file: await answer(text) } : {}) })
   return { root, runtime, clock, calls, answers, call, next, id: run.id, read: async () => (await readYammyRun(runtime, { now: deps.now })).run }
@@ -330,4 +332,115 @@ test('a malformed answer goes back to the same session once with the error and t
   assert.match(repaired.calls[1].text, /The host rejected your final JSON: text is empty/)
   const failed = await run('null')
   assert.deepEqual([failed.outcome instanceof SkillPackageError, failed.outcome.format, failed.calls.length], [true, true, 2])
+})
+
+// ---- The orchestrator of an omakase project in this seat (ARCH-59)
+
+const step = (action, text, more = {}) => ({ action, text, pick: null, reason: 'it serves the want', decisions: [], ...more })
+const PROBES = { claude: { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['high'] }] }, codex: { installed: true, loggedIn: true, models: [{ model: 'gpt-sol', efforts: ['high'] }] } }
+// A working proposal of the omakase project for `on`: the first feature, else the foundation.
+async function omakase(t, answers, { on = 'f1', prepare = async () => {}, ...options } = {}) {
+  let change
+  const made = await project(t, answers, { agents: 'claude,codex', probes: PROBES, ...options, begin: async ({ runtime, now }) => {
+    change = await plannedOmakase(runtime, now)
+    if (on !== 'foundation') await builtFoundation(change)
+    await prepare(change)
+    return { omakase: on }
+  } })
+  const land = async (files, message = 'work') => {
+    for (const [file, text] of Object.entries(files)) { await mkdir(path.dirname(path.join(made.root, file)), { recursive: true }); await writeFile(path.join(made.root, file), text) }
+    await git(made.root, 'add', '.')
+    await git(made.root, 'commit', '-qm', message)
+    return git(made.root, 'rev-parse', 'HEAD')
+  }
+  return { ...made, change, land, record: () => readOmakase(made.runtime, { now: () => made.clock.at }) }
+}
+
+test('the orchestrator is told its feature, the plan, its decisions and the unread advice, and an answer marks the advice as read', async (t) => {
+  const p = await omakase(t, [step('say', 'I want a timer.', { decisions: [{ about: 'sound', choice: 'a soft bell', reason: 'calm' }] }), step('say', 'Take the second.', { pick: { kind: 'sketch', slug: 'timer', option: 'b' } })],
+    { prepare: async (change) => { await change('decide', { about: 'layout', choice: 'one column', reason: 'reads well' }); await change('advice', { text: 'larger type' }) } })
+  assert.equal((await p.next()).next.text, 'I want a timer.')
+  const { job } = p.calls[0]
+  assert.equal(job.role, 'omakase-seat')
+  for (const part of ['This one feature of the plan and no other: {"title":"Title 1","want":"want 1"}', '"title":"Title 2"', '"choice":"one column"', '"larger type"', 'is final', 'You adopt a proposal',
+    'You never approve a rights request', 'a remote repository', 'an environment value', 'a matter of personal data or security', 'design/calm']) assert.ok(job.prompt.includes(part), part)
+  assert.doesNotMatch(job.prompt, /`(ask|empty)`/)
+  assert.ok((await p.record()).advice[0].readAt)
+  await p.next('Here are two wireframes: a and b.')
+  assert.doesNotMatch(p.calls[1].job.prompt, /larger type/)
+  // A pick stands among the decisions with its reason.
+  assert.deepEqual((await p.record()).decisions.map(({ about, choice, reason }) => [about, choice, reason]),
+    [['layout', 'one column', 'reads well'], ['sound', 'a soft bell', 'calm'], ['timer', 'b', 'it serves the want']])
+})
+
+test('complete needs a new commit on the land branch and every task of it done, and the refusal is told in the next prompt', async (t) => {
+  const p = await omakase(t, [step('complete', 'A timer'), step('say', 'Land it.')])
+  assert.deepEqual([(await p.next()).next.text, p.calls.length], ['Land it.', 2])
+  assert.doesNotMatch(p.calls[0].job.prompt, /last answer was refused/)
+  assert.match(p.calls[1].job.prompt, /You called this complete, but the land branch has no new commit since this proposal began/)
+  await p.land({ 'spec/tasks/T900.timer.md': 'open' })
+  p.answers.push(step('complete', 'A timer'), step('say', 'Finish the task.'))
+  await p.next('It is planned.')
+  assert.match(p.calls[3].job.prompt, /still open on the land branch: T900/)
+  await rm(path.join(p.root, 'spec/tasks/T900.timer.md'))
+  const tip = await p.land({ 'spec/tasks/done/T900.timer.md': 'done', 'timer.txt': 'x' })
+  p.answers.push(step('complete', 'A timer'))
+  const done = await p.next('It has landed.')
+  assert.deepEqual([done.action, done.run.state, done.run.title], ['complete', 'complete', 'A timer'])
+  const [first] = (await p.record()).features
+  assert.deepEqual([first.state, first.commit, first.proposal], ['landed', tip, p.id])
+})
+
+test('leave, a question and repeated talk leave the feature out with the reason, and the foundation ends the work', async (t) => {
+  const left = await omakase(t, [step('leave', 'No way without a payment.')])
+  const { action, text, run } = await left.next()
+  assert.deepEqual([action, text, run.reason], ['leave', 'No way without a payment.', 'leave'])
+  assert.deepEqual((await left.record()).features.map(({ state, reason }) => [state, reason]), [['left', 'No way without a payment.'], ['planned', null]])
+  const asked = await omakase(t, [step('ask', 'May I buy this?')])
+  assert.equal((await asked.next()).action, 'leave')
+  assert.equal((await asked.record()).features[0].reason, 'May I buy this?')
+  // A result that is called complete again and again without landing is repeated talk.
+  const early = await omakase(t, Array.from({ length: YAMMY_TALK.early }, () => step('complete', 'A timer')))
+  assert.deepEqual([(await early.next()).reason, (await early.record()).features[0].state], ['repeat', 'left'])
+  const foundation = await omakase(t, [step('leave', 'It cannot start.')], { on: 'foundation' })
+  await foundation.next()
+  assert.match(foundation.calls[0].job.prompt, /spec\/ssot\/VISION\.md from the plan: .*People forget their tea[\s\S]*push and deploy stay off/)
+  assert.deepEqual([(await foundation.record()).state, (await foundation.record()).end.reason], ['asking', 'foundation'])
+})
+
+test('at a limit the seat goes to the next route and the record with it, and with none left the proposal waits', async (t) => {
+  const p = await omakase(t, [limit('claude'), step('say', 'I want a timer.')])
+  assert.equal((await p.next()).action, 'say')
+  assert.deepEqual([p.calls.map(({ provider }) => provider), (await p.record()).orchestrator], [['claude', 'codex'], 'p2'])
+  p.answers.push(limit('codex'))
+  const waits = await p.next('Two wireframes.')
+  assert.deepEqual([waits.ok, waits.action, waits.until, waits.run.state], [true, 'wait', new Date(p.clock.at + 30 * 60000).toISOString(), 'working'])
+  assert.equal((await p.record()).waitUntil, waits.until)
+  p.clock.at = Date.parse(waits.until)
+  p.answers.push(step('say', 'Take the first.'))
+  assert.equal((await p.next()).next.text, 'Take the first.')
+})
+
+test('a release and a repair are told what they are for, and their ends count as no feature', async (t) => {
+  const finish = async (change) => {
+    for (const id of ['f1', 'f2']) for (const state of ['working', 'landed']) await change('feature', { id, state })
+  }
+  const review = (blocking) => async (change) => { await finish(change); await change('final-review', { participant: 'p2', findings: [{ text: 'It does not start.', blocking }] }) }
+  const release = await omakase(t, [step('complete', 'Asked for the publishing')], { on: 'release', prepare: review(false) })
+  assert.equal((await release.next()).action, 'complete')
+  assert.match(release.calls[0].job.prompt, /gusta web live publish[\s\S]*runs with no environment value/)
+  assert.deepEqual([(await release.record()).state, (await release.record()).publishFailures], ['publishing', 0])
+  const repair = await omakase(t, [step('leave', 'No way.')], { on: 'repair', prepare: review(true) })
+  await repair.next()
+  assert.match(repair.calls[0].job.prompt, /"It does not start\."/)
+  const { state, repairs, features } = await repair.record()
+  assert.deepEqual([state, repairs, features.map((feature) => feature.state)], ['checking', 1, ['landed', 'landed']])
+})
+
+test('the answer of the orchestrator has a strict form', () => {
+  const answer = { action: 'say', text: 'Go on.', pick: NO_PICK, reason: 'r', decisions: [] }
+  assert.deepEqual(validateAgentResult('omakase-seat', answer), { ...answer, pick: null })
+  assert.throws(() => validateAgentResult('omakase-seat', { ...answer, action: 'empty' }), /say\|complete\|leave/)
+  assert.throws(() => validateAgentResult('omakase-seat', { ...answer, decisions: [{ about: 'x' }] }), /decisions/)
+  assert.throws(() => validateAgentResult('planner', { ...answer, action: 'leave' }), /say\|complete\|empty\|ask/)
 })

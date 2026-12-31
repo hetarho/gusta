@@ -4,7 +4,9 @@ import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
+import { builtFoundation, plannedOmakase } from './helpers/omakase-record.mjs'
 import { vibeSettings } from '../src/settings.mjs'
+import { changeOmakase, readOmakase } from '../src/omakase.mjs'
 import { limitsFile } from '../src/provider-limits.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { YAMMY_RUN, changeYammyRun, proposalsOf, readYammyRun, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
@@ -655,4 +657,55 @@ test('a working run of the version before is never dropped by the limit on the e
   assert.equal((await run('start', { conversation: conversationOf(1) })).ok, true)
   const { earlier } = await readYammyRun(runtime, { now })
   assert.deepEqual([earlier.length, earlier.at(-1).id, earlier.at(-1).state], [YAMMY_RUN.earlier + 1, 'first', 'complete'])
+})
+
+test('an omakase project starts no run but the step that is due, one at a time and until its own deadline', async (t) => {
+  const { run, runtime, now, clock, file } = await project(t)
+  const change = await plannedOmakase(runtime, now), record = () => readOmakase(runtime, { now })
+  clock.at += 7 * HOUR
+  assert.deepEqual(await run('due'), { schemaVersion: 1, ok: true, due: false, reason: 'omakase', dueAt: null })
+  for (const options of [{}, { series: true }, { interval: true }]) assert.equal((await run('start', options)).reason, 'omakase')
+  assert.equal((await run('start', { omakase: 'f1' })).reason, 'not-due')
+  assert.equal(await readFile(file, 'utf8').then(JSON.parse).then(({ run }) => run, () => null), null)
+  await assert.rejects(run('start', { omakase: 'foundation', hours: '2' }), /--omakase/)
+  const { run: made, series } = await run('start', { omakase: 'foundation', conversation: ONE })
+  assert.deepEqual([made.omakase, series.omakase, made.deadline, (await record()).foundation.proposal], ['foundation', 'foundation', (await record()).deadline, made.id])
+  assert.equal((await run('start', { omakase: 'foundation', conversation: TWO })).reason, 'working')
+  // Its end ends the series, and the next step comes from the record.
+  const ended = await run('finish', { state: 'complete', title: 'Foundation' })
+  assert.deepEqual([ended.ok, (await record()).foundation.state, (await run('status')).series.state], [true, 'landed', 'ended'])
+  assert.equal((await run('continue', { conversation: TWO })).reason, 'omakase')
+  assert.equal((await run('start', { omakase: 'f2' })).reason, 'not-due')
+  assert.equal((await run('start', { omakase: 'f1', conversation: TWO })).ok, true)
+  // The owner's Stop leaves the feature as it is, and Go on starts it again.
+  await change('stop')
+  await run('stop', { all: true, reason: 'owner' })
+  assert.equal((await run('start', { omakase: 'f1' })).reason, 'not-due')
+  await change('go-on')
+  assert.equal((await run('start', { omakase: 'f1' })).ok, true)
+  await run('stop', { reason: 'repeat' })
+  assert.deepEqual((await record()).features.map(({ state, reason }) => [state, reason]), [['left', 'repeat'], ['planned', null]])
+  // Once the owner has taken the project over, a run starts as in any other.
+  await change('take')
+  assert.equal((await run('start', { omakase: 'f2' })).reason, 'not-due')
+  assert.equal((await run('start')).ok, true)
+})
+
+test('a limit on every account keeps an omakase proposal until it can go on, and an error ends the work', async (t) => {
+  const { run, runtime, now, clock } = await project(t), record = () => readOmakase(runtime, { now })
+  await builtFoundation(await plannedOmakase(runtime, now))
+  await run('start', { omakase: 'f1', conversation: ONE })
+  const resetAt = new Date(clock.at + 2 * HOUR).toISOString()
+  await writeFile(limitsFile(runtime), JSON.stringify({ schemaVersion: 1, entries: [{ tool: 'codex', account: 'default', reason: 'usage-limit', at: new Date(clock.at).toISOString(), since: new Date(clock.at).toISOString(), resetAt, source: 'reported', hits: 1 }], usage: {} }))
+  for (const options of [{}, { all: true }]) {
+    // As the server stops a run that no account can go on with.
+    const waits = await changeYammyRun(runtime, 'stop', { ...(options.all ? options : { id: (await readYammyRun(runtime, { now })).run.id }), reason: 'usage-limit' }, { now })
+    assert.deepEqual([waits.ok, waits.run.state, waits.until, (await record()).waitUntil, (await record()).features[0].state], [true, 'working', resetAt, resetAt, 'working'])
+  }
+  await run('stop', { reason: 'error', detail: 'broken' })
+  assert.deepEqual([(await record()).state, (await record()).end.reason, (await record()).end.detail], ['asking', 'error', 'broken'])
+  // An ordinary run ends at its limit.
+  const other = await project(t)
+  await other.run('start')
+  assert.deepEqual([(await other.run('stop', { reason: 'usage-limit' })).run.state, (await changeOmakase(other.runtime, 'stop', {}, { now })).reason], ['stopped', 'no-record'])
 })

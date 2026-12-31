@@ -152,6 +152,8 @@ export function projectLauncher({ users, env, shared, command = asProjectUser })
     },
     // The preference context of `root` (src/taste.mjs), whose private files the server may not open.
     preferences: (root, options) => users.invoke('./taste.mjs', 'preferencePrompt', root, options),
+    // Whether the orchestrator of an omakase project decides in this conversation: its records are the project user's alone.
+    orchestrates: (root, conversation) => users.invoke('./yammy-run.mjs', 'orchestratesAt', root, conversation),
     // The command that runs `tool` in `cwd`, see `inUnit`. `values` are the variables of this turn.
     async prepare({ tool, account = DEFAULT_ACCOUNT, args, cwd, values }) {
       const { variables, options } = signIn(tool, account, users.project, shared)
