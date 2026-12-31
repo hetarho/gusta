@@ -12,7 +12,7 @@ import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { openProposals } from '../src/exhibits.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
-import { create, PROGRESS, readLanes, readProject, readProposals, readRegistered, readSessions, reservedSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { create, PROGRESS, readLanes, readProject, readProposals, readRegistered, readSessions, readWork, reservedSessions, routes, runningSessions, workByConversation } from '../src/web-progress.mjs'
 import { routes as roomRoutes } from '../src/web-rooms.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
 import { archiveTask, fixture, git } from './helpers/vibe-fixture.mjs'
@@ -38,8 +38,8 @@ function setup({ readSessions, proposals = [], previews = [], projectAccess = as
     },
     deps: { projectAccess, readProject: async root => { calls.push(root); return { sessions: readSessions ? await readSessions() : [], proposals, lanes: NO_TASKS } } },
   }
-  const service = create(context), [route, ...others] = routes(context, service)
-  assert.deepEqual(others, [])
+  const service = create(context), [route, work, ...others] = routes(context, service)
+  assert.deepEqual([work.path, others], [CONTRACT.routes.roomWork.path, []])
   return { service, calls, time, listeners, get: id => route.handler({ params: { id } }), emit: event => { for (const fn of listeners) fn(event) }, route }
 }
 
@@ -355,4 +355,109 @@ test('a project without Git or without spec/ answers no session, no proposal and
     assert.deepEqual([await readSessions(root), await readProposals(root), await readLanes(root)], [[], [], { ...NO_TASKS, reservations: [] }])
     assert.deepEqual(await readProject(root), { sessions: [], proposals: [], lanes: { ...NO_TASKS, reservations: [] } })
   }
+})
+
+// The records of runs as they write them: `loop` and `group` put one, `minutes` is how long ago it started.
+function records(root) {
+  const runtime = path.join(root, '.git/gusta/v1'), now = Date.now(), groups = {}, attempts = {}
+  const time = minutes => new Date(now - minutes * 60_000).toISOString()
+  const alive = { pid: process.pid, host: os.hostname() }
+  const put = async (file, value) => { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, JSON.stringify(value)) }
+  const loop = (tag, minutes, more) => put(path.join(runtime, 'loops', tag, 'loop.json'),
+    { running: true, status: 'boundary', cwd: root, ...alive, startedAt: time(minutes), heartbeatAt: time(0), scope: null, finished: [], dispatches: [], reviews: [], ...more })
+  const scout = (name, minutes, more) => put(path.join(runtime, 'scouts', `${name}.json`), { ...alive, startedAt: time(minutes), until: time(-1), ...more })
+  const group = async (id, minutes, more, ...units) => {
+    groups[id] = { id, status: 'active', createdAt: time(minutes), runner: { id: `run-${id}`, ...alive, startedAt: time(minutes), heartbeatAt: time(0) }, ...more }
+    units.forEach((unit, index) => { attempts[`${id}-${index}`] = { id: `${id}-${index}`, group: id, createdAt: time(minutes), ...unit } })
+    await put(path.join(runtime, 'state.json'), { schemaVersion: 1, groups, attempts, history: [] })
+  }
+  const busy = (id, taskId, role) => ({ taskId, status: 'doing', dispatch: { runner: `run-${id}`, role, status: 'running', startedAt: time(1) } })
+  return { time, put, loop, scout, group, busy, runtime }
+}
+
+test('the running work of a room is one row for each conversation, newest first', async t => {
+  const { root } = await fixture(t, 3)
+  const { time, loop, scout, group, busy } = records(root)
+  await writeFile(path.join(root, 'spec/tasks/done/T009.old.md'), '---\ngusta-kind: task\n---\n# T009 Repair the old list\n> st:done@261112\n')
+  const step = (task, phase) => ({ task, phase, at: time(0) })
+  // Two runs of one conversation: a finished task outside the scope does not count.
+  await loop('one', 60, { conversation: 'c-one', scope: ['T001', 'T002', 'T003'], finished: ['T001', 'T900'], step: step('T002', 'implementation') })
+  await group('one-group', 30, { conversation: 'c-one', taskScope: ['T002', 'T003'] },
+    { taskId: 'T002', status: 'integrated' }, busy('one-group', 'T003', 'reviewer'))
+  // Without a scope the total is not known, and the search started last.
+  await loop('open', 50, { conversation: 'c-two', finished: ['T001', 'T002'], step: step('T003', 'verification') })
+  await scout('two', 20, { conversation: 'c-two' })
+  await scout('three', 70, { conversation: 'c-three' })
+  // A conversation that is gone and none at all: each run stands by itself, named by its task.
+  await loop('gone-talk', 80, { conversation: 'c-gone', status: 'held-wait', scope: ['T001'], step: step('T001', 'integration') })
+  await loop('terminal', 90, { scope: ['T009'], step: step(null, 'verification') })
+  await loop('bare', 100, {})
+  // An ended run and a loop whose host is gone.
+  await loop('ended', 5, { running: false, conversation: 'c-ended' })
+  await loop('lost', 5, { pid: 2 ** 30, conversation: 'c-lost' })
+
+  const asked = []
+  const titles = { 'c-one': 'Repair order', 'c-two': 'Second', 'c-three': '', 'c-ended': 'Ended', 'c-lost': 'Lost' }
+  const context = { env: {}, journal: { subscribe: () => () => {} }, deps: { projectAccess: async () => null, readProject: () => assert.fail('the progress was read') },
+    services: { projects: { find: async id => ({ id, root }) },
+      rooms: { titles: async (id, ids) => { asked.push([id, [...ids].sort()]); return new Map(Object.entries(titles).filter(([key]) => ids.includes(key))) } } } }
+  const service = create(context), [, route] = routes(context, service)
+  const answer = await route.handler({ params: { id: 'a' } })
+  assert.ok(Date.parse(answer.at))
+  assert.deepEqual(asked, [['a', ['c-gone', 'c-one', 'c-three', 'c-two']]])
+  assert.deepEqual(answer.work.map(({ startedAt, ...row }) => row), [
+    { conversation: 'c-two', title: 'Second', finished: 2, total: null, phase: 'search' },
+    { conversation: 'c-one', title: 'Repair order', finished: 2, total: 5, phase: 'review' },
+    { conversation: 'c-three', title: '', finished: null, total: null, phase: 'search' },
+    { conversation: null, title: 'example', finished: 0, total: 1, phase: 'waiting' },
+    { conversation: null, title: 'Repair the old list', finished: 0, total: 1, phase: 'verification' },
+    { conversation: null, title: null, finished: 0, total: null, phase: null },
+  ])
+  assert.deepEqual(answer.work.map(({ startedAt }) => startedAt), [...answer.work.map(({ startedAt }) => startedAt)].sort().reverse())
+  // The service names the runs, for the coordinator. A scout has no tag.
+  assert.deepEqual((await service.work('a')).work.map(({ tags }) => tags), [['open'], ['one-group', 'one'], [], ['gone-talk'], ['terminal'], ['bare']])
+})
+
+test('the phase of a loop and of a work group, and which groups run', async t => {
+  const { root } = await fixture(t, 1)
+  const { time, put, loop, group, busy, runtime } = records(root)
+  const phases = async () => Object.fromEntries((await readWork(root)).map(run => [run.tag, run.phase]))
+  // A loop without a step has the role of its current job.
+  await loop('unit', 9, { status: 'unit' })
+  await put(path.join(runtime, 'loops/unit/now.job.json'), { role: 'unit', brief: { taskId: 'T001' } })
+  await group('worker', 9, {}, busy('worker', 'T001', 'worker'))
+  await group('both', 9, {}, busy('both', 'T001', 'worker'), busy('both', 'T002', 'reviewer'))
+  const runner = (id, more) => ({ runner: { id: `run-${id}`, pid: process.pid, host: os.hostname(), startedAt: time(9), heartbeatAt: time(0), ...more } })
+  await group('checking', 9, { ...runner('checking', { decisionWait: {} }), operation: { kind: 'finishing' } })
+  await group('merging', 9, { operation: { kind: 'integrating', attempt: 'merging-0' } }, { taskId: 'T001', status: 'integrating' })
+  await group('asking', 9, runner('asking', { decisionWait: {} }), { taskId: 'T001', status: 'blocked' })
+  await group('limited', 9, runner('limited', { limitWait: {} }))
+  await group('between', 9, {})
+  await group('over', 9, { ...runner('over', { pid: 2 ** 30, limitWait: {} }), operation: { kind: 'finishing' } })
+  assert.deepEqual(await phases(), { unit: 'implementation', worker: 'implementation', both: 'review', checking: 'verification', merging: 'integration', asking: 'waiting', limited: 'waiting' })
+  assert.equal((await readWork(root)).find(({ tag }) => tag === 'merging').taskTitle, 'example')
+})
+
+test('the running work is read without the lanes and the proposals, and nothing changes', async t => {
+  const { root } = await fixture(t, 1)
+  assert.deepEqual(await readWork(root), [])
+  await records(root).loop('night', 1, { step: { task: 'T001', phase: 'implementation', at: AT } })
+  // Both of those reads of Progress fail on this checkout.
+  await mkdir(path.join(root, 'spec/SETTINGS.md'))
+  await assert.rejects(readLanes(root))
+  await assert.rejects(readProposals(root))
+  const before = await snapshot(root)
+  assert.deepEqual((await readWork(root)).map(({ tag, taskTitle }) => [tag, taskTitle]), [['night', 'example']])
+  assert.deepEqual(await snapshot(root), before)
+  // A title that cannot be read refuses the whole read.
+  await rm(path.join(root, 'spec/STATE.md'))
+  await mkdir(path.join(root, 'spec/STATE.md'))
+  const context = { env: {}, journal: { subscribe: () => () => {} }, services: { projects: { find: async id => ({ id, root }) } }, deps: { projectAccess: async () => null } }
+  await assert.rejects(create(context).work('a'), { statusCode: 424, data: { reason: 'failed' }, message: /^The running work could not be read: / })
+})
+
+test('a count that one run does not know is not known for the conversation', () => {
+  const run = (tag, more) => ({ tag, conversation: 'c', startedAt: AT, phase: null, taskTitle: null, finished: 1, total: 2, ...more })
+  const [row] = workByConversation([run('a'), run('b', { finished: null, total: null })], new Map([['c', 'Title']]))
+  assert.deepEqual([row.finished, row.total], [1, null])
 })

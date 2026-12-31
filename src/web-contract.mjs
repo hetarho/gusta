@@ -351,6 +351,14 @@ import { ENV } from './env-names.mjs'
  *   comparison without one or a branch's working screen is in RoomExhibits.
  * @property {{count: number, sessions: ProgressSession[]}} running
  *
+ * @typedef {object} RoomWork the answer of `GET /api/rooms/:id/work`: the running work of the room by conversation
+ *   (WEB-71), newest first. A count, a phase or a time that is not known is null.
+ * @property {string} at when it was read
+ * @property {{conversation: string | null, title: string | null, finished: number | null, total: number | null,
+ *   phase: 'implementation' | 'review' | 'integration' | 'verification' | 'waiting' | 'search' | null,
+ *   startedAt: string | null}[]} work one row for each conversation, and one for each run whose conversation is not
+ *   known: `conversation` is null there, and `title` is that of its task or null
+ *
  * @typedef {object} ProgressLane
  * @property {string | null} lane its name as written. null: the tasks without a lane.
  * @property {number} free
