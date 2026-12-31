@@ -28,6 +28,7 @@ import { NewConversation } from './features/lobby/NewConversation';
 import { newExhibitMemory, type ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
+import { OtherWork } from './features/status/OtherWork';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { YammyDialog, YammyStart } from './features/yammy/YammyStart';
@@ -248,6 +249,12 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
   function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
   }
+  /** Shows the conversation a link or a line names. Resolves to the reason when it cannot. */
+  async function followConversation(stream: string, id: string) {
+    // Without a connection a known one is read at once, and as a tab when the connection is back.
+    if (state.connection !== 'online' && state.places[stream]?.records[id]) store.showConversation(stream, id);
+    return store.openLinked(stream, id);
+  }
   function startInRoom(view: View, id: string) {
     showChat(view);
     void store.newRoomConversation(id);
@@ -457,25 +464,30 @@ export function App({ store, speech }: { store: ReturnType<typeof createStore>; 
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
-                      showConversation={(id) => {
-                        if (state.connection !== 'online' && state.places[view.stream]?.records[id]) store.showConversation(view.stream, id);
-                        return store.openLinked(view.stream, id);
-                      }}
+                      showConversation={(id) => followConversation(view.stream, id)}
                       chat={(link) => <>
                         {tabLine(view)}
-                        <ConversationPanel state={state} stream={view.stream} reading={reading}>
-                          <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
-                            model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
-                            yammy={room && (
-                              <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
-                                open={() => openYammy(view, chatView)} />)}
-                            yammyBand={room && {
-                              open: () => openYammy(view, chatView),
-                              stoppingAll: yammyStopping,
-                              stopAllError: yammyBandError,
-                              stopAll: () => { void stopYammy(room.id, 'band'); },
-                            }} />
-                        </ConversationPanel>
+                        <OtherWork lang={lang} read={store.progress.work} roomId={view.id!} shown={state.places[view.stream]?.shown}
+                          states={Object.values(state.places[view.stream]?.records ?? {})} online={state.connection === 'online'}
+                          show={(id) => followConversation(view.stream, id)}
+                          progress={link(`/rooms/${encodeURIComponent(view.id!)}?view=status&tab=progress`)}>
+                          {(otherWork) => (
+                            <ConversationPanel state={state} stream={view.stream} reading={reading}>
+                              <Chat store={store} state={state} view={chatView} room={chatRoom} speech={speech} secure={secure} link={link}
+                                model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
+                                yammy={room && (
+                                  <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
+                                    open={() => openYammy(view, chatView)} />)}
+                                otherWork={room && otherWork}
+                                yammyBand={room && {
+                                  open: () => openYammy(view, chatView),
+                                  stoppingAll: yammyStopping,
+                                  stopAllError: yammyBandError,
+                                  stopAll: () => { void stopYammy(room.id, 'band'); },
+                                }} />
+                            </ConversationPanel>
+                          )}
+                        </OtherWork>
                         {room && (
                           <YammyDialog lang={lang} sheet={state.yammy[chatView.stream] ?? null} run={yammyRun}
                             titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}

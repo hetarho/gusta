@@ -68,7 +68,7 @@ gusta-registered: true
 | T947 | The purple room on home and its line | WEB | T946 | todo |
 | T948 | The stage of the discussion | WEB | T947 | todo |
 | T949 | The request to the owner and what the orchestrator decided | WEB | T948 | todo |
-| T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | todo |
+| T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | doing@261231.worktitl |
 | T957 | `gusta vibe files`, and the removal runs with prune | ARCH | T956 T939 | todo |
 | T958 | The server takes a file as a stream | WEB ARCH | T957 T945 T952 | todo |
 | T959 | The session gets the rules of attached files beside the message | WEB ARCH | T958 | todo |

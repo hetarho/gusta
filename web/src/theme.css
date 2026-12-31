@@ -840,8 +840,8 @@
     background-color: var(--fill-button);
   }
   /* A button is drawn lower than a finger is wide. What is pressed reaches past its edge to that size, which is half the gap to the next one. */
-  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
-  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before, .code-copy::before {
+  :is(.chat-actions, .home-actions, .notice-next) button, .chat-actions a, .chat-card > a, .primary, .yammy-button, .work-button, .newest-button, .toast-coin, .toast-close, .status-stop, .exhibit-step { @apply relative; }
+  :is(.chat-actions, .home-actions, .notice-next) button::before, .chat-actions a::before, .chat-card > a::before, .primary::before, .yammy-button::before, .work-button::before, .newest-button::before, .toast-coin::before, .toast-close::before, .status-stop::before, .exhibit-step::before, .code-copy::before {
     content: ""; @apply absolute;
     inset: min(0px, (100% - var(--size-touch)) / 2);
   }
@@ -1102,6 +1102,14 @@
   /* The one line above the input box of a room: the Yammy button, a resting warning, the way to the end, and at the right what the agent does. It
      is as high with work as without, so nothing moves when work starts or ends. */
   .foot-line { @apply flex items-center gap-1.5 px-2; min-height: var(--size-touch); }
+  /* Above it, the work of other conversations while there is any. A long title is cut, the count and the phase stay whole. */
+  .work-line { @apply flex flex-col justify-center px-2; min-height: var(--size-touch); }
+  .work-button { @apply flex w-full min-w-0 items-center gap-1.5 border px-2 text-left type-secondary text-ink; border-color: var(--edge-gold); border-radius: var(--radius-control); background-color: var(--fill-button); min-height: var(--size-small); }
+  .work-button .status-spinner { @apply size-3.5; }
+  .work-title { @apply min-w-0 truncate font-semibold; }
+  .work-more { @apply shrink-0 font-semibold; }
+  .work-detail { @apply ml-auto shrink-0 text-muted; }
+  .work-more + .chevron, .work-title + .chevron { @apply ml-auto; }
   .foot-line[data-run] { @apply flex-wrap; }
   .status-pill { @apply relative ml-auto flex min-w-0 items-center gap-1.5 rounded-full pl-1.5 type-secondary text-ink; min-height: var(--size-small); background-color: var(--fill-well); }
   .status-pill:not(:has(.status-stop)) { @apply pr-2.5; }

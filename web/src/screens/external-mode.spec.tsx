@@ -374,7 +374,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
-    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', routes.roomWork.path.replace(':id', project.id)], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
   ].map((entry) => entry.join(' '));
   const sent = [
