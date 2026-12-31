@@ -25,6 +25,15 @@ function parse(line) {
   try { return JSON.parse(line) } catch { return null }
 }
 
+// A copy of a parsed value that shares only its strings. The spread keeps every key a property of its own, `__proto__` too.
+function copyOf(value) {
+  if (value === null || typeof value !== 'object') return value
+  if (Array.isArray(value)) return value.map(copyOf)
+  const copy = { ...value }
+  for (const key of Object.keys(copy)) if (copy[key] !== null && typeof copy[key] === 'object') copy[key] = copyOf(copy[key])
+  return copy
+}
+
 // A subscriber can throw anything, even a value that fails when it is inspected.
 function describe(thrown) {
   try { if (thrown instanceof Error) return String(thrown.stack) } catch { /* Not describable. */ }
@@ -46,6 +55,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
   let size = 0
   let torn = false // the newest file has bytes after `size`
   let undeletable = null
+  let held = null // while a hold lasts: the first id of each file read so far → its events, as parsed from the file
   if (files.length) recover()
 
   // A crash can tear the end of the newest file. Cut it after the last whole event.
@@ -82,6 +92,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
       throw error
     }
     files.push(next)
+    held?.set(next, [])
     size = 0
   }
 
@@ -113,6 +124,7 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
         undeletable = files[0]
         return
       }
+      held?.delete(files[0])
       files.shift()
     }
   }
@@ -139,6 +151,16 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
     } finally { fs.closeSync(fd) }
   }
 
+  function eventsOf(first) {
+    if (held?.has(first)) return held.get(first)
+    // Past `size` the newest file can hold a failed event.
+    const bytes = fs.readFileSync(fileOf(first))
+    const lines = bytes.toString('utf8', 0, first === files.at(-1) ? size : bytes.length).split('\n')
+    const events = lines.map(line => line && parse(line)).filter(Boolean)
+    held?.set(first, events)
+    return events
+  }
+
   // A subscriber may append. Finish the current event for everyone first so all see the same order.
   function deliver() {
     if (delivering) return
@@ -159,7 +181,10 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
   return {
     append(stream, kind, data = null, conversation = undefined) {
       const event = { id: next, at: new Date(clock()).toISOString(), stream, kind, data, ...(conversation ? { conversation } : {}) }
-      write(JSON.stringify(event))
+      const line = JSON.stringify(event)
+      write(line)
+      // Parsed again: a later reader gets what the file holds, not the object that the caller and the subscribers have.
+      held?.get(files.at(-1))?.push(parse(line))
       next += 1
       dropOldest()
       pending.push({ event, to: [...subscribers] })
@@ -171,6 +196,10 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
       const wanted = event => event.id > id && (!streams || streams.includes(event.stream))
       for (const [index, first] of files.entries()) {
         if ((files[index + 1] ?? next) <= id + 1) continue
+        if (held) {
+          for (const event of eventsOf(first)) if (wanted(event)) events.push(copyOf(event))
+          continue
+        }
         // Past `size` the newest file can hold a failed event.
         const limit = index === files.length - 1 ? size : Infinity
         const bytes = first > id ? fs.readFileSync(fileOf(first)).subarray(0, limit) : readTail(fileOf(first), limit, id)
@@ -187,6 +216,10 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
         }
       }
       return events
+    },
+    hold() {
+      const own = held = new Map()
+      return () => { if (held === own) held = null }
     },
     subscribe(fn) {
       const subscriber = { fn }

@@ -19,6 +19,8 @@ import { ENV } from './env-names.mjs'
  * @typedef {object} Journal
  * @property {(stream: string, kind: string, data?: any, conversation?: string) => number} append returns the event id
  * @property {(id: number, streams?: string[]) => ServerEvent[]} since events after `id`; no `streams` = every stream
+ * @property {() => (() => void)} hold until the returned function is called, `since` reads and parses each file once and
+ *   gives every caller its own copy of the events. The start of the server holds while its services read the log one by one.
  * @property {(fn: (event: ServerEvent) => void) => (() => void)} subscribe returns unsubscribe
  *
  * @typedef {{id: string, name: string, root: string}} Project

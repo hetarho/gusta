@@ -318,3 +318,63 @@ test('an error during the read reaches the caller and leaves no file open', t =>
     assert.deepEqual(ids(journal.since(last - 1)), [last])
   }
 })
+
+// The journal's files as `fs` reads them: the names, in order.
+function counted() {
+  const reads = []
+  return { reads, fs: { ...nodeFs, readFileSync: (file, ...rest) => { reads.push(path.basename(String(file))); return nodeFs.readFileSync(file, ...rest) } } }
+}
+
+test('a hold reads each file once and shows what is appended meanwhile, as the file has it', t => {
+  const dir = folder(t), { reads, fs } = counted()
+  const before = createJournal({ dir, limit: 8 })
+  for (let i = 0; i < 7; i++) before.append(i % 2 ? 'lobby' : 'system', 'frame', { n: i })
+  const journal = createJournal({ dir, limit: 8, fs }), plain = () => createJournal({ dir, limit: 8 }).since(0)
+  reads.length = 0
+  const release = journal.hold()
+  assert.deepEqual(ids(journal.since(6)), [7])
+  assert.equal(reads.length, 1)
+  assert.deepEqual(journal.since(0), plain())
+  assert.equal(reads.length, 4)
+  // Into a file that is read, into new ones, and past the limit, which deletes the oldest.
+  for (let i = 0; i < 4; i++) {
+    const data = { at: new Date(0), gone: undefined, list: [i] }
+    journal.append('lobby', 'frame', data, 'c1')
+    data.list.push('changed by the caller')
+    assert.deepEqual(journal.since(0), plain())
+  }
+  assert.deepEqual(ids(journal.since(0)), [5, 6, 7, 8, 9, 10, 11])
+  assert.deepEqual(journal.since(0, ['system']), plain().filter(({ stream }) => stream === 'system'))
+  assert.equal(reads.length, 4)
+  release()
+  assert.deepEqual(journal.since(0), plain())
+  assert.equal(reads.length, 8)
+})
+
+test('a reader of a held journal gets events of its own', t => {
+  const journal = createJournal({ dir: folder(t) })
+  journal.append('lobby', 'frame', JSON.parse('{"list":[{"a":1}],"__proto__":{"b":2}}'))
+  const stored = journal.since(0)
+  journal.hold()
+  const [mine] = journal.since(0)
+  assert.deepEqual([mine], stored)
+  assert.ok(Object.hasOwn(mine.data, '__proto__'))
+  mine.data.list[0].a = 'changed'
+  mine.data.list.push('added')
+  mine.stream = 'other'
+  assert.deepEqual(journal.since(0), stored)
+})
+
+test('a held journal never shows an event that failed to be stored', t => {
+  const { fault, fs } = faulty()
+  const journal = createJournal({ dir: folder(t), limit: 8, fs })
+  journal.append('lobby', 'frame', 'stored')
+  journal.hold()
+  assert.deepEqual(ids(journal.since(0)), [1])
+  Object.assign(fault, { keep: text => text, stuck: true })
+  assert.throws(() => journal.append('lobby', 'frame', 'failed'), /ENOSPC/)
+  assert.deepEqual(ids(journal.since(0)), [1])
+  Object.assign(fault, { keep: null, stuck: false })
+  journal.append('lobby', 'frame', 'stored')
+  assert.deepEqual(journal.since(0).map(({ id, data }) => [id, data]), [[1, 'stored'], [2, 'stored']])
+})
