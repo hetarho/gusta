@@ -80,7 +80,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe loop --tag <tag> [--max-units 100] [--max-hours 8]
     [--deadline <ISO>] [--final-reserve-hours <measured>] [--batch-size 3] [--permission-mode bypass|acceptEdits] [--allow-tool <rule> ...]
     [--verify <batch command> ...] [--no-push-each-unit] [--detach] [--dry-run [--compact]] [--adapter <json-file>] [--notify-command <command>] [--json]
-    [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>] | [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search]] [--effort low|medium|high|xhigh|max|ultra]
+    [--tasks 'T001 T002' | --request-file <path>] [--timeout-ms 3600000] [--provider claude|codex [--model <name>] | [--prefer <tool>[/<model>][@<effort>],..] [--work-mode auto|speed|economy] [--kind plan|write|code|screen|review|search]] [--effort low|medium|high|xhigh|max|ultra]
                                                 --dry-run --compact는 같은 배정이 이어지면 routing의 tasks에 ID를 모은다.
                                                 --dry-run --json의 launch.command를 launch.wait 방식으로 실행한다.
                                                 종료 결과는 objectiveComplete와 continuation(kind: done|run|user, next)를 담는다.
@@ -322,7 +322,7 @@ const allowed = {
   omakase: ['hours', 'direction', 'started', 'text', 'remote'],
   yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail', 'omakase'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
-  loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
+  loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'work-mode', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   'plan-apply': ['file', 'tag', 'remote'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],

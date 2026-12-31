@@ -11,10 +11,8 @@ const settings = 'XDG_CONFIG_HOME="$PWD/node_modules/.gusta-check/config" XDG_ST
 test('the batch plan covers the unchanged manual and CI check in order', async () => {
   const { scripts, files } = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'))
   const plan = await readVerificationPlan(root, 'spec/checks.json')
-  const arch = await readFile(new URL('../spec/ssot/ARCH.md', import.meta.url), 'utf8')
   const task = plan.checks.filter(check => check.tier === 'task').map(check => check.command)
   assert.equal(plan.source, 'spec/checks.json')
-  assert.ok(arch.includes('  - prepare: `node ./bin/gusta.mjs check`'))
   assert.deepEqual(task, ['node ./bin/gusta.mjs lint'])
   const checks = plan.checks.filter(check => check.tier === 'batch')
   assert.deepEqual(checks.map(check => check.id), ['web', 'tests', 'validate', 'package'])

@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r117 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r118 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -695,23 +695,35 @@ gusta-first: [1, 2, 5]
     - A name that fails to connect is not kept, and the names and previews already open keep answering.
     - Removing a name removes its DNS record and its certificate, and the name no longer answers.
     - Disconnecting the preview domain closes the product to the public with the previews →~WEB-6. Its names are kept and connect again with the domain.
-  - The owner enters the environment values the product needs in Live on a trusted device, each a name and a value.
+  - An environment value is open or secret. The owner enters either kind in Live on a trusted device, each a name and a value.
+    - A value is secret unless it is marked open. ← a forgotten mark then hides a value and leaks none
+    - The project's coordinator reads, sets and changes an open value. It never enters, suggests or reads a secret one. ← a secret value is the owner's, and what a session writes reaches a prompt
+    - The coordinator marks a name open in its list, and the mark decides the kind only while the name has no saved value and the owner has not made it secret.
+    - Only the owner changes the kind of a saved value. A value saved before the two kinds existed is secret.
+    - A secret value becomes open only when the owner types it anew as an open one. ← otherwise a session could read a key by naming it again
+    - The owner turns an open value secret with one press, and the value stays saved. The name then stays secret until the owner opens it, also after its value was removed.
+    - Refused as open, with the reason, for the coordinator and the owner alike: a name with a word of a credential in it (key, token, secret, password and the like), and a value that holds one, such as an address with a user or password in it or a private key.
+    - A change by the coordinator needs no card and no press, and applies from the next publishing. ← publishing stays the owner's press
+    - The coordinator removes no value.
     - The project's coordinator names the values the product needs, and the owner types no name it named. The list comes with a publish request or by itself, and a newer list replaces the earlier one.
-    - Each named value has a name, one line saying what it is, whether the product needs it or runs without it, the form of a value, and what happens without it.
+    - Each named value has a name, one line saying what it is, whether the product needs it or runs without it, whether it is open, the form of a value, and what happens without it.
     - A list holds at most 50 names, and each of its texts at most 200 characters. A name has the form of an environment variable name. A list that breaks one of these is refused with the reason.
-    - The coordinator never enters, suggests or reads a value. Only the owner enters one. ← a value is the owner's secret, and what a session writes reaches a prompt
     - A named value shows in Live at once as waiting for its value, without a card. ← a name without a value changes nothing that runs
     - What the coordinator wrote about a value is shown as plain text. ← it is text from a project →~ARCH-18
-    - The owner also adds a name the list lacks.
+    - The owner also adds a name the list lacks, secret unless the owner chooses open.
     - A name that left the list keeps its saved value and is shown as no longer asked for. Only the owner removes it. ← a session never deletes a saved value
     - A publishing with a needed value still empty is not refused. The publish button and a publish card say how many needed values are empty. ← the list can be wrong, and the owner decides
-    - A value is kept on the server only. The web client lists the names and never shows a value again. The owner replaces or removes one.
+    - A secret value is kept on the server only, and the web client never shows it again. An open value is shown. The owner replaces or removes either.
     - A changed value applies from the next publishing, and the view says so while what runs is older than the values.
-    - The build and the product's process get the values. No project session, prompt, notice or log gets them, and a build record shows a saved value masked.
+    - The build and the product's process get the values. No project session, prompt, notice or log gets a secret one, and a build record shows a saved secret value masked.
     - The product runs as the same user as project sessions →~ARCH-18, so a session working in a project on the same server could read the values from the running product. The values sheet says so. ← every project runs as one user without administrator rights
-  - The values sheet lists each value on one line: its name, needed or optional, and empty or saved. The values the project named come first, then the ones the owner added.
-    - A press on a line shows that value alone, with the other lines dimmer: what it is, the form of a value, what happens without it, and the field. ← what a value is must be read before it is typed
-    - One button above the list goes through the empty values in turn, the needed ones first. Saving one shows the next, and the owner skips one.
+  - The values sheet has two parts: the open values above, and the secret values in a locked list below. Each part says who changes its values. ← what the coordinator can change must be seen at a glance
+    - An open value is a card with its name, the value in large type, what it is and a button to change it. In each part the values the project named come first, then the ones the owner added.
+    - A card whose value the coordinator changed last says so with the time and the value before, and one press brings that value back, or empties it when there was none. The press is refused when the value has changed since.
+    - A secret value is one line: its name, needed or optional, or no longer asked for, and empty or saved.
+    - The open part stays without a value too and says that the coordinator can change what is there. The secret part is absent without a value.
+    - A press on a secret line or on the change button of a card shows that value alone, with the others dimmer: what it is, the form of a value, what happens without it, and the field. The field holds an open value and is empty for a secret one. ← what a value is must be read before it is typed
+    - One button above the parts goes through the empty values in turn, the needed ones first. Saving one shows the next, and the owner skips one.
     - The sheet says how many needed values are empty.
   - The view shows, from the top:
     - the product's card: the state (running, publishing, failed, stopped or not set up), the first address, the published commit with its subject and when it was published
@@ -1131,7 +1143,7 @@ gusta-first: [1, 2, 5]
 - move: move that restarts prod → a project's GUSTA is being written(⇒ waits for its end) → open turns cut → restart → start check → older projects updated → cut turns go on → waiting messages delivered → result in the lobby
 - live: owner(room → Status → Live) → publish(release branch tip) → build → start beside the old one(answers ⇒ takes over | fails ⇒ old one stays, reason shown, notice) → address(under the preview base | owner's host name)
 - live from the room: owner asks in the room → coordinator asks(commit | changed commands) → publish card(publish | not now) → owner presses on a trusted device ⇒ live
-- live values: coordinator names values(name | what it is | needed or optional) → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
+- live values: coordinator names values(name | what it is | needed or optional | open) → sets the open ones itself → Live(waiting for a value, count of needed ones empty) → owner(values sheet → one value alone → value) → next publishing
 - live host name: owner(Live → host names → name inside the saved token's zone) → server(DNS record → certificate → route) → the product answers under it
 - restart: server stops | restarts → open turns cut(agent processes ended) → project work continues → next start(cut turns go on once in their sessions | cut again ⇒ shown as cut | rooms, notices and previews restored)
 - learn: lobby turn → memory | procedure saved → used in later turns → owner(reads | deletes)
@@ -1173,8 +1185,8 @@ gusta-first: [1, 2, 5]
 - No project session, file or text can give an omakase project the consent to publish.
 - The hyper orchestrator never edits a project. It reads a project's files only as the project user →=WEB-17.
 - A project session, a preview server and a hosted product never hold administrator rights.
-- A saved environment value never leaves the server and is never shown, logged or put in a prompt.
-- A project session names environment values and never enters, reads or removes one.
+- A saved secret environment value never leaves the server and is never shown, logged or put in a prompt.
+- A project session names environment values, reads and sets open ones only, and removes none.
 - A screen definition never runs code.
 - No credential, pairing secret, external code, session token or audio is written to the spec, a notice or a log.
 - No model is called while waiting.
@@ -1185,6 +1197,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r118 261231 WEB-48✎ Every environment value was secret and only the owner entered one → a value is open or secret, secret by default: the coordinator reads and changes the open ones, and the owner takes a change back. The values sheet one list of names and states → open values as cards with their value, secret ones in a locked list below.
 - r117 261231 WEB-11✎ WEB-23✎ WEB-25✎ WEB-32✎ WEB-72+ A message took photos only → also files of any type, shown with the days they are kept.
 - r116 261231 WEB-28✎ WEB-71+ Work of another conversation was known by the tag of its session → a line above Yammy now and the answers name it by the title of its conversation.
 - r115 261231 WEB-7✎ WEB-28✎ WEB-48✎ WEB-68+ WEB-69+ WEB-70+ Every project came from the owner and every publishing from a press on it → agents alone make a project from the lobby, and the press that starts it covers its first publishing.

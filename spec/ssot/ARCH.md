@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r110 | Development and verification rules for the GUSTA kit.
+> r111 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -442,11 +442,15 @@ gusta-first: [1, 3, 5]
     - The answer counts only while every process that listens on that port belongs to the version's unit. ← the port may have been taken between its choice and the start
   - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
   - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
-  - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
+  - Saved environment values, their kinds and the value before a session's change are files per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
     - Each version gets a copy of the values taken when it is published, and its unit reads that copy. ← a unit that starts again must not pick up values changed after the publishing
-  - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written, whatever the value's length.
+  - The server alone decides whether a value is open or secret →=WEB-48. Its kind is kept beside the value, and a value without a kind is secret.
+    - Only the values route of the owner and the project channel's own routes return an open value, with its last change by a session. No event, notice or log does.
+    - No route, event, log or build record returns a secret value. A build record replaces each saved secret value by a mask before it is written, whatever the value's length.
+    - An open value is not masked, unless a secret value has the same text. ← a mask over a short open value such as a number would hide most of a build record
+    - The copy of a version keeps which of its values were open when it was taken. A copy without that is masked whole.
     - One build record is kept per kept version, capped in size, in the server's state.
-    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
+    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved secret value masked.
   - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=WEB-6 is unchanged.
     - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
     - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
@@ -1043,7 +1047,7 @@ gusta-first: [1, 3, 5]
   - With more than one task, or one that another tool or model must do, it ends after planning as before.
   - No gap reading →=ARCH-46 runs for such a task. ← the reader who planned it is the one who implements it
   - Every rule for a finished task holds: its own checks →=ARCH-41, the review →=ARCH-55, the merge and the closing.
-- ARCH-65 [o] A work mode sets where the model and the effort of a delegated session start, and nothing else. ← measured 261231 on small changes with hidden tests, all passed: the largest class at low effort took 74 seconds and the fewest tokens, class 2 at medium effort 109 and class 3 at high effort 173
+- ARCH-65 [o] A work mode sets where the model and the effort of a delegated session start, and nothing else. ← measured 261231 on small changes with hidden tests, all passed: the largest class at low effort took 72 seconds and the fewest tokens, class 2 at medium effort 108 and class 3 at high effort 180
   - SETTINGS `work-mode` is `auto` (default), `speed` or `economy`. `--work-mode` on `vibe loop`, `work run` and `gusta agents` holds for that run alone. The coordinator passes it only when the owner asked for it.
   - `auto` starts by the difficulty as before →=ARCH-15. `speed` starts the largest class at a low effort: it needs fewer steps. `economy` starts a smaller class and saves the largest ones.
 
@@ -1054,18 +1058,21 @@ gusta-first: [1, 3, 5]
     | hard | class 4, high | class 3, medium |
   - A tool without a model of that class takes its nearest one, as for a difficulty.
   - A pin, a chosen model, a set effort of the role, a preference and a task `run:` win over the mode, as they win over the difficulty.
+  - A tool or an account named alone leaves the class open, so the mode still sets it.
+  - In `economy` a first session of the kinds plan and write does not also score the models one class above. ← it would bring back the larger class
   - The start of a session that follows a failed one is that of `auto` for hard work in every mode, or above the failed one where that is higher. ← a second weak attempt costs the time of the first again
   - Reviewers, scouts and gap readers start as in `auto`. The checks, the review, the permissions, the parked decisions and the report are the same in every mode. ← a mode trades time for usage, never for safety
   - The mode names no model and no price. The table says classes, and the catalog of each tool fills them. No tool reports what a class takes from its limit, so `economy` promises smaller classes and not fewer tokens.
   - The result of a route names the mode when it is not `auto`.
-- ARCH-66 [o] `gusta lint` warns of a decision that names a file that is not in the project. ← measured 261231 over five changes: with one stale decision 1 of 14 trials passed, and without any document 9 of 15
+- ARCH-66 [o] `gusta lint` warns of a decision that names a file that is not in the project. ← measured 261231 over five changes: with one stale decision 1 of 15 trials passed, and without any document 9 of 15
   - The warning asks the planner to repair or remove the decision before a session gets it. No mark is added for the session that implements. ← measured 261231: under a general warning 5 of 20 trials passed and under a mark at the decision 3 of 20, so a session follows a wrong decision also when it is told of it
   - A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
-- r110 261231 ARCH-65+ ARCH-66+ One start level per difficulty → a work mode moves it for speed or for usage. A decision that named a file long gone read as valid → lint warns of it.
-- r109 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
+- r111 261231 ARCH-65+ ARCH-66+ One start level per difficulty → a work mode moves it for speed or for usage. A decision that named a file long gone read as valid → lint warns of it.
+- r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
+- r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.
 - r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
 - r106 261231 ARCH-60+ A conversation took photos only → files are kept outside the worktrees, within limits, and remove themselves.
