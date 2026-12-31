@@ -478,7 +478,7 @@ export async function vibeLoop(options = {}, injected = {}) {
     pauseIntegration: async (context, tag, reason = 'external-wait') => (await openIntegration(context)).close({ tag, reason }),
     catalog: () => agentCatalog({ targetRoot: root, env: { ...process.env, ...options.env } }, { agents: policy.tools.join(',') }), ranking: readRanking, ...injected }
   // What each installed tool can run, read once per run (no model call). Under the default policy, a command
-  // adapter without a preference or a kind of work needs none while SETTINGS names no tool by difficulty or with a model. With no
+  // adapter in auto without a preference or a kind of work needs none while SETTINGS names no tool by difficulty or with a model. With no
   // model chosen there, a run that names its tool (--provider) takes the task's run: as written and, for a tool not
   // at its own setting, reads it for a unit without one and for a reviewer (routeNamed).
   // A wait for a usage limit reads it again (a login or an update may have changed it meanwhile). The ranking of the models
@@ -486,7 +486,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   let catalogRead = null, rankingRead = null
   const plainPolicy = () => policy.source === 'default' && !namesModel(models)
   const allOwn = Object.values(models).every((choice) => choice === OWN)
-  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && plainPolicy() && allOwn && !preferred.length && !kind ? null : deps.catalog())
+  const loadCatalog = () => catalogRead ??= Promise.resolve(options.adapter && workMode === 'auto' && plainPolicy() && allOwn && !preferred.length && !kind ? null : deps.catalog())
   const loadRanking = () => rankingRead ??= Promise.resolve(deps.ranking())
   const routeUnit = async (asked) => {
     const request = { ...asked, mode: workMode, efforts, minPace, ranking: await loadRanking() }

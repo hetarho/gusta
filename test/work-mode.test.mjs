@@ -85,14 +85,20 @@ test('retry starts at hard and passes even an equal option on another tool when 
   }
 })
 
-test('a tool-only pin keeps a speed retry on the tool and raises its capability', async () => {
+test('a tool-only pin keeps retries on the tool and raises capability across modes', async () => {
   for (const kind of ['code', 'plan']) {
-    const options = { agents, kind, mode: 'speed', explicit: { tool: 'codex' } }
-    const workerRoute = routeRecord(route(options))
-    assert.equal(runLabel(workerRoute), 'codex/astra@medium')
-    const retry = { ...options, ...workerRetry({ workerRoute }, 1) }
-    assert.equal(runLabel(route(retry).chosen), 'codex/astra@high')
-    assert.equal(runLabel((await routeNamed(retry, () => catalog)).chosen), 'codex/astra@high')
+    const options = { agents, kind, explicit: { tool: 'codex' } }
+    for (const [from, mode] of [['speed', 'speed'], ['auto', 'auto'], ['speed', 'auto']]) {
+      const first = route({ ...options, mode: from })
+      const workerRoute = routeRecord(first)
+      assert.equal(runLabel(workerRoute), from === 'speed' ? 'codex/astra@medium' : 'codex/sol@high')
+      const retry = { ...options, mode, ...workerRetry({ workerRoute }, 1) }
+      for (const next of [route(retry), await routeNamed(retry, () => catalog), route({ ...options, mode, avoid: [workerRoute] })]) {
+        assert.equal(next.chosen.tool, 'codex')
+        assert.ok(next.score > first.score, runLabel(next.chosen))
+        if (from === 'speed') assert.equal(runLabel(next.chosen), 'codex/astra@high')
+      }
+    }
   }
 })
 

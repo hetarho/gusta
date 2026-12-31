@@ -61,7 +61,7 @@ const KINDS = Object.freeze({ worker: 'code', scout: 'search', variant: 'screen'
 // A tool or account alone leaves the starting class open.
 function startMode(role, mode = 'auto', pin, rec, preferred = []) {
   const fixed = pin.model || pin.effort || rec || preferred.some(option => option.model || option.effort)
-  return role === 'worker' && !fixed ? mode : 'auto'
+  return role === 'worker' && !fixed ? mode : null
 }
 // A failed unit retries from the hard auto start, even in economy.
 const scoresAbove = (kind, mode, retry) => TWO_CLASS_KINDS.includes(kind) && !(mode === 'economy' && !retry)
@@ -174,12 +174,12 @@ export function routeAgent({ role = 'worker', mode = 'auto', difficulty = null, 
   const tools = new Map((catalog?.tools ?? []).map((entry) => [entry.tool, entry]))
   const listed = (tool, model) => (tools.get(tool)?.models ?? []).find((entry) => entry.model === model && !entry.superseded)
   const effectiveMode = startMode(role, mode, pin, rec, preferred)
-  const modeStart = effectiveMode !== 'auto'
-  const canEscalate = !pinned || modeStart
-  // A work retry raises only a mode-selected start. Explicit exclusions from other callers still apply.
-  if (modeStart && recovery && worker) avoid = [...avoid, worker]
+  const modeStart = effectiveMode !== null && effectiveMode !== 'auto'
+  // A worker routed by difficulty can move up within a pinned tool, including in auto.
+  const canEscalate = !pinned || effectiveMode !== null
+  if (effectiveMode !== null && recovery && worker) avoid = [...avoid, worker]
   const retry = recovery || avoid.length > 0
-  const roleStart = startOf(role, difficulty, effectiveMode, retry)
+  const roleStart = startOf(role, difficulty, effectiveMode ?? 'auto', retry)
   const start = reviewed ? reviewStart(reviewed) : roleStart
   // The effort of a session whose run: names none, and of every reviewer. Without a catalog it cannot be fitted to a model.
   const startEffort = catalog ? start?.effort : null
