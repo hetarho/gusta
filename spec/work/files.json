@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:37:57.852Z",
-  "sourceCommit": "21122595a0c8510f10e850ae88a956aac4b0508c",
+  "snapshotAt": "2026-12-31T08:42:27.122Z",
+  "sourceCommit": "c8af315b6ca6b4a6a28b28f6ee8bc084cdaf9869",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -23,7 +23,7 @@
       "T981"
     ],
     "lastRun": {
-      "id": "e916ed19-a67e-4621-ac33-2ee17d57df12",
+      "id": "c459aac7-cd80-4249-8f58-c1d15290888f",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -44,11 +44,17 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T08:37:50.918Z",
-      "stoppedAt": "2026-12-31T08:37:57.008Z",
+      "startedAt": "2026-12-31T08:42:18.163Z",
+      "stoppedAt": "2026-12-31T08:42:26.132Z",
       "dispatched": 0,
       "outcome": "needs-attention",
-      "failures": [],
+      "failures": [
+        {
+          "attempt": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -59,8 +65,8 @@
     "remaining": 7,
     "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 7
+    "blocked": 1,
+    "unassigned": 6
   },
   "tasks": [
     {
@@ -71,7 +77,7 @@
         "T939"
       ],
       "lane": "chat-files-core",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T958",
@@ -130,7 +136,39 @@
       "status": "todo"
     }
   ],
-  "attempts": [],
+  "attempts": [
+    {
+      "id": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "group": "files",
+      "taskId": "T957",
+      "tasks": [
+        "T957"
+      ],
+      "lane": "chat-files-core",
+      "owner": "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1",
+      "contributors": [
+        "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1",
+        "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
+      "createdAt": "2026-12-31T08:39:07.400Z",
+      "startCommit": "15cefc88bcaa0b91504f3c1b0d028533ab8c60f4",
+      "dispatch": {
+        "id": "04d2a993-c7b2-4816-b476-3be7ed9b498d",
+        "runner": "346772bd-84c7-4147-b1e0-19d8b1306751",
+        "role": "worker",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.1-terra",
+        "status": "finished",
+        "startedAt": "2026-12-31T08:39:13.631Z",
+        "finishedAt": "2026-12-31T08:41:36.974Z",
+        "error": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다.",
+        "summary": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다."
+      }
+    }
+  ],
   "history": [
     {
       "sequence": 2091,
@@ -244,6 +282,339 @@
           "dispatched": 0,
           "outcome": "needs-attention",
           "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2095,
+      "at": "2026-12-31T08:39:06.425Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "346772bd-84c7-4147-b1e0-19d8b1306751",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:39:03.483Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2096,
+      "at": "2026-12-31T08:39:07.400Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+        "group": "files",
+        "taskId": "T957",
+        "tasks": [
+          "T957"
+        ],
+        "lane": "chat-files-core",
+        "owner": "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1",
+        "contributors": [
+          "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:39:07.400Z",
+        "startCommit": "15cefc88bcaa0b91504f3c1b0d028533ab8c60f4"
+      }
+    },
+    {
+      "sequence": 2097,
+      "at": "2026-12-31T08:39:08.282Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2098,
+      "at": "2026-12-31T08:39:13.631Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "04d2a993-c7b2-4816-b476-3be7ed9b498d",
+          "runner": "346772bd-84c7-4147-b1e0-19d8b1306751",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:39:13.631Z"
+        }
+      }
+    },
+    {
+      "sequence": 2099,
+      "at": "2026-12-31T08:39:13.759Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "04d2a993-c7b2-4816-b476-3be7ed9b498d",
+          "runner": "346772bd-84c7-4147-b1e0-19d8b1306751",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:39:13.631Z"
+        }
+      }
+    },
+    {
+      "sequence": 2100,
+      "at": "2026-12-31T08:41:36.865Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다."
+      }
+    },
+    {
+      "sequence": 2101,
+      "at": "2026-12-31T08:41:36.974Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "04d2a993-c7b2-4816-b476-3be7ed9b498d",
+          "runner": "346772bd-84c7-4147-b1e0-19d8b1306751",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:39:13.631Z",
+          "finishedAt": "2026-12-31T08:41:36.974Z",
+          "error": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다.",
+          "summary": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2102,
+      "at": "2026-12-31T08:41:41.406Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "346772bd-84c7-4147-b1e0-19d8b1306751",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:39:03.483Z",
+          "stoppedAt": "2026-12-31T08:41:41.405Z",
+          "dispatched": 1,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+              "role": "worker",
+              "error": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다."
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2103,
+      "at": "2026-12-31T08:42:16.756Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2104,
+      "at": "2026-12-31T08:42:20.764Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "c459aac7-cd80-4249-8f58-c1d15290888f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:42:18.163Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2105,
+      "at": "2026-12-31T08:42:21.494Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1",
+        "contributors": [
+          "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1",
+          "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2106,
+      "at": "2026-12-31T08:42:21.683Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 2107,
+      "at": "2026-12-31T08:42:26.132Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "c459aac7-cd80-4249-8f58-c1d15290888f",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:42:18.163Z",
+          "stoppedAt": "2026-12-31T08:42:26.132Z",
+          "dispatched": 0,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            }
+          ],
           "autopilot": true,
           "decisionWaitMs": 900000
         }
