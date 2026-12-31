@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r120 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r121 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -448,6 +448,7 @@ gusta-first: [1, 2, 5]
   - None is sent for an answer that ends a turn without one of these, a turn the owner stopped, an answer in the lobby, or any other notice →~WEB-4. ← a notification for every answer would teach the owner to ignore them
   - A question written as plain text without options counts as an ordinary answer.
   - It shows the project's name and which of these happened, in the language of the client on that device. For a reconnect request it shows that an external device asks to reconnect, without a project, and pressing it opens the approval. It never carries the question, the answer, the reason of a request or any other text of the project. ← it can be read on a locked screen
+  - The language rule has one exception. For the request at the end of an omakase cycle →~WEB-70, every receiving device gets the notification in the recorded project language →~WEB-68 when present. The same limits on content apply.
   - A later notification of the same conversation replaces the earlier one on the device. Two conversations of one room show two.
   - Pressing it opens the conversation in the installed client, or brings the open client to it.
   - A device whose client is in the foreground shows none. ← the notice is already on screen
@@ -1058,6 +1059,11 @@ gusta-first: [1, 2, 5]
 - WEB-68 [o] The owner starts a Yammy Omakase project →=ARCH-59 from the lobby, and its room is purple until the owner takes it over.
   - The button Yammy Omakase stands directly above the lobby's input box, in the colour of Yammy →=WEB-64. It opens a sheet, and nothing starts before the owner confirms.
   - The sheet shows the agents that will discuss, by tool, with how many can run now. It has two inputs: the longest period, with 3 days selected, and an optional direction.
+  - A trusted device sends its current screen language →=WEB-11 on confirmation and on Give more →~WEB-70, whether the language came from the browser's saved choice or the default. No extra input is needed.
+    - The start and more requests accept an optional `language`. Omission follows →=ARCH-59. An explicit value other than `ko` or `en` is refused as an invalid value.
+    - A change in Settings on a trusted device goes to the working room, including while it waits or rests, until the owner is asked. A room without a recorded language waits for Give more →=ARCH-59.
+    - Opening a room never sets its language. An external session cannot change it →=WEB-32. A failed update leaves the screen choice in place and is never replayed on reconnect.
+    - The server uses the recorded language →=ARCH-59 for new discussion, plan and review text, its words on the request card with or without deployment, the notice and the notification →~WEB-70. The card keeps the words already written for it.
   - The sheet says what the press allows: the provider quota of the period, a new project, and one first publishing at a public address that anyone with the address can open. It says that nothing is built that needs a payment, a secret value or personal data.
   - The start is refused with the reason and the next step while an omakase project works, fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
   - Only a trusted device starts one, gives it more or puts it away. An external session does not. ← the press publishes
@@ -1200,6 +1206,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r121 261231 WEB-68✎ The screen language stayed on the device → a trusted device sends it on start, change and Give more. · WEB-34✎ All notifications used the device language → the omakase request uses the recorded language when present.
 - r120 261231 WEB-72✎ One paperclip button took photos and files → a + button opens a popover with Image, which takes images only, and File.
 - r119 261231 WEB-59✎ The new browser keys were `gusta:status-tab` alone → also `gusta:file-drafts`, for the attached files of unsent drafts.
 - r118 261231 WEB-48✎ Every environment value was secret and only the owner entered one → a value is open or secret, secret by default: the coordinator reads and changes the open ones, and the owner takes a change back. The values sheet one list of names and states → open values as cards with their value, secret ones in a locked list below.

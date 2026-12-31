@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r111 | Development and verification rules for the GUSTA kit.
+> r112 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1000,7 +1000,12 @@ gusta-first: [1, 3, 5]
   - One omakase project works at a time on a server. It counts as working from its start until the owner is asked, also while it rests or waits. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
   - No interval and no Yammy now →~ARCH-50 starts a run in the project until the owner has taken it over.
   - The sessions of the discussion, the plan and the reviews only read, under the rule of the planning agent →=ARCH-31.
-  - The spec of the project is written in English and what the owner reads in the owner's language, as in any project →~ARCH-35.
+  - The project writes its spec in English and addresses the owner in the owner's language, as in any project →~ARCH-35. A later change of the omakase language leaves the project's `cfg.lang` alone.
+  - The core keeps the owner's language (`ko` or `en`) in the omakase record across restarts. The new project's initial `cfg.lang` takes the same value. ← the project account can have a different display language
+    - Start takes the selected language →~WEB-68 or, if omitted, the current display language. Give more uses the language sent with it. Only when omitted does it use the recorded language, then the current display language if none was recorded.
+    - The discussion, the plan and its revision, both reviews and the orchestrator's words for the owner use the recorded language. The spec, including the vision, stays in English.
+    - While the project works, including rests and waits, the latest saved choice applies to writing begun from then on. A writer already composing a message can finish it in the previous language. No change rewrites past messages, translates a completed card or changes account settings.
+    - A missing or unsupported language in an older record leaves each writer's existing fallback in effect until Give more records a language. Reading it or changing the display language alone does not migrate it.
   - The project is a new local Git repository without a remote. ← a repository at an outside service is outside the project
   - The core CLI keeps the record: the participants, the discussion, the plan, the decisions and the state. It gives the discussion, the plan and every next step. The always-on host starts it and leads it from step to step →=ARCH-43.
   - A restart goes on from the record and asks no participant again whose message is recorded.
@@ -1053,6 +1058,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r112 261231 ARCH-59✎ The source of the owner's language was unspecified → the project records it for new writing and initializes cfg.lang with it.
 - r111 261231 ARCH-66+ A decision that named a file long gone read as valid → lint warns of it.
 - r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.

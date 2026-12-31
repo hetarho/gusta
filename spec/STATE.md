@@ -39,8 +39,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 111 | 111 | - | 0 |
-| WEB | 120 | 120 | - | 0 |
+| ARCH | 112 | 112 | - | 0 |
+| WEB | 121 | 121 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,11 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T990 | Keep the selected language in the Omakase record | ARCH WEB | - | todo |
+| T991 | Use the recorded language for Omakase agents and their reasons | ARCH WEB | T990 | todo |
+| T992 | Accept a trusted screen language at start, on change and on Give more | ARCH WEB | T990 | todo |
+| T993 | Use the project language for Omakase cards, conversation text and alerts | ARCH WEB | T992 | todo |
+| T994 | Send the current screen language when starting, continuing or switching Omakase | ARCH WEB | T992 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -76,6 +81,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T990 T991 T992 T993 T994
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
