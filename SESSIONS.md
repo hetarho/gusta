@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exthold | srv2304254 | autopilot | 2026-12-31T17:58Z | 2026-12-31T18:01Z | T0999 | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 5e7ba77539c986d5549638a9 |
+| exthold | srv2304254 | autopilot | 2026-12-31T17:58Z | 2026-12-31T18:01Z | - | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 5e7ba77539c986d5549638a9 |
 | omkworth | srv2304254 | autopilot | 2026-12-31T18:01Z | 2026-12-31T18:01Z | - | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 6a223c658f2739112b4f836b |
 
 ## inbox
@@ -90,8 +90,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
+| T0999 | exthold | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 2026-12-31T18:01Z |
 
 ## log
+- 261231 T0999 done
 - 261231 sketch omakase-idea-worth: ARCH-59 r115, WEB-69 r125, T1001-T1003
 - 261231 ended the reservation of exthold at 2026-12-31T17:57Z
 - 261231 sketch omakase-idea-worth start
@@ -111,4 +113,3 @@ gusta-kind: sessions
 - 261231 gusta-create-task ARCH WEB start
 - 261231 ideation omakase-handover-report converted
 - 261231 gusta-update-ssot ARCH r114 ARCH-59 and WEB r122 WEB-69 WEB-70: optional handover report and stage. No active referrers.
-- 261231 gusta-update-ssot ARCH WEB start
