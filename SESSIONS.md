@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:20Z | T983 | gusta-session-start-oval-08c05ab8 | 862e03e0c960 | f105438c03b0a29ad53f27e8 |
+| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:22Z | - | gusta-session-start-oval-08c05ab8 | 862e03e0c960 | f105438c03b0a29ad53f27e8 |
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T09:10Z | 2026-12-31T09:18Z | - | gusta-chat-63dd53c3 | 7dc8cee650e1 | - |
 | c541bb59 | srv2304254 | autopilot | 2026-12-31T09:18Z | 2026-12-31T09:18Z | - | gusta-chat-prod | 61459da51ac7 | - |
 
@@ -82,8 +82,10 @@ gusta-kind: sessions
 | T985 | work | gusta-chat-prod | 360ed6fb973c | 2026-12-31T08:56Z |
 | T980 | work | gusta-chat-prod | 0307aff7a550 | 2026-12-31T08:58Z |
 | T982 | oval | gusta-session-start-oval-08c05ab8 | d27d09dcada3 | 2026-12-31T09:18Z |
+| T983 | oval | gusta-session-start-oval-08c05ab8 | 862e03e0c960 | 2026-12-31T09:22Z |
 
 ## log
+- 261231 T983 done
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:18Z
 - 261231 T982 done
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:17Z
@@ -103,4 +105,3 @@ gusta-kind: sessions
 - 261231 fix web: the whole room of an omakase project has the Yammy colour (WEB-68)
 - 261231 T972 effort: an unconfirmed effort stays unknown and unranked (EVAL-6); Claude and Codex record it in their session files, and the pilot now reads it there
 - 261231 fix engineering-eval: confirm the model and effort of a live run from the session file of Claude and Codex
-- 261231 ended the reservation of engpilot at 2026-12-31T06:14Z
