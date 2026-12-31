@@ -51,7 +51,8 @@ function fixture(quota?: number) {
   const view = { stream: key, id: 'one' };
   const storage = tabStorage(quota);
   const session: { paired: true; build?: string } = { paired: true };
-  const getFiles = vi.fn(() => ({ limits: { bytes: 3, count: 1 }, files: [record] }));
+  const fileList = { limits: { bytes: 3, count: 1 }, files: [record] };
+  const getFiles = vi.fn((): typeof fileList | Promise<typeof fileList> => fileList);
   const del = vi.fn(async () => undefined);
   const post = vi.fn((route: string, body: Record<string, unknown>): Promise<unknown> => Promise.resolve(server.post(route, body) ?? {}));
   const prepare = vi.fn(async () => ({ image: photo }));
@@ -102,8 +103,19 @@ it('uploads a file with progress, waits to send, and reconciles the mixed messag
   await adding;
   const reply = deferred<unknown>();
   f.post.mockImplementationOnce(async () => ({})).mockImplementationOnce(() => reply.promise);
+  const limits = deferred<Awaited<ReturnType<typeof f.getFiles>>>();
+  f.getFiles.mockReturnValueOnce(limits.promise);
+  const framesBeforeSend = f.post.mock.calls.length;
   const sending = store.send(f.view);
   const wire = `Read it\n${label}`;
+  const queued = store.getState();
+  const framesBeforeLimits = f.post.mock.calls.length;
+  store.editDraft(f.key, 'Next');
+  limits.resolve({ limits: { bytes: 3, count: 1 }, files: [record] });
+  expect(queued.outbox[f.key]).toEqual([expect.objectContaining({ state: 'queued', text: wire })]);
+  expect(queued.drafts[f.key]).toBe('');
+  expect(queued.draftAttachments[f.key]).toEqual([]);
+  expect(framesBeforeLimits).toBe(framesBeforeSend);
   await vi.waitFor(() => expect(f.post).toHaveBeenLastCalledWith('/api/rooms/one/frame',
     { conversation: f.first, type: 'send', text: wire, images: 1 }));
   const frames = f.post.mock.calls.filter(([, body]) => body.type === 'attach');
@@ -114,7 +126,7 @@ it('uploads a file with progress, waits to send, and reconciles the mixed messag
   expect(store.getState().outbox[f.key]).toBeUndefined();
   reply.resolve({});
   expect(await sending).toBe(true);
-  store.editDraft(f.key, 'Next');
+  expect(store.getState().drafts[f.key]).toBe('Next');
   expect(await store.postFrame(f.view, { type: 'withdraw', id: 'wait' })).toBe(true);
   f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', withdrawn: true });
   expect(store.getState().drafts[f.key]).toBe('Read it\nNext');
@@ -163,15 +175,25 @@ it('keeps an over-limit draft after a withdrawal joins its files with the curren
   expect(await store.postFrame(f.view, { type: 'withdraw', id: 'wait' })).toBe(true);
   f.server.say(f.stream, f.first, { type: 'waiting', id: 'wait', withdrawn: true });
 
-  expect(await store.send(f.view)).toBe(false);
+  const limits = deferred<Awaited<ReturnType<typeof f.getFiles>>>();
+  f.getFiles.mockReturnValueOnce(limits.promise);
+  const sending = store.send(f.view);
+  store.editDraft(f.key, 'Next message');
+  const next = store.send(f.view);
+  store.editDraft(f.key, 'Still typing');
+  limits.resolve({ limits: { bytes: 3, count: 1 }, files: [record] });
+
+  expect(await sending).toBe(false);
+  expect(await next).toBe(false);
+  expect(store.getState().outbox[f.key]).toBeUndefined();
   expect(f.post.mock.calls.some(([, frame]) => frame.type === 'send')).toBe(false);
-  expect(store.getState().drafts[f.key]).toBe('Read it\nKeep this');
+  expect(store.getState().drafts[f.key]).toBe('Read it\nKeep this\nNext message\nStill typing');
   expect(store.getState().draftAttachments[f.key]).toEqual([uploaded, secondFile]);
   expect(store.getState().messageErrors[f.key]).toMatch(/up to 1 file/);
   store.removeAttachment(f.key, 1);
   expect(await store.send(f.view)).toBe(true);
   expect(f.post).toHaveBeenLastCalledWith('/api/rooms/one/frame', expect.objectContaining({
-    type: 'send', text: `Read it\nKeep this\n${label}`,
+    type: 'send', text: `Read it\nKeep this\nNext message\nStill typing\n${label}`,
   }));
 });
 

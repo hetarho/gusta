@@ -2736,6 +2736,16 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const active = () => generation === current && posting.get(stream) === id;
     posting.set(stream, id);
     try {
+      // A refused or withdrawn message can add files to a draft after the upload limit check.
+      const fileCount = entry.attachments?.filter(isUploaded).length ?? 0;
+      if (fileCount) {
+        const limits = await readFiles(transport, stream).then((list) => list.limits, () => undefined);
+        if (!active()) return;
+        if (!limits) return failMessages(stream, entry, state.lang === 'ko'
+          ? '파일 첨부 한도를 확인하지 못했습니다. 다시 보내세요.'
+          : 'Could not check the file limit. Try sending again.');
+        if (fileCount > limits.count) return failMessages(stream, entry, fileCountReason(limits.count));
+      }
       if (told.has(stream) ? told.get(stream) !== state.lang : state.lang !== cliLanguage) await tell(stream);
       if (!active()) return;
       const refusal = messageRefusal(view, entry);
@@ -2840,21 +2850,6 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       return false;
     }
     const files = ready.filter(isUploaded);
-    if (files.length) {
-      // A refused or withdrawn message can add files to a draft after the upload limit check.
-      const current = generation;
-      const limits = await readFiles(transport, stream).then((list) => list.limits, () => undefined);
-      const latest = draftOf(stream);
-      if (current !== generation || latest.text !== draft || latest.photos !== attachments || !canPost()) return false;
-      if (!limits) {
-        fileIssue(stream, 'Could not check the file limit. Try sending again.', '파일 첨부 한도를 확인하지 못했습니다. 다시 보내세요.');
-        return false;
-      }
-      if (files.length > limits.count) {
-        fileCountIssue(stream, limits.count);
-        return false;
-      }
-    }
     return enqueue(view, { text: withFileLabels(text, ready), draft, photos, ...(files.length ? { attachments: ready } : {}), origin: 'draft' });
   }
 
@@ -2946,9 +2941,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     set({ messageErrors: { ...state.messageErrors, [key]: state.lang === 'ko' ? ko : en } });
   }
 
-  function fileCountIssue(key: string, count: number) {
+  function fileCountReason(count: number) {
     const files = count === 1 ? 'file' : 'files';
-    fileIssue(key, `Attach up to ${count} ${files} per message.`, `메시지에는 파일을 ${count}개까지 첨부할 수 있습니다.`);
+    return state.lang === 'ko' ? `메시지에는 파일을 ${count}개까지 첨부할 수 있습니다.` : `Attach up to ${count} ${files} per message.`;
   }
 
   function addFiles(key: string, files: readonly Blob[]) {
@@ -2992,7 +2987,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           if (!active()) continue;
           if (!limits) throw new Error('File limits unavailable');
           if (locate().draft.photos.filter(isUploaded).length >= limits.count) {
-            fileCountIssue(stream(), limits.count);
+            set({ messageErrors: { ...state.messageErrors, [stream()]: fileCountReason(limits.count) } });
           } else if (row.bytes > limits.bytes) {
             fileIssue(stream(), `${row.name} exceeds the ${limits.bytes.toLocaleString('en')} byte limit.`,
               `${row.name} 파일이 ${limits.bytes.toLocaleString('ko')}바이트 제한을 초과합니다.`);
