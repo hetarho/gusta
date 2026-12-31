@@ -2827,6 +2827,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "2208aa6f28eef65c43e5af41": {
+      "id": "2208aa6f28eef65c43e5af41",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "jstart",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-jstart-86a2ee07",
+      "head": "ade39be55b9a7fb88046ffaa1efbabd0310a2dae",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T01:27:04.474Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
