@@ -71,7 +71,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
 | c541bb59 | 2026-12-31T10:06Z | loop-mode | T986 | T986 | T986:src/vibe-loop.mjs,skills/gusta-start/SKILL.md,skills/gusta/SKILL.md,docs/cli.md,test/loop-work-mode.test.mjs,test/settings.test.mjs |
-| fb183c37 | 2026-12-31T10:14Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T959 T962 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
+| fb183c37 | 2026-12-31T10:14Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T959 T960 T961 T962 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
 
 ## unlanded
 | id | tag | branch | commit | at |
