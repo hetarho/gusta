@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r118 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r119 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -949,7 +949,7 @@ gusta-first: [1, 2, 5]
     | mark of the server's own DNS records →=WEB-58 | The old text is written and looked for, unchanged. ← a version knows the records it owns by that comment, so a changed mark makes each version treat the other's records as foreign |
     | unit, folder and file of →=WEB-58 | None is moved, and each is written under its old name. The text of a unit file does not change, its description included: the three user units and `gusta-accounts.service`. |
   - The kept browser keys are `hyper:theme`, `hyper:language`, `hyper:conversations-read`, `hyper:notices-read`, `hyper:upgrade-closed`, `hyper:reloaded-for`, `hyper:handover`, the keys that start with `hyper:shown:` and `hyper:seen:`, and the history field `hyperView`. The unsent draft that a build hands to the next one across a reload is among them.
-  - A browser key that no older version knew starts with `gusta:` and has no second name: `gusta:status-tab`, the tab of Status the device showed last →=WEB-54. ← no other build writes it, so it cannot go stale
+  - A browser key that no older version knew starts with `gusta:` and has no second name: `gusta:status-tab`, the tab of Status the device showed last →=WEB-54, and `gusta:file-drafts`, the attached files of unsent drafts →=WEB-72. ← no other build writes it, so it cannot go stale
   - A module file that a process of another version reaches by name is answered in both directions:
     | reach | upgrade: an older process reads the new files | return: a process of this version reads older files |
     |---|---|---|
@@ -1197,6 +1197,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r119 261231 WEB-59✎ The new browser keys were `gusta:status-tab` alone → also `gusta:file-drafts`, for the attached files of unsent drafts.
 - r118 261231 WEB-48✎ Every environment value was secret and only the owner entered one → a value is open or secret, secret by default: the coordinator reads and changes the open ones, and the owner takes a change back. The values sheet one list of names and states → open values as cards with their value, secret ones in a locked list below.
 - r117 261231 WEB-11✎ WEB-23✎ WEB-25✎ WEB-32✎ WEB-72+ A message took photos only → also files of any type, shown with the days they are kept.
 - r116 261231 WEB-28✎ WEB-71+ Work of another conversation was known by the tag of its session → a line above Yammy now and the answers name it by the title of its conversation.
