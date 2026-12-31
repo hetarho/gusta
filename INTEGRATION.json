@@ -2720,10 +2720,11 @@
       "branch": "gusta-session-start-backkey-b02f5e5a",
       "head": "e1fab6ff43d827e6877aa45f60785ceb4563547b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T00:12:42.660Z",
+      "status": "withdrawn",
+      "at": "2026-12-31T00:12:44.506Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "session-ended"
     },
     "d80e6e1ac09696ebe8160e7c": {
       "id": "d80e6e1ac09696ebe8160e7c",
