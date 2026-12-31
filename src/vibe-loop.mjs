@@ -251,6 +251,20 @@ async function requestTasks(root, before, after, assignment, created, archives) 
   return { tasks, closed: null }
 }
 
+// A cut leaves no publication receipt. plan-push can replay a commit, so compare
+// the new task files on the plan branch, not the ancestry of the local commit.
+async function requestPublished({ root, branch, branches, remote }, head, created) {
+  // The current branch follows every local commit. It cannot witness a push.
+  if (!branches.plan || (!remote && branches.plan === branch)) return false
+  // A half-written decision still belongs to planning even if the tasks match.
+  if ((await git(root, ['status', '--porcelain', '--', 'spec/ssot'])).trim()) return false
+  const ref = remote ? `refs/remotes/${remote}/${branches.plan}` : `refs/heads/${branches.plan}`
+  const entries = async rev => (await git(root, ['ls-tree', rev, 'spec/tasks/'], [128]) ?? '').split('\n')
+  const published = new Set(await entries(ref))
+  const local = new Map((await entries(head)).map(line => [path.posix.basename(line).split('.')[0], line]))
+  return created.every(id => local.has(id) && published.has(local.get(id)))
+}
+
 // The tasks that a unit working from `from` up to `to` made (ARCH-53): a commit of its own added the file. Its own are
 // those of unitParts and those the reflog says were committed in this checkout: a planning commit that the unit published
 // is on the plan branch too. What a merge or a plan-sync brought is neither.
@@ -1613,6 +1627,7 @@ export async function vibeLoop(options = {}, injected = {}) {
   // dispatch before recording its checks and review ranges, even after a restart.
   const adoptRequest = async (from, to, result) => {
     const archives = new Set(), created = await madeTasks(context, from, to, archives)
+    if (result?.outcome !== 'completed' && !archives.size && created.length && !await requestPublished(context, to, created)) return null
     for (const id of created) made.add(id)
     const committed = async head => ({ head, state: await git(root, ['show', `${head}:spec/STATE.md`]) })
     const plan = await requestTasks(root, await committed(from), await committed(to), result?.id, created, archives)
@@ -2763,7 +2778,7 @@ export async function vibeLoop(options = {}, injected = {}) {
           next = rerouted.chosen ? routeRecord(rerouted) : null
           if (next) routed = rerouted
         }
-        // After a committed plan the next route needs the task, not the request again.
+        // Let the host distinguish a published plan from a local commit before retrying.
         if (planning && (await madeTasks(context, openUnit.head, 'HEAD')).length) break
         const leftover = await keepLeftover(selected, failure.kind, `-${failure.kind}${limitHits.length + 1}`)
         const hit = { unit: count + 1, task: selected, route: runLabel(route), kind: failure.kind, tool: failure.tool, ...(failure.account ? { account: failure.account } : {}), ...(failure.family ? { family: failure.family } : {}), ...(failure.resetAt ? { resetAt: failure.resetAt } : {}), ...(failure.estimated ? { estimated: true } : {}), at: new Date(deps.now()).toISOString(), ...(leftover ? { snapshot: leftover.ref } : {}) }
@@ -2849,7 +2864,7 @@ export async function vibeLoop(options = {}, injected = {}) {
       const failed = receipt.exitCode !== 0 || !receipt.result
       const request = dispatched?.reason === 'request'
       const adopted = request && !leaked && (failed || ['completed', 'continue', 'blocked'].includes(receipt.result.outcome))
-        ? await adoptRequest(openUnit.head, after.head, failed ? null : receipt.result) : null
+        ? await adoptRequest(openUnit.head, after.head, failed || receipt.stopped ? null : receipt.result) : null
       if (!request) await noteMade(before.head)
       const assigned = selected ?? adopted?.task
       const checked = checkGates.get(assigned)
@@ -2896,12 +2911,15 @@ export async function vibeLoop(options = {}, injected = {}) {
         reason = 'parked-only'
       }
       if (noAttempt) count--
-      if (adopted?.closed && !noAttempt) {
+      if (request && !adopted && !leaked) {
+        // A cut or failed publication leaves the original range and snapshot for
+        // the next unit, including when this host ends before the next dispatch.
+        recovery = resumedRequest(dispatched, { from: openUnit.head, to: after.head, leftover, route: heldRoute(route, prefer) })
+      } else if (adopted?.closed && !noAttempt) {
         await settleClose(taskId, { entry, lint: lintBefore, state: before.state, snapshot: kept(leftover), worker: route })
       } else if (noAttempt) {
         // The next boundary looks at land again and finds the conflict anew.
         if (merging) { entry.subject = 'land-conflict'; landConflict = null }
-        else if (request && !adopted) recovery = resumedRequest(dispatched, { from: dispatched.from ?? before.head, to: after.head, leftover, route: heldRoute(route, prefer) })
         else if (TASK_ID.test(taskId ?? '') && await archived(taskId)) {
           leaveClose({ ...openUnit, task: taskId }, { review: options.review, left: dispatched, leftover })
           // The host was told to end too: the next run judges the close, and until then its review holds the merge.

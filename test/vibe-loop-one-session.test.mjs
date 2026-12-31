@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import test from 'node:test'
-import { agentPrompt } from '../src/agent-adapter.mjs'
+import { agentPrompt, recoveryText } from '../src/agent-adapter.mjs'
 import { vibePlanApply } from '../src/spec-apply.mjs'
 import { vibeLoop } from '../src/vibe-loop.mjs'
 import { commit, fixture, git } from './helpers/landing-fixture.mjs'
@@ -13,6 +13,7 @@ test('request instructions fit the previous budget without loading a planning sk
   const instructions = prompt.slice(prompt.indexOf('Run one gusta-start'), prompt.indexOf('Assignment JSON:'))
   assert.ok(instructions.length <= 5260 && Buffer.byteLength(instructions) <= 6998)
   assert.doesNotMatch(instructions, /gusta-(?:update-ssot|create-task)|Do not implement/)
+  assert.match(instructions, /For handoff run vibe task gaps .*impl notes.*SSOT.*vibe plan-push/)
   let last = -1
   for (const step of ['Work', 'vibe status --section summary', 'vibe brief', 'vibe plan-apply --commit', 'vibe plan-push', 'vibe task start', 'vibe check --tier task', 'vibe task done']) {
     const index = instructions.indexOf(step)
@@ -29,8 +30,10 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
     goal: 'Write an item.', acceptance: ['Check the item.'], ...(i ? { dep: ['item-0'] } : {}) }))
   await writeFile(requestFile, 'Write items.')
   await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks }))
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: trunk\n- push: false\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: trunk\n- plan: plans\n- push: false\n')
   const base = await commit(root, 'settings')
+  await git(root, 'branch', 'plans')
+  const publish = () => git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
   await git(root, 'switch', '-c', 'implementation')
   const events = [], tag = 'test', check = { command: 'node --test item.test.mjs', ok: false }
   const done = (kind, id) => ({ exitCode: 0, result: { kind, id, outcome: 'completed', next: '', pushed: false } })
@@ -41,9 +44,23 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
     }
     let id = job.brief?.taskId
     if (job.recovery?.reason === 'request') {
+      if (job.recovery.from) {
+        events.push('publish')
+        assert.equal(job.recovery.from, base)
+        assert.doesNotMatch(recoveryText(job.recovery), /plan-apply/)
+        assert.match(recoveryText(job.recovery), /plan-push --commit/)
+        if (handoff === 'refused') return { exitCode: 0, result: { kind: 'planning', id: 'T001', outcome: 'parked', pushed: false, next: '' } }
+        await publish()
+        return done('planning', 'T001')
+      }
       events.push('request')
       const plan = await vibePlanApply({ targetRoot: root, tag, file, commit: true })
-      if (handoff === 'cut') return { exitCode: 1, stopped: 'unit-timeout', result: null }
+      if (handoff === 'cut' || handoff === 'restart') await publish()
+      if (handoff === 'restart') {
+        process.listeners('SIGTERM').at(-1)('SIGTERM')
+        return { exitCode: 1, stopped: 'signal', signal: 'SIGTERM', result: null }
+      }
+      if (['cut', 'unpublished', 'refused'].includes(handoff)) return { exitCode: 1, stopped: 'unit-timeout', result: null }
       if (handoff === 'todo') return done('planning', plan.tasks.map(task => task.id).join(' '))
       id = plan.tasks[0].id
     } else events.push(['implement', id])
@@ -57,7 +74,7 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
     await commit(root, 'finish ' + id)
     return { ...done('task', id), checks: { last: [check] } }
   }
-  const result = await vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: broken ? 1 : 4, integrationWait: false }, {
+  const run = () => vibeLoop({ tag, requestFile, targetRoot: root, adapter: 'fixture', review: 'all', maxUnits: broken ? 1 : 4, integrationWait: false }, {
     prepareWorkspace: async () => ({ root }), preflight: async () => ({ ok: true, checks: [] }), monitor: async () => null,
     catalog: async () => null, ranking: async () => null, syncLand: async () => ({ ok: true, action: 'none' }),
     execute, compare: async ({ before, runs }) => {
@@ -68,6 +85,8 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
     integration: async () => ({ ok: true, merged: !broken, landed: broken ? null : (await git(root, 'rev-parse', 'HEAD')).stdout.trim() }),
     prune: async () => ({ ok: true }),
   })
+  if (handoff === 'restart') assert.equal((await run()).reason, 'signal')
+  const result = await run()
   assert.ok(!result.error, result.error)
   return { result: JSON.parse(await readFile(result.manifest, 'utf8')), events, base, check, root }
 }
@@ -82,16 +101,30 @@ test('one request unit plans and closes, compares its checks, gets reviewed and 
   assert.deepEqual(events, ['request', ['compare', base, [check]], ['review', 'T001', base, result.dispatches[0].head], 'merge'])
 })
 
-for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut']]) {
+for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [1, 'restart']]) {
   test('request hands off ' + count + ' task(s) after ' + handoff + ' without planning again', async t => {
     const { result, events } = await runRequest(t, { count, handoff })
     const ids = count === 2 ? ['T001', 'T002'] : ['T001']
-    assert.deepEqual(events.filter(e => e === 'request' || e[0] === 'implement'), ['request', ...ids.map(id => ['implement', id])])
+    assert.deepEqual(events.filter(e => e === 'request' || e === 'publish' || e[0] === 'implement'), ['request', ...ids.map(id => ['implement', id])])
     assert.deepEqual(result.finished, ids)
     assert.equal(result.reason, 'scope-done')
     assert.equal(result.objectiveComplete, true)
   })
 }
+
+test('a cut before publication resumes the original plan before implementation', async t => {
+  const { result, events } = await runRequest(t, { handoff: 'unpublished' })
+  assert.deepEqual(events.slice(0, 3), ['request', 'publish', ['implement', 'T001']])
+  assert.deepEqual(result.finished, ['T001'])
+})
+
+test('a refused publication after a cut keeps the plan parked and out of integration', async t => {
+  const { result, events, base } = await runRequest(t, { handoff: 'refused' })
+  assert.deepEqual(events, ['request', 'publish'])
+  assert.equal(result.request.planned, false)
+  assert.equal(result.reason, 'parked-only')
+  assert.equal(result.recovery.from, base)
+})
 
 test('a new failure reopens the self-claimed task for repair before review or merge', async t => {
   const { result, events, root } = await runRequest(t, { broken: true })

@@ -18,8 +18,9 @@
 - `vibe plan-sync` 후 `vibe status --section summary`와 `vibe brief`로 범위를 정한다. 요청문이 직접 정한 것은 사용자 결정이다. 그대로 SSOT에 쓰고 inbox에 남기지 않는다. 가져온 답은 인용한 항목에만 적용한다.
 - 요청문이 정하지 않은 공백만 추천안과 inbox `decided`로 채운다. 화면처럼 갈리는 선택도 추천안 하나로 가고 대안을 decided에 남긴다.
 - 과금·데이터 삭제·개인정보·보안 정책의 공백은 `[?]`로 두고 그 공백에 걸린 태스크만 parked로 남긴다. 요청 밖의 큰 변화(결과 의미·공개 계약·검증 범위)도 주차한다.
-- `vibe plan-apply --schema`를 보고 결정·태스크를 JSON으로 정해 `vibe plan-apply --commit --file <파일> --tag <tag>` 후 `vibe plan-push`. 새 도메인은 gusta-create-ssot, 표기가 모호할 때만 gusta-update-ssot·gusta-create-task를 참고한다.
-- 새 태스크 하나가 실행 가능하고 도구·모델이 맞으면 빈틈 읽기 없이 `vibe task start T### --tag <tag>`로 선점하고 구현한다. `vibe check --tier task`로 영향 검사를 하고 완료기준·result를 채워 `vibe task done T### --tag <tag>` 후 커밋한다. 그 밖에는 기획만 마친다.
+- `vibe plan-apply --schema`에 맞춰 `vibe plan-apply --commit --file <파일> --tag <tag>`. 재개 시 기존 커밋·스냅샷을 이어받아 빠진 일만 한다. 새 도메인은 gusta-create-ssot, 표기가 모호할 때만 gusta-update-ssot·gusta-create-task를 참고한다.
+- 바로 할 수 있고 도구·모델이 맞는 새 태스크 하나만 빈틈 읽기를 생략한다. 넘길 새 태스크는 `vibe task gaps <ID들>`로 한 번 읽는다. 빈틈마다 선택이나 구현자에게 맡기는 이유를 impl notes에 적고, 충돌은 SSOT에서 풀어 커밋한다. 읽기 실패는 알리고 계속한다.
+- 미게시 기획 커밋을 모두 `vibe plan-push`로 올린다(여럿이면 `--commit <SHA>` 반복). 실패하면 주차한다. 인계 시 ID를 반환한다. 직접 할 때만 게시 후 `vibe task start T### --tag <tag>`로 선점하고 구현한다. `vibe check --tier task`로 영향 검사 후 완료기준·result를 채워 `vibe task done T### --tag <tag>` 후 커밋한다.
 
 ## 4. 구현과 마감
 - 범위 = 이 요청으로 만들거나 고친 태스크 + 그 태스크가 dep으로 기다리는 미완료 태스크(loop가 기획 단위 뒤 정한다). 다른 기존 태스크는 하지 않는다.

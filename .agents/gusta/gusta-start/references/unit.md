@@ -5,9 +5,9 @@
 ## 할 일
 - 병합 단위면 지시받은 병합만 한다.
 - 배정된 태스크 1개를 gusta-implement-task로 done까지 끝낸다.
-- 요청은 명시한 결정만 그대로 반영한다. 빈틈만 아래 기준으로 판단한다. 바로 할 수 있는 새 태스크 하나면 선점 후 구현까지 한다. 그 밖에는 기획 한 조각만 한다.
+- 요청의 명시적 결정은 따르고 빈틈만 판단한다. 직접 할 수 있는 새 태스크 하나면 게시 후 선점·구현한다. 인계할 새 태스크는 먼저 빈틈을 읽고 정리한다.
 - 태스크로 안 쪼갠 SSOT 변경·review·ideation은 기획하지 않는다 — 사용자의 /gusta sketch 몫이다.
-- 기획은 `vibe plan-sync`로 시작하고 spec/ 커밋 직후 `vibe plan-push`한다. ID 충돌은 다시 채번한다. 실패하면 구현 없이 주차한다.
+- 기획은 `vibe plan-sync`로 시작하고 spec/ 커밋 후 `vibe plan-push`한다. 재개 시 미게시분만 올린다. ID 충돌은 다시 채번하고 실패하면 구현 없이 주차한다.
 - route repair(FORMAT 밖 st, 손으로 닫은 태스크)면 문서·STATE를 FORMAT에 맞게 복구하고 gusta-implement-task 5절로 마감한 뒤 lint한다. 정상 완료 기록은 보존한다.
 
 ## 판단은 위임받았다
