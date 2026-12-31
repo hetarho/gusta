@@ -538,6 +538,8 @@ it('keeps the share of the plan on the narrowest screen and cuts the words of th
 it('ends the list above the input box that the conversation passes behind, and above the status', () => {
   expect(bodies('.chat-stage + .chat-input')).toContain('margin-top: calc(0px - var(--console-height, 0px));');
   expect(bodies('.chat-stage .chat-scroll')).toMatch(/--list-foot: calc\(var\(--console-height, 0px\) \+ [^;]*; padding-bottom: var\(--list-foot\);/);
+  // The scrollbar ends there too, so no part of it lies under the box.
+  expect(rules).toContain('.chat-stage .chat-scroll::-webkit-scrollbar-track { margin-bottom: calc(var(--console-height, 0px) + var(--spacing));');
   // The room of the status is always kept, so the conversation does not move when work starts or ends: in a room its line has one height, and
   // in the lobby, where the status floats, the list ends above it.
   expect(bodies('.foot-line')).toContain('min-height: var(--size-touch);');

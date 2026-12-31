@@ -149,3 +149,22 @@ it('stands a line of the server to the coordinator where its other lines stand, 
   const line = page.querySelector('.message')!;
   expect([line.className, line.getAttribute('aria-label'), line.querySelector('.planner-mark')]).toEqual(['message', 'Coordinator', null]);
 });
+
+it('places known details once below choices, with the time last and no dangling separators', () => {
+  const at = '2026-01-01T10:00:00.000Z';
+  const answerDetails = { tool: 'claude', model: 'opus 5.6 [1m]', effort: 'high' };
+  const messages = [
+    { who: 'assistant', text: 'Choose', choices: ['A'], at, answerDetails },
+    { who: 'user', text: 'A', answerDetails }, { who: 'assistant', text: 'Notice', server: true as const, answerDetails },
+    { who: 'assistant', text: 'Done', answerDetails: { model: 'gpt-5.4' } },
+  ];
+  const page = new JSDOM(renderToStaticMarkup(<Messages lang="en" online actions={{}} choose={() => {}} withdraw={() => {}}
+    conversation={{ ...emptyConversation, messages, partial: 'Writing' }} />)).window.document;
+  const rows = page.querySelectorAll('.answer-time');
+  expect(rows).toHaveLength(2);
+  expect(rows[0].previousElementSibling.classList.contains('choices')).toBe(true);
+  const label = 'claude · opus 5.6 [1m] · high';
+  expect(rows[0].querySelector('span').title).toBe(label);
+  expect(rows[0].textContent).toBe(label + ' · ' + rows[0].querySelector('time').textContent);
+  expect(rows[1].textContent).toBe('gpt-5.4');
+});

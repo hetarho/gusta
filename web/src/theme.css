@@ -480,6 +480,12 @@
   .run-band .chat-actions { @apply ml-auto shrink-0 flex-wrap; }
   .run-band .chat-actions button { @apply justify-center whitespace-nowrap; min-height: var(--size-small); }
   .passed-mark { @apply text-right type-secondary text-muted; }
+  .answer-time { @apply flex min-w-0 justify-end whitespace-nowrap; }
+  .answer-time span { @apply min-w-0 truncate; }
+  .answer-time > div { @apply shrink-0 whitespace-pre; }
+  /* Keep the reading order of a time alone, but place it below the buttons too. */
+  .message:has(> time.answer-time + .choices) { display: flex; flex-direction: column; }
+  .message > time.answer-time { order: 1; }
   .waiting-mark { @apply flex items-center justify-end gap-2 type-secondary text-muted; }
   /* Stop has one mark wherever it stands, and is no filled action: nothing asks the owner to press it. */
   .chat-actions .stop-button { @apply gap-1.5; }
@@ -1075,6 +1081,12 @@
   .chat-stage .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--spacing) * 3); padding-bottom: var(--list-foot); scroll-padding-block: 0.5rem var(--list-foot); }
   /* The lobby has no line for the status. Its room is kept while nothing works too: what comes or goes there moves no word of the conversation. */
   .chat-stage[data-docked] .chat-scroll { --list-foot: calc(var(--console-height, 0px) + var(--size-small) + var(--spacing) * 5); }
+  /* The scrollbar ends above the input box, though the list goes on behind it. A touch screen keeps its own bar, which takes no room. */
+  @media (hover: hover) and (pointer: fine) {
+    .chat-stage .chat-scroll::-webkit-scrollbar { width: 0.75rem; }
+    .chat-stage .chat-scroll::-webkit-scrollbar-track { margin-bottom: calc(var(--console-height, 0px) + var(--spacing)); background: transparent; }
+    .chat-stage .chat-scroll::-webkit-scrollbar-thumb { border: 3px solid transparent; border-radius: 999px; background: var(--color-muted) padding-box; }
+  }
   /* The light of the shown tab falls on the conversation under it. */
   .tab-strip ~ * .chat-stage {
     background-image: linear-gradient(var(--stage), color-mix(in srgb, var(--stage) 46%, transparent) calc(9rem - var(--size-header)), transparent calc(19rem - var(--size-header)));

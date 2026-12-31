@@ -32,7 +32,10 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   // The text being written answers what was read, so an unread message stays below it (ARCH-13). That text has the key and
   // the children of the message that will stand in its place: what a code block tells of its copy stays when the answer ends.
   const writtenAt = conversation.partial ? firstUnread(messages) : messages.length;
-  const list = messages.map(({ who, text, author, choices, several, passed, ended, at }, index) => {
+  const list = messages.map(({ who, text, author, choices, several, passed, ended, at, answerDetails, server }, index) => {
+    const time = at && timeOfDay(at, lang);
+    const details = who !== 'user' && !server && answerDetails
+      ? [answerDetails.tool, answerDetails.model, answerDetails.effort].filter(Boolean).join(' · ') : '';
     const right = rightsEnds?.get(index);
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
@@ -41,9 +44,13 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index < writtenAt ? index : index + 1}>
         <Planner lang={lang} author={author} />
         <LiveText text={text} actions={actions} />
-        {at && timeOfDay(at, lang) && <time className="passed-mark answer-time" dateTime={at}>{timeOfDay(at, lang)}</time>}
+        {!details && time && <time className="passed-mark answer-time" dateTime={at}>{time}</time>}
         {choices && <Choices lang={lang} options={choices} several={several} later={[...messages.slice(index + 1), ...afterTranscript]}
           open={questionOpen([...messages, ...afterTranscript], index)} choose={choose} held={held} />}
+        {details && <div className="passed-mark answer-time">
+          <span title={details}>{details}</span>
+          {time && <div> · <time dateTime={at}>{time}</time></div>}
+        </div>}
         {passed && <div className="passed-mark">{t(lang, passed.read ? 'passedRead' : 'passedOn')}</div>}
         {ended && <div className="passed-mark ended-mark">{t(lang, endedTexts[ended])}</div>}
       </article>
