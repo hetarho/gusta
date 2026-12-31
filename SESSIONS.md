@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | fb183c37 | srv2304254 | pair | 2026-12-31T11:40Z | 2026-12-31T11:40Z | - | gusta-chat-63dd53c3 | 40d025ecf7ef | 311d18dcfbb623f010e2104d |
-| omklang | srv2304254 | autopilot | 2026-12-31T12:51Z | 2026-12-31T13:05Z | T990 | gusta-session-start-omklang-51f75460 | 1f6a9db3f5ad | 76d44af717327077f67ccd73 |
+| omklang | srv2304254 | autopilot | 2026-12-31T12:51Z | 2026-12-31T13:06Z | - | gusta-session-start-omklang-51f75460 | 97c83a1f9a24 | 76d44af717327077f67ccd73 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -82,8 +82,10 @@ gusta-kind: sessions
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T995 | eff990 | gusta-chat-894b23e6-3 | c448ac45025b | 2026-12-31T13:00Z |
+| T990 | omklang | gusta-session-start-omklang-51f75460 | 97c83a1f9a24 | 2026-12-31T13:06Z |
 
 ## log
+- 261231 T990 done
 - 261231 gusta-create-task ARCH r112 WEB r121 T990 T991 T992 T993 T994. All five gap readings resolved.
 - 261231 T995 done
 - 261231 gusta-create-task ARCH WEB start
@@ -103,4 +105,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:35Z
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:32Z
 - 261231 T986 integrated
-- 261231 ended the reservation of c541bb59 at 2026-12-31T10:20Z
