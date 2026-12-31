@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkappr | srv2304254 | autopilot | 2026-12-31T22:31Z | 2026-12-31T23:51Z | T1010 | gusta-session-start-omkappr-3d61f360 | 3c5f13f0e943 | 54eab3b04a129734c7cde431 |
+| omkappr | srv2304254 | autopilot | 2026-12-31T22:31Z | 2026-12-31T23:59Z | - | gusta-session-start-omkappr-3d61f360 | c3d6d66162d8 | 54eab3b04a129734c7cde431 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -103,8 +103,10 @@ gusta-kind: sessions
 | T1006 | omkappr | gusta-session-start-omkappr-3d61f360 | a82016b13f6f | 2026-12-31T23:25Z |
 | T1007 | omkappr | gusta-session-start-omkappr-3d61f360 | a5538d5ed658 | 2026-12-31T23:40Z |
 | T1008 | omkappr | gusta-session-start-omkappr-3d61f360 | 91d09c15b4d1 | 2026-12-31T23:50Z |
+| T1010 | omkappr | gusta-session-start-omkappr-3d61f360 | c3d6d66162d8 | 2026-12-31T23:59Z |
 
 ## log
+- 261231 T1010 done
 - 261231 T1008 done
 - 261231 T1007 done
 - 261231 T1006 done
@@ -124,4 +126,3 @@ gusta-kind: sessions
 - 261231 T1001 done
 - 261231 fix web: external mark warning layout and two lines (review notes of T1000)
 - 261231 ended the reservation of exthold at 2026-12-31T18:11Z
-- 261231 T1000 done
