@@ -10,7 +10,7 @@ import { routeAgent } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
-import { changeOmakase, isOmakase, limitsEnd, nextOmakase, readOmakase } from './omakase.mjs'
+import { changeOmakase, isOmakase, limitsEnd, nextOmakase, OMAKASE_WORKING, omakaseFile, readOmakase } from './omakase.mjs'
 import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
 import { quoteFields, quoteLine, sections } from './spec-format.mjs'
@@ -37,7 +37,7 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 // run: the proposal started last. earlier: those before it, the newest first: a working one whole, an ended one in short once
 // a later one has started. series: { id, startedAt, deadline, hours, level, focus, state: working|ended, reason, endedAt } of
 // the run started last with --series, else null. held: the conversations no owner has taken over since the
-// planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug }.
+// planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug, omakase? }.
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
 // of the last proposal that found nothing. `omakase` on a proposal and on its series: the step of an omakase project that it
 // carries out, foundation, repair, release or the id of a feature (ARCH-59). interval: the value last seen by run-due, and when it was first seen.
@@ -127,13 +127,24 @@ export async function heldHere(runtime, env = process.env) {
   const conversation = conversationIn(env)
   return Boolean(conversation) && heldByPlanner(await load(runtime), conversation)
 }
+// Whether the planning agent of a conversation is the orchestrator of an omakase project that works now, which decides there
+// in the owner's place (ARCH-59). Read from both files at each call. One that is missing or cannot be read says no.
+export function orchestrates(runtime, conversation, { now = Date.now } = {}) {
+  try {
+    const read = (file) => JSON.parse(readFileSync(file, 'utf8')), state = { ...empty(), ...read(runFile(runtime)) }, record = read(omakaseFile(runtime))
+    return state.schemaVersion === 1 && record.schemaVersion === 1 && heldByPlanner(state, conversation) && Boolean(find(state, { conversation })?.omakase)
+      && OMAKASE_WORKING.includes(record.state) && Date.parse(record.deadline) > now()
+  } catch { return false }
+}
+export const orchestratorHere = (runtime, env = process.env) => orchestrates(runtime, conversationIn(env))
 // The topics whose planning record settles nothing yet, for the readers that have no conversation, such as the server start
 // and prune: a record on the planning branch does not say who wrote it. With a run file that cannot be read it is every topic.
+// What an orchestrator worked on is marked `omakase`: its record settles, also once its project no longer works.
 export const heldTopics = (runtime) => load(runtime).then(
-  ({ held, topics }) => new Set(topics.filter(({ conversation }) => held.includes(conversation)).map(({ slug }) => slug)), () => ({ has: () => true }))
+  ({ held, topics }) => new Set(topics.filter(({ conversation, omakase }) => !omakase && held.includes(conversation)).map(({ slug }) => slug)), () => ({ has: () => true }))
 // A command of a held conversation works on these topics.
 export async function holdTopics(runtime, slugs, env = process.env) {
-  if (slugs.length && await heldHere(runtime, env)) await changeYammyRun(runtime, 'hold', { conversation: conversationIn(env), slugs })
+  if (slugs.length && await heldHere(runtime, env)) await changeYammyRun(runtime, 'hold', { conversation: conversationIn(env), slugs, omakase: orchestratorHere(runtime, env) })
 }
 // The owner saved the planning record of a topic in a conversation of their own: it is the owner's word from here on. The save
 // never fails by it.
@@ -141,16 +152,17 @@ export async function releaseTopic(runtime, slug, env = process.env) {
   if (await heldHere(runtime, env)) return
   await load(runtime).then(({ topics }) => topics.some((topic) => topic.slug === slug) && changeYammyRun(runtime, 'release', { slug })).catch(() => {})
 }
-// Refuses what only the owner's word may record: a choice, a drop, a taste or a learned default.
-export async function refuseHeld(runtime, env = process.env) {
-  if (!await heldHere(runtime, env)) return
+// Refuses what only the owner's word may record: a choice, a drop, a taste or a learned default. `what`: 'choice' for a
+// choice or a drop of a wireframe or a variant, which the orchestrator of an omakase project settles too.
+export async function refuseHeld(runtime, env = process.env, what = 'taste') {
+  if (!await heldHere(runtime, env) || (what === 'choice' && orchestratorHere(runtime, env))) return
   fail(translator(await readUiLanguage())('The planning agent of a Yammy run holds this conversation, so no choice, taste or default is recorded here. Go on without it: the owner chooses after the run.',
     '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 선택·취향·기본값을 기록하지 않습니다. 기록하지 말고 계속 진행하세요. 소유자가 실행이 끝난 뒤 고릅니다.'))
 }
 // Refuses a planning record that settles its topic for the catalog of choices: by its status, its stage or a decided line of
-// its views or its prototype. Asked by every command that brings a record to the planning branch.
+// its views or its prototype. Asked by every command that brings a record to the planning branch. An orchestrator's settles.
 export async function refuseHeldRecord(runtime, text, env = process.env) {
-  if (!await heldHere(runtime, env)) return
+  if (!await heldHere(runtime, env) || orchestratorHere(runtime, env)) return
   const fields = quoteFields(quoteLine(text) ?? ''), st = fields.get('st') ?? '', stage = fields.get('stage') ?? ''
   const found = [...(/^(ready|converted)@/.test(st) ? [`st:${st}`] : []), ...(/^[01]?$/.test(stage) ? [] : [`stage:${stage}`]),
     ...['views', 'prototype'].flatMap((name) => (sections(text).get(name) ?? []).filter((line) => /^\s*-\s+\[[ox]\]/.test(line)).map((line) => `## ${name}: ${line.trim()}`))]
@@ -194,8 +206,11 @@ const whileWorking = (run, act) => !run ? refuse('no-run') : run.state !== 'work
 // The same for what the planning agent and the code around it do. They name their run by the id of its start: a late call
 // that named the conversation alone would reach the next run there.
 const ofRun = (state, input, act) => input.id ? whileWorking(find(state, input), act) : refuse('no-id')
-function holdTopic(state, conversation, slug) {
-  if (heldByPlanner(state, conversation) && !state.topics.some((topic) => topic.conversation === conversation && topic.slug === slug)) state.topics.push({ conversation, slug })
+function holdTopic(state, conversation, slug, omakase = false) {
+  if (!heldByPlanner(state, conversation)) return
+  let topic = state.topics.find((topic) => topic.conversation === conversation && topic.slug === slug)
+  if (!topic) state.topics.push(topic = { conversation, slug })
+  if (omakase) topic.omakase = true
 }
 // The one pick of a topic becomes `option`. An empty one leaves none.
 function setPick(state, { kind, slug, option }) {
@@ -398,8 +413,8 @@ const CHANGES = {
     }
     return input.id ? ofRun(state, input, (run) => set(run.conversation)) : heldByPlanner(state, input.conversation) ? set(input.conversation) : refuse('not-held')
   },
-  hold(state, { conversation, slugs }) {
-    for (const slug of slugs) holdTopic(state, conversation, slug)
+  hold(state, { conversation, slugs, omakase }) {
+    for (const slug of slugs) holdTopic(state, conversation, slug, omakase)
     return { ok: true }
   },
   release(state, { slug }) {

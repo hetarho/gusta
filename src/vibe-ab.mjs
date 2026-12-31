@@ -30,7 +30,7 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 import { publishComparison, fetchComparison, dropRemote, dropRemoteBranches, publishedTips, remoteRecord, recordBranch, portable, mergeRecord, mergeFeedback } from './vibe-ab-remote.mjs'
 import { refuseSecrets } from './secret-guard.mjs'
 import { conversationIn } from './learned-defaults.mjs'
-import { changeYammyRun, heldHere, holdTopics, refuseHeld } from './yammy-run.mjs'
+import { changeYammyRun, heldHere, holdTopics, orchestratorHere, refuseHeld } from './yammy-run.mjs'
 
 // A/B comparison: one problem, 2..6 variants, each on its own branch, sibling worktree and
 // port. Sessions build the variants; this host owns the mechanical parts a model should not
@@ -1214,9 +1214,9 @@ async function tidy(ctx, slug, trees, prune, closed = false) {
 // later read turns it back to waiting: the closed record names the source the choice was made on (closed.source), whatever
 // runs it holds that never went up before. A choice or a record the remote does not take stays on this machine. A comparison the catalog does not list has no choice to record: its
 // record goes as it always did. Returns { discarded, remoteCopy }.
-async function settle(ctx, slug, record, { selected, why, prune, remote = true }) {
+async function settle(ctx, slug, record, { selected, why, prune, remote = true, env }) {
   const trees = made(record)
-  const choice = await (await import('./choices.mjs')).settleChoice({ targetRoot: ctx.root, kind: 'showcase', slug, selected, why }).catch(() => null)
+  const choice = await (await import('./choices.mjs')).settleChoice({ targetRoot: ctx.root, kind: 'showcase', slug, selected, why, env }).catch(() => null)
   const last = await publishedTips(ctx, record), tips = {}
   for (const [, tree] of trees) tips[tree.branch] = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${tree.branch}^{commit}`], [1, 128]))?.trim() || tree.tip || record.base
   const discarded = await removeWorktrees(ctx, trees)
@@ -1269,7 +1269,7 @@ async function refuseUnreadable(ctx, slug) {
 export async function abStop(options = {}) {
   const ctx = await context(options), slug = slugOf(options)
   if (options.remove) {
-    await refuseHeld(ctx.runtime, options.env)
+    await refuseHeld(ctx.runtime, options.env, 'choice')
     await refuseUnreadable(ctx, slug)
   }
   const record = await update(ctx, slug, stopAll)
@@ -1286,7 +1286,7 @@ export async function abStop(options = {}) {
   } else if (options.remove) {
     // A refusal comes before the drop is recorded.
     await checkClean(trees);
-    ({ discarded, remoteCopy } = await settle(ctx, slug, record, { selected: [], prune }))
+    ({ discarded, remoteCopy } = await settle(ctx, slug, record, { selected: [], prune, env: options.env }))
   }
   return { schemaVersion: 1, ok: true, slug, stopped: Object.keys(record.variants), removed: Boolean(options.remove), branches: prune ? [] : trees.map(([, tree]) => tree.branch),
     ...(remoteCopy ? { remoteCopy } : {}), ...(discarded ? { note: '실패한 scaffold 세션이 남긴 미커밋 mock 변경은 버렸습니다.' } : {}) }
@@ -1532,11 +1532,12 @@ async function provisional(ctx, slug, option, { env }) {
 // reported, and so is residue: a reference is read, never merged. The branch is pushed whenever there is a
 // remote, whatever SETTINGS push says, since it exists for other devices. A failed push or log is reported, not undone.
 // In a conversation the planning agent of a Yammy run holds, keep only records its provisional pick (ARCH-51).
+// The pick of the orchestrator of an omakase project is final, so there it is a keep as the owner's (ARCH-59).
 export async function abKeep(options = {}) {
   const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
   if (!options.variant) fail('--variant가 필요합니다(참고 브랜치로 남길 변형).')
   const [name] = pick(record, options), trees = made(record), winner = record.variants[name]
-  if (await heldHere(ctx.runtime, options.env)) return provisional(ctx, slug, name, options)
+  if (await heldHere(ctx.runtime, options.env) && !orchestratorHere(ctx.runtime, options.env)) return provisional(ctx, slug, name, options)
   if (Object.values(record.variants).some((variant) => variant.path === ctx.root)) fail('변형 worktree가 아니라 비교를 시작한 checkout에서 실행하세요.')
   const branch = options.branch ?? `sketch/${slug}`, ref = `refs/heads/${branch}`
   if (await git(ctx.root, ['check-ref-format', '--branch', branch]).then(() => false, () => true)) fail(`브랜치 이름이 올바르지 않습니다: ${branch}`)
@@ -1564,7 +1565,7 @@ export async function abKeep(options = {}) {
   const prune = await pruning(ctx, options)
   const tracked = await exists(path.join(ctx.root, STATE)), approach = approachLine(options.approach ?? winner.approach ?? winner.runs.at(-1)?.summary)
   // The variants' remote copy goes once the reference is on the remote: until then it is the only copy there.
-  const { remoteCopy } = await settle(ctx, slug, record, { selected: [name], why: approach, prune, remote: pushed })
+  const { remoteCopy } = await settle(ctx, slug, record, { selected: [name], why: approach, prune, remote: pushed, env: options.env })
   const logged = !tracked ? null : await vibeLog({ targetRoot: ctx.root, remote: options.remote, text: `ab ${slug}: keep ${name} as ${branch}${approach ? ` — ${approach}` : ''}`.replace(/\s+/g, ' ') }).catch((error) => ({ error: error.message }))
   const residue = kept.residue ?? []
   return { schemaVersion: 1, ok: true, slug, kept: name, ...priority(record),

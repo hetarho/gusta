@@ -27,7 +27,7 @@ const HOUR = 3600000
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 const iso = (ms) => new Date(ms).toISOString()
 const isText = (value) => typeof value === 'string' && value.trim().length > 0
-const omakaseFile = (runtime) => path.join(runtime, 'omakase.json')
+export const omakaseFile = (runtime) => path.join(runtime, 'omakase.json')
 
 // From the start until the owner took the project over or put it away.
 export const isOmakase = (record) => Boolean(record) && !['taken', 'away'].includes(record.state)
