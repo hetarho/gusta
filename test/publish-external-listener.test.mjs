@@ -275,13 +275,17 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/notices')).json().map(({ data }) => data), [{ kind: 'done', summary: 'a', at: 'now', project: { id: 'a', name: 'One' }, links: {} }])
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
 
-  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'stopYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomWork', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests'])
+  const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'stopYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomWork', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests',
+    'roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)
     if (target.startsWith('/api/rooms/:id')) assert.equal((await call(method, target.replace(':id', 'b').replace(/:\w+/g, 'a'), { headers })).status, 404, name)
   }
   assert.deepEqual(calls, [])
+  // An act on an omakase project names no device, by which its service knows an external session (WEB-68).
+  const stopped = await call('POST', CONTRACT.routes.stopOmakase.path.replace(':id', 'a'), { headers })
+  assert.deepEqual([stopped.status, stopped.text.includes(SECRET), calls.map(([, { params, device }]) => [params, device])], [200, false, [[{ id: 'a' }, undefined]]])
   assert.equal((await call('HEAD', '/api/rooms', { headers })).status, 404)
 })
 

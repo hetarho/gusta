@@ -2,6 +2,7 @@
 // Everything is an allow-list. A route, frame, field, command, stream or kind that is not named here is refused,
 // so one that is added elsewhere stays closed until this module names it.
 import { WRITTEN } from './conversations.mjs'
+import { AGENT_TOOLS, toolLabel } from './providers.mjs'
 import { CONTRACT } from './web-contract.mjs'
 
 /**
@@ -28,6 +29,12 @@ const ROUTES = {
   roomFrame: { ...quiet, frame: true, answer: now => roomNow(now) },
   startYammy: { ...commands, answer: page => conversationPage(page) },
   stopYammy: { ...acts, answer: now => roomNow(now) },
+  // Reading, stopping, going on and taking over (WEB-68). The start, more and putting away publish or remove and are not named.
+  // Each act marks the room by itself: it has no frame that the room would mark.
+  roomOmakase: { ...quiet, answer: record => omakaseRecord(record) },
+  stopOmakase: { ...acts, answer: record => omakaseRecord(record) },
+  goOnOmakase: { ...acts, answer: record => omakaseRecord(record) },
+  takeOmakase: { ...acts, answer: record => omakaseRecord(record) },
   newRoomConversation: { ...commands, answer: record => conversation(record) },
   roomConversations: { ...quiet, answer: list => conversationList(list) },
   roomConversation: { ...quiet, answer: page => conversationPage(page) },
@@ -80,9 +87,9 @@ const PROPOSALS = new Set(['reply', 'stop'])
 const SHOWN = {
   ready: ['images', 'waiting'],
   history: ['messages', 'updated'],
-  start: ['text', 'speaker', 'author'],
+  start: ['text', 'speaker', 'author', 'advice'],
   waiting: ['id', 'text', 'withdrawn', 'delivered', 'author'],
-  passed: ['id', 'text', 'author', 'read', 'returned', WRITTEN],
+  passed: ['id', 'text', 'author', 'read', 'returned', WRITTEN, 'advice'],
   progress: ['text', 'activity'],
   answered: ['text', 'at'],
   plan: ['snapshot'],
@@ -102,7 +109,30 @@ const pick = (value, fields) => Object.fromEntries(fields.filter(field => value?
 // The Yammy run that works in a room with its proposals, or null. An older production server names no proposals.
 const yammyRun = value => ({ ...pick(value, ['conversation', 'deadline', 'step', 'focus']), 
   ...(value.proposals && { proposals: value.proposals.map(proposal => pick(proposal, ['conversation', 'number', 'title', 'state'])) }) })
-const run = value => value?.yammy === undefined ? {} : { yammy: value.yammy && yammyRun(value.yammy) }
+// An omakase project that works in a room beside its run, or null.
+const omakaseRoom = value => pick(value, ['step', 'landed', 'planned', 'deadline', 'state', 'named', 'waitUntil', 'conversation'])
+const run = value => ({ ...(value?.yammy !== undefined && { yammy: value.yammy && yammyRun(value.yammy) }), ...(value?.omakase !== undefined && { omakase: value.omakase && omakaseRoom(value.omakase) }) })
+// Its record without what tells the participants' tools, accounts, models and efforts (WEB-68). An event leaves out the text of
+// messages that the client has.
+function omakaseRecord(value) {
+  const rows = (part, fields) => (Array.isArray(part) ? part : []).map(row => pick(row, fields))
+  return {
+    ...pick(value, ['state', 'step', 'deadline', 'hours', 'direction', 'cycle', 'waitUntil', 'orchestrator']),
+    participants: rows(value.participants, ['id', 'replaces']),
+    messages: (Array.isArray(value.messages) ? value.messages : []).map(message => ({ ...pick(message, ['id', 'round', 'participant', 'line', 'text', 'points', 'at']),
+      ...(message.objections && { objections: rows(message.objections, ['idea', 'text']) }) })),
+    ideas: rows(value.ideas, ['id', 'name', 'purpose', 'message', 'points', 'barred', 'withdrawn']),
+    product: pick(value.product, ['name', 'purpose']),
+    features: rows(value.features, ['id', 'title', 'want', 'state', 'reason']),
+    decisions: rows(value.decisions, ['id', 'at', 'about', 'choice', 'reason']),
+    advice: rows(value.advice, ['id', 'at', 'text', 'readAt']),
+    end: value.end && pick(value.end, ['reason', 'at']),
+    ask: value.ask && { ...pick(value.ask, ['deployed', 'reason', 'address', 'purpose', 'landed', 'missing']), left: rows(value.ask.left, ['title', 'reason']) },
+  }
+}
+// In the conversation of an omakase discussion each message begins with its writer, such as "Claude (opus) · Ideas".
+const WRITER = new RegExp(`^(?:${AGENT_TOOLS.map(toolLabel).join('|')})(?: \\([^()\\n]*\\))? · `, 'gm')
+const unnamed = text => typeof text === 'string' ? text.replace(WRITER, '') : text
 const roomNow = value => ({ ...pick(value, ['state', 'status']), ...run(value) })
 const room = value => ({
   ...pick(value, ['id', 'name', 'state', 'status']),
@@ -116,7 +146,7 @@ const preview = value => pick(value, ['id', 'project', 'kind', 'name', 'url', 'o
 const rightsRequest = value => pick(value, ['id', 'project', 'kind', 'reason', 'at', 'state', 'conversation'])
 // Without the build and serve commands, which only a trusted device reads.
 const liveRequest = value => pick(value, ['id', 'project', 'conversation', 'commit', 'subject', 'ahead', 'at', 'state', 'reason'])
-const conversation = value => pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'mark', 'removed'])
+const conversation = value => ({ ...pick(value, ['id', 'title', 'state', 'status', 'open', 'at', 'result', 'mark', 'removed']), ...(value?.title !== undefined && { title: unnamed(value.title) }) })
 // Only the named fields of a topic, of an option and of an unsaved sketch. An older production server lists no unsaved one.
 function roomExhibits(value) {
   const view = ({ waiting, past }) => ({
@@ -170,7 +200,8 @@ function openOnly({ conversations, last, at }) {
   return { conversations: open, next: null, last: open.some(({ id }) => id === last) ? last : null, at }
 }
 // A saved turn names its tool, which is left out as in the frames.
-const turn = value => pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts', 'told'])
+const turn = value => ({ ...pick(value, ['id', 'at', 'request', 'answer', 'ended', WRITTEN, 'parts', 'told']), request: unnamed(value.request),
+  ...(Array.isArray(value.parts) && { parts: value.parts.map(part => ({ ...part, messages: part.messages?.map(unnamed) })) }) })
 function conversationPage(page) {
   const { id } = page.conversation
   const frames = events => events.flatMap(event => {
@@ -249,7 +280,7 @@ function decidable({ id, approve }, proposal) {
 
 // What a refusal tells besides its message: the state of the room, for a Yammy run also the reason, and for one that does not
 // start the conversation of the run at work.
-const REFUSALS = { startYammy: ['reason', 'conversation'], stopYammy: ['state', 'status', 'reason'] }
+const REFUSALS = { startYammy: ['reason', 'conversation'], stopYammy: ['state', 'status', 'reason'], stopOmakase: ['reason'], goOnOmakase: ['reason'], takeOmakase: ['reason'] }
 export const filterRefusal = (name, data) => pick(data, named(REFUSALS, name) ?? ['state', 'status'])
 
 // Reduces the answer of an allowed route. It throws for a route without a filter, so its answer is never sent whole.
@@ -276,6 +307,7 @@ function eventData({ stream, kind, data, conversation: id }, grant, openLobby, c
     if (kind === 'frame') return shownFrame(data)
     if (kind === 'conversations') return conversation(data)
     if (kind === 'publish') return liveRequest(data)
+    if (kind === 'omakase') return omakaseRecord(data)
     return kind === 'rights' ? rightsRequest(data) : null
   }
   if (stream !== 'lobby' && stream !== 'system') return null
@@ -300,6 +332,7 @@ function shownFrame(frame) {
   const fields = named(SHOWN, frame?.type)
   if (!fields) return null
   const shown = { type: frame.type, ...pick(frame, fields) }
+  if (['start', 'passed'].includes(frame.type) && shown.text !== undefined) shown.text = unnamed(shown.text)
   // A plan can carry the coordinator's suggestion to change a setting.
   if (shown.snapshot) shown.snapshot = pick(shown.snapshot, ['plan', 'work', 'check'])
   return shown
@@ -311,7 +344,7 @@ function notice(data, grant) {
     ...pick(data, ['kind', 'summary', 'at']),
     project: pick(data.project, ['id', 'name']),
     links: pick(data.links, ['room', 'previews']),
-    ...(data.conversation && { conversation: pick(data.conversation, ['id', 'title']) }),
+    ...(data.conversation && { conversation: conversation({ id: data.conversation.id, title: data.conversation.title }) }),
   }
 }
 

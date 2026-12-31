@@ -103,7 +103,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     await stop()
     for (const name of Object.keys(services)) delete services[name]
     const named = () => ({ ...project, name: services.omakase?.nameOf(id) ?? project.name })
-    Object.assign(services, { previews: { productAddress: label => `https://${label}.preview.example` },
+    Object.assign(services, { previews: { productAddress: label => `https://${label}.preview.example`, list: async () => [] },
       projects: { list: async () => [named()], find: async key => key === id ? named() : undefined, make: async (_, { begin }) => { await begin(project); return { project, undo: async () => {} } } },
       exhibits: { exhibits: async () => ({ sketch: { waiting: [], past: [], unsaved: [] }, showcase: { waiting: [], past: [] } }) } })
     services.conversations = conversationsModule.create(context)
@@ -139,7 +139,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     asked: () => until(async () => (await read()).state === 'asking' && services.omakase.now(id).state === 'asking', 'the work never ended'),
     // The marked conversations in the order of their tabs: title, whether each is open and its state.
     tabs: async () => (await services.conversations.list(place, { open: true })).conversations.filter(({ mark }) => mark),
-    notices: () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'notice').map(({ data }) => data.summary),
+    // Beside the one request at the end, see test/web-omakase-owner.test.mjs.
+    notices: () => journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'notice' && !(data.kind === 'question' && data.run)).map(({ data }) => data.summary),
     rooms: () => journal.since(0, ['lobby']).filter(({ kind, data }) => kind === 'rooms' && data).map(({ data }) => data),
   }
 }
@@ -162,7 +163,7 @@ test('the steps go from the discussion to the review, each feature in a marked c
   const tabs = await room.tabs()
   assert.deepEqual(tabs.map(({ title, mark, state }) => [title, mark, state]), ['Foundation', 'Timer', 'Sounds', 'Themes', 'Deployment', 'Deployment', 'Deployment'].map(title => [title, 'yammy', 'idle']))
   const runs = await readYammyRun(room.runtime)
-  assert.deepEqual([runs.run.told, runs.run.closed, room.services.rooms.state(room.id)], [true, true, 'idle'])
+  assert.deepEqual([runs.run.told, runs.run.closed, room.services.rooms.state(room.id)], [true, true, 'question'])
   const [, left, sounds] = await Promise.all(tabs.map(({ id }) => room.turns(id)))
   assert.deepEqual(sounds.map(({ request, answer }) => [request, answer]), [['Sounds', 'The Sounds works.'], ['Build f2.', 'It is built.']])
   assert.equal(left.length, 2)

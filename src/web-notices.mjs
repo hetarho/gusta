@@ -220,12 +220,18 @@ export function create(context) {
     return true
   }
 
-  // `planned`: the event belongs to a Yammy run, which has one notice of its own at its end (WEB-64).
+  // Whether the event belongs to an omakase project at work, which tells its owner nothing before its request (WEB-68).
+  function quiet({ stream, data }) {
+    const project = stream.startsWith('room:') ? stream.slice(5) : (data?.switch ?? data?.signIn ?? data?.failed)?.project
+    return Boolean(project && services.omakase?.works(project.id ?? project))
+  }
+  // `planned`: the event is `quiet`, or belongs to a Yammy run, which has one notice of its own at its end (WEB-64).
   async function handle(event, planned) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
       if (event.kind === 'accounts') endRejected(data)
       if (event.kind === 'tools') return tellTools(event)
+      if (planned) return
       if (event.kind === 'accounts' && data.switch) {
         const { project, tool, from, to } = data.switch
         await post(project, 'account-switch', `${tool}: ${label(from)} → ${label(to)}`, event.at, { conversation: event.conversation })
@@ -250,16 +256,17 @@ export function create(context) {
     const id = event.stream.slice(5)
     if (event.kind === 'rights') {
       // An always-allowed request never waits.
-      if (event.data?.state !== 'waiting') return
+      if (event.data?.state !== 'waiting' || planned) return
       await postRoom(id, 'rights', rightsText(event.data), event.at, { conversation: event.conversation, alert: 'rights' })
       return
     }
     // The publish notices carry no alert: WEB-34 names what a device is notified of.
     if (event.kind === 'publish') {
-      if (follow(event)) await postRoom(id, 'publish-request', publishText(event.data), event.at, { conversation: event.conversation })
+      if (follow(event) && !planned) await postRoom(id, 'publish-request', publishText(event.data), event.at, { conversation: event.conversation })
       return
     }
     if (event.kind === 'live') {
+      if (planned) return
       const { change, commit, reason } = event.data ?? {}
       // One started in Live, and a product that keeps ending, come from no conversation.
       if (change === 'failed') await postRoom(id, 'publish-failed', failedText(commit, reason), event.at, { conversation: pressed.get(id)?.conversation })
@@ -314,7 +321,7 @@ export function create(context) {
   const enqueue = task => { queue = queue.then(task).catch(error => { process.emitWarning(`Notice processing failed: ${error.message}`) }) }
   // Asked at the event: when its turn in the queue comes, the run can have ended.
   const unsubscribe = journal.subscribe(event => {
-    const planned = event.kind === 'frame' && event.stream.startsWith('room:') && Boolean(services.yammy?.speaks(event.stream.slice(5), event.conversation))
+    const planned = quiet(event) || event.kind === 'frame' && event.stream.startsWith('room:') && Boolean(services.yammy?.speaks(event.stream.slice(5), event.conversation))
     enqueue(() => handle(event, planned))
   })
   const signInCheck = setInterval(() => {
@@ -338,6 +345,7 @@ export function create(context) {
       if (!room || !services.conversations) throw Object.assign(new Error('There is no such conversation.'), { statusCode: 404 })
       // Refuses a conversation that is not one of this project.
       await services.conversations.resolve(`room:${room.id}`, conversation)
+      if (services.omakase?.works(room.id)) return
       const key = `${room.id}/${run}`, at = new Date((context.clock ?? Date.now)()).toISOString()
       enqueue(async () => {
         if (endedRuns.has(key)) return
@@ -347,7 +355,7 @@ export function create(context) {
       await queue
     },
     // A Yammy run ended (WEB-64), told once for each run. `asks`: it is complete and `text` is its request to the owner, a
-    // question of the room. Otherwise it stopped. Throws when the notice could not be posted.
+    // question of the room. Otherwise it stopped. An omakase project asks the same way at the end of each cycle (WEB-70). Throws when the notice could not be posted.
     async yammy(project, { run, conversation, text, asks = false }) {
       const room = await services.projects?.find(project), key = `${room?.id}/${run}`
       if (!room) return

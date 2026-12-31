@@ -55,7 +55,7 @@ async function setup(t, { release, review = () => {} }) {
     const services = { previews: { productAddress: label => `https://${label}.preview.example` },
       projects: { list: async () => [app, other], find: async id => [app, other].find(project => project.id === id) },
       conversations: { resolve: async (_, id) => id ?? null, last: () => null, marked: () => true },
-      rooms: { tell: async () => {}, flag: async (project, _, on) => { flags.push([project, on]) }, omakaseChanged: async () => {}, write: async () => true, kit: async () => CURRENT_KIT, changesKit: () => false },
+      rooms: { tell: async () => {}, flag: async (project, name, on) => { if (name === 'live') flags.push([project, on]) }, omakaseChanged: async () => {}, write: async () => true, kit: async () => CURRENT_KIT, changesKit: () => false },
       yammy: { now: () => null, async propose(_, { omakase: step }) {
         assert.equal(step, 'release')
         world.proposals++

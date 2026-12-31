@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { CONTRACT } from '../src/web-contract.mjs'
 import { allowOwn, allowFrame, allowRoute, filterAnswer, filterEvent, filterRefusal, streamsFor } from '../src/publish-external-allow.mjs'
@@ -14,6 +15,7 @@ const ALLOWED = {
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomWork: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
   notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
+  roomOmakase: QUIET, stopOmakase: ACTS, goOnOmakase: ACTS, takeOmakase: ACTS,
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
@@ -28,8 +30,8 @@ const REFUSED = [
   'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
-  // None of Yammy Omakase is opened to an external session.
-  'omakase', 'startOmakase', 'roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase', 'moreOmakase', 'awayOmakase',
+  // What publishes or removes a project of Yammy Omakase is the owner's on a trusted device (WEB-68).
+  'omakase', 'startOmakase', 'moreOmakase', 'awayOmakase',
   // The server serves neither. The contract names their paths while the web client still reads them.
   'report', 'roomReports',
 ]
@@ -185,6 +187,20 @@ test('an answer without a filter is never passed', () => {
   for (const name of ['events', ...REFUSED, 'unknown', 'constructor']) assert.throws(() => filterAnswer(name, { secret: 1 }, GRANT), /no filter/, name)
 })
 
+// The record of an omakase project, and what an external session reads of it. A message of an event can lack its text.
+const omakaseRecord = () => {
+  const { records: { asking } } = JSON.parse(readFileSync(new URL('../web/src/api/__fixtures__/omakase.json', import.meta.url), 'utf8'))
+  const [first, { text, ...second }, ...messages] = asking.messages
+  const lists = Object.fromEntries(['ideas', 'features', 'decisions'].map(name => [name, asking[name].map(entry => ({ ...entry, ...secret }))]))
+  return { ...asking, ...lists, ...secret, participants: [...asking.participants, { ...asking.participants[0], id: 'p3', replaces: 'p1' }], messages: [{ ...first, ...secret }, second, ...messages],
+    advice: [{ id: 'a1', at: 'T', text: 'Less.', readAt: null, ...secret }], product: { ...asking.product, ...secret }, end: { reason: 'publish', at: 'T', ...secret }, ask: { ...asking.ask, ...secret } }
+}
+const shownOmakase = (() => {
+  const without = value => Array.isArray(value) ? value.map(without) : value && typeof value === 'object'
+    ? Object.fromEntries(Object.entries(value).filter(([key]) => !['tool', 'account', 'model', 'effort', ...Object.keys(secret)].includes(key)).map(([key, item]) => [key, without(item)])) : value
+  return without(omakaseRecord())
+})()
+
 // One case per kind of the contract, so a new kind fails until it is decided here. `null` = never passes.
 const KINDS = {
   frame: { stream: 'room:a', data: { type: 'notice', text: 'x' } },
@@ -192,7 +208,8 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null, omakase: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null,
+  omakase: { stream: 'room:a', data: omakaseRecord(), shown: shownOmakase },
   publish: { stream: 'room:a', data: publishRequest('waiting', { commands: COMMANDS_ASKED }), shown: publishRequest('waiting') },
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
