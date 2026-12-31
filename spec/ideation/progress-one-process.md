@@ -24,7 +24,7 @@ Measured on one made-up project (30 tasks, 3 sessions, 2 Yammy candidates) throu
 - -
 
 ## domains
-- [?] WEB, ARCH: no rule changes; a task without a new decision is enough
+- [?] WEB: no rule changes, nor in ARCH; a task without a new decision is enough
 
 ## open
 - Does the owner adopt the branch, with a read that takes about 70 ms longer on a machine with free cores?
