@@ -424,7 +424,10 @@ test('without a run the owner\'s message reaches the engine and the coordinator 
   const rooms = room.start(), { id: conversation } = await rooms.newConversation(room.id)
   await rooms.receive(room.id, { type: 'send', text: 'hello', conversation })
   await room.answers(1)
-  assert.deepEqual(given, [[{ type: 'send', text: 'hello' }, { photos: [] }]])
+  // Beside the message the engine gets only the room's call for an accepted one.
+  const [[frame, { onAccepted, ...rest }]] = given
+  assert.equal(given.length, 1)
+  assert.deepEqual([frame, rest, typeof onAccepted], [{ type: 'send', text: 'hello' }, { photos: [] }, 'function'])
   assert.ok(room.lines()[0].endsWith('User: hello'))
   assert.deepEqual(room.frames('start'), [{ type: 'start', text: 'hello', speaker: 'claude' }])
   assert.equal('parts' in room.frames('answer')[0], false)
