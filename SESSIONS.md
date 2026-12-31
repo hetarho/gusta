@@ -62,13 +62,6 @@ gusta-kind: sessions
 |---|---|---|---|
 | repair2 | 2026-12-31T01:50Z | - | T894 T896 |
 
-## unlanded
-| id | tag | branch | commit | at |
-|---|---|---|---|---|
-| T935 | progone1 | gusta-session-start-progone1-a4be6788 | 0ba87abe59c5 | 2026-12-31T02:01Z |
-| T896 | repair2 | gusta-session-start-repair2-a635e884 | 9e659054a16b | 2026-12-31T02:02Z |
-| T894 | repair2 | gusta-session-start-repair2-a635e884 | b80c6102f607 | 2026-12-31T02:10Z |
-
 ## log
 - 261231 sketch running-work-by-name start
 - 261231 T894 done
