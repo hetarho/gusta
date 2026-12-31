@@ -105,9 +105,10 @@ test('a request in the step publishing is carried out at once, once, and nobody 
   world.build = () => new Promise(resolve => { built = resolve })
   await world.start()
   await world.asked()
-  // Two at once are one publishing.
-  assert.deepEqual([answers[0].state, answers[0].commit, answers[1].status], ['publishing', A, 409])
-  assert.match(answers[1].error, /being published now/)
+  // Two at once are one publishing, and either may be the first.
+  const [carried, refused] = answers[0].state ? answers : answers.toReversed()
+  assert.deepEqual([carried.state, carried.commit, refused.status], ['publishing', A, 409])
+  assert.match(refused.error, /being published now/)
   assert.deepEqual([world.states(), world.waits(), world.built.length, world.reviews, world.proposals], [['publishing', 'published'], false, 1, 1, 1])
   const { state, end, commit } = await world.read()
   assert.deepEqual([state, end.deployed, end.reason, commit, world.store.read('app').build], ['asking', true, null, A, 'make'])
