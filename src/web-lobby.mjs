@@ -541,6 +541,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
 
   return {
     cutShown: cut.shown,
+    fileRenewals: () => fileUse,
     // Resolves when the engine has taken the frame. The turn it starts reports through the journal.
     async receive(body) { await take(body) },
     // A WaitingMessage. It opens no engine.

@@ -26,7 +26,7 @@ const provider = 'claude'
 const place = 'room:sample'
 const time = value => new Date(value).toISOString()
 
-async function setup(t) {
+async function setup(t, projectAccess = async () => null) {
   const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-file-messages-')))
   const stops = [], previousState = process.env.XDG_STATE_HOME
   process.env.XDG_STATE_HOME = path.join(dir, 'state')
@@ -54,7 +54,7 @@ async function setup(t) {
   const context = {
     env, root, journal, services, clock: () => now, controlUrl: 'http://127.0.0.1:4600',
     deps: {
-      projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null,
+      projectAccess, accountSignIn: async () => true, ownModel: async () => null,
       workspaces: { hasStart: async () => true, findWorkspace: async () => null, sweepWorkspaces: async () => [] },
       editorChat: async ({ emit }) => {
         let running = false
@@ -104,6 +104,52 @@ test('room intake binds owner labels even when waiting, renews on plain text, an
   const records = new Map((await listFiles({ folder: roomFolder })).map(file => [file.id, file]))
   for (const file of [first, later]) assert.deepEqual([records.get(file.id).conversation, records.get(file.id).usedAt], [id, renewedAt])
   for (const file of [external, refused]) assert.deepEqual([records.get(file.id).conversation, records.get(file.id).usedAt], [null, records.get(file.id).at])
+})
+
+test('a room file list requested from an accepted event waits for the pending renewal', async t => {
+  let users
+  const { context, services, start, upload, advance, roomFolder } = await setup(t, async () => users ?? null)
+  const file = await upload(place, 'prior.txt')
+  const { id } = await services.conversations.create(place)
+  await useFiles({ folder: roomFolder, conversation: id, ids: [file.id], now: advance })
+  const before = await listFiles({ folder: roomFolder })
+  const now = advance()
+  const readFolder = Promise.withResolvers()
+  const write = Promise.withResolvers()
+  let renewed = false
+  let listing
+  const unsubscribe = context.journal.subscribe(event => {
+    if (event.conversation !== id || event.data?.text !== 'Another message') return
+    users = { async invoke(_module, operation, options) {
+      if (operation === 'projectFilesFolder') {
+        readFolder.resolve()
+        return roomFolder
+      }
+      if (operation === 'listFiles') return renewed ? listFiles(options) : before
+      assert.equal(operation, 'useFiles')
+      await write.promise
+      await useFiles({ ...options, now: () => now })
+      renewed = true
+    } }
+    listing = services.files.list(place)
+  })
+  t.after(unsubscribe)
+  context.deps.editorChat = async ({ emit }) => ({
+    dispose() {},
+    async receive(frame, { onAccepted }) {
+      emit({ type: 'waiting', id: 'waiting', text: frame.text })
+      onAccepted()
+    },
+  })
+  const rooms = services.rooms = start(createRooms)
+  try {
+    await rooms.receive('sample', { ...message('Another message'), conversation: id })
+    assert.ok(listing, 'The waiting event requested the file list')
+    await readFolder.promise
+    // Give the list route a turn while the metadata writer is still held.
+    await new Promise(resolve => setImmediate(resolve))
+  } finally { write.resolve() }
+  assert.equal((await listing).files[0].removesAt, time(now + FILE_LIMITS.keepMs))
 })
 
 test('the lobby renews an attached file on a waiting message and skips a refused message and a command', async t => {

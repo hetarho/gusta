@@ -218,6 +218,8 @@ export function create({ env, services, deps = {} }) {
 
   async function list(place) {
     const { folder, users } = await store(place)
+    // A peer can read the list as soon as a message is shown. Let its queued renewal finish first.
+    await (place === 'lobby' ? services.lobby?.fileRenewals?.() : services.rooms?.fileRenewals?.(place.slice('room:'.length)))
     const records = await (users ? users.invoke('./chat-files.mjs', 'listFiles', { folder }) : listFiles({ folder }))
     return { files: records.map(({ id, name, bytes, usedAt, removedAt }) => ({
       id, name, bytes, removesAt: removedAt ? null : new Date(Date.parse(usedAt) + FILE_LIMITS.keepMs).toISOString(), removed: Boolean(removedAt),
