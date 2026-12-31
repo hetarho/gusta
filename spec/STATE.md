@@ -58,7 +58,6 @@ gusta-registered: true
 | T1006 | Take pictures of the pages of a running product | ARCH | - | todo |
 | T1007 | Let the omakase participants reshape the product after they have seen it | ARCH | T1005 T1006 | todo |
 | T1008 | Tell in the final report what became different from the approved proposal | ARCH | T1007 | todo |
-| T1009 | Carry the proposal of an omakase project through the server | WEB ARCH | T1005 | todo |
 | T1010 | Run the product for a look while it is made | WEB ARCH | T1007 T1009 | todo |
 | T1011 | Show the proposal as one sheet with the talk below it | WEB ARCH | T1009 | todo |
 | T1012 | Show the looks at the product and the differences in the final report | WEB | T1008 T1010 T1011 | todo |
@@ -83,7 +82,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1009
+- gusta-implement-task T1011
 - gusta-implement-task T1006 T1013
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
