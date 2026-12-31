@@ -289,7 +289,9 @@ async function madeTasks(context, from, to, archives) {
   const adding = await list(['rev-list', '--full-history', '--no-merges', `${from}..${to}`, '--', 'spec/tasks'])
   if (!adding.length) return []
   // plan-apply publishes its commit with update-ref, which has its own reflog message.
-  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter((line) => /^\S+ (?:commit\b|gusta plan-apply$)/.test(line)).map((line) => line.split(' ')[0]))
+  // A rebase records the replayed commits as pick or continue. Its start points at someone else's plan.
+  const localCommit = /^\S+ (?:commit\b|gusta plan-apply$|rebase \((?:pick|continue)\):)/
+  const own = new Set((await list(['log', '-g', '--format=%H %gs', 'HEAD'])).filter(line => localCommit.test(line)).map(line => line.split(' ')[0]))
   for (const { base, head } of await unitParts(context, from, to)) for (const commit of await list(['rev-list', `${base}..${head}`])) own.add(commit)
   // A number the unit gave up again can be a task of others by now: the file it wrote is still there.
   const left = new Set(await files(to)), made = new Set()
