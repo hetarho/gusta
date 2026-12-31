@@ -81,6 +81,7 @@ gusta-kind: sessions
 | T998 | omkthree | gusta-session-start-omkthree-5253710c | 4134f74233d8 | 2026-12-31T14:29Z |
 
 ## log
+- 261231 sketch external-mark-tabs start
 - 261231 ended the reservation of omkthree at 2026-12-31T14:30Z
 - 261231 T998 done
 - 261231 gusta-create-task WEB r123 T998 omakase message language
@@ -100,4 +101,3 @@ gusta-kind: sessions
 - 261231 T993 done
 - 261231 T992 done
 - 261231 T991 done
-- 261231 T990 done
