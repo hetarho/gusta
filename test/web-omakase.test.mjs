@@ -18,6 +18,7 @@ import { create, routes } from '../src/web-omakase.mjs'
 import * as projectsModule from '../src/web-projects.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import { createWebServer } from '../src/web-server.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 import { SERVER_VERSION } from './helpers/kit.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
 
@@ -190,6 +191,96 @@ test('the settled name replaces the first one everywhere, also after a restart, 
   assert.deepEqual([services.omakase.now(room), (await services.projects.list())[0].name], [null, shown])
 })
 
+// A project of the server without a repository or a session: the core's own functions run on the record alone. `display`: the
+// language of the server. `language`: the recorded one, none for an older record.
+async function recorded(t, { display = 'en', language } = {}) {
+  const temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'gusta-web-omakase-'))), runtime = path.join(temp, 'runtime'), root = path.join(temp, 'app')
+  const before = process.env.XDG_CONFIG_HOME, env = { HOME: temp, XDG_STATE_HOME: path.join(temp, 'state') }, written = []
+  process.env.XDG_CONFIG_HOME = path.join(temp, 'config')
+  t.after(async () => {
+    before === undefined ? delete process.env.XDG_CONFIG_HOME : process.env.XDG_CONFIG_HOME = before
+    await fs.rm(temp, { recursive: true, force: true })
+  })
+  await setUiLanguage(display)
+  await fs.mkdir(root)
+  const id = projectId(root), core = { limitsRuntime: () => runtime, readOmakase, changeOmakase }, project = { id, name: 'app', root }
+  const file = path.join(webStateDir(env), 'omakase-consents.json')
+  await fs.mkdir(path.dirname(file), { recursive: true })
+  await fs.writeFile(file, JSON.stringify({ [id]: { conversation: 'c1', consent: { cycle: 1, at: 'then' } } }))
+  const context = { env, journal: createJournal({ dir: path.join(webStateDir(env), 'events') }), services: {
+    projects: { list: async () => [project], find: async key => key === id ? project : null }, previews: { productAddress: label => `https://${label}.preview.example` },
+    rooms: { write: async (...args) => { written.push(args[2]); return true }, omakaseChanged: async () => {}, flag: async () => {} },
+  }, deps: { projectAccess: async () => ({ project: { home: temp }, path: async () => '', as: async () => ({ code: 1 }), invoke: async (module, name, ...args) => core[name](...args) }), agentCatalog: async () => buildCatalog(TOOLS, Object.keys(TOOLS)) } }
+  const change = await plannedOmakase(runtime, Date.now, { language })
+  const service = await create(context), table = routes(context, service)
+  const call = (name, body, { room = id, device = 'phone' } = {}) => table.find(({ method, path: at }) => method === CONTRACT.routes[name].method && at === CONTRACT.routes[name].path).handler({ params: { id: room }, body, device })
+  return { id, core, change, call, written, read: () => readOmakase(runtime), bytes: () => readFileSync(omakaseFile(runtime), 'utf8'), kept: () => JSON.parse(readFileSync(file, 'utf8'))[id] }
+}
+
+test('language: a start gives the documents and the record the language of the screen, else that of the server', async t => {
+  const { root, state, services, press, folders } = await setup(t, { deps: { changeKit: async () => ({}) } })
+  services.rooms = { newConversation: async () => ({ id: 'c1' }), close: async () => {}, dispose: async () => {} }
+  for (const language of [null, 'fr', '', 'KO', ['ko']]) await assert.rejects(press({ hours: 72, language }), error => refusedWith('value')(error) && /ko or en/.test(error.message))
+  assert.deepEqual(await folders(), [])
+  for (const [display, language, expected] of [['en', 'ko', 'ko'], ['ko', 'en', 'en'], ['ko', undefined, 'ko'], ['en', undefined, 'en']]) {
+    await setUiLanguage(display)
+    const { room } = await press({ hours: 72, language }), [name] = await folders(), target = path.join(root, name)
+    assert.match(readFileSync(path.join(target, 'spec/STATE.md'), 'utf8'), new RegExp(`lang: ${expected}\\b`), `${display} ${language}`)
+    assert.equal((await readOmakase(await limitsRuntime(target), { now: () => state.at })).language, expected, `${display} ${language}`)
+    await services.projects.remove(room)
+    await fs.rm(target, { recursive: true })
+  }
+})
+
+test('language: more takes that of the screen, else the recorded one, else that of the server', async t => {
+  const KOREAN = /^이 내용으로/, ENGLISH = /^The work goes on/
+  for (const [display, language, sent, expected] of [['en', 'en', 'ko', 'ko'], ['en', undefined, 'ko', 'ko'], ['en', 'ko', undefined, 'ko'], ['ko', 'en', undefined, 'en'], ['ko', undefined, undefined, 'ko'], ['en', undefined, undefined, 'en']]) {
+    const what = `${display} ${language} ${sent}`, project = await recorded(t, { display, language })
+    await project.change('error', {})
+    const before = [project.bytes(), project.kept()]
+    for (const wrong of [null, 'fr']) await assert.rejects(project.call('moreOmakase', { hours: 24, text: 'More.', language: wrong }), refusedWith('value'))
+    assert.deepEqual([project.bytes(), project.kept()], before, what)
+    await project.call('moreOmakase', { hours: 24, text: 'More.', language: sent })
+    const { cycle, language: now } = await project.read()
+    assert.deepEqual([cycle, now, project.kept().consent.cycle], [2, expected, 2], what)
+    assert.match(project.written.at(-1).answer, expected === 'ko' ? KOREAN : ENGLISH, what)
+  }
+})
+
+test('language: a paired device changes that of work in progress alone, and never what the press allowed', async t => {
+  const project = await recorded(t, { language: 'ko' }), set = (language, options) => project.call('languageOmakase', { language }, options)
+  const allowed = project.kept()
+  assert.deepEqual([await set('en'), (await project.read()).language], [{ changed: true }, 'en'])
+  const same = project.bytes()
+  assert.deepEqual([await set('en'), project.bytes()], [{ changed: false }, same])
+  await project.change('stop', {})
+  assert.deepEqual([await set('ko'), (await project.read()).language, (await project.read()).state], [{ changed: true }, 'ko', 'resting'])
+  await project.change('go-on', {})
+
+  // Trust, then the language, then the room.
+  const before = project.bytes()
+  await assert.rejects(set('fr', { device: null, room: 'other' }), error => refusedWith('trusted')(error) && /sets the language/.test(error.message))
+  for (const [name, body] of [['startOmakase', { hours: 24, language: 'en' }], ['moreOmakase', { hours: 24, text: 'x', language: 'en' }], ['languageOmakase', { language: 'en' }]]) {
+    await assert.rejects(project.call(name, body, { device: null }), refusedWith('trusted'))
+  }
+  for (const language of [undefined, null, 'fr']) await assert.rejects(set(language, { room: 'other' }), refusedWith('value'))
+  await assert.rejects(project.call('languageOmakase'), refusedWith('value'))
+  await assert.rejects(set('en', { room: 'other' }), { statusCode: 404 })
+  assert.equal(project.bytes(), before)
+
+  await project.change('error', {})
+  const ended = project.bytes()
+  assert.deepEqual([await set('en'), project.bytes(), project.kept()], [{ changed: false }, ended, allowed])
+
+  const older = await recorded(t), old = older.bytes()
+  assert.deepEqual([await older.call('languageOmakase', { language: 'ko' }), older.bytes()], [{ changed: false }, old])
+  // A record that cannot be written is no unchanged one.
+  older.core.changeOmakase = async () => { throw new Error('disk full') }
+  await assert.rejects(older.call('languageOmakase', { language: 'ko' }), /disk full/)
+  older.core.changeOmakase = async () => ({ ok: false, reason: 'no-record', message: 'none' })
+  assert.deepEqual(await older.call('languageOmakase', { language: 'ko' }), { changed: false })
+})
+
 test('with the two users everything in the folder is written as the project user', { skip: process.platform !== 'linux' }, async t => {
   const received = [], copy = '/opt/gusta-hyper-running', checkout = new URL('../', import.meta.url).href
   const ids = { gusta: 990, 'gusta-work': 991 }, ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
@@ -209,9 +300,10 @@ test('with the two users everything in the folder is written as the project user
   const own = [], { fs: io = fs } = context.deps
   context.deps.fs = { ...io, mkdir: async (...args) => { own.push(args[0]); return fs.mkdir(...args) } }
   services.projects = projectsModule.create(context)
-  const { room } = await press()
+  const { room } = await press({ hours: 72, language: 'ko' })
   const [name] = await folders(), target = path.join(root, name)
   assert.equal(room, projectId(target))
+  assert.deepEqual(JSON.parse(received.find(args => args.at(-2) === 'beginDocuments').at(-1)), [target, 'ko'])
   assert.deepEqual(own, [], 'the service user makes no folder')
   assert.deepEqual(received.filter(args => args[1] === 'install').map(args => args.slice(1)),
     [path.join(root, '.gusta-worktrees'), target].map(folder => ['install', '-d', '-m', '2750', '-o', 'gusta-work', '-g', 'gusta', folder]))

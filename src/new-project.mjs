@@ -69,15 +69,15 @@ async function beginChoices(root) {
 
 // A project without questions and without VISION, which the plan of an omakase project gives later (ARCH-59): the
 // repository in the empty folder `root` first, and the documents once GUSTA is installed there. The always-on server calls
-// both as the project user.
+// both as the project user, whose own display language can be another one: `language` is the owner's (`ko` or `en`).
 export async function beginRepository(root) {
   await initializeProjectGit(root, branchPlan(await globalSettings()).land)
 }
-export async function beginDocuments(root) {
+export async function beginDocuments(root, language) {
   const git = gitAt(root), global = await globalSettings()
   // Nobody is there to decide what the owner left open.
   const own = { land: await git(['symbolic-ref', '--short', 'HEAD']), ...global.version === '?' && { version: 'off' }, ...global['agent-block'] === '?' && { 'agent-block': false } }
-  const state = calibrated(await template('STATE.md'), 'mid', await readUiLanguage()).replace('always: ARCH', 'always: -')
+  const state = calibrated(await template('STATE.md'), 'mid', language).replace('always: ARCH', 'always: -')
     .replace('finish gusta-create-architecture interview', 'Yammy Omakase settles the product purpose, then its first proposal writes VISION and the architecture.')
   const files = await writeDocuments(root, [['STATE.md', withMetadata(state, 'state', true)], ['FORMAT.md', await template('FORMAT.md')],
     ['SETTINGS.md', applySettings(null, own)], ['TASTE.md', await template('TASTE.md')], ['tasks/.gitkeep', '']])

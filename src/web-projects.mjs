@@ -159,12 +159,12 @@ export function create(context) {
     await share(project)
     return { ...project, ...notInstalled && { notInstalled } }
   }
-  // Makes a new project without a remote in the folder `name` (ARCH-59), with GUSTA for `tools`. `begin(project)` writes what
-  // it starts with, before it is registered. Answers { project, undo }. A failure here leaves no folder, and `undo` takes
-  // back a project that was made. The caller tells the devices.
-  async function make(name, { tools, begin }) {
+  // Makes a new project without a remote in the folder `name` (ARCH-59), with GUSTA for `tools` and documents for an owner
+  // of `language`. `begin(project)` writes what it starts with, before it is registered. Answers { project, undo }. A failure
+  // here leaves no folder, and `undo` takes back a project that was made. The caller tells the devices.
+  async function make(name, { tools, language, begin }) {
     const root = await rootPath(), users = await access(), target = path.join(root, name)
-    const inProject = work => users ? users.invoke('./new-project.mjs', work.name, target) : work(target)
+    const inProject = (work, ...args) => users ? users.invoke('./new-project.mjs', work.name, target, ...args) : work(target, ...args)
     let registered = false
     const undo = async () => {
       if (registered) await removeProject(target)
@@ -181,7 +181,7 @@ export function create(context) {
         const notInstalled = await install(users, target, tool)
         if (notInstalled) throw refuse(notInstalled, 424)
       }
-      await inProject(beginDocuments)
+      await inProject(beginDocuments, language)
       await begin(project)
       await registerProject({ targetRoot: target, exact: true, mark: false, kitless: true })
       registered = true
