@@ -2845,8 +2845,8 @@
       "host": "srv2304254",
       "pid": 1879074
     },
-    "phase": "checking",
-    "signal": "2026-12-31T00:59:18.342Z",
+    "phase": "failed",
+    "signal": "2026-12-31T01:14:46.218Z",
     "cohort": [
       {
         "id": "e66e8ab1dbb21b661ddc13ef",
@@ -2926,7 +2926,7 @@
         "timedOut": false,
         "cancelled": false,
         "stale": false,
-        "ms": 21745,
+        "ms": 924905,
         "scope": {
           "TIER": "batch",
           "DIFF_BASE": "489e093c0d709eb0a29e31315661e69c1ff98379",
@@ -2934,34 +2934,22 @@
           "TASKS": ""
         },
         "stage": "alpha",
-        "commit": "c9665ccca067d0e8382e24670507ecafcd9db2f8",
-        "tree": "4e71501da9bc7e371a9898feb5c87d78a2c7fb0c",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-e577ad07-98df-4bb3-844d-c7c14b28de11.log",
+        "commit": "8d53aae499eb85bda1e03c29d35f969bcb12374a",
+        "tree": "6725e4c5f0f56fc1eb6d92d51e3960a9f50f3a80",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-f5b42814-6897-4c71-bbbe-f3470b8d2369.log",
         "tail": [
-          "",
-          " Test Files  2 failed | 61 passed (63)",
-          "      Tests  7 failed | 1377 passed (1384)",
-          "   Start at  00:55:35",
-          "   Duration  17.04s (tests 54%, environment 23%, import 15%, transform 8%)",
-          "",
-          "    Isolate  63 workers spawned · ~521ms startup each (spawn + environment, per file)",
-          "             at least ~4.16s faster with isolate: false — reuses workers across files instead of one per file"
+          "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+          "    generatedMessage: true,",
+          "    code: 'ERR_ASSERTION',",
+          "    actual: [ 'one' ],",
+          "    expected: [ 'later', 'new' ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
         ],
         "failedTests": [
-          "× reads a past conversation of the lobby to its first message without sending anything 80ms",
-          "× reads a past conversation of a room to its first message without sending anything 97ms",
-          "× opens the tab of a closed conversation of the lobby with the press, before its messages are there 55ms",
-          "× opens the tab of a closed conversation of a room with the press, before its messages are there 57ms",
-          "× takes the tab away with the reason when the server refuses it, and still shows the conversation 44ms",
-          "× shows a closed conversation without a tab while the connection is lost 70ms",
-          "× opens the past conversations from the end of the tab line, and the chosen one as a tab 108ms",
-          "FAIL  src/features/conversations/past.spec.tsx > reads a past conversation of the lobby to its first message without sending anything",
-          "FAIL  src/features/conversations/past.spec.tsx > reads a past conversation of a room to its first message without sending anything",
-          "FAIL  src/features/conversations/past.spec.tsx > opens the tab of a closed conversation of the lobby with the press, before its messages are there",
-          "FAIL  src/features/conversations/past.spec.tsx > opens the tab of a closed conversation of a room with the press, before its messages are there",
-          "FAIL  src/features/conversations/past.spec.tsx > takes the tab away with the reason when the server refuses it, and still shows the conversation",
-          "FAIL  src/features/conversations/past.spec.tsx > shows a closed conversation without a tab while the connection is lost",
-          "FAIL  src/features/menu/menu.spec.tsx > opens the past conversations from the end of the tab line, and the chosen one as a tab"
+          "✖ a cut turn begins after the first update of its project has ended, failed or been put off, in the session it had, and then what waited (WEB-46) (312.986082ms)",
+          "✖ a new message goes out behind what waited over the restart, and removing the project drops that (332.61528ms)"
         ],
         "failure": "assertion",
         "cleanup": {
@@ -3031,6 +3019,53 @@
           }
         ],
         "at": "2026-12-31T00:55:53.218Z"
+      },
+      {
+        "candidate": "8d53aae499eb85bda1e03c29d35f969bcb12374a",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 924905,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "489e093c0d709eb0a29e31315661e69c1ff98379",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "8d53aae499eb85bda1e03c29d35f969bcb12374a",
+            "tree": "6725e4c5f0f56fc1eb6d92d51e3960a9f50f3a80",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-f5b42814-6897-4c71-bbbe-f3470b8d2369.log",
+            "tail": [
+              "      at async Test.processPendingSubtests (node:internal/test_runner/test:1004:7) {",
+              "    generatedMessage: true,",
+              "    code: 'ERR_ASSERTION',",
+              "    actual: [ 'one' ],",
+              "    expected: [ 'later', 'new' ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [
+              "✖ a cut turn begins after the first update of its project has ended, failed or been put off, in the session it had, and then what waited (WEB-46) (312.986082ms)",
+              "✖ a new message goes out behind what waited over the restart, and removing the project drops that (332.61528ms)"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2026-12-31T01:14:46.218Z"
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-0084155c-d629-4ba5-8b4b-303f0213a1bf",
