@@ -4,6 +4,7 @@ import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { embeddedChat } from './embedded-chat.mjs'
 import { ACTIVITIES } from './chat-activity.mjs'
+import { filesIn } from './chat-files.mjs'
 import { hideChoices, showChoices } from './chat-frames.mjs'
 import { typedText } from './chat.mjs'
 import { editorMonitor, workMonitor, watchQuestions, monitorTaskReader } from './work-monitor.mjs'
@@ -601,9 +602,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const { again, author, message: waited } = waiting[0], other = waiting.findIndex(entry => entry.author !== author)
     const delivered = again ? [waiting[0]] : other < 0 ? waiting : waiting.slice(0, other), images = []
     waiting = waiting.slice(delivered.length)
+    const attached = delivered.some(entry => filesIn(entry.text).length > 0)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
-    await turn(line, { images, delivered, author, message: waited, takenOver: delivered.some(({ line }) => line) })
+    await turn(line, { images, attached, delivered, author, message: waited, takenOver: delivered.some(({ line }) => line) })
   }
   let staged = []
   function attach(message) {
@@ -667,12 +669,14 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       }
       line = message.approve ? '/approve' : '/cancel'
     } else if (!sends) return
-    line = withLabels(typedText(line), images.length)
-    return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images, takenOver: Boolean(takeOver) })
+    line = typedText(line)
+    const attached = filesIn(line).length > 0
+    line = withLabels(line, images.length)
+    return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images, attached, takenOver: Boolean(takeOver) })
   }
   // `takenOver`: the owner's message ended the Yammy run here. The line of `receive` says so in place of its status.
   // `message`: see `receive`.
-  async function turn(line, { approved = null, expectedDecision, images = [], delivered = [], author = OWNER, message, takenOver = false }) {
+  async function turn(line, { approved = null, expectedDecision, images = [], attached, delivered = [], author = OWNER, message, takenOver = false }) {
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
@@ -700,7 +704,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       followed = locked() ? run.tag : null
       // The session of the cut turn belongs to this turn alone.
       if (whole && delivered[0]?.resume) chat.resume(delivered[0].resume)
-      text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, author === OWNER ? undefined : { author, again: goingOn }).finally(dropHeld)
+      text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, { author, again: goingOn, attached }).finally(dropHeld)
       if (fromCoordinator && text) details = answerInfo()
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
