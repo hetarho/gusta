@@ -83,6 +83,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | exthold | 2026-12-31T17:58Z | extmark | T0999 T1000 |
+| omkworth | 2026-12-31T18:01Z | omkworth | T1001 T1002 T1003 |
 
 ## unlanded
 | id | tag | branch | commit | at |
