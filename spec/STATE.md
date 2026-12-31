@@ -64,6 +64,7 @@ gusta-registered: true
 | T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
 | T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
 | T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
+| T989 | A request finds its task again after its plan was replayed on another's | ARCH | - | todo |
 | T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
 
 ## work
