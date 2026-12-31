@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r115 | Development and verification rules for the GUSTA kit.
+> r116 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -963,18 +963,34 @@ gusta-first: [1, 3, 5]
   - Where that would need an E2E run, a real service or a large fixture, no such check is made, and the result says how the repair was confirmed.
   - When a repair left the same check of the closing failing, or a review asked for changes again, the next repair gets the earlier ones and their results, the latest three at most. It first writes the assumption they share and tests it by an observation that would come out differently if it were false. ← repairs on one wrong assumption fail one after the other
   - This changes no limit on the number of repairs →~ARCH-30 →~ARCH-41.
-- ARCH-59 [o] Yammy Omakase (오마카세) is a mode in which agents alone decide what to build and build it as a new project, and the owner is first asked after its first deployment. ← the owner leaves the whole to agents and judges a product that can be used
+- ARCH-59 [o] Yammy Omakase (오마카세) is a mode in which agents propose what to build and, once the owner has approved it, build it as a new project by themselves. The owner hears twice: the proposal before anything is built, and the report at the end. ← a product that nobody wanted was seen only when it was finished
   - It has these steps, in this order:
     - Step 1: The discussion settles what to build.
     - Step 2: The orchestrator writes the product purpose and a list of at most five features up to the first deployment. The other participants review it once.
       - A finding blocks when the plan needs what no idea may need, a feature is not usable by itself, the whole cannot be finished in the time, or the plan gives the person it is for no reason to use it instead of what they use now.
       - The orchestrator changes the plan for a finding of the last kind. A reason for leaving the plan as it is does not answer it.
+    - Step 2a: The settled plan is the proposal to the owner. Nothing is built before the owner approves it.
+      - It says whom it is for and in which situation, what they use now, what is better, the features to build and what is not built.
+      - What the owner writes is answered by the orchestrator in one message, with a new version of the proposal where something changes. A version names what changed from the one before. There is no limit on the rounds.
+      - The owner has four answers: approve the version shown, ask for another idea with or without a direction, take the project over →~WEB-70, or put it away. An approval of a version that is no longer the newest is refused.
+      - Another idea starts a new discussion that knows the ideas turned down and the owner's words. The limit of two discussions without an idea counts anew.
+      - Only the owner's own press approves. No session, message, passing of time or advice stands for it. ← a sentence in a talk can be meant as praise
+      - While the proposal waits, no session runs except the one that answers the owner. The project does not count as working and holds back no other start.
     - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project.
     - Step 4: Each feature is one Yammy proposal →=ARCH-50, one after another.
+      - After each feature that landed the participants look at the real product: it runs from the land branch, and pictures of its pages in the width of a phone and of a desktop are taken. Each one says in one message what it sees and what it would change.
+      - The orchestrator then settles the rest of the plan. It may reshape the concept and the look, change, add, drop and reorder features, and have a landed one changed as a new feature.
+      - The person, the situation and the reason that the owner approved stay, and no change may need what no idea may need. Everything else is free. ← the owner approved whom it serves and why, and leaves the making to the agents
+      - In the last tenth of the period no look begins. One that has begun is finished.
+      - At most five features are still ahead at any time, and at most ten are begun in one cycle. Each change of the plan is kept as a decision of the orchestrator with its reason.
+      - The core takes the pictures with a browser of the machine and starts it itself. It opens nothing but the address of the running product. No session starts a browser.
+      - The setup check of an always-on server →~ARCH-32 reports a missing browser and a missing font for Korean, with what to install, and the first run installs both. The server starts without them. ← without the font every Korean word on a picture is an empty box
+      - On a server set up earlier the check names them, and they are installed as any system package is, after the owner allowed it →=ARCH-18.
+      - Where no picture can be taken, the look goes on from the code. The record and the report say that the product was not seen. A look that fails never stops the work.
     - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
       - A finding blocks when the product does not start, a landed feature does not work, or the product needs what no idea may need.
       - After a repair the review looks again. After two repairs a finding that still blocks ends the work without a deployment. Findings that do not block are told to the owner.
-    - Step 6: The product is published →=WEB-48. At handover the orchestrator reports on the product and the owner is asked →=WEB-70.
+    - Step 6: The product is published →=WEB-48. At handover the orchestrator reports on the product, with what became different from the approved proposal and why, and the owner is asked →=WEB-70.
   - One agent alone never decides what to build.
     - Up to three participants discuss, each of another tool among the allowed ones that can run then.
     - With two such tools, both take part. With one tool, two or three sessions of different models of it take part.
@@ -993,14 +1009,15 @@ gusta-first: [1, 3, 5]
     - The participants know the owner's direction, where one was given, and the owner's global confirmed taste.
   - No idea is allowed whose first deployment needs a payment, a secret value, personal data of users or an account at an outside service. ← only the owner decides these
   - The orchestrator is the participant that stands highest for the kind orchestrate →=ARCH-52. It is settled when the participants are chosen, by that ranking alone. It keeps the seat of the planning agent →~ARCH-51 in every conversation of the project. Where its tool meets a limit, the next one that can run takes the seat with the same record.
-  - In this project alone the orchestrator decides in the owner's place:
+  - In this project alone, and only after the approval, the orchestrator decides in the owner's place:
     - its pick of a wireframe or of a variant is final
     - it adopts a proposal, and that is the go-ahead for its decisions, tasks, implementation and showcase, and for the provider quota of these
     - an adopted proposal lands as any other work does, after an independent review →=ARCH-4
   - Each decision is kept with its reason as the orchestrator's. It is never shown or used as the owner's choice, taste or learned default.
   - The orchestrator never approves a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing beyond the one that the owner's press covers →=WEB-48, or a matter of personal data or security. It asks the owner nothing meanwhile: it takes a way that needs none of these.
   - A proposal is complete when its work has landed. One that ends by repeated talk or finds no way is left out with its reason, and the next one starts. A foundation that ends so ends the work.
-  - The owner chooses the longest period at the start: 1, 3 or 7 days. It covers every step.
+  - The owner chooses the longest period at the start: 1, 3 or 7 days. It begins with the approval and covers every step after it. The time in which the owner thinks and talks costs none of it.
+    - The discussion and the plan before the approval have one day at most. At its end the owner is asked with the reason.
     - No feature starts in the last tenth of the period. One that works then goes on. ← what has landed still needs its review and its deployment
     - The review and the deployment then follow with what has landed.
   - While every allowed account is at a limit, the work waits and goes on once one can run. The period goes on meanwhile.
@@ -1010,14 +1027,14 @@ gusta-first: [1, 3, 5]
     - It grounds claims in what landed, the outstanding findings of the latest applicable review shown on the card and the actual outcome. It never presents a plan, an omission or something broken as working, or invents figures or user reactions.
     - The request and notice go out without waiting for the report. The writing session only reads, with the same isolation and tool eligibility as the discussion →=ARCH-31. The same secret checks apply.
     - The report gets one attempt within the period. A limit ends this attempt without waiting or changing the orchestrator's seat. An expired period, failure or invalid answer leaves the facts alone. ← the owner must be able to answer even if the writer cannot finish
-    - The core keeps a complete report with the current end. `vibe omakase status --json` gives it as optional `record.end.report`. Its keys are `what`, `why`, `value`, `appeal` and `audience`, each with nonempty plain text `line` and `detail`.
+    - The core keeps a complete report with the current end. `vibe omakase status --json` gives it as optional `record.end.report`. Its keys are `what`, `why`, `value`, `appeal` and `audience`, each with nonempty plain text `line` and `detail`. A report since r116 also has `differences`, a list of `line` and `why` that can be empty, and `seen`, whether the product was seen in that cycle. An older one is complete without the two.
     - Give more starts with no report. A report that arrives after the owner answers the card is discarded. Reading or restarting never rewrites a report, translates it or fills one in for a project that already ended.
-  - One omakase project works at a time on a server. It counts as working from its start until the owner is asked, also while it rests or waits. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
+  - One omakase project works at a time on a server. It counts as working from its start until the proposal waits for the owner, and from the approval until the owner is asked at the end, also while it rests or waits. An approval while another one works is refused and names it, and the proposal stays. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
   - No interval and no Yammy now →~ARCH-50 starts a run in the project until the owner has taken it over.
   - The sessions of the discussion, the plan and the reviews only read, under the rule of the planning agent →=ARCH-31.
   - The project writes its spec in English and addresses the owner in the owner's language, as in any project →~ARCH-35. A later change of the omakase language leaves the project's `cfg.lang` alone.
   - The core keeps the owner's language (`ko` or `en`) in the omakase record across restarts. The new project's initial `cfg.lang` takes the same value. ← the project account can have a different display language
-    - Start takes the selected language →~WEB-68 or, if omitted, the current display language. Give more uses the language sent with it. Only when omitted does it use the recorded language, then the current display language if none was recorded.
+    - Start takes the selected language →~WEB-68 or, if omitted, the current display language. Give more plans again and brings a new proposal, which is built only after another approval. It uses the language sent with it. Only when omitted does it use the recorded language, then the current display language if none was recorded.
     - The discussion, the plan and its revision, both reviews and the orchestrator's words for the owner use the recorded language. The spec, including the vision, stays in English.
     - While the project works, including rests and waits, the latest saved choice applies to writing begun from then on. A writer already composing a message can finish it in the previous language. No change rewrites past messages, translates a completed card or changes account settings.
     - A missing or unsupported language in an older record leaves each writer's existing fallback in effect until Give more records a language. Reading it or changing the display language alone does not migrate it.
@@ -1073,6 +1090,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r116 261231 ARCH-59✎ The owner was first asked after the first deployment → approves a proposal that can be talked over before anything is built; the period begins there; after each feature the participants see the running product and the plan may change; the report names the differences; the setup installs the browser and the font for the pictures.
 - r115 261231 ARCH-59✎ Three rounds, ideas with a purpose and a reason, a vote that weighed what can be finished → four rounds with a revision, ideas that name person, present means and advantage, a vote by what would be missed with rejection, and a plan review that blocks a product without a reason to use it.
 - r114 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
 - r113 261231 ARCH-59✎ End facts alone → the orchestrator also writes a five-answer report for the current handover when possible.

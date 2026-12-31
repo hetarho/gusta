@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r125 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r126 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -676,7 +676,7 @@ gusta-first: [1, 2, 5]
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
     - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~WEB-6
   - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
-    - Exception: the press that starts an omakase project →=WEB-68, or gives it more →=WEB-70, covers one publishing of that project without a card.
+    - Exception: the press that approves the proposal of an omakase project →=WEB-73 covers one publishing of that project without a card.
       - The server alone keeps this consent and sets it from the press. It holds for the project's address under the preview base, and is used up when a publishing succeeds or the work ends.
       - The commit published is the release branch after the review before the deployment →=ARCH-59.
       - While the project's list names a value that the product needs, such a publishing is refused, and the orchestrator has the product changed.
@@ -1071,16 +1071,16 @@ gusta-first: [1, 2, 5]
       - It also uses that language for the completion line in a proposal's conversation when it lands, the automatic reply to the owner's advice and the words that replace a secret value in the first message of a proposal.
       - For these three texts the server falls back to its display language if the recorded language is missing or unreadable, then to English if neither is available. A language lookup failure never prevents closing a proposal or saving advice.
       - This applies only to new writing in Omakase. Ordinary Yammy messages and past writing stay as they are.
-  - The sheet says what the press allows: the provider quota of the period, a new project, and one first publishing at a public address that anyone with the address can open. It says that nothing is built that needs a payment, a secret value or personal data.
+  - The sheet says what the press allows: a new project and the provider quota of the discussion. It says that a proposal follows, that nothing is built before the owner approves it, and that the period begins there.
   - The start is refused with the reason and the next step while an omakase project works, fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
-  - Only a trusted device starts one, gives it more or puts it away. An external session does not. ← the press publishes
+  - Only a trusted device starts one, approves its proposal, asks for another idea, gives it more or puts it away. An external session does not. ← the press publishes
     - An external session with the room in its scope →=WEB-32 reads the work, gives advice, stops it, lets it go on and takes it over. It is not told the tools and the models of the participants →~WEB-67.
   - The room opens at once, before anything is decided, and is called by words that say its name is being chosen. The settled name replaces them everywhere. The folder keeps its first name.
   - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned.
     - The colour is never the only sign, and a screen reader reads the word.
     - The row stands in the order of every row.
   - Above the input box a line says the step and the time left and has two buttons: Stop and Take over. Take over asks for a yes. ← agents cannot be given the project back
-  - The work gives no notice →=WEB-4 and no notification →=WEB-34 before the request to the owner →=WEB-70.
+  - The work gives a notice →=WEB-4 and a notification →=WEB-34 twice: when the proposal waits →=WEB-73 and at the request at the end →=WEB-70. Nothing in between gives one.
 - WEB-69 [o] The discussion of an omakase project →=ARCH-59 is shown on a stage in the Chat view of its room.
   - Each participant has a seat with its tool's name. The one whose message is shown stands under its own light and larger, and the others are dimmer.
   - The stage shows one message at a time in large type, shortened to its main sentence. Each participant gives that sentence with its message.
@@ -1097,11 +1097,12 @@ gusta-first: [1, 2, 5]
     - The first page of a deployed product lets the owner open it at its address. Without a deployment a separate first page gives the reason before the five answers. There is no address.
     - After the fifth answer the owner sees the features that landed, those left out with each reason, and what does not work yet. One line on the card opens the whole report as text in the same order, including the outcome and those facts.
     - Reduced motion and screen reader behaviour follow →=WEB-69. Announce each newly shown page once. For an answer include its question, position and speaker.
+  - After the five answers and before the features, one page says what became different from the approved proposal, each with its reason, and whether the agents saw the running product. Without a difference it says so in one line. An older report without these facts has no such page.
   - Without a complete report, including on older records, the card gives the product, address and the same feature and review facts. Without a deployment the reason comes first and there is no address. Before the product was settled show only the reason and what remains.
   - The room needs an answer at once →=WEB-10, with one notice →=WEB-4 and one notification →=WEB-34. A report arriving while the card waits leaves the owner's draft and open sheet in place. The presentation closes with the card.
   - The card below the stage keeps all three answers visible on every page without requiring the owner to finish reading. An external session in scope can read the report. Its only answer is Take over →=WEB-68.
     - Take over on this card acts on one press. The room becomes an ordinary one and loses its colour. The hosted product stays. The separate control during work keeps its confirmation →=WEB-68.
-    - Give advice and leave more: a text and a new longest period. The orchestrator plans at most five further features, and the press covers one more publishing →=WEB-48.
+    - Give advice and leave more: a text and a new longest period. The orchestrator brings a proposal of at most five further features →=WEB-73.
     - Put away: after a yes the hosted product stops and the project leaves the list as any removed project →=WEB-7. Its folder and its conversations are not deleted.
   - One line opens the list of what the orchestrator decided, each with its reason, the newest first. It is there from the first decision on. After the owner took over it is in the room's menu →~WEB-43.
   - What the owner writes in the room while the work goes on is advice. It is shown as the owner's message, the orchestrator reads it before its next message, and the work goes on. No turn of the coordinator starts by it.
@@ -1147,6 +1148,18 @@ gusta-first: [1, 2, 5]
   - A hand-over →~WEB-2 that names a file of the lobby gives the project a copy of its own.
   - There is no screen that lists or manages files. ← they clean up by themselves
   - An external session attaches photos only →=WEB-32. Its + button opens the choice of images at once, without the popover.
+- WEB-73 [o] The proposal of an omakase project →=ARCH-59 is one sheet in the Chat view of its room, with the talk about it below.
+  - The sheet shows the name, the purpose, the person and the situation, what they use now, what is better, the features to build and what is not built.
+  - After a change it carries the number of its version and the count of changes. New words are marked, removed ones are struck through, and parts without a change fold into one line that opens them. The marks are never by colour alone.
+    - The marks compare with the version before. Earlier versions can be opened from the sheet.
+  - The talk stands below: what the owner wrote and the answer of the orchestrator under its tool's name. The input box says that a question or a change can be written there. While an answer is written, a line says so.
+  - Approve, Another idea and Put away stand above the input box and stay in view. A line says that nothing is built before the press.
+    - Approve names the version from the second one on and acts on one press. The line above it says what the press allows: the provider quota of the period, named in days, and one publishing at a public address that anyone with the address can open →=WEB-48.
+    - It cannot be pressed while an answer is written. When a newer version came meanwhile, the press is refused, and the sheet shows that version.
+    - Another idea opens a sheet with an optional text. Put away follows →=WEB-70.
+  - The room needs an answer from then on →=WEB-10, with one notice and one notification for each proposal and none for a new version in a talk the owner is in.
+  - After the approval the sheet folds into one line that opens the approved version, for as long as the project works. Below it a line for each look at the product →=ARCH-59 names what the agents changed. A press opens the changes with their reasons and the pictures.
+  - An external session in scope reads the proposal and writes about it. It gives none of the answers except Take over →=WEB-68.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1195,7 +1208,7 @@ gusta-first: [1, 2, 5]
 - work of another conversation: a run starts there → line above Yammy now(title, count, phase) → press → that conversation(several ⇒ sheet → row ⇒ that conversation | none known ⇒ Status) → the run ends ⇒ the line leaves →=WEB-68
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
-- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → revision → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again | put away
+- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → revision → vote) → name and orchestrator → plan → proposal to the owner(talk ⇒ new version | another idea ⇒ discussion | put away) → approve → foundation → feature proposals, each landed → look at the running product ⇒ plan may change(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again and a new proposal | put away
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 - attached file: owner picks → uploaded(fits | refused with the reason) → sent → a session reads it → 7 days without a message ⇒ removed, its name stays
 
@@ -1204,7 +1217,7 @@ gusta-first: [1, 2, 5]
 - An external session reaches only what its allow-list names. It never reaches pairing, a device's token or a rights answer.
 - An external code, an external session and a device's right to reconnect exist in the server's memory only.
 - No external session starts without the owner's approval on a trusted device.
-- No project session, file or text can give an omakase project the consent to publish.
+- No project session, file or text can approve the proposal of an omakase project or give it the consent to publish.
 - The hyper orchestrator never edits a project. It reads a project's files only as the project user →=WEB-17.
 - A project session, a preview server and a hosted product never hold administrator rights.
 - A saved secret environment value never leaves the server and is never shown, logged or put in a prompt.
@@ -1219,6 +1232,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r126 261231 WEB-73+ WEB-48✎ WEB-68✎ WEB-70✎ The start press allowed the whole work and one publishing → it allows the discussion, and the approval of a proposal that is talked over in the room allows the rest. The final report gains the differences from the approved proposal.
 - r125 261231 WEB-69✎ Withdrawn ideas alone struck through → also those that the vote rejected. The stage shows the round of revision.
 - r124 261231 WEB-33✎ WEB-39✎ The external mark warned in every marked room and named no conversation → shown only while something is always allowed, with the holding conversations named, closed by one press and signed on their tabs.
 - r123 261231 WEB-68✎ Omakase proposal completion lines, replies to advice and first-message secret placeholders used the server's display language → use the recorded language when available.

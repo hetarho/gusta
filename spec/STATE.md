@@ -32,15 +32,14 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| omakase-owner-approval | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
-| VISION | 2 | 2 | - | 0 |
+| VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 115 | 115 | - | 0 |
-| WEB | 125 | 125 | - | 0 |
+| ARCH | 116 | 116 | - | 0 |
+| WEB | 126 | 126 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +55,16 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T1004 | Hold an omakase project at its proposal until the owner approves | ARCH VISION | T1003 | todo |
+| T1005 | Write the omakase proposal and answer the owner about it | ARCH | T1004 | todo |
+| T1006 | Take pictures of the pages of a running product | ARCH | - | todo |
+| T1007 | Let the omakase participants reshape the product after they have seen it | ARCH | T1005 T1006 | todo |
+| T1008 | Tell in the final report what became different from the approved proposal | ARCH | T1007 | todo |
+| T1009 | Carry the proposal of an omakase project through the server | WEB ARCH | T1005 | todo |
+| T1010 | Run the product for a look while it is made | WEB ARCH | T1007 T1009 | todo |
+| T1011 | Show the proposal as one sheet with the talk below it | WEB ARCH | T1009 | todo |
+| T1012 | Show the looks at the product and the differences in the final report | WEB | T1008 T1010 T1011 | todo |
+| T1013 | Install a browser and a Korean font with the setup of a server | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -139,3 +148,4 @@ gusta-registered: true
 - gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
 - gusta-implement-task T982 (open environment values: T982, then T983 and T984)
 - gusta-implement-task T1001 (an omakase discussion that asks for a product somebody would miss: one lane, T1001 first, then T1002, T1003)
+- gusta-implement-task T1004 (an omakase project proposes, waits for the approval and reports: one lane, T1004, T1006 and T1013 first, then T1005, T1007, T1008, T1009, T1010, T1011, T1012; after T1001 to T1003 have landed)
