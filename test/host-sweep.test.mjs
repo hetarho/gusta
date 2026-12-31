@@ -6,9 +6,33 @@ import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { AGENT_FOLDER, create, OWNER_FILE, removeDeadFolders, SWEEP_INTERVAL_MS, sweepLine, UNOWNED_KEEP_MS } from '../src/host-sweep.mjs'
+import { createConversations } from '../src/web-conversations.mjs'
 
 const PROJECTS = [{ id: 'p1', root: '/srv/one' }, { id: 'p2', root: '/srv/two' }, { id: 'p3', root: '/srv/three' }]
 const NOTHING = { removed: {}, freedBytes: 0, keptUnlanded: 0 }
+
+test('busy conversations include active states and kept waiting keys', async () => {
+  const journal = { since: () => [], subscribe: () => () => {}, append() {} }
+  const service = createConversations({ dir: '/nonexistent', journal, store: async () => null })
+  service.waitingSource('rooms', () => ['p1/cut', 'p2/other'])
+  service.waitingSource('lobby', () => ['lobby-wait'])
+  service.setState('room:p1', 'active', { state: 'working' })
+  service.setState('room:p1', 'stopped', { state: 'stopped' })
+  service.setState('room:p1', 'question', { state: 'question' })
+  assert.deepEqual(new Set(service.busy('room:p1')), new Set(['active', 'question', 'cut']))
+  assert.deepEqual(service.busy('lobby'), ['lobby-wait'])
+  await service.dispose()
+})
+
+test('the lobby runs without projects and a failure does not prevent project removal', async t => {
+  const first = await setup(t, { lobby: async () => ({ removed: { files: 2 }, freedBytes: 1024, keptUnlanded: 0 }) }, { projects: [] })
+  await first.service.started
+  assert.deepEqual(first.logs, ['Removed attached files kept 7 days without use: 2 · 1 KB freed.\n'])
+  const second = await setup(t, { lobby: async () => { throw Error('/private') } }, { projects: PROJECTS.slice(0, 1) })
+  await second.service.started
+  assert.deepEqual(second.calls, ['workspaces p1', 'removal p1', 'records p1'])
+  assert.deepEqual(second.logs, ['The removal skipped the lobby.\n'])
+})
 
 // `steps`: the three removals. A missing one removes nothing.
 async function setup(t, steps = {}, { projects = PROJECTS } = {}) {
@@ -21,7 +45,7 @@ async function setup(t, steps = {}, { projects = PROJECTS } = {}) {
     deps: {
       projectAccess: async () => assert.fail('every removal is injected'),
       sweep: {
-        workspaces: step('workspaces'), removal: step('removal'), records: step('records'), removeDeadFolders: async () => 0,
+        lobby: async () => await steps.lobby?.() ?? NOTHING, workspaces: step('workspaces'), removal: step('removal'), records: step('records'), removeDeadFolders: async () => 0,
         timers: { set: (run, ms) => { timers.push({ run, ms }); return timer }, clear: given => { timer.cleared = given === timer } },
       },
     },
@@ -110,7 +134,7 @@ test('the start removes the agent folders of dead owners and keeps those of live
   const service = await create({
     env: {}, log: text => logs.push(text),
     services: { projects: { list: async () => { order.push('pass'); return [] } }, rooms: {} },
-    deps: { sweep: { tmpdir: dir, removeDeadFolders: async folder => { order.push('folders'); return removeDeadFolders(folder, { alive: pid => pid === 222, now: () => now }) }, timers: { set: () => null, clear() {} } } },
+    deps: { sweep: { lobby: async () => NOTHING, tmpdir: dir, removeDeadFolders: async folder => { order.push('folders'); return removeDeadFolders(folder, { alive: pid => pid === 222, now: () => now }) }, timers: { set: () => null, clear() {} } } },
   })
   await service.started
   service.dispose()
@@ -126,7 +150,7 @@ test('a pass calls no model and starts no session', async t => {
   const service = await create({
     env: {}, log: text => assert.fail(text),
     services: new Proxy({ projects: { list: async () => PROJECTS.slice(0, 1) }, rooms }, { get: (all, name) => all[name] ?? assert.fail(`a pass used the ${String(name)} service`) }),
-    deps: { sweep: { workspaces: async () => ({ removed: { workspace: 1 }, freedBytes: 1024, keptUnlanded: 0 }), removal: async () => NOTHING, records: async () => NOTHING, removeDeadFolders: async () => 0, timers: { set: () => null, clear() {} } } },
+    deps: { sweep: { lobby: async () => NOTHING, workspaces: async () => ({ removed: { workspace: 1 }, freedBytes: 1024, keptUnlanded: 0 }), removal: async () => NOTHING, records: async () => NOTHING, removeDeadFolders: async () => 0, timers: { set: () => null, clear() {} } } },
   })
   await service.started
   service.dispose()
@@ -142,6 +166,7 @@ test('the default steps use the room lock and the project user, counting records
     env: {}, log: line => logs.push(line),
     services: {
       projects: { list: () => PROJECTS.slice(0, 1) },
+      conversations: { busy: place => { assert.equal(place, 'room:p1'); return ['active', 'waiting'] } },
       rooms: {
         sweepWorkspaces(id) {
           calls.push(['room', id])
@@ -151,7 +176,7 @@ test('the default steps use the room lock and the project user, counting records
       },
     },
     deps: {
-      sweep: { tmpdir, timers: { set(run) { tick = run }, clear() {} } },
+      sweep: { lobby: async () => NOTHING, tmpdir, timers: { set(run) { tick = run }, clear() {} } },
       projectAccess: async () => {
         if (refused) throw new Error('missing project user')
         return {
@@ -169,7 +194,7 @@ test('the default steps use the room lock and the project user, counting records
   assert.deepEqual(calls, [
     ['./host-sweep.mjs', 'removeDeadFolders'],
     ['room', 'p1'],
-    ['./prune.mjs', 'vibePrune', { targetRoot: PROJECTS[0].root, skipFiles: true }],
+    ['./prune.mjs', 'vibePrune', { targetRoot: PROJECTS[0].root, busyConversations: ['active', 'waiting'] }],
   ])
   assert.deepEqual(told, [['p1', 'Removed after landing: conversation workspaces 1, sessions 2, run records 3 · 3 KB freed · 3 kept for work not landed.']])
   refused = true

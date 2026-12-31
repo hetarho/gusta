@@ -815,7 +815,7 @@ export async function vibePrune(options = {}) {
   const context = await vibeSession(options)
   if (options.comparisons) return sweepComparisons(context, options)
   const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
-  const files = options.skipFiles ? { removed: 0, freedBytes: 0 } : await sweepFiles({ folder: path.join(context.runtime, 'files'), busy: options.busyConversations, now: options.now }).catch(() => ({ removed: 0, freedBytes: 0 }))
+  const files = await sweepFiles({ folder: path.join(context.runtime, 'files'), busy: options.busyConversations, now: options.now }).catch(() => ({ removed: 0, freedBytes: 0 }))
   const maintain = (removed) => maintainClone({ root: context.root, removed, git: options.git ?? git }).catch(() => false)
   const unlanded = (kept) => kept.filter((entry) => entry.unlanded).length
   const prunes = await readSetting({ root: context.root }, 'prune-branches')

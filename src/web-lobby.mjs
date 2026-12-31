@@ -168,6 +168,7 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   const arriving = new Set()
   // What waited when the server stopped, by conversation, until its engine has delivered it.
   const kept = keptMessages({ env, name: STREAM })
+  conversations.waitingSource?.('lobby', () => kept.keys())
   const showKept = id => { for (const frame of kept.frames(id)) journal.append(STREAM, 'frame', frame, id) }
   // What an engine said it can do, for the frames of a new conversation.
   let lastReady = { type: 'ready' }
