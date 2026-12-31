@@ -264,11 +264,25 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   let asked = 0
   const askedAt = new Map()
 
-  function addTab(place) {
-    const id = randomUUID()
-    placeOf(place).tabs.push({ id, at: new Date(clock()).toISOString() })
+  function addTab(place, { id = randomUUID(), mark, replace } = {}) {
+    const now = placeOf(place), tab = { id, at: new Date(clock()).toISOString() }
+    if (mark) now.marks[id] = { mark, at: tab.at }
+    if (replace) closeTab(place, replace, tab)
+    else now.tabs.push(tab)
     entryOf(place, id).loaded = true
     return id
+  }
+
+  function closeTab(place, tab, replacement) {
+    const now = placeOf(place), { id } = tab
+    const index = now.tabs.indexOf(tab)
+    if (replacement) now.tabs[index] = replacement
+    else now.tabs.splice(index, 1)
+    // Nothing was written there, so the next conversation can have the project folder.
+    if (now.folder === id && empty(place, id)) now.folder = null
+    if (!now.tabs.length) announce(place, addEmpty(place))
+    // What names no conversation goes to the last one, and that is never the one of a run.
+    else if (now.last === id) now.last = now.tabs.findLast(tab => !markOf(place, tab.id))?.id ?? null
   }
 
   function addEmpty(place) {
@@ -368,12 +382,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
         const unused = empty(place, id)
         // The last tab is already the empty conversation that closing it would open.
         if (unused && now.tabs.length === 1) return record(place, entry)
-        now.tabs.splice(at, 1)
-        // Nothing was written there, so the next conversation can have the project folder.
-        if (unused && now.folder === id) now.folder = null
-        if (!now.tabs.length) announce(place, addEmpty(place))
-        // What names no conversation goes to the last one, and that is never the one of a run.
-        else if (now.last === id) now.last = now.tabs.findLast(tab => !markOf(place, tab.id))?.id ?? null
+        closeTab(place, now.tabs[at])
       }
       save(place)
       announce(place, id)
@@ -403,13 +412,19 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return record(place, entryOf(place, id))
     },
 
-    async startRun(place) {
-      await storeOf(place)
-      const id = addTab(place)
-      placeOf(place).marks[id] = { mark: YAMMY, at: tabOf(place, id).at }
+    async startRun(place, { replaceEmpty, accept } = {}) {
+      const saved = await storeOf(place), id = randomUUID()
+      const source = isId(replaceEmpty) && tabOf(place, replaceEmpty)
+      if (source) await loadEntry(saved, entryOf(place, source.id))
+      if (accept && !await accept(id)) return null
+
+      // No wait from here to publication. Even a reopened tab is not the tab we started from.
+      const swap = source && tabOf(place, source.id) === source && empty(place, source.id) && !entryOf(place, source.id).waiting.size
+      addTab(place, { id, mark: YAMMY, replace: swap && source })
       save(place)
+      if (swap) announce(place, source.id)
       announce(place, id)
-      return record(place, entryOf(place, id))
+      return { ...record(place, entryOf(place, id)), ...(swap && { replaced: source.id }) }
     },
 
     marked: (place, id) => markOf(place, id) !== null,

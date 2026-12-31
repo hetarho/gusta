@@ -1491,14 +1491,15 @@ export function create(context) {
 
   // `again`: the frame waited for the tools before and is still stored.
   const take = (id, body, { external = false, again = false } = {}) => underway({ talk: null }, async way => {
-    const { conversation, ...frame } = body ?? {}
+    const { conversation, replaceEmpty, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
     if (Object.hasOwn(frame, 'author')) throw refuse(400, 'A frame cannot name the author of a message.')
     const { yammy } = context.services
     // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
     if (frame.type === 'send' && yammy?.starts(frame.text)) {
-      await yammy.typed(id, frame, { external })
-      return shownOf(id)
+      if (typeof replaceEmpty === 'string' && replaceEmpty === conversation) frame.replaceEmpty = replaceEmpty
+      const { replaced } = await yammy.typed(id, frame, { external })
+      return { ...shownOf(id), ...(replaced && { replaced }) }
     }
     // The Stop of a proposal ends it, not only the turn that works in it (ARCH-13).
     if (frame.type === 'stopRun' && conversation && await yammy?.stop(id, conversation)) return roomView(id)

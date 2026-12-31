@@ -581,19 +581,19 @@ export function create(context) {
   }
 
   // A new conversation with the proposal that `options` start in it. A refused one leaves no conversation.
-  async function openFor(project, external, options) {
-    const place = placeOf(project.id), { id: conversation } = await conversations.startRun(place)
+  async function openFor(project, external, options, replaceEmpty) {
     let begun
-    try {
-      if (external) await rooms.markExternal(project.id, conversation)
-      begun = await call(vibeYammyRun, './yammy-run.mjs', { targetRoot: project.root, conversation, ...options })
-    } catch (error) { begun = { ok: false, reason: 'failed', message: oneLine(error) } }
-    if (!begun.ok) {
-      // Nothing was written there: it is no past conversation either.
-      conversations.unmark(place, conversation)
-      await conversations.setOpen(place, conversation, false).catch(() => { /* It was no tab any more. */ })
-    }
-    return { conversation, begun }
+    const tab = await conversations.startRun(placeOf(project.id), {
+      replaceEmpty: external || options.interval ? undefined : replaceEmpty,
+      async accept(conversation) {
+        try {
+          if (external) await rooms.markExternal(project.id, conversation)
+          begun = await call(vibeYammyRun, './yammy-run.mjs', { targetRoot: project.root, conversation, ...options })
+        } catch (error) { begun = { ok: false, reason: 'failed', message: oneLine(error) } }
+        return begun.ok
+      },
+    })
+    return { conversation: tab?.id, replaced: tab?.replaced, begun }
   }
 
   // The run ends between two proposals. The owner is told where it stopped by a limit or an error: a run that had too little
@@ -635,7 +635,7 @@ export function create(context) {
     wake(entry)
   }
 
-  async function begin(project, { hours, level, text }, { external, interval }) {
+  async function begin(project, { hours, level, text, replaceEmpty }, { external, interval }) {
     const t = await words(), { id, root } = project, place = placeOf(id)
     const { values } = await readSettings({ root }), bad = message => refuse(400, message, { reason: 'value' })
     const allowed = [...CONTRACT.yammyHours, Number(values['yammy-hours'])]
@@ -653,12 +653,13 @@ export function create(context) {
     if (early) throw refused(early)
     const tool = await rooms.startable(id)
     if (!tool) throw refuse(409, t('No allowed account can run now: each is at a usage limit or signed out.', '지금 실행할 수 있는 허용된 계정이 없습니다. 모두 사용량 한도에 있거나 로그인되지 않았습니다.'), { reason: 'quota' })
-    const { conversation, begun } = await openFor(project, external, { step: 'run-start', series: true, ...(hours !== undefined && { hours }), ...(level && { level }), ...(text?.trim() && { focus: text.trim() }), ...(interval && { interval: true }) })
+    const { conversation, begun, replaced } = await openFor(project, external, { step: 'run-start', series: true, ...(hours !== undefined && { hours }), ...(level && { level }), ...(text?.trim() && { focus: text.trim() }), ...(interval && { interval: true }) }, replaceEmpty)
     if (!begun.ok) throw refused(begun)
     begins(project, runtime, { series: begun.series, run: begun.run, earlier: [] })
     tabs.set(conversation, true)
     follow(project, runtime, begun.run, tool)
-    return conversations.read(place, conversation)
+    const page = await conversations.read(place, conversation)
+    return replaced ? { ...page, replaced } : page
   }
 
   // The tab of a waiting proposal closes: the wait ends (ARCH-50).
@@ -710,20 +711,20 @@ export function create(context) {
     // Whether a message that is typed in a room starts a run (WEB-28).
     starts: text => typeof text === 'string' && startsRun(typedText(text)),
     // Starts the run that `/gusta-yammy` asks for: with the project's settings, and the rest of the line as its text.
-    async typed(id, { text, images = 0 }, options) {
+    async typed(id, { text, images = 0, replaceEmpty }, options) {
       if (images > 0) throw refuse(409, (await words())('A Yammy run takes no photos. Send /gusta-yammy without them.', 'Yammy는 사진을 받지 않습니다. 사진 없이 /gusta-yammy를 보내세요.'), { reason: 'value' })
       const line = typedText(text).replace(yammyCommand, '').trim(), [, hours, level, focus] = SHEET.exec(line) ?? []
-      return this.start(id, hours ? { hours: Number(hours), level, text: focus } : { text: line }, options)
+      return this.start(id, hours ? { hours: Number(hours), level, text: focus, replaceEmpty } : { text: line, replaceEmpty }, options)
     },
     // Yammy now: a run of `hours` at `level` with the owner's `text`, each optional. Answers its conversation with the first
     // page. A refusal has one of CONTRACT.yammyRefusals as its `reason`, and `conversation` while a run works. `external`: from an
     // external session, which marks the conversation and the room (WEB-33). `interval`: only when a run is due.
-    async start(id, { hours, level, text } = {}, { external = false, interval = false } = {}) {
+    async start(id, { hours, level, text, replaceEmpty } = {}, { external = false, interval = false } = {}) {
       const project = await services.projects.find(id)
       if (project?.id !== id) throw refuse(404, 'There is no such room.')
       if (starting.has(id)) throw refuse(409, (await words())('A Yammy run is already starting in this project.', '이 프로젝트에서 이미 Yammy를 시작하고 있습니다.'), { reason: 'working' })
       starting.add(id)
-      try { return await begin(project, { hours, level, text }, { external, interval }) } finally { starting.delete(id) }
+      try { return await begin(project, { hours, level, text, replaceEmpty }, { external, interval }) } finally { starting.delete(id) }
     },
     // Whether the run of the conversation works on after its proposal there ended.
     async goesOn(project, conversation) {

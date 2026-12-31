@@ -116,12 +116,15 @@ import { ENV } from './env-names.mjs'
  *   The frame `stopRun` with the `conversation` of the proposal that works stops that one, and the run goes on with the next.
  *   `POST /api/rooms/:id/yammy/stop` ends the whole run and answers `{ state, status, yammy }` of the room. Without a run it
  *   refuses with 409, those three and the `reason` `no-run`.
- *   `POST /api/rooms/:id/yammy` with `{ hours?, level?, text? }` starts one and answers the ConversationPage of its new
+ *   `POST /api/rooms/:id/yammy` with `{ hours?, level?, text?, replaceEmpty? }` starts one and answers the ConversationPage of its new
  *   conversation. `hours`: one of CONTRACT.yammyHours or the project's `yammy-hours`, which is also meant without it. `text`:
  *   as long as a message may be. A refusal carries `reason`, one of CONTRACT.yammyRefusals: `value` (400), `failed` (424, and
  *   409 in a project without Git), and with 409 `held`, `quota` (no allowed account can run now) and `working` (a run works),
  *   with the `conversation` of its newest proposal. The frame `send` with `/gusta-yammy <text>` does the same and answers the
- *   state of the room with its `yammy`.
+ *   state of the room with its `yammy`. For either manual start a trusted client may send `replaceEmpty`, the starting
+ *   conversation id (on `send` it must match `conversation`). Only if that tab is still open, idle and empty with nothing
+ *   waiting does the first proposal take its place and the reply include top-level `replaced` with the old id. Otherwise
+ *   the proposal opens last, as for external sessions, interval starts and later proposals.
  *   The coordinator's request links the Showcase view as `/rooms/<room id>?view=showcase&topic=<slug>`.
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
@@ -311,8 +314,9 @@ import { ENV } from './env-names.mjs'
  * @property {(place: string, options?: {passOver?: (id: string) => boolean}) => Promise<ConversationRecord>} create answers
  *   the open empty conversation when there is one. An open empty one that `passOver` names is closed instead. A marked one is
  *   never answered and stays open.
- * @property {(place: string) => Promise<ConversationRecord>} startRun always a new conversation with the mark `yammy`, whose tab
- *   is the last. It is not the one used last and does not take the project folder.
+ * @property {(place: string, options?: {replaceEmpty?: string, accept?: (id: string) => Promise<boolean>}) => Promise<(ConversationRecord & {replaced?: string}) | null>} startRun
+ *   Gives a fresh id to `accept` before opening a marked Yammy tab. False leaves all tabs alone and returns null.
+ *   Opens last unless it replaces the named empty tab. It is never the one used last and does not take the project folder.
  * @property {(place: string, id: string) => void} unmark the owner wrote there: the mark ends for good
  * @property {(place: string, id: string) => boolean} marked whether the mark of a run is still on it
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
