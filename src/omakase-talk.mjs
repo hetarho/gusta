@@ -57,6 +57,7 @@ const ROUNDS = {
 - ${withdrawal}`,
   [REVISION]: () => `This is the revision round. Use the objections to improve your own ideas in \`revisions\`. You may borrow parts of others' ideas. Add no new idea and keep each name.
 - Give the original id in \`idea\` and the updated \`purpose\`, \`who\`, \`instead\`, \`better\`, \`why\` and \`needs\`.
+- \`needs\` replaces the earlier list: name again whatever the first deployment still needs of ${IDEA_NEEDS.join(', ')}. Leave it empty only when the idea now needs none.
 - ${withdrawal}`,
   [VOTE]: (left) => `This is the vote. Rank all remaining ids in \`ranking\`, the best first: ${left.map(({ id }) => id).join(', ')}.
 - Within the owner's direction and taste, rank by how much the person would miss the revised product if it were gone. Give your own ideas no preference.

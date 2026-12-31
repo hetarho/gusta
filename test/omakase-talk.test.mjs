@@ -75,6 +75,7 @@ test('the round of ideas shows nobody the ideas of the others, and the later rou
     assert.equal(prompt.match(/"round":[12]/g).length, 6)
     assert.match(prompt, /objections.*improve your own.*borrow parts.*no new idea.*keep each name/)
     assert.match(prompt, /withdraw your own/)
+    assert.match(prompt, /`needs` replaces the earlier list.*payment, secret, personal-data, account/)
   }
   p.reply = () => undefined
   const vote = await p.next()
