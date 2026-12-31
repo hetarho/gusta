@@ -8,6 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T09:37Z | 2026-12-31T10:03Z | - | gusta-chat-63dd53c3 | bdef10e650af | - |
+| c541bb59 | srv2304254 | autopilot | 2026-12-31T10:06Z | 2026-12-31T10:06Z | - | gusta-chat-prod | bcfe2882e0a5 | - |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -70,6 +71,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
 | fb183c37 | 2026-12-31T09:37Z | chat-files-message chat-files-rows | T958 T959 T960 T961 T962 T981 | T959 T960 T961 T962 T981 | T958:src/web-files.mjs,src/chat-files.mjs,src/host-sweep.mjs,src/web-server.mjs,src/web-contract.json,src/web-contract.mjs,src/host-dev.mjs,test/web-files.test.mjs T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs T981:src/vibe-files.mjs,src/vibe-cli.mjs,test/vibe-files.test.mjs |
+| c541bb59 | 2026-12-31T10:06Z | loop-mode | T986 | - | T986:src/vibe-loop.mjs,skills/gusta-start/SKILL.md,skills/gusta/SKILL.md,docs/cli.md,test/loop-work-mode.test.mjs,test/settings.test.mjs |
 
 ## unlanded
 | id | tag | branch | commit | at |
