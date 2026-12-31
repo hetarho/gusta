@@ -9,6 +9,18 @@ const FILE = /^events-(\d+)\.jsonl$/
 const DRAFT = 'next.tmp'
 const fileName = first => `events-${String(first).padStart(15, '0')}.jsonl`
 
+// The first piece `since` reads from the end of a file. Each further piece is four times as long.
+const TAIL = 64 * 1024
+// `append` writes these three keys first. The match is anchored, so text inside `data` never counts.
+const HEAD = /^\{"id":(\d+),"at":"[^"\\]*","stream":"([^"\\]*)",/
+const HEAD_BYTES = 256
+
+// null when the line starts in another way, as with an escaped stream name: only a full parse can tell then.
+function headOf(bytes, start, end) {
+  const match = HEAD.exec(bytes.toString('utf8', start, Math.min(end, start + HEAD_BYTES)))
+  return match && { id: Number(match[1]), stream: match[2] }
+}
+
 function parse(line) {
   try { return JSON.parse(line) } catch { return null }
 }
@@ -105,6 +117,28 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
     }
   }
 
+  // Whole lines from the end of a file, at least all after `id`. Ids grow, so a first line at or before `id + 1` is far enough.
+  function readTail(file, limit, id) {
+    const fd = fs.openSync(file, 'r')
+    try {
+      const end = Math.min(limit, fs.fstatSync(fd).size)
+      for (let length = TAIL; ; length *= 4) {
+        const at = Math.max(0, end - length)
+        const buffer = Buffer.allocUnsafe(end - at)
+        let filled = 0
+        for (let count; filled < buffer.length; filled += count) {
+          count = fs.readSync(fd, buffer, filled, buffer.length - filled, at + filled)
+          if (!count) break
+        }
+        const bytes = buffer.subarray(0, filled)
+        if (!at) return bytes
+        // The piece can start inside a line or a character. Only what follows a newline is whole.
+        const start = bytes.indexOf(10) + 1
+        if (start && headOf(bytes, start, filled)?.id <= id + 1) return bytes.subarray(start)
+      }
+    } finally { fs.closeSync(fd) }
+  }
+
   // A subscriber may append. Finish the current event for everyone first so all see the same order.
   function deliver() {
     if (delivering) return
@@ -134,13 +168,22 @@ export function createJournal({ dir, clock = Date.now, limit = JOURNAL.maxEvents
     },
     since(id, streams) {
       const events = []
+      const wanted = event => event.id > id && (!streams || streams.includes(event.stream))
       for (const [index, first] of files.entries()) {
         if ((files[index + 1] ?? next) <= id + 1) continue
         // Past `size` the newest file can hold a failed event.
-        const bytes = fs.readFileSync(fileOf(first))
-        for (const line of bytes.toString('utf8', 0, index === files.length - 1 ? size : bytes.length).split('\n')) {
-          const event = line && parse(line)
-          if (event && event.id > id && (!streams || streams.includes(event.stream))) events.push(event)
+        const limit = index === files.length - 1 ? size : Infinity
+        const bytes = first > id ? fs.readFileSync(fileOf(first)).subarray(0, limit) : readTail(fileOf(first), limit, id)
+        // Ids grow: after the first later event only its stream can leave a line out.
+        let before = first <= id
+        for (let start = 0, end; start < bytes.length; start = end + 1) {
+          end = bytes.indexOf(10, start)
+          if (end < 0) end = bytes.length
+          const head = streams || before ? headOf(bytes, start, end) : null
+          if (head?.id > id) before = false
+          if (head && !wanted(head)) continue
+          const event = end > start && parse(bytes.toString('utf8', start, end))
+          if (event && wanted(event)) events.push(event)
         }
       }
       return events

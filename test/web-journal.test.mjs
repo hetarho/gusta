@@ -168,3 +168,153 @@ test('a subscriber may throw any value without stopping later events', t => {
   for (let i = 0; i < thrown.length; i++) journal.append('lobby', 'frame')
   assert.deepEqual(seen, [1, 2, 3, 4, 5, 6])
 })
+
+// Counts what one call reads and parses.
+function meter(t) {
+  const count = { bytes: 0, lines: 0, open: 0 }
+  const parse = JSON.parse
+  t.mock.method(JSON, 'parse', (...args) => { count.lines++; return parse(...args) })
+  const fs = {
+    ...nodeFs,
+    openSync(...args) { const fd = nodeFs.openSync(...args); count.open++; return fd },
+    closeSync(fd) { nodeFs.closeSync(fd); count.open-- },
+    readSync(...args) { const read = nodeFs.readSync(...args); count.bytes += read; return read },
+    readFileSync(...args) { const bytes = nodeFs.readFileSync(...args); count.bytes += bytes.length; return bytes },
+  }
+  return { fs, of(run) {
+    Object.assign(count, { bytes: 0, lines: 0 })
+    const events = run()
+    assert.equal(count.open, 0)
+    return { events, bytes: count.bytes, lines: count.lines }
+  } }
+}
+// Every line of every file, parsed in full once: what `since` must answer.
+function reference(dir) {
+  const all = readdirSync(dir).sort().flatMap(name => readFileSync(path.join(dir, name), 'utf8').split('\n')).flatMap(line => {
+    try { return [JSON.parse(line)] } catch { return [] }
+  })
+  return (id, streams) => all.filter(event => event.id > id && (!streams || streams.includes(event.stream)))
+}
+const TAIL = 64 * 1024
+
+test('a call for the end reads a piece of the file and parses only the wanted lines', t => {
+  const dir = folder(t), { fs, of } = meter(t)
+  const journal = createJournal({ dir, limit: 4000, fs })
+  for (let i = 0; i < 1500; i++) journal.append(i % 50 ? 'room:a' : 'system', 'frame', { text: 'x'.repeat(1000) })
+  const end = of(() => journal.since(1490))
+  assert.deepEqual([ids(end.events), end.lines, end.bytes], [[1491, 1492, 1493, 1494, 1495, 1496, 1497, 1498, 1499, 1500], 10, TAIL])
+  const system = of(() => journal.since(0, ['system']))
+  assert.deepEqual([system.events.length, system.lines], [30, 30])
+  const room = of(() => journal.since(1449, ['system']))
+  assert.deepEqual([ids(room.events), room.lines, room.bytes], [[1451], 1, TAIL])
+  assert.equal(of(() => journal.since(0)).lines, 1500)
+  assert.deepEqual(of(() => journal.since(1500)), { events: [], bytes: 0, lines: 0 })
+})
+
+test('text in the data that looks like the start of a line changes no answer', t => {
+  const dir = folder(t), { fs, of } = meter(t)
+  const journal = createJournal({ dir, fs })
+  const text = '{"id":99,"at":"x","stream":"system","kind":"frame"}\n"stream":"system",'
+  journal.append('lobby', 'frame', { stream: 'system', id: 99, text })
+  journal.append('system', 'frame', { stream: 'lobby', text })
+  const { events, lines } = of(() => journal.since(0, ['system']))
+  assert.deepEqual([ids(events), lines], [[2], 1])
+  assert.deepEqual(events, reference(dir)(0, ['system']))
+  assert.deepEqual(ids(journal.since(0, ['lobby'])), [1])
+})
+
+test('a piece that starts inside a character or a line gives whole events', t => {
+  const starts = new Set()
+  for (let shift = 0; shift < 8; shift++) {
+    const dir = folder(t), { fs, of } = meter(t)
+    const journal = createJournal({ dir, fs })
+    for (let i = 0; i < 60; i++) journal.append(i % 3 ? 'lobby' : 'room:a', 'frame', '한🙂'.repeat(500))
+    journal.append('lobby', 'frame', 'x'.repeat(shift))
+    const bytes = readFileSync(newest(dir)), expected = reference(dir)
+    starts.add(bytes[bytes.length - TAIL] >> 6 === 2)
+    for (let id = 0; id <= 61; id++) for (const streams of [undefined, ['room:a']]) {
+      assert.deepEqual(of(() => journal.since(id, streams)).events, expected(id, streams))
+    }
+  }
+  assert.ok(starts.has(true), 'a piece starts inside a character')
+})
+
+test('a piece that starts exactly at a line loses no event', t => {
+  const dir = folder(t)
+  const journal = createJournal({ dir, clock: () => 0 })
+  const bare = JSON.stringify({ id: 1, at: new Date(0).toISOString(), stream: 'lobby', kind: 'frame', data: '' }).length + 1
+  for (let i = 0; i < 9; i++) journal.append('lobby', 'frame', 'x'.repeat(TAIL / 4 - bare))
+  assert.equal(readFileSync(newest(dir)).length, TAIL / 4 * 9)
+  const expected = reference(dir)
+  for (let id = 0; id <= 9; id++) assert.deepEqual(journal.since(id), expected(id))
+})
+
+test('a line longer than the first piece is not left out', t => {
+  const dir = folder(t), { fs, of } = meter(t)
+  const journal = createJournal({ dir, fs })
+  for (let i = 0; i < 400; i++) journal.append('lobby', 'frame', 'x'.repeat(5000))
+  journal.append('room:a', 'frame', '긴'.repeat(TAIL))
+  journal.append('lobby', 'frame', 'last')
+  const { events, lines, bytes } = of(() => journal.since(400))
+  assert.deepEqual([ids(events), lines, bytes], [[401, 402], 2, TAIL * (1 + 4)])
+  assert.deepEqual(events, reference(dir)(400))
+  assert.deepEqual(ids(journal.since(400, ['room:a'])), [401])
+})
+
+test('a damaged line is skipped alone, wherever the asked id is', t => {
+  for (const damage of [line => '#'.repeat(line.length), line => line.slice(0, -5) + '#####', () => '']) {
+    const dir = folder(t)
+    createJournal({ dir }).append('lobby', 'frame', 'x'.repeat(1000))
+    const journal = createJournal({ dir })
+    for (let i = 0; i < 199; i++) journal.append(i % 2 ? 'lobby' : 'system', 'frame', 'x'.repeat(1000))
+    const lines = readFileSync(newest(dir), 'utf8').split('\n')
+    for (const id of [100, 190]) lines[id - 1] = damage(lines[id - 1])
+    nodeFs.writeFileSync(newest(dir), lines.join('\n'))
+    const reader = createJournal({ dir }), expected = reference(dir)
+    assert.deepEqual(ids(reader.since(189)), [191, 192, 193, 194, 195, 196, 197, 198, 199, 200])
+    for (let id = 0; id <= 200; id++) for (const streams of [undefined, ['system']]) assert.deepEqual(reader.since(id, streams), expected(id, streams))
+  }
+})
+
+test('a stream name with escaped characters, or a line with another start, is parsed in full', t => {
+  const dir = folder(t), { fs, of } = meter(t)
+  const names = ['a"b', 'a\\b', 'a\nb', '방', 'n'.repeat(400)]
+  const journal = createJournal({ dir, fs })
+  for (const name of names) journal.append(name, 'frame')
+  for (const [index, name] of names.entries()) assert.deepEqual(ids(of(() => journal.since(0, [name])).events), [index + 1])
+  assert.deepEqual(journal.since(0, ['a', 'a\\"b', 'a\\nb']), [])
+  appendFileSync(newest(dir), '{"stream":"lobby","kind":"frame","id":6}\n')
+  const again = createJournal({ dir })
+  assert.deepEqual(ids(again.since(5, ['lobby'])), [6])
+  assert.deepEqual(again.since(0, ['system']), [])
+})
+
+test('the end is searched from the last stored event, not from what a failed write left', t => {
+  const dir = folder(t)
+  const { fault, fs } = faulty()
+  const journal = createJournal({ dir, fs })
+  for (let i = 0; i < 200; i++) journal.append('lobby', 'frame', 'x'.repeat(1000))
+  const stored = readFileSync(newest(dir)).length
+  Object.assign(fault, { keep: failures.whole, stuck: true })
+  assert.throws(() => journal.append('lobby', 'frame', 'x'.repeat(TAIL * 2)), /ENOSPC/)
+  assert.ok(readFileSync(newest(dir)).length > stored + TAIL)
+  assert.deepEqual(ids(journal.since(198)), [199, 200])
+  assert.deepEqual(journal.since(200), [])
+})
+
+test('an error during the read reaches the caller and leaves no file open', t => {
+  const dir = folder(t), { fs, of } = meter(t)
+  const error = new Error('EIO')
+  for (const name of ['readSync', 'fstatSync']) {
+    let failing = false
+    const journal = createJournal({ dir, fs: { ...fs, [name](...args) {
+      if (failing) throw error
+      return fs[name](...args)
+    } } })
+    const last = [1, 2].map(() => journal.append('lobby', 'frame')).at(-1)
+    failing = true
+    of(() => assert.throws(() => journal.since(last - 1), thrown => thrown === error))
+    failing = false
+    assert.deepEqual(ids(journal.since(last - 1)), [last])
+  }
+})
