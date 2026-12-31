@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { createReadStream } from 'node:fs'
+import { createReadStream, existsSync } from 'node:fs'
 import { mkdtemp, readdir, readFile, realpath, rm, stat, truncate } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
@@ -289,6 +289,32 @@ test('quota eviction uses the conversations busy at the end of the upload under 
       assert.deepEqual(reads, [true, true])
     })
   }
+})
+
+test('quota eviction keeps a file whose conversation becomes busy during the previous removal', async t => {
+  const folder = await mkdtemp(path.join(os.tmpdir(), 'gusta-quota-'))
+  t.after(() => rm(folder, { recursive: true, force: true }))
+  const save = (name, at) => saveFile({ folder, name, stream: Readable.from([Buffer.from('x')]), now: () => at })
+  const first = await save('first', 0)
+  const next = await save('next', 1)
+  const spare = await save('spare', 2)
+  const filler = await save('filler', 3)
+  await useFiles({ folder, ids: [next.id], conversation: 'starts', now: () => 1 })
+  await useFiles({ folder, ids: [filler.id], conversation: 'running', now: () => 3 })
+  await truncate(filler.path, FILE_LIMITS.total - 3)
+  let started = false
+  await saveFile({
+    folder, name: 'incoming', stream: Readable.from([Buffer.from('xx')]),
+    busy: () => started ? ['running', 'starts'] : ['running'],
+    now() {
+      // The first file's contents are gone and its removal record has yet to be written.
+      if (!existsSync(first.path) && existsSync(next.path)) started = true
+      return 4
+    },
+  })
+  assert.equal(started, true)
+  assert.equal(await readFile(next.path, 'utf8'), 'x')
+  await assert.rejects(stat(spare.path), { code: 'ENOENT' })
 })
 
 test('expiry reads busy under the store lock and keeps sent attachments when the read fails', async t => {
