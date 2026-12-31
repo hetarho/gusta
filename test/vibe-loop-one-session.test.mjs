@@ -22,21 +22,28 @@ test('request instructions fit the previous budget without loading a planning sk
   }
 })
 
-// Real checkout and task lifecycle, deterministic adapter, no model, remote or integration branch.
-async function runRequest(t, { count = 1, handoff, broken = false, local = false } = {}) {
+// Real checkout and task lifecycle, deterministic adapter, no model, external service or integration branch.
+async function runRequest(t, { count = 1, handoff, broken = false, local = false, remote = false } = {}) {
   const { root, temporary } = await fixture(t, [])
   const requestFile = path.join(temporary, 'request.txt'), file = path.join(temporary, 'plan.json')
   const tasks = Array.from({ length: count }, (_, i) => ({ key: 'item-' + i, title: 'Item ' + i, decisions: ['ARCH-1'],
     goal: 'Write an item.', acceptance: ['Check the item.'], ...(i ? { dep: ['item-0'] } : {}) }))
   await writeFile(requestFile, 'Write items.')
   await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks }))
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: trunk\n- plan: ${local ? '-' : 'plans'}\n- push: false\n`)
+  if (remote) {
+    // A configured remote without a plan branch. Publication updates only refs/heads/plans.
+    const bare = path.join(temporary, 'remote.git')
+    await git(root, 'init', '--bare', bare)
+    await git(root, 'remote', 'add', 'origin', bare)
+  }
+  const offline = remote ? '- session-push: false\n- coord-push: false\n' : ''
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: trunk\n- plan: ${local ? '-' : 'plans'}\n- push: false\n${offline}`)
   const base = await commit(root, 'settings')
   if (!local) await git(root, 'branch', 'plans')
   const publish = () => !local && git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
   await git(root, 'switch', '-c', 'implementation')
   const events = [], tag = 'test', check = { command: 'node --test item.test.mjs', ok: false }
-  const partial = ['continue', 'partial-cut'].includes(handoff)
+  const partial = ['continue', 'partial-cut', 'parked'].includes(handoff)
   const reviewed = new Set()
   const done = (kind, id) => ({ exitCode: 0, result: { kind, id, outcome: 'completed', next: '', pushed: false } })
   const execute = async (_, job) => {
@@ -90,6 +97,7 @@ async function runRequest(t, { count = 1, handoff, broken = false, local = false
       await writeFile(path.join(root, 'first.txt'), 'first part')
       await commit(root, 'start ' + id)
       const checks = { last: [check] }
+      if (handoff === 'parked') return { exitCode: 0, result: { ...done('task', id).result, outcome: 'parked' }, checks }
       return handoff === 'partial-cut' ? { exitCode: 1, stopped: 'unit-timeout', result: null, checks }
         : { exitCode: 0, result: { ...done('task', id).result, outcome: 'continue', next: 'finish' }, checks }
     }
@@ -149,10 +157,9 @@ for (const [handoff, own] of [['empty', 'T001'], ['sync', 'T002']]) {
   })
 }
 
-for (const local of [false, true]) {
-  const mode = local ? 'local' : 'published'
+for (const [mode, config] of [['published', {}], ['local', { local: true }], ['local plan with remote', { remote: true }]]) {
   test(mode + ' continuation keeps its first check and both implementation commits in review', async t => {
-    const { result, events, base, reviewed, check } = await runRequest(t, { local, handoff: 'continue' })
+    const { result, events, base, reviewed, check } = await runRequest(t, { ...config, handoff: 'continue' })
     assert.deepEqual(events.slice(0, 3), ['request', ['implement', 'T001'], ['compare', base, [check]]])
     assert.equal(result.dispatches.length, 2)
     for (const { head } of result.dispatches) assert.ok(reviewed.has(head), head)
@@ -160,12 +167,27 @@ for (const local of [false, true]) {
   })
 
   test(mode + ' cut during implementation keeps the failed first check and holds the later close', async t => {
-    const { result, events, base, check } = await runRequest(t, { local, handoff: 'partial-cut', broken: true })
+    const { result, events, base, check } = await runRequest(t, { ...config, handoff: 'partial-cut', broken: true })
     assert.deepEqual(events, ['request', ['implement', 'T001'], ['compare', base, [check]]])
     assert.equal(result.dispatches[1].checkGate.held, true)
     assert.deepEqual(result.finished, [])
   })
 }
+
+test('parking a self-claimed implementation releases it and retains checks and review history', async t => {
+  const { result, events, root, base, check } = await runRequest(t, { handoff: 'parked' })
+  assert.deepEqual(events, ['request'])
+  assert.equal(result.reason, 'parked-only')
+  assert.match(await readFile(path.join(root, 'spec/STATE.md'), 'utf8'), /T001 .*todo/)
+  assert.match(await readFile(path.join(root, 'spec/tasks/T001.item-0.md'), 'utf8'), /> st:todo /)
+  assert.equal(result.request.planned, true)
+  assert.equal(result.recovery, null)
+  assert.deepEqual(result.scope, ['T001'])
+  assert.deepEqual(result.finished, [])
+  assert.equal(result.checkGates.T001.base, base)
+  assert.deepEqual(result.checkGates.T001.runs, [check])
+  assert.equal(result.taskParts.T001.parts.at(-1).head, result.dispatches[0].head)
+})
 
 test('a cut before publication resumes the original plan before implementation', async t => {
   const { result, events } = await runRequest(t, { handoff: 'unpublished' })

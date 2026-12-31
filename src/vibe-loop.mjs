@@ -5,7 +5,7 @@ import { randomUUID, createHash } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 import path from 'node:path'
-import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues, summarizeState, cfgOf } from './vibe.mjs'
+import { vibeStatus, vibeSession, vibePreflight, vibePush, vibeAwake, vibeCheckpoint, vibeSync, syncLand, vibeClaim, vibeBeat, specCloseIssues, summarizeState, cfgOf, exists } from './vibe.mjs'
 import { vibeInbox } from './vibe-inbox.mjs'
 import { cliLine, inLang, plainPart } from './inbox-level.mjs'
 import { coordView, hostName, taskFields } from './vibe-coord.mjs'
@@ -248,8 +248,6 @@ async function requestTasks(root, before, after, assignment, created, archives) 
 // A cut leaves no publication receipt. plan-push can replay a commit, so compare
 // the new task files on the plan branch, not the ancestry of the local commit.
 async function requestPublished({ root, branch, branches, remote }, from, head, created) {
-  // The current branch follows every local commit. It cannot witness a push.
-  if (!remote && branches.plan && branches.plan === branch) return false
   // A half-written decision still belongs to planning even if the tasks match.
   if ((await git(root, ['status', '--porcelain', '--', 'spec/ssot'])).trim()) return false
   const names = (await git(root, ['ls-tree', '--name-only', head, 'spec/tasks/'])).split('\n')
@@ -272,7 +270,12 @@ async function requestPublished({ root, branch, branches, remote }, from, head, 
   }
   // With plan disabled, plan-push succeeds locally. The committed plan is sufficient.
   if (!branches.plan) return true
-  const ref = remote ? `refs/remotes/${remote}/${branches.plan}` : `refs/heads/${branches.plan}`
+  // plan-push updates the local branch when the remote has no plan branch.
+  // The current branch follows every local commit and cannot witness a push.
+  const tracking = remote && `refs/remotes/${remote}/${branches.plan}`
+  const useRemote = tracking && await exists(root, tracking)
+  if (!useRemote && branches.plan === branch) return false
+  const ref = useRemote ? tracking : `refs/heads/${branches.plan}`
   return await git(root, ['diff', '--quiet', ref, plan, '--', ...files], [1, 128]) !== null
 }
 
@@ -1639,8 +1642,12 @@ export async function vibeLoop(options = {}, injected = {}) {
   // A request has no assigned ID at dispatch. Bind a self-claimed task to that same
   // dispatch before recording its checks and review ranges, even after a restart.
   const adoptRequest = async (from, to, result) => {
-    if (result && !['completed', 'continue', 'blocked'].includes(result.outcome)) return from !== to ? { from } : {}
+    const parkedTask = result?.outcome === 'parked' && result.kind === 'task'
+    if (result && !parkedTask && !['completed', 'continue', 'blocked'].includes(result.outcome)) return from !== to ? { from } : {}
     const archives = new Set(), created = await madeTasks(context, from, to, archives)
+    // Only a self-claimed implementation goes through normal task parking.
+    // A planner parked before publication must retain its recovery instead.
+    if (parkedTask && (created.length !== 1 || created[0] !== result.id || !await claimed(result.id))) return from !== to ? { from } : {}
     if (!created.length && (result?.outcome !== 'completed' || result.id == null)) {
       // A sync alone advances HEAD without starting this request's plan. Keep
       // the planning instructions unless there is work of our own to resume.
