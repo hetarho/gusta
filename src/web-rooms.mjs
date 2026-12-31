@@ -1402,19 +1402,24 @@ export function create(context) {
   }
 
   // A message of the owner in the room of an omakase project at work is advice for its orchestrator (WEB-70): it is kept where
-  // it was written, starts no turn, reaches none that works and takes nothing over. null: the owner was asked meanwhile or
-  // has the project, so it is an ordinary message.
+  // it was written, starts no turn, reaches none that works and takes nothing over. While a proposal waits it is part of the
+  // talk about it, which stands in the omakase record alone (WEB-73). null: the owner was asked at the end meanwhile or has the
+  // project, so it is an ordinary message.
   async function advise(id, conversation, { type, text, images }, { external = false, attachments } = {}) {
     const { omakase } = context.services, room = await roomOf(id), line = String(text ?? '').trim()
     const no = async (english, korean) => { throw refuse(409, translator(await readUiLanguage())(english, korean), roomView(id)) }
+    if (omakase.now(id)?.state === 'proposing') {
+      if (type === 'attach' || images > 0) await no('A message about the proposal takes no photos.', '제안에 대한 메시지는 사진을 받지 않습니다.')
+      if (!line || line.startsWith('/')) await no('A message about the proposal is in words. Take the project over for a command.', '제안에 대한 메시지는 글로 씁니다. 명령은 넘겨받은 뒤에 쓸 수 있습니다.')
+    }
     if (type === 'attach' || images > 0) await no('While Yammy Omakase works here, a message is advice and takes no photos.', '오마카세가 진행하는 동안 메시지는 조언으로 전하며, 사진은 받지 않습니다.')
     if (!line || line.startsWith('/')) await no('While Yammy Omakase works here, a message is advice in words. Take the project over for a command.', '오마카세가 진행하는 동안 메시지는 조언으로 전합니다. 명령은 넘겨받은 뒤에 쓸 수 있습니다.')
     const talk = await target(room, conversation, talk => markFor(room, talk, external)), advised = await omakase.advise(id, line)
     if (!advised) return null
     await renewFiles(room, talk, line, !external, attachments)
-    const at = conversations.coming(room.place, talk.id), { provider, rests, language } = advised, t = translator(language)
+    const at = conversations.coming(room.place, talk.id), { provider, rests, language } = advised, t = translator(language ?? 'en')
     // The record has it already, so a history that cannot be written refuses nothing.
-    await write(id, talk.id, { message: randomUUID(), messages: [line], author: OWNER, advice: true, provider, language,
+    if (!advised.talk) await write(id, talk.id, { message: randomUUID(), messages: [line], author: OWNER, advice: true, provider, language,
       answer: rests ? t('Taken as advice. The orchestrator reads it once the work goes on.', '조언으로 전했습니다. 작업이 다시 이어지면 오케스트레이터가 읽습니다.')
         : t('Taken as advice. The orchestrator reads it before its next message, and the work goes on.', '조언으로 전했습니다. 오케스트레이터가 다음 메시지를 쓰기 전에 읽고, 작업은 계속됩니다.') })
       .catch(error => process.emitWarning(`The owner's advice is not in the conversation: ${oneLine(error)}`))

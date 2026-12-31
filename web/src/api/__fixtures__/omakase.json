@@ -49,6 +49,16 @@
       "waitUntil": null,
       "conversation": "c1"
     },
+    "proposing": {
+      "step": "proposing",
+      "landed": 0,
+      "planned": 0,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "proposing",
+      "named": false,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
     "foundation": {
       "step": "foundation",
       "landed": 0,
@@ -187,6 +197,9 @@
           "withdrawn": null
         }
       ],
+      "proposals": [],
+      "talk": [],
+      "answering": false,
       "product": {
         "name": "",
         "purpose": ""
@@ -302,6 +315,233 @@
           }
         }
       ],
+      "proposals": [],
+      "talk": [],
+      "answering": false,
+      "product": {
+        "name": "",
+        "purpose": ""
+      },
+      "features": [],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "proposing": {
+      "state": "proposing",
+      "step": "proposing",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "conversation": "c1",
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": null,
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        },
+        {
+          "id": "t3",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Is it free?"
+        }
+      ],
+      "answering": true,
       "product": {
         "name": "",
         "purpose": ""
@@ -425,6 +665,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -570,6 +903,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -708,6 +1134,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -846,6 +1365,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -1001,6 +1613,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -1139,6 +1844,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."
@@ -1294,6 +2092,99 @@
           }
         }
       ],
+      "proposals": [
+        {
+          "version": 1,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [],
+          "approvedAt": null,
+          "turnedDown": null
+        },
+        {
+          "version": 2,
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "plan": {
+            "name": "Reading log",
+            "purpose": "Keep the books you read.",
+            "who": "Someone who reads on the train and forgets the titles.",
+            "instead": "Photos of covers.",
+            "better": "One press keeps a book.",
+            "features": [
+              {
+                "title": "Feature 1",
+                "want": "What feature 1 gives."
+              },
+              {
+                "title": "Feature 2",
+                "want": "What feature 2 gives."
+              },
+              {
+                "title": "Feature 3",
+                "want": "What feature 3 gives."
+              }
+            ],
+            "without": [
+              "No accounts."
+            ]
+          },
+          "changes": [
+            {
+              "part": "features",
+              "kind": "new",
+              "text": "Feature 3 — What feature 3 gives."
+            }
+          ],
+          "approvedAt": "2030-01-01T00:00:00.000Z",
+          "turnedDown": null
+        }
+      ],
+      "talk": [
+        {
+          "id": "t1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "owner",
+          "text": "Can it show a year?"
+        },
+        {
+          "id": "t2",
+          "at": "2030-01-01T00:00:00.000Z",
+          "cycle": 1,
+          "discussion": 1,
+          "by": "p1",
+          "text": "Yes. A third feature shows it.",
+          "answers": [
+            "t1"
+          ],
+          "version": 2
+        }
+      ],
+      "answering": false,
       "product": {
         "name": "Reading log",
         "purpose": "Keep the books you read."

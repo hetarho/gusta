@@ -1,6 +1,6 @@
 // A project session's requests to publish what its project hosts (WEB-48): what it asked, what the owner pressed and
 // how it ended. A request publishes nothing by itself. Its commit goes to the engine of src/publish-live.mjs by `answer`, which
-// a trusted device reaches, or by the consent that the server keeps from the press that started an omakase project. The
+// a trusted device reaches, or by the consent that the server keeps from the press that approved the proposal of an omakase project. The
 // commands are the session's text: they are stored and shown here and never run.
 import { randomBytes } from 'node:crypto'
 import nodeFs from 'node:fs'

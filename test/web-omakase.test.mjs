@@ -94,8 +94,8 @@ test('a start makes one local repository with GUSTA for every participant, regis
   assert.deepEqual([record.state, record.direction, record.hours, record.startedAt, Date.parse(record.deadline)], ['discussing', 'A tool for bakers', 24, new Date(pressed).toISOString(), pressed + 24 * HOUR])
   assert.deepEqual(record.participants.map(({ tool }) => tool).sort(), ['claude', 'codex'])
 
-  // The consent is the server's alone.
-  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { [room]: { conversation, consent: { cycle: 1, at: new Date(pressed).toISOString() } } })
+  // The start allows no publishing yet.
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { [room]: { conversation, consent: null } })
   assert.equal(statSync(file).mode & 0o777, 0o600)
   assert.deepEqual(services.omakase.now(room), { step: 'discussing', landed: 0, planned: 0, deadline: record.deadline, state: 'discussing', named: false, waitUntil: null, conversation })
 })
@@ -120,6 +120,34 @@ test('a second start is refused until the owner is asked, and two presses at onc
   await services.projects.remove(room)
   assert.equal(services.omakase.now(room), null)
   assert.equal((await sheet({})).refusal, null)
+})
+
+test('while a proposal waits another project can start, and an approval beside that one is refused with its name', async t => {
+  const { state, services, press, sheet } = await setup(t), { omakase } = services, now = () => state.at
+  const { room } = await press(), [{ root }] = await services.projects.list(), runtime = await limitsRuntime(root)
+  await fs.rm(omakaseFile(runtime))
+  await plannedOmakase(runtime, now, { approved: false })
+  assert.equal((await sheet({})).refusal, null)
+  const { room: second } = await press(), other = (await services.projects.list()).find(({ id }) => id === second), beside = await limitsRuntime(other.root)
+  await fs.rm(omakaseFile(beside))
+  await plannedOmakase(beside, now)
+  await rewrite(beside, { product: { name: 'Bread Clock', purpose: 'Times bread' } })
+  const before = readFileSync(omakaseFile(runtime), 'utf8')
+  for (const act of [() => omakase.approve(room, { version: 1 }), () => omakase.another(room)]) await assert.rejects(act(), refusedWith('working', { working: 'Bread Clock' }))
+  assert.equal(readFileSync(omakaseFile(runtime), 'utf8'), before)
+
+  // Nor without what a start needs. The proposal stays.
+  await changeOmakase(beside, 'take', {}, { now })
+  state.base = null
+  await assert.rejects(omakase.approve(room, { version: 1 }), refusedWith('domain'))
+  state.base = 'preview.example'
+  const { tools } = state
+  state.tools = { claude: tool('opus'), codex: { ...TOOLS.codex, loggedIn: false } }
+  await assert.rejects(omakase.approve(room, { version: 1 }), refusedWith('agents'))
+  state.tools = tools
+  assert.equal(readFileSync(omakaseFile(runtime), 'utf8'), before)
+  assert.equal((await omakase.approve(room, { version: 1 })).state, 'building')
+  assert.equal((await sheet({})).refusal, 'working')
 })
 
 test('a start is refused without two agents, without a domain, from an external session and for a wrong value, and leaves nothing', async t => {
@@ -242,7 +270,7 @@ test('language: more takes that of the screen, else the recorded one, else that 
     assert.deepEqual([project.bytes(), project.kept()], before, what)
     await project.call('moreOmakase', { hours: 24, text: 'More.', language: sent })
     const { cycle, language: now } = await project.read()
-    assert.deepEqual([cycle, now, project.kept().consent.cycle], [2, expected, 2], what)
+    assert.deepEqual([cycle, now, project.kept().consent], [2, expected, null], what)
     assert.match(project.written.at(-1).answer, expected === 'ko' ? KOREAN : ENGLISH, what)
   }
 })

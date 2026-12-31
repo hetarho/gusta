@@ -31,7 +31,7 @@ export function OmakaseStart({ lang, open }: { lang: Language; open: () => void 
 
 const REFUSALS = {
   value: 'omakaseRefusedValue', trusted: 'omakaseRefusedTrusted', agents: 'omakaseRefusedAgents',
-  domain: 'omakaseRefusedDomain', failed: 'omakaseRefusedFailed',
+  domain: 'omakaseRefusedDomain', changed: 'omakaseRefusedFailed', failed: 'omakaseRefusedFailed',
 } as const satisfies Record<string, Key>;
 
 /** Why it cannot start, with the next step. */

@@ -4,13 +4,13 @@ import contract from '@contract';
 import type { Language } from '../i18n/strings';
 import type { Room } from './transport';
 
-export type OmakaseState = 'discussing' | 'planning' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
-export type OmakaseStep = 'discussing' | 'planning' | 'foundation' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
+export type OmakaseState = 'discussing' | 'planning' | 'proposing' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
+export type OmakaseStep = 'discussing' | 'planning' | 'proposing' | 'foundation' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
 export type OmakaseRound = 'ideas' | 'objections' | 'vote';
 export type OmakaseFeatureState = 'planned' | 'working' | 'landed' | 'left';
 export type OmakaseEndReason = 'period' | 'error' | 'foundation' | 'left-in-row' | 'nothing-landed' | 'no-idea' | 'blocked' | 'publish';
 export type OmakaseRefusal = keyof typeof contract.omakaseRefusals;
-export type OmakaseAnswer = 'stop' | 'go-on' | 'take' | 'more' | 'away';
+export type OmakaseAnswer = 'stop' | 'go-on' | 'take' | 'approve' | 'another' | 'more' | 'away';
 
 export const OMAKASE_HOURS: readonly number[] = contract.omakaseHours;
 export const OMAKASE_DEFAULT_HOURS: number = contract.omakaseDefaultHours;
@@ -19,6 +19,7 @@ export const OMAKASE_TEXT_LENGTH: number = contract.omakaseTextLength;
 /** The body of each answer. */
 export type OmakaseBodies = {
   stop: Record<string, never>; 'go-on': Record<string, never>; take: Record<string, never>;
+  approve: { version: number }; another: { text?: string };
   more: { hours: number; text: string; language: Language }; away: { yes: true };
 };
 /** `language`: that of the screen at the press. */
@@ -31,7 +32,8 @@ export const roomOmakasePath = (project: string) => roomPath(contract.routes.roo
 export const omakaseLanguagePath = (project: string) => roomPath(contract.routes.languageOmakase.path, project);
 const ANSWER_ROUTES = {
   stop: contract.routes.stopOmakase, 'go-on': contract.routes.goOnOmakase, take: contract.routes.takeOmakase,
-  more: contract.routes.moreOmakase, away: contract.routes.awayOmakase,
+  approve: contract.routes.approveOmakase, another: contract.routes.anotherOmakase, more: contract.routes.moreOmakase,
+  away: contract.routes.awayOmakase,
 };
 export const omakaseAnswerPath = (project: string, answer: OmakaseAnswer) => roomPath(ANSWER_ROUTES[answer].path, project);
 
@@ -70,12 +72,27 @@ export type OmakaseAsk = {
   deployed: boolean; reason: OmakaseEndReason | null; address: string | null; purpose: string; landed: string[];
   left: { title: string; reason: string }[]; missing: string[];
 };
+export type OmakasePlan = {
+  name: string; purpose: string; who: string; instead: string; better: string; features: { title: string; want: string }[]; without: string[];
+};
+export type OmakaseChange = { part: string; kind: 'new' | 'changed' | 'gone'; text: string };
+/** One version of a proposal. The versions of one proposal share `cycle` and `discussion`. */
+export type OmakaseProposal = {
+  version: number; at: string; cycle: number; discussion: number; plan: OmakasePlan; changes: OmakaseChange[];
+  approvedAt: string | null; turnedDown: { at: string; text: string | null } | null;
+};
+/** `by`: `owner` or a participant id. `answers`: the messages of the owner it answers. `version`: the one it brought. */
+export type OmakaseTalk = {
+  id: string; at: string; cycle: number; discussion: number; by: string; text: string; answers: string[]; version: number | null;
+};
 /** Every text of it was written by a session or the owner and is shown as plain text. */
 export type OmakaseRecord = {
   state: OmakaseState; step: OmakaseStep; deadline: string; hours: number; direction: string; cycle: number; waitUntil: string | null;
   /** Where the stage stands, after a take-over too. '' from a server that does not tell it. */
   conversation: string;
   participants: OmakaseParticipant[]; orchestrator: string | null; messages: OmakaseMessage[]; ideas: OmakaseIdea[];
+  /** The newest last. `answering`: a message of the owner has no answer yet. */
+  proposals: OmakaseProposal[]; talk: OmakaseTalk[]; answering: boolean;
   product: { name: string; purpose: string }; features: OmakaseFeature[]; decisions: OmakaseDecision[]; advice: OmakaseAdvice[];
   end: { reason: OmakaseEndReason; at: string } | null; ask: OmakaseAsk | null;
 };
@@ -132,8 +149,8 @@ export function readOmakaseRoom(data: unknown): OmakaseRoom | null {
   };
 }
 
-const WORKING: readonly OmakaseState[] = ['discussing', 'planning', 'building', 'checking', 'publishing', 'resting'];
-/** Whether the project works, waits or rests: the owner is still to be asked. */
+const WORKING: readonly OmakaseState[] = ['discussing', 'planning', 'proposing', 'building', 'checking', 'publishing', 'resting'];
+/** Whether the end is still to come, also while a proposal waits. */
 export function omakaseWorks(data: unknown) {
   const room = readOmakaseRoom(data);
   return Boolean(room && WORKING.includes(room.state));
@@ -192,6 +209,37 @@ function readAsk(data: unknown): OmakaseAsk | null {
   };
 }
 
+function readProposal(data: unknown): OmakaseProposal | undefined {
+  const { version, at, cycle, discussion, plan: planned, changes, approvedAt, turnedDown } = fields(data);
+  const plan = fields(planned), turned = fields(turnedDown);
+  if (!count(version) || !text(plan.name)) return undefined;
+  return {
+    version: count(version), at: text(at), cycle: count(cycle), discussion: count(discussion),
+    plan: {
+      name: text(plan.name), purpose: text(plan.purpose), who: text(plan.who), instead: text(plan.instead), better: text(plan.better),
+      features: list(plan.features, (item) => {
+        const { title, want } = fields(item);
+        return text(title) ? { title: text(title), want: text(want) } : undefined;
+      }),
+      without: list(plan.without, word),
+    },
+    changes: list(changes, (item) => {
+      const { part, kind, text: said } = fields(item), known = oneOf<OmakaseChange['kind']>(['new', 'changed', 'gone'], kind);
+      return text(part) && known ? { part: text(part), kind: known, text: text(said) } : undefined;
+    }),
+    approvedAt: orNull(approvedAt), turnedDown: turnedDown ? { at: text(turned.at), text: orNull(turned.text) } : null,
+  };
+}
+
+function readTalk(data: unknown): OmakaseTalk | undefined {
+  const { id, at, cycle, discussion, by, text: said, answers, version } = fields(data);
+  if (!text(id)) return undefined;
+  return {
+    id: text(id), at: text(at), cycle: count(cycle), discussion: count(discussion), by: text(by), text: text(said),
+    answers: list(answers, word), version: count(version) || null,
+  };
+}
+
 /** The answer of `GET` and of each answer, and the data of an `omakase` event. */
 export function readOmakaseRecord(data: unknown): OmakaseRecord | undefined {
   const record = fields(data);
@@ -208,6 +256,7 @@ export function readOmakaseRecord(data: unknown): OmakaseRecord | undefined {
     orchestrator: orNull(record.orchestrator),
     messages: list(record.messages, readMessage),
     ideas: list(record.ideas, readIdea),
+    proposals: list(record.proposals, readProposal), talk: list(record.talk, readTalk), answering: record.answering === true,
     product: { name: text(product.name), purpose: text(product.purpose) },
     features: list(record.features, (item) => {
       const { id, title, want, state: at, reason: why } = fields(item);

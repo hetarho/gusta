@@ -152,6 +152,9 @@ test('the request of an omakase project is sent in its recorded language, once f
     await ask(run, { language: 'en' })
     assert.deepEqual(await bodies(), [], 'a cycle is told once')
   }
+  // A proposal has a word of its own, and a project without a name the words in its place.
+  await ask('o/proposal', { language: 'ko', alert: 'proposal', name: '이름을 정하는 중' })
+  assert.deepEqual(await bodies(), Array(2).fill({ ...payload('만들 것을 제안했습니다'), title: '이름을 정하는 중' }))
   // Any other notice is in the language of the device, and so is what follows.
   await ask('o/5', { asks: false, language: 'ko' })
   assert.deepEqual((await bodies()).map(({ body }) => body), ['A run ended', '실행이 끝났습니다'])

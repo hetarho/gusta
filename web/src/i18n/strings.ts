@@ -744,6 +744,7 @@ const en = {
   omakaseCount: '{landed}/{planned} features',
   omakaseDiscussing: 'Discussing',
   omakasePlanning: 'Planning',
+  omakaseProposing: 'Proposal waits for you',
   omakaseFoundation: 'Laying the foundation',
   omakaseBuilding: 'Building',
   omakaseChecking: 'Checking before publishing',
@@ -1690,6 +1691,7 @@ const ko: Record<Key, string> = {
   omakaseCount: '기능 {landed}/{planned}',
   omakaseDiscussing: '토의 중',
   omakasePlanning: '기획 중',
+  omakaseProposing: '제안을 확인해 주세요',
   omakaseFoundation: '기초를 만드는 중',
   omakaseBuilding: '만드는 중',
   omakaseChecking: '배포 전 검토 중',
@@ -2055,7 +2057,7 @@ export function resetLabel(lang: Language, resetAt: string | undefined, now = Da
 }
 
 const omakaseSteps: Record<OmakaseStep, Key> = {
-  discussing: 'omakaseDiscussing', planning: 'omakasePlanning', foundation: 'omakaseFoundation', building: 'omakaseBuilding',
+  discussing: 'omakaseDiscussing', planning: 'omakasePlanning', proposing: 'omakaseProposing', foundation: 'omakaseFoundation', building: 'omakaseBuilding',
   checking: 'omakaseChecking', publishing: 'omakasePublishing', waiting: 'omakaseWaiting', resting: 'omakaseResting', asking: 'omakaseAsking',
 };
 export const omakaseStep = (lang: Language, step: OmakaseStep) => t(lang, omakaseSteps[step]);

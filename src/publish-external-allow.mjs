@@ -29,7 +29,8 @@ const ROUTES = {
   roomFrame: { ...quiet, frame: true, answer: now => roomNow(now) },
   startYammy: { ...commands, answer: page => conversationPage(page) },
   stopYammy: { ...acts, answer: now => roomNow(now) },
-  // Reading, stopping, going on and taking over (WEB-68). The start, more and putting away publish or remove and are not named.
+  // Reading, stopping, going on and taking over (WEB-68). The start, the approval, another idea, more and
+  // putting away are a trusted device's and are not named.
   // Each act marks the room by itself: it has no frame that the room would mark.
   roomOmakase: { ...quiet, answer: record => omakaseRecord(record) },
   stopOmakase: { ...acts, answer: record => omakaseRecord(record) },
@@ -124,6 +125,12 @@ function omakaseRecord(value) {
       ...(message.objections && { objections: rows(message.objections, ['idea', 'text']) }) })),
     ideas: rows(value.ideas, ['id', 'name', 'purpose', 'message', 'points', 'barred', 'withdrawn', 'rejected']).map(idea => ({ ...idea, ...(idea.rejected && { rejected: pick(idea.rejected, ['reason', 'message']) }) })),
     product: pick(value.product, ['name', 'purpose']),
+    proposals: (Array.isArray(value.proposals) ? value.proposals : []).map(proposal => ({ ...pick(proposal, ['version', 'at', 'cycle', 'discussion', 'approvedAt']),
+      plan: { ...pick(proposal.plan, ['name', 'purpose', 'who', 'instead', 'better', 'without']), features: rows(proposal.plan?.features, ['title', 'want']) },
+      changes: rows(proposal.changes, ['part', 'kind', 'text']), turnedDown: proposal.turnedDown ? pick(proposal.turnedDown, ['at', 'text']) : null })),
+    // A writer is `owner` or the id of a participant.
+    talk: rows(value.talk, ['id', 'at', 'cycle', 'discussion', 'by', 'text', 'answers', 'version']),
+    answering: value.answering === true,
     features: rows(value.features, ['id', 'title', 'want', 'state', 'reason']),
     decisions: rows(value.decisions, ['id', 'at', 'about', 'choice', 'reason']),
     advice: rows(value.advice, ['id', 'at', 'text', 'readAt']),

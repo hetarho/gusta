@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import { allowRoute } from '../src/publish-external-allow.mjs'
+import { allowRoute, filterAnswer } from '../src/publish-external-allow.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
 
 const fixture = JSON.parse(readFileSync(new URL('../web/src/api/__fixtures__/omakase.json', import.meta.url), 'utf8'))
 const route = name => `${CONTRACT.routes[name].method} ${CONTRACT.routes[name].path}`
-const ANSWER_ROUTES = { stop: 'stopOmakase', 'go-on': 'goOnOmakase', take: 'takeOmakase', more: 'moreOmakase', away: 'awayOmakase' }
+const ANSWER_ROUTES = { stop: 'stopOmakase', 'go-on': 'goOnOmakase', take: 'takeOmakase', approve: 'approveOmakase', another: 'anotherOmakase', more: 'moreOmakase', away: 'awayOmakase' }
 
 test('the routes, each answer under a route key of its own', () => {
   assert.deepEqual(['omakase', 'startOmakase', 'roomOmakase'].map(route),
@@ -19,15 +19,15 @@ test('the routes, each answer under a route key of its own', () => {
 })
 
 test('the states, steps, refusals and limits', () => {
-  assert.deepEqual(CONTRACT.omakaseStates, ['discussing', 'planning', 'building', 'checking', 'publishing', 'asking', 'resting', 'taken', 'away'])
-  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'foundation', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
-  assert.deepEqual(CONTRACT.omakaseRefusals, { value: 400, trusted: 403, working: 409, agents: 409, domain: 409, failed: 424 })
+  assert.deepEqual(CONTRACT.omakaseStates, ['discussing', 'planning', 'proposing', 'building', 'checking', 'publishing', 'asking', 'resting', 'taken', 'away'])
+  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
+  assert.deepEqual(CONTRACT.omakaseRefusals, { value: 400, trusted: 403, working: 409, agents: 409, domain: 409, changed: 409, failed: 424 })
   assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[24, 72, 168], 72, 2000])
 })
 
-test('an external session starts none, gives none more, puts none away and sets no language', () => {
+test('an external session starts none, approves none, asks for no other idea, gives none more, puts none away and sets no language', () => {
   const grant = { id: 's', projects: new Set(['a']), lobby: true }
-  for (const name of ['startOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase']) {
+  for (const name of ['startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase']) {
     const { method, path } = CONTRACT.routes[name]
     assert.equal(allowRoute(method, path.replace(':id', 'a'), grant), null, name)
   }
@@ -45,6 +45,9 @@ test('the fixture has every state and step, in the words of the contract', () =>
     assert.equal(record.conversation, fixture.started.conversation, state)
     assert.ok(CONTRACT.omakaseSteps.includes(record.step), state)
     for (const { round } of record.messages) assert.ok(CONTRACT.omakaseRounds.includes(round), round)
+    for (const { by } of record.talk) assert.ok(by === 'owner' || record.participants.some(({ id }) => id === by), by)
+    // What the server and the external filter give of a proposal, so that the fixture leaves nothing out.
+    assert.deepEqual(filterAnswer('roomOmakase', record).proposals, record.proposals, state)
     for (const feature of record.features) assert.ok(CONTRACT.omakaseFeatureStates.includes(feature.state), feature.state)
     for (const reason of [record.end?.reason, record.ask?.reason]) if (reason) assert.ok(CONTRACT.omakaseEndReasons.includes(reason), reason)
   }

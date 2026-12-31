@@ -32,9 +32,9 @@ Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
 const tool = (...models) => ({ installed: true, loggedIn: true, models: models.map(model => ({ model, efforts: ['medium', 'high'] })) })
 const TIP = 'c'.repeat(40), ADDRESS = 'https://tea.preview.example', GRANT = { id: 's', lobby: false }
 
-// A project whose first feature is due. `begun`: it has only just begun to discuss. `publishes`: a release proposal is
+// A project whose first feature is due. `begun`: it has only just begun to discuss. `proposes`: its proposal waits. `publishes`: a release proposal is
 // published. `display`: the language of the server, `language`: the recorded one, none for an older record. `before(name)`: a promise holds that answer of a model back until it resolves.
-async function setup(t, { begun = false, publishes = true, missing = [], display = 'en', language, before = () => {} } = {}) {
+async function setup(t, { begun = false, proposes = false, publishes = true, missing = [], display = 'en', language, before = () => {} } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-owner-'))), folders = path.join(base, 'root'), root = path.join(folders, 'app'), bin = path.join(base, 'bin')
   const saved = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]]), log = path.join(base, 'prompts'), hold = path.join(base, 'hold')
   Object.assign(process.env, { XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') })
@@ -65,6 +65,7 @@ const timer = setInterval(() => {
   const read = () => readOmakase(runtime), change = (step, input) => changeOmakase(runtime, step, input)
   await setUiLanguage(display)
   if (begun) await change('start', { hours: 24, participants: PARTICIPANTS })
+  else if (proposes) await plannedOmakase(runtime, Date.now, { features: 1, language, approved: false })
   else await builtFoundation(await plannedOmakase(runtime, Date.now, { features: 1, language }))
   const journal = createJournal({ dir: path.join(webStateDir(env), 'events') }), calls = [], asked = [], removed = [], marked = []
   const live = { published: null, addresses: [ADDRESS] }
@@ -82,7 +83,7 @@ const timer = setInterval(() => {
     deps: { projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null, shareUsage: async () => {},
       agentCatalog: async () => buildCatalog({ claude: tool('opus'), codex: tool('gpt-sol') }, ['claude', 'codex']),
       async askOmakase({ signal }) {
-        const { step, round, discussion, missing: [participant] = [] } = nextOmakase(await read(), Date.now())
+        const record = await read(), { step, round, discussion, missing: [participant] = [], messages } = nextOmakase(record, Date.now())
         await model(step, signal)
         if (step === 'none') {
           // As src/omakase-report.mjs: the owner may have answered before the text is there.
@@ -91,6 +92,8 @@ const timer = setInterval(() => {
           return begun.ok ? changeOmakase(runtime, 'report', { id: begun.record.id, cycle: begun.record.cycle, end: begun.record.end, report: report(begun.record.cycle) }) : { ok: true }
         }
         if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }) })
+        // A message that asks for a change brings a new version.
+        else if (step === 'answer-owner') await change(step, { answered: messages, text: 'So it is.', ...(record.talk.at(-1).text.includes('change') && { plan: { ...record.proposals.at(-1).plan, without: ['No sound.'] }, changes: [{ part: 'without', kind: 'new', text: 'No sound.' }] }) })
         else if (step === 'plan') await change(step, { name: 'Other name', purpose: 'Other', vision: [], features: [{ title: 'Themes', want: 'Two themes.' }] })
         else if (step === 'settle-plan') await change(step, {})
         else await change(step, { participant, findings: missing.map(text => ({ text })), ...(step === 'final-review' && { commit: TIP }) })
@@ -170,6 +173,11 @@ const timer = setInterval(() => {
     works: () => writeFileSync(hold, ''), rests: () => rmSync(hold, { force: true }),
     notices: () => events('notice', 'lobby'),
     now: () => services.omakase.now(id),
+    // The proposal waits, and the newest version is approved.
+    async approve() {
+      await until(() => services.omakase.now(id)?.state === 'proposing', 'nothing was proposed')
+      return room.press('approveOmakase', { version: (await read()).proposals.at(-1).version })
+    },
     tabs: async () => (await services.conversations.list(place, { open: true })).conversations,
     asks: () => until(() => services.omakase.now(id)?.state === 'asking' && room.notices().length, 'the owner was never asked'),
   }
@@ -267,10 +275,11 @@ test('the report follows the request: the notice does not wait for it, and it co
   await delay(50)
   assert.deepEqual([(await room.press('roomOmakase')).ask, room.notices().length, room.calls.filter(name => name === 'report').length], [ask, 1, 1])
 
-  // Another cycle begins without it and gets its own.
+  // Another cycle begins without it and gets its own, after a proposal that has a notice too.
   assert.equal((await room.press('moreOmakase', { hours: 24, text: 'More themes.' })).ask, null)
+  await room.approve()
   await room.until(async () => (await room.press('roomOmakase')).ask?.report, 'the second report never came')
-  assert.deepEqual([(await room.press('roomOmakase')).ask.report, room.notices().length], [report(2), 2])
+  assert.deepEqual([(await room.press('roomOmakase')).ask.report, room.notices().map(({ alert }) => alert)], [report(2), ['question', 'proposal', 'question']])
 })
 
 test('an answer of the owner does not wait for the report, and a report that fails leaves the one request', async t => {
@@ -446,24 +455,26 @@ test('Take over before the plan leaves the room under the name of its folder', a
   assert.deepEqual([room.calls, (await room.services.rooms.list())[0].name, room.events('rooms', 'lobby').at(-1).omakase], [['message'], 'app', null])
 })
 
-test('More begins a cycle with one new consent and the text as its direction', async t => {
+test('More begins a cycle without a consent, up to a proposal, and the text is its direction', async t => {
   const room = await setup(t), { services } = room
   await room.start()
   await assert.rejects(room.press('moreOmakase', { hours: 24, text: 'More themes.' }), error => error.data.reason === 'working' && error.data.working === 'Tea Timer')
   await room.asks()
   for (const body of [{}, { hours: 24 }, { hours: 24, text: ' ' }, { hours: 5, text: 'x' }, { hours: 24, text: 'x'.repeat(2001) }]) await assert.rejects(room.press('moreOmakase', body), error => error.data.reason === 'value')
-  const asked = room.asked.length, before = Date.now()
+  const asked = room.asked.length, before = Date.now(), HOUR = 3600000
   // Two presses at once are one cycle.
   const presses = await Promise.allSettled([1, 2].map(() => room.press('moreOmakase', { hours: 72, text: 'More themes.' })))
   const answer = presses.find(({ status }) => status === 'fulfilled'), second = presses.find(({ status }) => status === 'rejected')
   assert.deepEqual([answer.value.state, answer.value.cycle, answer.value.ask, second.reason.data], ['planning', 2, null, { reason: 'working', working: null }])
-  assert.ok(Date.parse(answer.value.deadline) >= before + 72 * 3600000)
-  const { consent } = room.kept()
+  assert.equal(room.kept().consent, null)
+  assert.notEqual(services.rooms.state(room.id), 'question')
+  const approved = await room.approve(), { consent } = room.kept()
+  assert.ok(Date.parse(approved.deadline) >= before + 72 * HOUR)
   assert.equal(consent.cycle, 2)
   assert.ok(Date.parse(consent.at) >= before)
   assert.notEqual(services.rooms.state(room.id), 'question')
   assert.equal((await room.turns(room.conversation)).find(({ request }) => request === 'More themes.').parts, undefined)
-  await room.until(() => room.notices().length === 2, 'the owner was never asked again')
+  await room.until(() => room.notices().length === 3, 'the owner was never asked again')
   // The product keeps its name, and its new version used the consent up.
   const record = await room.read()
   assert.deepEqual([record.product.name, record.features.map(({ title, state }) => [title, state]), record.end.deployed, room.kept().consent], ['Tea Timer', [['Title 1', 'landed'], ['Themes', 'landed']], true, null])
@@ -520,12 +531,111 @@ test('an external session reads the record and its events without the agents, an
   assert.doesNotMatch(JSON.stringify(page.turns), /Claude · |Codex · /)
 
   // The rest is a trusted device's, and a room out of scope does not exist.
-  for (const name of ['omakase', 'startOmakase', 'moreOmakase', 'awayOmakase']) {
+  for (const name of ['omakase', 'startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase']) {
     assert.equal(await room.external(name, { hours: 24, text: 'x', yes: true }), 'refused')
   }
-  for (const act of [() => services.omakase.start({ hours: 24 }, { external: true }), () => services.omakase.more(room.id, { hours: 24, text: 'x' }, { external: true }), () => services.omakase.away(room.id, { yes: true }, { external: true })]) {
+  for (const act of [() => services.omakase.start({ hours: 24 }, { external: true }), () => services.omakase.approve(room.id, { version: 1 }, { external: true }), () => services.omakase.another(room.id, {}, { external: true }), () => services.omakase.more(room.id, { hours: 24, text: 'x' }, { external: true }), () => services.omakase.away(room.id, { yes: true }, { external: true })]) {
     await assert.rejects(act(), error => error.statusCode === 403 && error.data.reason === 'trusted')
   }
-  for (const name of ['roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase', 'moreOmakase', 'awayOmakase']) assert.equal(await room.external(name, {}, ['other']), 'refused')
+  for (const name of ['roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase']) assert.equal(await room.external(name, {}, ['other']), 'refused')
   assert.deepEqual(filterRefusal('stopOmakase', { reason: 'failed', account: 'hidden' }), { reason: 'failed' })
+})
+
+test('a proposal is told once in the recorded language, also over a new version and a restart, and another idea tells again', async t => {
+  const room = await setup(t, { proposes: true, language: 'ko' }), { services } = room
+  await room.start()
+  await room.until(() => room.notices().length)
+  const [notice] = room.notices()
+  // The room has no name before the approval, and the notice says what is proposed.
+  assert.deepEqual([notice.kind, notice.alert, notice.language, notice.project.name, notice.conversation.id], ['question', 'proposal', 'ko', '이름을 정하는 중', room.conversation])
+  assert.match(notice.summary, /"Tea Timer"/)
+  assert.deepEqual([services.rooms.state(room.id), room.now().step, room.now().named, room.now().planned, room.calls], ['question', 'proposing', false, 0, []])
+  // A consent of before is none for this proposal.
+  assert.equal(room.kept().consent, null)
+
+  await room.write('Please change it.')
+  await room.until(async () => (await room.read()).proposals.length === 2)
+  const record = await room.press('roomOmakase')
+  assert.deepEqual([record.state, record.answering, record.proposals.map(({ version, changes }) => [version, changes]), record.talk.map(({ by, text, answers, version }) => [by, text, answers, version])],
+    ['proposing', false, [[1, []], [2, [{ part: 'without', kind: 'new', text: 'No sound.' }]]], [['owner', 'Please change it.', undefined, undefined], ['p1', 'So it is.', ['t1'], 2]]])
+  assert.equal('vision' in record.proposals[0].plan, false)
+  // The talk stands in the record alone, and no coordinator was asked.
+  assert.deepEqual([(await room.turns(room.conversation)).filter(({ parts }) => !parts), room.events('frame').filter(({ advice }) => advice), record.advice, room.prompts()], [[], [], [], []])
+  for (const [frame, why] of [[{ type: 'attach', index: 0, mediaType: 'image/png', data: '' }, /proposal/], [{ type: 'send', text: 'See', images: 1 }, /no photos/], [{ type: 'send', text: '/status' }, /in words/]]) {
+    await assert.rejects(services.rooms.receive(room.id, { ...frame, conversation: room.conversation }), error => error.statusCode === 409 && why.test(error.message))
+  }
+  await assert.rejects(room.write('x'.repeat(2001)), error => error.data.reason === 'value')
+
+  await room.start()
+  await room.until(() => services.rooms.state(room.id) === 'question')
+  await delay(80)
+  assert.deepEqual([room.notices().length, room.now().state, room.calls], [1, 'proposing', ['answer-owner']])
+
+  await assert.rejects(room.press('anotherOmakase', { text: 'x'.repeat(2001) }), error => error.data.reason === 'value')
+  const answer = await room.press('anotherOmakase', { text: ' For runners. ' })
+  assert.deepEqual([answer.state, answer.proposals[1].turnedDown.text, services.rooms.state(room.id) === 'question'], ['discussing', 'For runners.', false])
+  await room.until(() => room.notices().length === 2, 'the second proposal was never told')
+  const { proposals } = await room.press('roomOmakase')
+  assert.deepEqual(proposals.map(({ version, cycle, discussion }) => [version, cycle, discussion]), [[1, 1, 1], [2, 1, 1], [3, 1, 2]])
+  // Each idea has its plan in the conversation.
+  assert.equal((await room.turns(room.conversation)).filter(({ answer }) => answer === '1. Themes: Two themes.').length, 1)
+})
+
+test('only the approval of the newest version, once every message has its answer, builds and allows one publishing', async t => {
+  const held = gate('answer-owner'), room = await setup(t, { proposes: true, before: held.before })
+  await room.start()
+  await room.write('Please change it.')
+  await held.reached
+  const refused = answering => ({ statusCode, data }) => statusCode === 409 && data.reason === 'changed' && data.record.answering === answering && data.record.state === 'proposing'
+  await assert.rejects(room.press('approveOmakase', { version: 1 }), refused(true))
+  held.open()
+  await room.until(async () => (await room.read()).proposals.length === 2)
+  await assert.rejects(room.press('approveOmakase', { version: 1 }), error => refused(false)(error) && error.data.record.proposals.at(-1).version === 2)
+  for (const body of [undefined, {}, { version: '2' }]) await assert.rejects(room.press('approveOmakase', body), error => error.data.reason === 'value')
+  assert.deepEqual([room.kept().consent, (await room.read()).features], [null, []])
+
+  const before = Date.now(), answer = await room.press('approveOmakase', { version: 2 })
+  assert.deepEqual([answer.state, answer.product.name, room.kept().consent.cycle, room.services.rooms.state(room.id) === 'question'], ['building', 'Tea Timer', 1, false])
+  assert.ok(answer.proposals[1].approvedAt && Date.parse(answer.deadline) >= before + 24 * 3600000)
+  await assert.rejects(room.press('approveOmakase', { version: 2 }), error => error.data.reason === 'failed')
+  await room.until(() => room.notices().length === 2)
+  assert.deepEqual([(await room.read()).end.deployed, room.kept().consent, room.notices().map(({ alert }) => alert)], [true, null, ['proposal', 'question']])
+})
+
+test('an answer that keeps failing leaves the proposal waiting and is tried again', async t => {
+  const room = await setup(t, { proposes: true, before: (name, times) => { if (name === 'answer-owner' && times <= OMAKASE_LOOP.tries + 1) throw new Error('no session') } })
+  await room.start()
+  await room.write('Is it free?')
+  await room.until(async () => (await room.read()).talk.length === 2)
+  assert.deepEqual([(await room.read()).state, room.calls.length], ['proposing', OMAKASE_LOOP.tries + 2])
+})
+
+test('Another idea, Take over and Put away end an answer that is being written', async t => {
+  for (const [name, body, state] of [['anotherOmakase', {}, 'discussing'], ['takeOmakase', undefined, 'taken'], ['awayOmakase', { yes: true }, 'away']]) await t.test(name, async t => {
+    const held = gate('answer-owner'), room = await setup(t, { proposes: true, before: name => held.before(name, 1) ?? (name === 'message' ? new Promise(() => {}) : undefined) })
+    await room.start()
+    await room.write('Is it free?')
+    await held.reached
+    assert.equal((await room.press(name, body)).state, state)
+    await room.until(() => !room.services.omakase.writes(room.id).length || room.calls.at(-1) === 'message')
+    held.open()
+    await delay(50)
+    const record = await room.read()
+    assert.deepEqual([record.talk.length, room.calls], [1, state === 'discussing' ? ['answer-owner', 'message'] : ['answer-owner']])
+  })
+})
+
+test('an external session reads the proposal without the agents and writes about it, and gives no answer to it', async t => {
+  const room = await setup(t, { proposes: true })
+  await room.start()
+  await room.until(() => room.notices().length)
+  await room.write('Is it free?', room.conversation, { external: true })
+  await room.until(async () => (await room.read()).talk.length === 2)
+  assert.deepEqual(room.marked, [[room.id, room.conversation]])
+  const record = await room.external('roomOmakase'), whole = await room.press('roomOmakase')
+  assert.deepEqual([record.proposals, record.talk, record.answering], [whole.proposals, whole.talk, false])
+  assert.deepEqual(record.talk.map(({ by }) => by), ['owner', 'p1'])
+  assert.doesNotMatch(JSON.stringify(record), /"(?:tool|account|model|effort|vision)"|claude|codex/i)
+  for (const name of ['approveOmakase', 'anotherOmakase']) assert.equal(await room.external(name, { version: 1 }), 'refused')
+  assert.equal((await room.read()).state, 'proposing')
 })

@@ -8,9 +8,9 @@ import { createVapidKeys, readSubscription, sendPush } from './web-push.mjs'
 
 // What the notice service marks a notice with → what a locked screen may show of it, per language of a device.
 const TEXTS = {
-  en: { question: 'Asks you a question', rights: 'Asks for administrator rights', ended: 'A run ended', failed: 'A turn failed',
+  en: { question: 'Asks you a question', proposal: 'Proposes what to build', rights: 'Asks for administrator rights', ended: 'A run ended', failed: 'A turn failed',
     external: 'External access', reconnect: 'An external device asks to reconnect' },
-  ko: { question: '질문이 있습니다', rights: '관리자 권한을 요청했습니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다',
+  ko: { question: '질문이 있습니다', proposal: '만들 것을 제안했습니다', rights: '관리자 권한을 요청했습니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다',
     external: '외부 접속', reconnect: '외부 기기가 다시 연결을 요청합니다' },
 }
 // The topic of a reconnect notification and the place it opens: one name, so a later one replaces the earlier one.
@@ -102,8 +102,8 @@ export function create({ env, journal, pairedDevices, deps = {} }) {
   const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (stream !== 'lobby' || kind !== 'notice' || !data?.alert || !data.project) return
     const { alert, project, conversation } = data
-    // The request of an omakase project names its recorded language, which goes before that of each device (WEB-34).
-    const recorded = alert === 'question' && isLanguage(data.language) ? data.language : null
+    // The proposal and the request of an omakase project name its recorded language, which goes before that of each device (WEB-34).
+    const recorded = ['question', 'proposal'].includes(alert) && isLanguage(data.language) ? data.language : null
     // A conversation id is 32 characters without its hyphens.
     // `room` stays: an installed worker of an earlier client opens it. The title of the conversation is never sent.
     send(language => [conversation?.id.replaceAll('-', '') ?? project.id,

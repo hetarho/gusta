@@ -133,8 +133,8 @@ import { ENV } from './env-names.mjs'
  *   waitUntil: string | null, conversation: string}} OmakaseRoom the Yammy Omakase project of a room (ARCH-59, WEB-68), as
  *   the `omakase` of the room in the list and in its `rooms` event. null for an ordinary room and for one taken over.
  *   `step`: one of CONTRACT.omakaseSteps, which alone tells `waiting` and `resting`. `state`: the core's, one of
- *   CONTRACT.omakaseStates. `planned` counts every feature of the cycle, those left out too, and is 0 before the plan.
- *   `named` false: no name is settled, and a client shows its own words in place of the room's `name`. `conversation`: the
+ *   CONTRACT.omakaseStates. `planned` counts every feature of the cycle, those left out too, and is 0 before the approval.
+ *   `named` false: no name is settled, as before the first approval, and a client shows its own words in place of the room's `name`. `conversation`: the
  *   first one, where the stage stands.
  *
  * @typedef {{line: string, detail: string}} OmakaseAnswer a main sentence and its supporting one, each a nonempty line of plain text
@@ -163,7 +163,17 @@ import { ENV } from './env-names.mjs'
  *   ideas after this message, as the core computed them
  * @property {{id: string, name: string, purpose: string, message: string, points: number, barred: boolean,
  *   withdrawn: {reason: string, message: string} | null, rejected: {reason: string, message: string} | null}[]} ideas `message`: the id of the one that named or withdrew it
- * @property {{name: string, purpose: string}} product both '' before the plan is settled
+ * @property {{name: string, purpose: string}} product both '' before the first approval
+ * @property {{version: number, at: string, cycle: number, discussion: number, plan: {name: string, purpose: string, who: string,
+ *   instead: string, better: string, features: {title: string, want: string}[], without: string[]},
+ *   changes: {part: string, kind: 'new' | 'changed' | 'gone', text: string}[], approvedAt: string | null,
+ *   turnedDown: {at: string, text: string | null} | null}[]} proposals every version of what was proposed (WEB-73), the newest
+ *   last. The numbers go on over ideas and cycles. The versions of one proposal share `cycle` and `discussion`. `changes`:
+ *   from the version before, [] in the first one of a proposal
+ * @property {{id: string, at: string, cycle: number, discussion: number, by: string, text: string, answers?: string[],
+ *   version?: number}[]} talk what was written about the proposals. `by`: `owner` or a participant id. `answers`: the ids of
+ *   the owner's messages it answers. `version`: the one it brought
+ * @property {boolean} answering a message of the owner about the proposal has no answer yet, so it cannot be approved
  * @property {{id: string, title: string, want: string, state: string, reason: string | null}[]} features `state`: one of
  *   CONTRACT.omakaseFeatureStates
  * @property {{id: string, at: string, about: string, choice: string, reason: string}[]} decisions what the orchestrator decided
@@ -183,12 +193,14 @@ import { ENV } from './env-names.mjs'
  *   the screen. Without it the server's display language counts.
  *   `POST /api/rooms/:id/omakase/<one of CONTRACT.omakaseAnswers>` answers the record as `GET` gives it. `more` takes
  *   `{ hours, text, language? }` and needs its text, of the same length at most. Without `language` the recorded one stays.
- *   `away` takes `{ yes: true }`.
+ *   `away` takes `{ yes: true }`. `approve` takes `{ version }`, the one the device shows, and `another` `{ text? }`, while
+ *   the state is `proposing`. A message of the owner in the room is part of the talk then.
  *   `POST /api/rooms/:id/omakase/language` with `{ language }` sets the language of what is written from then on and answers
  *   `{ changed }`: false when it is the recorded one already, and for work without a recorded one or that has ended.
  *   A refusal carries `reason`, a key of CONTRACT.omakaseRefusals with its status. `trusted` is checked first and answers
- *   without any state. `working` also carries `working`, the name or null.
- *   An external session does not start one, give more, put away or set the language. What it reads of the record names no
+ *   without any state. `working` also carries `working`, the name or null. `changed`, for
+ *   an approval of an older version or before the owner's message has its answer, also carries `record`, the newest one.
+ *   An external session does not start one, approve, ask for another idea, give more, put away or set the language. What it reads of the record names no
  *   tool, account, model or effort, and its act marks the room (WEB-33).
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the

@@ -33,7 +33,7 @@ const REFUSED = [
   // An external session attaches photos only (WEB-32).
   'uploadRoomFile', 'roomFiles', 'removeRoomFile', 'uploadLobbyFile', 'lobbyFiles', 'removeLobbyFile',
   // What publishes or removes a project of Yammy Omakase or sets its language is the owner's on a trusted device (WEB-68).
-  'omakase', 'startOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase',
+  'omakase', 'startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase',
   // The server serves neither. The contract names their paths while the web client still reads them.
   'report', 'roomReports',
 ]

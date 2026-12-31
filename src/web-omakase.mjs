@@ -5,8 +5,9 @@
 // src/web-yammy.mjs each proposal. The record says what is due, so a restart goes on from there.
 // The owner's press covers one publishing of what was reviewed (WEB-48). `consent` alone says whether a request falls under
 // it, from what the server keeps: the record can only narrow it, because the project's sessions can write that file.
-// The owner is asked once, at the end (WEB-70). What the owner writes before that is advice, and each answer of the owner is a
-// change of the record, which the loop then follows.
+// The owner is asked twice: about the proposal, before anything is built (WEB-73), and at the end (WEB-70). What the owner
+// writes is part of the talk while a proposal waits and advice while the work goes on. Each answer of the owner is a change of
+// the record, which the loop then follows.
 import { createHash, randomInt, randomUUID } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
@@ -66,8 +67,10 @@ function roomOf(record, at) {
   return { step: stepOf(record, due), landed: inCycle(record, 'landed').length, planned: inCycle(record).length, deadline: record.deadline, state: due.state,
     named: Boolean(settledName(record)), waitUntil: due.until ?? null }
 }
-// Whether the owner is still to be asked: what they write is advice, and nothing is told.
-const atWorkIn = record => isOmakase(record) && record.state !== 'asking'
+// The states in which the owner is asked and no work goes on, so that another project can start.
+const ASKS = ['proposing', 'asking']
+// Whether the end is still to come: what the owner writes goes to the orchestrator, and nothing else is told.
+const beforeEnd = state => state !== 'asking'
 
 // A complete vote has at least one message and an answer or skip for each current seat.
 function completedVote(record, discussion, due) {
@@ -78,6 +81,10 @@ function completedVote(record, discussion, due) {
   return seated(record).every(({ seat }) => seats.has(seat)) ? votes.at(-1) : null
 }
 const rejectionText = (reason, t) => reason === 'common' ? t('Nobody would miss it', '아쉬워할 사람이 없음') : t('Cannot be finished in time', '시간 안에 끝낼 수 없음')
+
+const proposalView = ({ version, at, cycle, discussion, plan, changes, approvedAt = null, turnedDown = null }) => ({ version, at, cycle, discussion,
+  plan: { ...Object.fromEntries(['name', 'purpose', 'who', 'instead', 'better'].map(key => [key, plan[key]])), features: plan.features.map(({ title, want }) => ({ title, want })), without: plan.without },
+  changes: changes.map(({ part, kind, text }) => ({ part, kind, text })), approvedAt, turnedDown: turnedDown && { at: turnedDown.at, text: turnedDown.text } })
 
 // An OmakaseRecord of web-contract.mjs. `address`: that of the hosted product, or null.
 export function viewOf(record, at, t, address = null) {
@@ -100,6 +107,9 @@ export function viewOf(record, at, t, address = null) {
       message: messages.find(({ ideas }) => ideas.some(idea => idea.id === id)).id,
       withdrawn: withdrawn === null ? null : { reason: withdrawn, message: messages.find(message => message.participant === participant && message.withdraw.some(({ idea }) => idea === id)).id } }))),
     product: { name: settledName(record) ?? '', purpose: product.purpose },
+    proposals: (record.proposals ?? []).map(proposalView),
+    talk: (record.talk ?? []).map(({ id, at, cycle, discussion, by, text, answers, version }) => ({ id, at, cycle, discussion, by, text, ...(answers && { answers }), ...(version && { version }) })),
+    answering: voteDue.step === 'answer-owner',
     features: record.features.map(({ id, title, want, state, reason }) => ({ id, title, want, state, reason })),
     decisions: record.decisions.map(({ id, at, about, choice, reason }) => ({ id, at, about, choice, reason })),
     advice: record.advice.map(({ id, at, text, readAt }) => ({ id, at, text, readAt })),
@@ -139,11 +149,13 @@ export function turnsOf(record, at, t) {
   }
 
   const { plan } = record, reviews = kind => record.reviews.filter(review => review.kind === kind && review.cycle === cycle)
+  // Each idea that the owner turned down in this cycle had a plan and a review of its own.
+  const drafts = 1 + (record.proposals ?? []).filter(proposal => proposal.cycle === cycle && proposal.turnedDown).length
   if (plan && ['plan-review', 'settle-plan'].includes(due.step)) {
-    turns.push({ key: `plan/${cycle}`, messages: [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)], answer: features(plan) })
+    turns.push({ key: drafts > 1 ? `plan/${cycle}/${drafts}` : `plan/${cycle}`, messages: [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)], answer: features(plan) })
   }
   if (plan && record.features.some(feature => feature.cycle === cycle)) {
-    const messages = reviews('plan').map(({ participant, findings }) => said(participant, t('Review of the plan', '계획 검토'), found(findings)))
+    const messages = reviews('plan').filter(({ round }) => round === drafts).map(({ participant, findings }) => said(participant, t('Review of the plan', '계획 검토'), found(findings)))
     turns.push({ key: `settled/${cycle}`, messages: messages.length ? messages : [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)],
       answer: [t(`The plan of "${plan.name}" is settled.`, `"${plan.name}"의 계획을 확정했습니다.`), ...(plan.answers?.length ? [list(plan.answers.map(({ answer }) => answer))] : []), features(plan)].join('\n\n') })
   }
@@ -172,19 +184,20 @@ export async function create(context) {
   const { env, journal, services, deps = {}, clock = Date.now } = context
   const fs = deps.fs ?? nodeFs, file = path.join(webStateDir(env), 'omakase-consents.json')
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
-  // Project id → { conversation, consent, reviewed, published, asked }. `consent`: { cycle, at } while the owner's press still covers
-  // a publishing. `reviewed`: { cycle, commit }, the tip of the release branch at the review that the loop itself started and
-  // that found nothing blocking. `published`: the same of the publishing that used the consent up. `asked`: the cycle whose
-  // request to the owner had its notice.
+  // Project id → { conversation, consent, reviewed, published, proposed, asked }. `consent`: { cycle, at } while the press that
+  // approved the proposal still covers a publishing. `reviewed`: { cycle, commit }, the tip of the release branch at the review
+  // that the loop itself started and that found nothing blocking. `published`: the same of the publishing that used the consent
+  // up. `proposed`: the cycle and the discussion whose proposal had its notice. `asked`: the cycle whose request at the end had it.
   let kept = load()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
   // The start under way.
   let starting = null
-  // Project id → the loop that leads it: { project, runtime, session, building, cut, written, refusal, ends, gone, over, wake }.
+  // Project id → the loop that leads it: { project, runtime, session, building, cut, written, refusal, ends, gone, over, wake, stirred }.
   // `session`: aborts the sessions of the core. `building`: the proposal that works. `cut`: the conversation of the one that Stop
   // ended. `written`: the turns that stand in the first conversation. `refusal`: why the last request to publish was refused.
-  // `ends`: it led the work before the owner was asked, so that the end is a new one.
+  // `ends`: it led the work before the owner was asked, so that the end is a new one. `stirred`: the owner's word came, so that
+  // the loop looks at the record before it sleeps.
   const works = new Map()
   // Project id → what the devices were told last: { changedAt, record, room, messages: the ids of those they have }, and the
   // telling that is under way.
@@ -240,10 +253,11 @@ export async function create(context) {
     const words = {
       value: () => message ?? t(`The period is ${CONTRACT.omakaseHours.join(', ')} hours, and the direction can contain up to ${CONTRACT.omakaseTextLength} characters.`,
         `기간은 ${CONTRACT.omakaseHours.join(', ')}시간 중 하나이고, 방향은 ${CONTRACT.omakaseTextLength}자까지 쓸 수 있습니다.`),
-      trusted: () => message ?? t('Only a trusted device starts Yammy Omakase, gives it more or puts it away.', '오마카세를 시작하거나, 더 맡기거나, 치우는 일은 신뢰하는 기기에서만 할 수 있습니다.'),
+      trusted: () => message ?? t('Only a trusted device starts Yammy Omakase, approves its proposal, asks for another idea, gives it more or puts it away.', '오마카세를 시작하거나, 제안을 승인하거나, 다른 아이디어를 청하거나, 더 맡기거나, 치우는 일은 신뢰하는 기기에서만 할 수 있습니다.'),
       working: () => t('An omakase project already works on this server.', '이 서버에서 이미 오마카세 프로젝트가 진행 중입니다.'),
       agents: () => t(`Fewer than ${OMAKASE.least} agents can run now.`, `지금 실행할 수 있는 에이전트가 ${OMAKASE.least}명보다 적습니다.`),
       domain: () => t('No preview domain is connected.', '연결된 미리보기 도메인이 없습니다.'),
+      changed: () => message,
       failed: () => message,
     }
     return Object.assign(new Error(words[reason]()), { statusCode: CONTRACT.omakaseRefusals[reason], data: { reason, ...data } })
@@ -251,14 +265,15 @@ export async function create(context) {
 
   const refuseLanguage = async () => refusal('value', translator(await readUiLanguage())('The language is ko or en.', '언어는 ko 또는 en이어야 합니다.'))
 
-  // The omakase project at work, from its start until the owner is asked: { name }, null for none. The name is null until
+  // The omakase project at work, from its start until its proposal waits and from the approval until the end: { name }, null
+  // for none. The name is null until
   // it is settled. One whose record cannot be read counts, since two must never work at once.
   async function atWork() {
     if (!kept.size) return null
     for (const project of await services.projects.list()) {
       if (!kept.has(project.id)) continue
       const room = await refresh(project).catch(() => ({}))
-      if (room && room.state !== 'asking') return { name: known.get(project.id)?.name ?? null }
+      if (room && !ASKS.includes(room.state)) return { name: known.get(project.id)?.name ?? null }
     }
     return null
   }
@@ -293,12 +308,21 @@ export async function create(context) {
   const connected = () => Boolean(services.previews?.productAddress?.('x'))
   const enough = participants => participants.length >= OMAKASE.least
 
-  async function begin({ hours, direction, language }, at) {
+  async function alone() {
     const working = await atWork()
     if (working) throw await refusal('working', null, { working: working.name })
+  }
+  // What a start, an approval and a further cycle need. Answers who would take part now.
+  async function able() {
+    await alone()
     if (!connected()) throw await refusal('domain')
     const { participants } = await seats()
     if (!enough(participants)) throw await refusal('agents')
+    return participants
+  }
+
+  async function begin({ hours, direction, language }, at) {
+    const participants = await able()
     let made, conversation
     try {
       language ??= await readUiLanguage()
@@ -308,7 +332,7 @@ export async function create(context) {
       } })
       ;({ id: conversation } = await services.rooms.newConversation(made.project.id))
       await refresh(made.project)
-      save(new Map(kept).set(made.project.id, { conversation, consent: { cycle: 1, at } }))
+      save(new Map(kept).set(made.project.id, { conversation, consent: null }))
     } catch (error) {
       if (made) await takeBack(made)
       const t = translator(await readUiLanguage())
@@ -372,17 +396,28 @@ export async function create(context) {
       journal.append(`room:${id}`, 'omakase', { ...view, messages: view.messages.map(({ text, ...message }) => messages.has(message.id) ? message : { ...message, text }) })
       messages = new Set(view.messages.map(({ id }) => id))
     }
-    await ask(id, record?.state === 'asking')
+    // The name first: the flag tells the devices of the room too.
     await services.rooms.omakaseChanged(id, kept.get(id).conversation)
+    await ask(id, ASKS.includes(record?.state))
     told.set(id, { changedAt: record?.changedAt, record: state, room, messages })
   }
-  // The room needs the owner's answer from the request on, until one of its answers is given (WEB-70).
+  // The room needs the owner's answer while a proposal waits (WEB-73) and from the request at the end on (WEB-70).
   async function ask(id, on) {
     if (asking.has(id) === on) return
     await services.rooms.flag(id, 'omakase', on, kept.get(id).conversation)
     asking[on ? 'add' : 'delete'](id)
   }
-  // The one notice and notification of a request, also over a restart.
+  // The one notice and notification of a proposal, also over a restart. A new version of it has none.
+  async function notifyProposal(project, record) {
+    const { id } = project, { cycle, discussion } = record.proposals.at(-1), { conversation, proposed } = kept.get(id), key = `${cycle}/${discussion}`
+    if (!services.notices || proposed === key) return
+    const t = await wordsOf(record), { proposals } = await shown(project, record), { name } = proposals.at(-1).plan
+    await services.notices.yammy(id, { run: `${record.id}/proposal/${key}`, conversation, asks: true, alert: 'proposal', ...(isOmakaseLanguage(record.language) && { language: record.language }),
+      ...(!settledName(record) && { name: t('Choosing a name', '이름을 정하는 중') }),
+      text: t(`Yammy Omakase proposes "${name}". Nothing is built before you approve it.`, `오마카세가 "${name}"을(를) 제안했습니다. 승인하기 전에는 아무것도 만들지 않습니다.`) })
+    keep(id, { proposed: key })
+  }
+  // The one notice and notification of a request at the end, also over a restart.
   async function notify({ project }, record) {
     const { id } = project, { cycle } = record, { conversation, asked } = kept.get(id)
     if (!services.notices || asked === cycle) return
@@ -491,12 +526,18 @@ export async function create(context) {
     // Until the owner lets it go on. The period goes on meanwhile, and its end is the end of the work.
     if (due.state === 'resting') return Math.min(Date.parse(record.deadline) - at, OMAKASE_LOOP.heldMs)
     // The owner has the project.
-    if (due.step === 'none' && due.state !== 'asking') return END
+    if (due.step === 'none' && !ASKS.includes(due.state)) return END
     // The period ended since the record was read.
     if (due.state === 'asking' && !record.end) return 1
-    // The work has ended, and with it what the press allowed.
-    if (due.state === 'asking' && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
+    // The work has ended, and with it what the press allowed. While a proposal waits nothing is allowed yet, unless its approval
+    // is on its way.
+    if ((due.state === 'asking' || due.state === 'proposing' && !starting) && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
     await writeDown(work, record).catch(error => process.emitWarning(`What the agents of an omakase project wrote is not in its conversation: ${oneLine(error)}`))
+    if (due.state === 'proposing') {
+      await notifyProposal(work.project, record)
+      // An approval by a command of the project is seen at the next look.
+      if (due.step === 'none') return OMAKASE_LOOP.heldMs
+    }
     if (due.step === 'none') {
       await handOver(work, record)
       return END
@@ -581,8 +622,16 @@ export async function create(context) {
     return undefined
   }
 
+  // The owner's word came: the loop goes on at once, also where it was about to sleep.
+  function stir(project) {
+    const work = works.get(project.id)
+    if (!work) return lead(project)
+    work.stirred = true
+    work.wake?.()
+  }
   function sleep(work, ms) {
     return new Promise(resolve => {
+      if (work.stirred) return resolve()
       const timer = setTimeout(done, Math.min(TIMER_MS, Math.max(0, ms)))
       timer.unref?.()
       function done() {
@@ -597,17 +646,19 @@ export async function create(context) {
     let failures = 0
     while (!over(work)) {
       let wait
+      work.stirred = false
       try {
         wait = await step(work)
         failures = 0
       } catch (error) {
         if (over(work)) return
         process.emitWarning(`A step of an omakase project failed: ${oneLine(error)}`)
-        if (++failures === OMAKASE_LOOP.tries) {
+        if (++failures >= OMAKASE_LOOP.tries) {
           await change(work, 'error', { detail: oneLine(error) })
           const record = await look(work)
           if (record?.state === 'asking' && !over(work)) await handOver(work, record)
-          return
+          // A proposal still waits for its owner, whatever the answer to a message met.
+          if (record?.state !== 'proposing') return
         }
         wait = OMAKASE_LOOP.waitMs * failures
       }
@@ -618,7 +669,7 @@ export async function create(context) {
   // Leads the project until the owner is asked or has it. One loop for each project, and none where no proposal is served.
   function lead(project) {
     if (disposed || works.has(project.id) || !services.yammy) return
-    const work = { project, runtime: null, session: null, building: null, cut: null, written: new Set(), refusal: null, ends: false, gone: false, wake: null }
+    const work = { project, runtime: null, session: null, building: null, cut: null, written: new Set(), refusal: null, ends: false, gone: false, wake: null, stirred: false }
     work.over = new Promise(resolve => { work.end = resolve })
     works.set(project.id, work)
     work.done = loop(work).catch(error => process.emitWarning(`An omakase project does not go on: ${oneLine(error)}`))
@@ -682,33 +733,61 @@ export async function create(context) {
     return work
   }
 
-  // A new cycle, whose one publishing this press covers.
-  async function goFurther(project, { hours, text, language }, at) {
-    const { id } = project, t = translator(await readUiLanguage()), working = await atWork()
-    if (working) throw await refusal('working', null, { working: working.name })
-    if (!connected()) throw await refusal('domain')
-    if (!enough((await seats()).participants)) throw await refusal('agents')
+  // The press on the newest version, which covers the one publishing of its cycle (WEB-48). The consent is stored first: the work
+  // that the record allows never runs without it.
+  async function approveNow(project, version, at) {
+    const { id } = project, t = translator(await readUiLanguage()), before = await read(project)
+    const not = why => refusal('failed', t(`The proposal was not approved: ${why}`, `제안을 승인하지 못했습니다: ${why}`))
+    const changed = async () => {
+      const record = await read(project), { version: newest } = record.proposals.at(-1)
+      return refusal('changed', version !== newest ? t(`The proposal has changed. Read version ${newest} before you approve it.`, `제안이 바뀌었습니다. 버전 ${newest}을(를) 읽은 뒤 승인하세요.`)
+        : t('Your message about the proposal has no answer yet. Approve it once the answer is there.', '제안에 남긴 말에 아직 답이 없습니다. 답을 받은 뒤 승인하세요.'), { record: await shown(project, record) })
+    }
+    if (before?.state !== 'proposing') throw await not(t('no proposal waits for an answer now.', '지금은 답을 기다리는 제안이 없습니다.'))
+    if (version !== before.proposals.at(-1).version || viewOf(before, clock(), t).answering) throw await changed()
+    await able()
+    keep(id, { consent: { cycle: before.cycle, at }, reviewed: null })
+    const approved = await changeOf(project, 'approve', { version }).catch(error => ({ ok: false, message: oneLine(error) }))
+    if (!approved.ok) {
+      keep(id, { consent: null })
+      throw await (['changed', 'unanswered'].includes(approved.reason) ? changed() : not(approved.message))
+    }
+    stir(project)
+    return answered(project)
+  }
+  // The work begins again with a discussion, so no other may go on meanwhile.
+  async function anotherNow(project, text) {
+    await alone()
+    // An answer that is being written is not wanted any more.
+    const session = works.get(project.id)?.session, { ok, message } = await changeOf(project, 'another', { text })
+    if (!ok) throw await refusal('failed', message)
+    session?.abort()
+    stir(project)
+    return answered(project)
+  }
+
+  // A new cycle up to its own proposal. Nothing is published before that one is approved.
+  async function goFurther(project, { hours, text, language }) {
+    const { id } = project, t = translator(await readUiLanguage())
+    await able()
     // It is still telling the owner of the request.
     await works.get(id)?.done
     const before = await read(project), not = why => refusal('failed', t(`The work was not given more: ${why}`, `더 맡기지 못했습니다: ${why}`))
     if (before?.state !== 'asking') throw await not(t('the owner is not asked now.', '지금은 답을 기다리는 상태가 아닙니다.'))
     language ??= await omakaseLanguage(before)
-    keep(id, { consent: { cycle: before.cycle + 1, at }, reviewed: null })
+    keep(id, { consent: null, reviewed: null })
     const begun = await changeOf(project, 'more', { hours, text, language }).catch(error => ({ ok: false, message: oneLine(error) }))
-    if (begun.ok) dropReport(id)
-    if (!begun.ok) {
-      keep(id, { consent: null })
-      throw await not(begun.message)
-    }
+    if (!begun.ok) throw await not(begun.message)
+    dropReport(id)
     await services.rooms.write(id, kept.get(id).conversation, { message: randomUUID(), messages: [text], author: OWNER, provider: seatOf(begun.record).tool,
-      answer: translator(begun.record.language)('The work goes on with this. The orchestrator plans up to five further features.', '이 내용으로 이어 갑니다. 오케스트레이터가 기능을 다섯 개까지 더 계획합니다.') })
+      answer: translator(begun.record.language)('The work goes on with this. The orchestrator proposes up to five further features, and nothing is built before you approve them.', '이 내용으로 이어 갑니다. 오케스트레이터가 기능을 다섯 개까지 더 제안하고, 승인하기 전에는 아무것도 만들지 않습니다.') })
       .catch(error => process.emitWarning(`The owner's text is not in the conversation: ${oneLine(error)}`))
     const answer = await answered(project)
     lead(project)
     return answer
   }
   const seatOf = record => record.participants.find(({ id }) => id === record.orchestrator)
-  // One start or further cycle at a time, since two projects must never work at once.
+  // One start, approval, other idea or further cycle at a time, since two projects must never work at once.
   async function begins(work) {
     if (starting) throw await refusal('working', null, { working: null })
     starting = work()
@@ -739,18 +818,29 @@ export async function create(context) {
       if (!record) throw await missing()
       return shown(project, record)
     },
-    // Whether the project works and the owner is still to be asked. Until then it tells the owner nothing (WEB-68).
+    // Whether the end of the project is still to come. Until then what the owner writes goes to the orchestrator, and the owner
+    // is told of nothing but the proposal (WEB-68). Not `atWork`: a proposal that waits holds back no other start.
     works(id) {
       const room = this.now(id)
-      return Boolean(room) && room.state !== 'asking'
+      return Boolean(room) && beforeEnd(room.state)
     },
-    // A message of the owner while the project works is advice (WEB-70): the orchestrator reads it before its next message, and
-    // it starts and stops nothing. Answers { provider, rests, language }, all as they
-    // were when the advice was kept, or null once the owner was asked or has the project.
+    // A message of the owner before the end. While a proposal waits it is part of the talk about it, which the orchestrator
+    // answers in the record (WEB-73): { talk: true }. Otherwise it is advice (WEB-70): the orchestrator reads it before its next
+    // message, and it starts and stops nothing. Answers { provider, rests, language }, all as they were when the advice was
+    // kept, or null once the owner was asked at the end or has the project.
     async advise(id, text) {
-      const project = await projectOf(id)
-      if (!atWorkIn(await read(project))) return null
+      const project = await projectOf(id), before = await read(project)
+      if (!isOmakase(before) || !beforeEnd(before.state)) return null
       await readable(project.root, text)
+      if (before.state === 'proposing') {
+        const { ok, reason, message } = await changeOf(project, 'talk', { text })
+        // The owner answered the proposal on another device meanwhile.
+        if (reason === 'state') return this.advise(id, text)
+        if (!ok) throw await refusal('failed', message)
+        stir(project)
+        await answered(project)
+        return { talk: true }
+      }
       const { ok, message, record } = await changeOf(project, 'advice', { text })
       if (!ok) throw await refusal('failed', message)
       await answered(project)
@@ -768,10 +858,25 @@ export async function create(context) {
       const project = await projectOf(id)
       await markFor(id, external)
       await changeOf(project, 'go-on')
-      const work = works.get(id), answer = await answered(project)
-      if (work) work.wake?.()
-      else lead(project)
+      const answer = await answered(project)
+      stir(project)
       return answer
+    },
+    // The owner's press on the proposal that waits (WEB-73). `version`: the one that the device shows.
+    async approve(id, { version } = {}, { external = false } = {}) {
+      const at = new Date(clock()).toISOString()
+      if (external) throw await refusal('trusted')
+      if (!Number.isInteger(version)) throw await refusal('value', translator(await readUiLanguage())('Name the version of the proposal.', '승인할 제안의 버전이 필요합니다.'))
+      const project = await projectOf(id)
+      return begins(() => approveNow(project, version, at))
+    },
+    // The idea is turned down, with or without a direction for the next one.
+    async another(id, { text = '' } = {}, { external = false } = {}) {
+      if (external) throw await refusal('trusted')
+      if (typeof text !== 'string') throw await refusal('value', translator(await readUiLanguage())('The direction is a text.', '방향은 글이어야 합니다.'))
+      const project = await projectOf(id), said = text.trim()
+      await readable(project.root, said)
+      return begins(() => anotherNow(project, said || null))
     },
     // The room is an ordinary one from here on. A turn that works ends by itself, and what has not landed stays on its branches.
     async take(id, { external = false } = {}) {
@@ -785,13 +890,12 @@ export async function create(context) {
       return answered(project)
     },
     async more(id, { hours, text, language } = {}, { external = false } = {}) {
-      const at = new Date(clock()).toISOString()
       if (external) throw await refusal('trusted')
       if (language !== undefined && !isOmakaseLanguage(language)) throw await refuseLanguage()
       const project = await projectOf(id), said = typeof text === 'string' ? text.trim() : ''
       if (!CONTRACT.omakaseHours.includes(hours) || !said) throw await refusal('value')
       await readable(project.root, said)
-      return begins(() => goFurther(project, { hours, text: said, language }, at))
+      return begins(() => goFurther(project, { hours, text: said, language }))
     },
     // The language of what is written from now on (WEB-68), also while the work rests. Work without a recorded one,
     // or that has ended, stays as it is. Answers { changed }.
@@ -814,6 +918,8 @@ export async function create(context) {
       const not = why => refusal('failed', t(`The project was not put away: ${why}`, `프로젝트를 치우지 못했습니다: ${why}`))
       if (!ok && record?.state !== 'away') throw await not(message)
       dropReport(id)
+      // An answer about a proposal that waited: the stop above ends nothing there.
+      work?.session?.abort()
       keep(id, { consent: null, reviewed: null })
       const answer = await shown(project, record)
       try { await services.projects.remove(id) } catch (error) { throw await not(oneLine(error)) }
@@ -909,6 +1015,8 @@ export function routes(context, service) {
     { ...CONTRACT.routes.stopOmakase, handler: ({ params, device }) => service.stop(params.id, { external: !device }) },
     { ...CONTRACT.routes.goOnOmakase, handler: ({ params, device }) => service.goOn(params.id, { external: !device }) },
     { ...CONTRACT.routes.takeOmakase, handler: ({ params, device }) => service.take(params.id, { external: !device }) },
+    { ...CONTRACT.routes.approveOmakase, handler: ({ params, body, device }) => service.approve(params.id, body ?? {}, { external: !device }) },
+    { ...CONTRACT.routes.anotherOmakase, handler: ({ params, body, device }) => service.another(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.moreOmakase, handler: ({ params, body, device }) => service.more(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.awayOmakase, handler: ({ params, body, device }) => service.away(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.languageOmakase, handler: ({ params, body, device }) => service.language(params.id, body ?? {}, { external: !device }) },

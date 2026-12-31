@@ -135,6 +135,11 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     // The coordinator's account is at its limit until `at` (seconds).
     limit: at => writeFileSync(path.join(base, 'limit'), String(at)),
     press: () => services.omakase.start({ hours: 24 }),
+    // The owner approves what is proposed, after which the work goes on by itself.
+    async approve() {
+      await until(() => services.omakase.now(id)?.state === 'proposing', 'nothing was proposed')
+      assert.equal((await services.omakase.approve(id, { version: (await read()).proposals.at(-1).version })).state, 'building')
+    },
     rewrite: fields => writeFileSync(omakaseFile(runtime), JSON.stringify({ ...JSON.parse(readFileSync(omakaseFile(runtime), 'utf8')), ...fields })),
     prompts: () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [],
     asked: () => until(async () => (await read()).state === 'asking' && services.omakase.now(id).state === 'asking', 'the work never ended'),
@@ -154,6 +159,7 @@ const RELEASES = [1, 2, 3].flatMap(() => proposal('release'))
 test('the steps go from the discussion to the review, each feature in a marked conversation of its own, and nothing is told', async t => {
   const room = await setup(t, { leaves: ['f1'], features: ['Timer', 'Sounds', 'Themes'] }), { room: id, conversation } = await room.press()
   assert.equal(id, room.id)
+  await room.approve()
   await room.asked()
   await room.reported()
   // A feature that was left out is followed by the next one.
@@ -186,7 +192,7 @@ test('the steps go from the discussion to the review, each feature in a marked c
 
   // Every device followed the steps, and the settled name replaced the first one.
   const events = room.rooms().filter(({ omakase }) => omakase), steps = events.map(({ omakase }) => omakase.step)
-  assert.deepEqual(steps.filter((step, index) => step !== steps[index - 1]), ['discussing', 'planning', 'foundation', 'building', 'checking', 'publishing', 'asking'])
+  assert.deepEqual(steps.filter((step, index) => step !== steps[index - 1]), ['discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'asking'])
   assert.deepEqual([...new Set(events.map(({ name, omakase }) => `${name} ${omakase.named}`))], [`${room.project.name} false`, 'Tea Timer true'])
   assert.ok(events.some(({ state, omakase }) => state === 'working' && omakase.step === 'discussing'))
   assert.deepEqual([events.at(-1).omakase.landed, events.at(-1).omakase.planned, (await room.services.rooms.list())[0].omakase.state], [2, 3, 'asking'])
@@ -197,6 +203,7 @@ test('language: a change applies to what is written from then on, and what stand
   let room
   room = await setup(t, { features: ['Timer'], before: name => name === 'f1 end' ? room.change('language', { language: 'ko' }) : undefined })
   const { conversation } = await room.services.omakase.start({ hours: 24, language: 'en' })
+  await room.approve()
   await room.asked()
   assert.deepEqual((await room.tabs()).map(({ title }) => title), ['Foundation', 'Timer', '배포', '배포', '배포'])
   const turns = await room.turns(conversation)
@@ -207,6 +214,7 @@ test('language: a change applies to what is written from then on, and what stand
 
 test('what blocks in the review is repaired and looked at again', async t => {
   const room = await setup(t, { blocks: 1, features: ['Timer'] }), { conversation } = await room.press()
+  await room.approve()
   await room.asked()
   await room.reported()
   assert.deepEqual(room.calls.slice(CORE.length), [...proposal('foundation'), ...proposal('f1'), 'final-review 1', ...proposal('repair'), 'final-review 2', ...RELEASES, 'report'])
@@ -224,6 +232,8 @@ test('a restart in each step goes on and sends no message twice', async t => {
   let reached = next()
   const { conversation } = await room.press()
   for (const name of wanted) {
+    // The restart before left the proposal waiting.
+    if (name === 'foundation talk') await room.approve()
     assert.equal(await Promise.race([reached, delay(15_000, 'nothing', { ref: false })]), name)
     reached = next()
     await room.start()
@@ -264,6 +274,7 @@ test('a wait for a limit calls no model until its time, also after a restart and
   const talk = limited('message 2', 1200)
   await room.press()
   await quiet(await talk)
+  await room.approve()
   await quiet(await limited('f1 end', 1200))
   await room.asked()
   assert.deepEqual([room.calls.filter(name => name === 'message 2').length, room.calls.filter(name => name === 'f1 end').length, room.notices()], [2, 2, []])
@@ -273,6 +284,7 @@ test('a coordinator at its limit does not end the proposal: the orchestrator is 
   let resets
   const room = await setup(t, { features: ['Timer'], before: name => name === 'f1 talk' ? room.limit(resets = Math.ceil(Date.now() / 1000) + 2) : undefined })
   await room.press()
+  await room.approve()
   await room.until(async () => (await room.read()).waitUntil)
   assert.deepEqual([(await room.read()).waitUntil, room.calls.at(-1), (await readYammyRun(room.runtime)).run.state], [new Date(resets * 1000).toISOString(), 'f1 talk', 'working'])
   await room.until(() => room.calls.includes('f1 end'))
@@ -285,6 +297,7 @@ test('a coordinator at its limit does not end the proposal: the orchestrator is 
 test('without an account that can run the work waits in place of its end', async t => {
   const room = await setup(t, { features: ['Timer'], before: name => name === 'settle-plan' ? void (room.context.deps.accountSignIn = async () => false) : undefined })
   await room.press()
+  await room.approve()
   await room.until(async () => (await room.read()).waitUntil)
   assert.deepEqual([(await room.read()).state, room.calls.at(-1), await room.tabs()], ['building', 'settle-plan', []])
 })
@@ -297,6 +310,7 @@ test('a held room waits and goes on after its update', async t => {
   await delay(150)
   assert.deepEqual([room.calls.length, room.services.omakase.writes(room.id)], [calls, []])
   lockKit(room.root, SERVER_VERSION)
+  await room.approve()
   await room.asked()
   assert.equal(room.calls[1], 'message 2')
 })
@@ -315,6 +329,7 @@ test('Yammy now and the interval start nothing in an omakase project, and Stop l
   // No update of the project's GUSTA begins beside the session.
   await assert.rejects(services.rooms.changeKit(room.id, () => assert.fail('it began'), 'claude'), error => error.refused === 'working')
   open()
+  await room.approve()
   await room.until(() => room.calls.at(-1) === 'f1 end')
   const { conversation: talk } = services.yammy.now(room.id)
   assert.equal(await services.yammy.stop(room.id, talk), true)
@@ -327,6 +342,7 @@ test('a removed project is led no further, and a step that keeps failing ends th
   const gone = new Promise(resolve => { reached = resolve })
   const room = await setup(t, { before: name => name === 'foundation end' ? new Promise(() => reached()) : undefined })
   await room.press()
+  await room.approve()
   await gone
   const calls = room.calls.length
   await room.services.rooms.close(room.id)

@@ -356,14 +356,15 @@ export function create(context) {
       await queue
     },
     // A Yammy run ended (WEB-64), told once for each run. `asks`: it is complete and `text` is its request to the owner, a
-    // question of the room. Otherwise it stopped. An omakase project asks the same way at the end of each cycle (WEB-70),
-    // with the recorded `language` of the project where it has one. Throws when the notice could not be posted.
-    async yammy(project, { run, conversation, text, asks = false, language }) {
+    // question of the room. Otherwise it stopped. An omakase project asks the same way about each proposal (WEB-73), with an
+    // `alert` of its own, and at the end of each cycle (WEB-70), with the recorded `language` of the project where it has one.
+    // `name`: the words in place of the name of a project that has none yet. Throws when the notice could not be posted.
+    async yammy(project, { run, conversation, text, asks = false, alert = 'question', language, name }) {
       const room = await services.projects?.find(project), key = `${room?.id}/${run}`
       if (!room) return
       enqueue(async () => {
         if (endedRuns.has(key)) return
-        await post(room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? 'question' : 'ended', run, ...(asks && { language }) })
+        await post(name ? { ...room, name } : room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? alert : 'ended', run, ...(asks && { language }) })
         endedRuns.add(key)
       })
       await queue
