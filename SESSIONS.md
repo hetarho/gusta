@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| exthold | srv2304254 | autopilot | 2026-12-31T17:58Z | 2026-12-31T18:01Z | - | gusta-session-start-exthold-adb0dbf4 | fea61f6f1da9 | 5e7ba77539c986d5549638a9 |
+| exthold | srv2304254 | autopilot | 2026-12-31T17:58Z | 2026-12-31T18:03Z | T1000 | gusta-session-start-exthold-adb0dbf4 | 4b14641579f3 | 5e7ba77539c986d5549638a9 |
 | omkworth | srv2304254 | autopilot | 2026-12-31T18:01Z | 2026-12-31T18:01Z | T1001 | gusta-session-start-omkworth-0e16724e | 2e309c496de2 | 6a223c658f2739112b4f836b |
 
 ## inbox
