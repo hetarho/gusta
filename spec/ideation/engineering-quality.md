@@ -27,7 +27,7 @@ The person talking to GUSTA needs a quick and competent interlocutor. A possible
 - -
 
 ## domains
-- [o] QUALITY: engineering evaluation, coordinator judgement, evidence from later changes and criteria for proposing workflow changes
+- [o] EVAL: engineering evaluation, coordinator judgement, evidence from later changes and criteria for proposing workflow changes
 
 ## open
 - -
