@@ -84,6 +84,7 @@ gusta-kind: sessions
 | T949 | work | gusta-session-start-omakase-c3f156b2 | 45de94c4ee13 | 2026-12-31T04:51Z |
 
 ## log
+- 261231 fix web: tests for the reads of other work (WEB-71)
 - 261231 T946 T947 T948 T949 integrated
 - 261231 ended the reservation of worktitl at 2026-12-31T04:44Z
 - 261231 T954 done
@@ -103,4 +104,3 @@ gusta-kind: sessions
 - 261231 T951 done
 - 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
 - 261231 T956 done
-- 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
