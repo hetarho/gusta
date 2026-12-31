@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:03:39.220Z",
-  "sourceCommit": "506f1c7f99c03b9cc9edcefa9b46ca70202bd0bc",
+  "snapshotAt": "2026-12-31T10:20:32.050Z",
+  "sourceCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -27,7 +27,7 @@
       "T988"
     ],
     "lastRun": {
-      "id": "c7174ab2-d9a2-4687-b6aa-245d5454fda6",
+      "id": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -48,11 +48,17 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T09:57:50.357Z",
-      "stoppedAt": "2026-12-31T10:03:38.387Z",
-      "dispatched": 1,
-      "outcome": "needs-attention",
-      "failures": [],
+      "startedAt": "2026-12-31T10:06:04.688Z",
+      "stoppedAt": "2026-12-31T10:20:31.217Z",
+      "dispatched": 6,
+      "outcome": "interrupted",
+      "failures": [
+        {
+          "attempt": "7fe8b67f-00f1-4887-b164-2576839bab89",
+          "role": "worker",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -63,18 +69,18 @@
     "remaining": 1,
     "running": 0,
     "review": 0,
-    "blocked": 0,
-    "unassigned": 1
+    "blocked": 1,
+    "unassigned": 0
   },
   "tasks": [
     {
       "id": "T986",
-      "title": "A loop follows the work mode",
+      "title": "A loop follows the work mode, and a returned task holds no merge",
       "dep": [
         "T979"
       ],
       "lane": "loop-mode",
-      "status": "todo"
+      "status": "blocked"
     }
   ],
   "attempts": [
@@ -1177,6 +1183,150 @@
           "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
           "startedAt": "2026-12-31T09:48:30.839Z",
           "finishedAt": "2026-12-31T09:48:31.514Z"
+        }
+      ]
+    },
+    {
+      "id": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "group": "prod",
+      "taskId": "T986",
+      "tasks": [
+        "T986"
+      ],
+      "lane": "loop-mode",
+      "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/worker-1",
+      "contributors": [
+        "458f9f04-5c53-4c88-a679-fdebfa22bbf7/worker-1"
+      ],
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "createdAt": "2026-12-31T10:06:08.041Z",
+      "startCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+      "submittedBase": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+      "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+      "submittedAt": "2026-12-31T10:17:37.379Z",
+      "risk": null,
+      "dispatch": {
+        "id": "c2d85236-1ee4-4aa0-a3b0-5b62e46bfea6",
+        "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+        "role": "worker",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-31T10:19:06.600Z",
+        "finishedAt": "2026-12-31T10:20:28.797Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
+      },
+      "reviewHistory": [
+        {
+          "id": "4fb3d30b-b510-4466-8b32-9d7d3ce0c7be",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test). These failures are absent on bcfe2882e0a5f2b7268032092c7bd63b02156e0c, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "95e737f673e9da50150342897eec792e66e7f8c5",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "createdAt": "2026-12-31T10:11:50.506Z",
+          "finishedAt": "2026-12-31T10:11:50.506Z",
+          "invalidatedAt": "2026-12-31T10:11:51.478Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "54d55822-12a0-47a0-a68e-917bbc826bb7",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T986 · src/vibe-loop.mjs:2697–2723",
+              "message": "첫 요청 기획 단위에서는 selected와 repairTask가 모두 null이어서 recovering이 항상 true입니다. 제출된 테스트 카탈로그로 라우팅을 확인하면 economy 예고는 sonnet@medium이지만 실제 실행은 opus@high가 됩니다. speed도 동일하게 opus@high로 실행됩니다. 실제 수리 태스크가 있을 때만 동등성 검사를 적용하고, 요청의 첫 실행이 예고와 일치하는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:528–535, 2975–2976",
+              "message": "요청 기획이 실패하면 이전 경로를 worker로 전달해 상향하더라도 keepRoute가 실패한 경로를 다시 선택합니다. 제출된 카탈로그에서 opus@high 실패 후 fable@high가 선택됐다가 opus@high로 되돌아가는 것을 확인했습니다. 실패한 경로와 명시적으로 작업 모드를 바꾼 재개에서는 이전 경로를 복원하지 않도록 하고 두 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:125, 3031",
+              "message": "일반 태스크가 작업물을 남기고 정상적으로 continue를 반환해도 raisesRoute가 true가 됩니다. run:이 없는 economy 태스크는 다음 단위에서 실패 없이도 sonnet@medium에서 opus@high로 올라갑니다. 진행 중인 작업의 인계와 실패를 구분해 정상 인계에는 선택한 모드를 유지하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T986 · src/vibe-loop.mjs:126, src/session-publish.mjs:79",
+              "message": "원격 업로드 실패 후 vibe session publish로 재전송하면 loopRecord 대신 portable을 사용해 workMode가 빠집니다. 다른 기기에서 재개할 때도 모드가 유지되도록 공통 직렬화 함수에 저장하는 편이 좋습니다."
+            }
+          ],
+          "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+          "createdAt": "2026-12-31T10:13:45.060Z",
+          "finishedAt": "2026-12-31T10:15:17.966Z",
+          "invalidatedAt": "2026-12-31T10:15:18.815Z",
+          "invalidationReason": "correction assigned"
+        },
+        {
+          "id": "aa20f7d6-9a11-4d2e-97b5-0f33a31dca5d",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T986의 a5f18db07에서 이전 병합 회귀와 기획 첫 실행, 정상 인계 수정 및 워커의 검증 기록을 확인했습니다. ARCH-65의 실패 후 재배정과 기기 간 재개에 세 가지 문제가 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:529–534",
+              "message": "기본 auto 모드에서 요청 기획이 실패하면 이전 경로를 worker로만 전달합니다. routeAgent는 비기본 모드에서만 이를 회피 대상으로 사용합니다. 제출된 카탈로그로 확인한 결과 opus@high 실패 후 같은 경로가 반복되며, avoid에 전달하면 fable@high가 선택됩니다. auto에서도 실패한 요청 경로를 회피하도록 수정하고 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:2950–2956, 3020–3033",
+              "message": "일반 태스크가 중간 커밋을 남긴 뒤 exitCode 1로 종료되고 미커밋 변경이 없으면 stalled와 recovery 모두 실패를 기록하지 않습니다. run:이 없는 economy 태스크는 다음 실행도 sonnet@medium으로 시작합니다. 커밋 유무와 별개로 실제 실패의 경로를 보존해 다음 실행에 ARCH-65의 상향 규칙을 적용하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:538, 642, 729, 781–820",
+              "message": "dry-run의 launch.command가 설정에서 읽은 비기본 모드까지 명시적 --work-mode로 변환합니다. 다른 기기에서 speed로 시작한 작업을 로컬 설정이 economy인 기기에서 이어 갈 때, 스킬 지침대로 예고 명령을 실행하면 원격 기록을 읽은 뒤에도 economy가 우선합니다. 사용자가 지정한 옵션과 설정에서 읽은 값을 구분하고, 예고 명령을 통한 기기 간 재개에서도 저장된 모드가 유지되는지 검증하세요."
+            }
+          ],
+          "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+          "createdAt": "2026-12-31T10:17:39.777Z",
+          "finishedAt": "2026-12-31T10:19:04.804Z",
+          "invalidatedAt": "2026-12-31T10:19:06.058Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T986",
+          "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+          "at": "2026-12-31T10:17:37.300Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T10:17:36.624Z",
+              "finishedAt": "2026-12-31T10:17:36.974Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T10:17:36.624Z",
+          "finishedAt": "2026-12-31T10:17:36.974Z"
         }
       ]
     }
@@ -14699,6 +14849,1132 @@
           "dispatched": 1,
           "outcome": "needs-attention",
           "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2738,
+      "at": "2026-12-31T10:06:07.213Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:06:04.688Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2740,
+      "at": "2026-12-31T10:06:08.041Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "7fe8b67f-00f1-4887-b164-2576839bab89",
+        "group": "prod",
+        "taskId": "T986",
+        "tasks": [
+          "T986"
+        ],
+        "lane": "loop-mode",
+        "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/worker-1",
+        "contributors": [
+          "458f9f04-5c53-4c88-a679-fdebfa22bbf7/worker-1"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T10:06:08.041Z",
+        "startCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c"
+      }
+    },
+    {
+      "sequence": 2744,
+      "at": "2026-12-31T10:06:08.832Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2747,
+      "at": "2026-12-31T10:06:13.209Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "27069a4e-f2de-4952-bce7-f66554a140e5",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:06:13.208Z"
+        }
+      }
+    },
+    {
+      "sequence": 2748,
+      "at": "2026-12-31T10:06:13.319Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "27069a4e-f2de-4952-bce7-f66554a140e5",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:06:13.208Z"
+        }
+      }
+    },
+    {
+      "sequence": 2767,
+      "at": "2026-12-31T10:10:24.161Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2768,
+      "at": "2026-12-31T10:10:24.582Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2769,
+      "at": "2026-12-31T10:10:24.730Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2777,
+      "at": "2026-12-31T10:11:50.576Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+        "review": {
+          "id": "4fb3d30b-b510-4466-8b32-9d7d3ce0c7be",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test). These failures are absent on bcfe2882e0a5f2b7268032092c7bd63b02156e0c, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "95e737f673e9da50150342897eec792e66e7f8c5",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "createdAt": "2026-12-31T10:11:50.506Z",
+          "finishedAt": "2026-12-31T10:11:50.506Z"
+        }
+      }
+    },
+    {
+      "sequence": 2778,
+      "at": "2026-12-31T10:11:50.687Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "27069a4e-f2de-4952-bce7-f66554a140e5",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:06:13.208Z",
+          "finishedAt": "2026-12-31T10:11:50.686Z",
+          "error": null,
+          "summary": "T986 구현을 완료했습니다. 루프의 작업 모드 적용·재개·실패 후 재시도와 병합 대기 조건을 수정했습니다. 영향 테스트 104개와 스킬 동기화 검사를 통과했습니다. lint의 기존 경고 5건과 검토 후보 20건은 결과에 기록했습니다. CLI 옵션 등록은 개발 브랜치 병합에, 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2779,
+      "at": "2026-12-31T10:11:51.478Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4fb3d30b-b510-4466-8b32-9d7d3ce0c7be",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test). These failures are absent on bcfe2882e0a5f2b7268032092c7bd63b02156e0c, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "95e737f673e9da50150342897eec792e66e7f8c5",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "createdAt": "2026-12-31T10:11:50.506Z",
+            "finishedAt": "2026-12-31T10:11:50.506Z",
+            "invalidatedAt": "2026-12-31T10:11:51.478Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2780,
+      "at": "2026-12-31T10:11:51.913Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "656739b5-8a27-47b4-a974-6a0059eeaa61",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:11:51.913Z"
+        }
+      }
+    },
+    {
+      "sequence": 2781,
+      "at": "2026-12-31T10:11:52.025Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "656739b5-8a27-47b4-a974-6a0059eeaa61",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:11:51.913Z"
+        }
+      }
+    },
+    {
+      "sequence": 2782,
+      "at": "2026-12-31T10:13:41.869Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2783,
+      "at": "2026-12-31T10:13:42.241Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2784,
+      "at": "2026-12-31T10:13:42.419Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2785,
+      "at": "2026-12-31T10:13:43.202Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+        "submittedBase": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+        "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+        "submittedAt": "2026-12-31T10:13:43.201Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T986",
+            "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+            "at": "2026-12-31T10:13:43.147Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:13:42.705Z",
+                "finishedAt": "2026-12-31T10:13:42.930Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:13:42.705Z",
+            "finishedAt": "2026-12-31T10:13:42.930Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2786,
+      "at": "2026-12-31T10:13:43.296Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "656739b5-8a27-47b4-a974-6a0059eeaa61",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:11:51.913Z",
+          "finishedAt": "2026-12-31T10:13:43.296Z",
+          "error": null,
+          "summary": "지적된 검사 명령을 그대로 재실행해 캐시 없이 74.7초 만에 통과했습니다. 영향 테스트 104개와 스킬 동기화 검사 24개가 통과했으며, T986 검증 기록을 갱신했습니다. 기존 lint 경고 5건과 검토 후보 20건은 남아 있습니다. 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2787,
+      "at": "2026-12-31T10:13:45.060Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "54d55822-12a0-47a0-a68e-917bbc826bb7",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "reviewing",
+          "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+          "createdAt": "2026-12-31T10:13:45.060Z"
+        }
+      }
+    },
+    {
+      "sequence": 2788,
+      "at": "2026-12-31T10:13:45.790Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1116a0e5-f28f-4b19-afa6-817b1abbdde8",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:13:45.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 2789,
+      "at": "2026-12-31T10:13:45.881Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "1116a0e5-f28f-4b19-afa6-817b1abbdde8",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:13:45.790Z"
+        }
+      }
+    },
+    {
+      "sequence": 2811,
+      "at": "2026-12-31T10:15:17.966Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다.",
+        "review": {
+          "id": "54d55822-12a0-47a0-a68e-917bbc826bb7",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "T986 · src/vibe-loop.mjs:2697–2723",
+              "message": "첫 요청 기획 단위에서는 selected와 repairTask가 모두 null이어서 recovering이 항상 true입니다. 제출된 테스트 카탈로그로 라우팅을 확인하면 economy 예고는 sonnet@medium이지만 실제 실행은 opus@high가 됩니다. speed도 동일하게 opus@high로 실행됩니다. 실제 수리 태스크가 있을 때만 동등성 검사를 적용하고, 요청의 첫 실행이 예고와 일치하는지 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:528–535, 2975–2976",
+              "message": "요청 기획이 실패하면 이전 경로를 worker로 전달해 상향하더라도 keepRoute가 실패한 경로를 다시 선택합니다. 제출된 카탈로그에서 opus@high 실패 후 fable@high가 선택됐다가 opus@high로 되돌아가는 것을 확인했습니다. 실패한 경로와 명시적으로 작업 모드를 바꾼 재개에서는 이전 경로를 복원하지 않도록 하고 두 경우를 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:125, 3031",
+              "message": "일반 태스크가 작업물을 남기고 정상적으로 continue를 반환해도 raisesRoute가 true가 됩니다. run:이 없는 economy 태스크는 다음 단위에서 실패 없이도 sonnet@medium에서 opus@high로 올라갑니다. 진행 중인 작업의 인계와 실패를 구분해 정상 인계에는 선택한 모드를 유지하세요."
+            },
+            {
+              "priority": "P3",
+              "where": "T986 · src/vibe-loop.mjs:126, src/session-publish.mjs:79",
+              "message": "원격 업로드 실패 후 vibe session publish로 재전송하면 loopRecord 대신 portable을 사용해 workMode가 빠집니다. 다른 기기에서 재개할 때도 모드가 유지되도록 공통 직렬화 함수에 저장하는 편이 좋습니다."
+            }
+          ],
+          "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+          "createdAt": "2026-12-31T10:13:45.060Z",
+          "finishedAt": "2026-12-31T10:15:17.966Z"
+        }
+      }
+    },
+    {
+      "sequence": 2812,
+      "at": "2026-12-31T10:15:18.071Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "1116a0e5-f28f-4b19-afa6-817b1abbdde8",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:13:45.790Z",
+          "finishedAt": "2026-12-31T10:15:18.071Z",
+          "error": null,
+          "summary": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다."
+        }
+      }
+    },
+    {
+      "sequence": 2813,
+      "at": "2026-12-31T10:15:18.816Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4fb3d30b-b510-4466-8b32-9d7d3ce0c7be",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test). These failures are absent on bcfe2882e0a5f2b7268032092c7bd63b02156e0c, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "95e737f673e9da50150342897eec792e66e7f8c5",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "createdAt": "2026-12-31T10:11:50.506Z",
+            "finishedAt": "2026-12-31T10:11:50.506Z",
+            "invalidatedAt": "2026-12-31T10:11:51.478Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "54d55822-12a0-47a0-a68e-917bbc826bb7",
+            "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T986 · src/vibe-loop.mjs:2697–2723",
+                "message": "첫 요청 기획 단위에서는 selected와 repairTask가 모두 null이어서 recovering이 항상 true입니다. 제출된 테스트 카탈로그로 라우팅을 확인하면 economy 예고는 sonnet@medium이지만 실제 실행은 opus@high가 됩니다. speed도 동일하게 opus@high로 실행됩니다. 실제 수리 태스크가 있을 때만 동등성 검사를 적용하고, 요청의 첫 실행이 예고와 일치하는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:528–535, 2975–2976",
+                "message": "요청 기획이 실패하면 이전 경로를 worker로 전달해 상향하더라도 keepRoute가 실패한 경로를 다시 선택합니다. 제출된 카탈로그에서 opus@high 실패 후 fable@high가 선택됐다가 opus@high로 되돌아가는 것을 확인했습니다. 실패한 경로와 명시적으로 작업 모드를 바꾼 재개에서는 이전 경로를 복원하지 않도록 하고 두 경우를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:125, 3031",
+                "message": "일반 태스크가 작업물을 남기고 정상적으로 continue를 반환해도 raisesRoute가 true가 됩니다. run:이 없는 economy 태스크는 다음 단위에서 실패 없이도 sonnet@medium에서 opus@high로 올라갑니다. 진행 중인 작업의 인계와 실패를 구분해 정상 인계에는 선택한 모드를 유지하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T986 · src/vibe-loop.mjs:126, src/session-publish.mjs:79",
+                "message": "원격 업로드 실패 후 vibe session publish로 재전송하면 loopRecord 대신 portable을 사용해 workMode가 빠집니다. 다른 기기에서 재개할 때도 모드가 유지되도록 공통 직렬화 함수에 저장하는 편이 좋습니다."
+              }
+            ],
+            "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+            "createdAt": "2026-12-31T10:13:45.060Z",
+            "finishedAt": "2026-12-31T10:15:17.966Z",
+            "invalidatedAt": "2026-12-31T10:15:18.815Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2814,
+      "at": "2026-12-31T10:15:19.276Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0f9893eb-bca5-4f2f-a265-4528e4765786",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:15:19.276Z"
+        }
+      }
+    },
+    {
+      "sequence": 2815,
+      "at": "2026-12-31T10:15:19.417Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "0f9893eb-bca5-4f2f-a265-4528e4765786",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:15:19.276Z"
+        }
+      }
+    },
+    {
+      "sequence": 2824,
+      "at": "2026-12-31T10:17:35.300Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2825,
+      "at": "2026-12-31T10:17:36.028Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2826,
+      "at": "2026-12-31T10:17:36.232Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2827,
+      "at": "2026-12-31T10:17:37.379Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+        "submittedAt": "2026-12-31T10:17:37.379Z",
+        "steps": [
+          {
+            "taskId": "T986",
+            "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+            "at": "2026-12-31T10:17:37.300Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T10:17:36.624Z",
+                "finishedAt": "2026-12-31T10:17:36.974Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T10:17:36.624Z",
+            "finishedAt": "2026-12-31T10:17:36.974Z"
+          }
+        ],
+        "verifiedCommit": "a5f18db07fe042e291c5eea2095a99c2daecb478"
+      }
+    },
+    {
+      "sequence": 2828,
+      "at": "2026-12-31T10:17:37.580Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "0f9893eb-bca5-4f2f-a265-4528e4765786",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:15:19.276Z",
+          "finishedAt": "2026-12-31T10:17:37.580Z",
+          "error": null,
+          "summary": "리뷰 지적 4건을 수정했습니다. 첫 요청의 실행과 예고를 일치시키고, 실패한 경로의 재선택을 막았으며, 정상 인계와 명시적 모드 변경을 구분했습니다. 수동 재전송에도 모드가 유지되도록 공통 직렬화 함수로 저장 로직을 옮겼습니다. 영향 테스트 10개와 lint가 통과했습니다. 기존 경고 5건과 검토 후보 20건은 남아 있으며, 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2829,
+      "at": "2026-12-31T10:17:39.777Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "aa20f7d6-9a11-4d2e-97b5-0f33a31dca5d",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "reviewing",
+          "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+          "createdAt": "2026-12-31T10:17:39.777Z"
+        }
+      }
+    },
+    {
+      "sequence": 2830,
+      "at": "2026-12-31T10:17:40.604Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b3d35d70-2ee5-416d-ac85-2a2b9b9f5862",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:17:40.604Z"
+        }
+      }
+    },
+    {
+      "sequence": 2831,
+      "at": "2026-12-31T10:17:40.705Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "b3d35d70-2ee5-416d-ac85-2a2b9b9f5862",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:17:40.604Z"
+        }
+      }
+    },
+    {
+      "sequence": 2837,
+      "at": "2026-12-31T10:19:04.804Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T986의 a5f18db07에서 이전 병합 회귀와 기획 첫 실행, 정상 인계 수정 및 워커의 검증 기록을 확인했습니다. ARCH-65의 실패 후 재배정과 기기 간 재개에 세 가지 문제가 남아 있습니다.",
+        "review": {
+          "id": "aa20f7d6-9a11-4d2e-97b5-0f33a31dca5d",
+          "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T986의 a5f18db07에서 이전 병합 회귀와 기획 첫 실행, 정상 인계 수정 및 워커의 검증 기록을 확인했습니다. ARCH-65의 실패 후 재배정과 기기 간 재개에 세 가지 문제가 남아 있습니다.",
+          "findings": [
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:529–534",
+              "message": "기본 auto 모드에서 요청 기획이 실패하면 이전 경로를 worker로만 전달합니다. routeAgent는 비기본 모드에서만 이를 회피 대상으로 사용합니다. 제출된 카탈로그로 확인한 결과 opus@high 실패 후 같은 경로가 반복되며, avoid에 전달하면 fable@high가 선택됩니다. auto에서도 실패한 요청 경로를 회피하도록 수정하고 검증하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:2950–2956, 3020–3033",
+              "message": "일반 태스크가 중간 커밋을 남긴 뒤 exitCode 1로 종료되고 미커밋 변경이 없으면 stalled와 recovery 모두 실패를 기록하지 않습니다. run:이 없는 economy 태스크는 다음 실행도 sonnet@medium으로 시작합니다. 커밋 유무와 별개로 실제 실패의 경로를 보존해 다음 실행에 ARCH-65의 상향 규칙을 적용하세요."
+            },
+            {
+              "priority": "P2",
+              "where": "T986 · src/vibe-loop.mjs:538, 642, 729, 781–820",
+              "message": "dry-run의 launch.command가 설정에서 읽은 비기본 모드까지 명시적 --work-mode로 변환합니다. 다른 기기에서 speed로 시작한 작업을 로컬 설정이 economy인 기기에서 이어 갈 때, 스킬 지침대로 예고 명령을 실행하면 원격 기록을 읽은 뒤에도 economy가 우선합니다. 사용자가 지정한 옵션과 설정에서 읽은 값을 구분하고, 예고 명령을 통한 기기 간 재개에서도 저장된 모드가 유지되는지 검증하세요."
+            }
+          ],
+          "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+          "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+          "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+          "createdAt": "2026-12-31T10:17:39.777Z",
+          "finishedAt": "2026-12-31T10:19:04.804Z"
+        }
+      }
+    },
+    {
+      "sequence": 2838,
+      "at": "2026-12-31T10:19:05.071Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "b3d35d70-2ee5-416d-ac85-2a2b9b9f5862",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:17:40.604Z",
+          "finishedAt": "2026-12-31T10:19:05.071Z",
+          "error": null,
+          "summary": "T986의 a5f18db07에서 이전 병합 회귀와 기획 첫 실행, 정상 인계 수정 및 워커의 검증 기록을 확인했습니다. ARCH-65의 실패 후 재배정과 기기 간 재개에 세 가지 문제가 남아 있습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2839,
+      "at": "2026-12-31T10:19:06.058Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "4fb3d30b-b510-4466-8b32-9d7d3ce0c7be",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `printf \"%s\\n\" \"node ./bin/gusta.mjs lint >/tmp/tmp.gjDaRI4ItV/0 2>&1\" \"node ./bin/gusta.mjs check >/tmp/tmp.gjDaRI4ItV/1 2>&1\" \"node --test test/settings.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs >/tmp/tmp.gjDaRI4ItV/2 2>&1\" \"node --test test/loop-work-mode.test.mjs >/tmp/tmp.gjDaRI4ItV/3 2>&1\" \"node --test test/vibe-loop-one-session.test.mjs >/tmp/tmp.gjDaRI4ItV/4 2>&1\" \"node --test --test-name-pattern=\\\"the hook gets one needs-judgment\\\" test/vibe-loop-control.test.mjs >/tmp/tmp.gjDaRI4ItV/5 2>&1\" \"node --test --test-name-pattern=\\\"a task a unit parks is given back\\\" test/vibe-loop-landing.test.mjs >/tmp/tmp.gjDaRI4ItV/6 2>&1\" \"node --test --test-name-pattern=\\\"a session cut on one device goes on\\\" test/vibe-loop-remote.test.mjs >/tmp/tmp.gjDaRI4ItV/7 2>&1\" \"node --test --test-name-pattern=\\\"a task closed by hand is not done\\\" test/vibe-loop-recovery.test.mjs >/tmp/tmp.gjDaRI4ItV/8 2>&1\" \"node --test --test-name-pattern=\\\"preview of a request|stays with a run of the same tag|a planning unit is plan\\\" test/vibe-loop-route.test.mjs >/tmp/tmp.gjDaRI4ItV/9 2>&1\" | xargs -d '\\n' -P 10 -n 1 sh -c` (its output names no test). These failures are absent on bcfe2882e0a5f2b7268032092c7bd63b02156e0c, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "95e737f673e9da50150342897eec792e66e7f8c5",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "createdAt": "2026-12-31T10:11:50.506Z",
+            "finishedAt": "2026-12-31T10:11:50.506Z",
+            "invalidatedAt": "2026-12-31T10:11:51.478Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "54d55822-12a0-47a0-a68e-917bbc826bb7",
+            "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T986의 병합 회귀 수정과 워커의 104개 테스트 통과 기록을 확인했습니다. 다만 3b9fb37b8의 요청 기획 실행과 재시도에서 ARCH-65의 작업 모드 규칙이 깨집니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "T986 · src/vibe-loop.mjs:2697–2723",
+                "message": "첫 요청 기획 단위에서는 selected와 repairTask가 모두 null이어서 recovering이 항상 true입니다. 제출된 테스트 카탈로그로 라우팅을 확인하면 economy 예고는 sonnet@medium이지만 실제 실행은 opus@high가 됩니다. speed도 동일하게 opus@high로 실행됩니다. 실제 수리 태스크가 있을 때만 동등성 검사를 적용하고, 요청의 첫 실행이 예고와 일치하는지 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:528–535, 2975–2976",
+                "message": "요청 기획이 실패하면 이전 경로를 worker로 전달해 상향하더라도 keepRoute가 실패한 경로를 다시 선택합니다. 제출된 카탈로그에서 opus@high 실패 후 fable@high가 선택됐다가 opus@high로 되돌아가는 것을 확인했습니다. 실패한 경로와 명시적으로 작업 모드를 바꾼 재개에서는 이전 경로를 복원하지 않도록 하고 두 경우를 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:125, 3031",
+                "message": "일반 태스크가 작업물을 남기고 정상적으로 continue를 반환해도 raisesRoute가 true가 됩니다. run:이 없는 economy 태스크는 다음 단위에서 실패 없이도 sonnet@medium에서 opus@high로 올라갑니다. 진행 중인 작업의 인계와 실패를 구분해 정상 인계에는 선택한 모드를 유지하세요."
+              },
+              {
+                "priority": "P3",
+                "where": "T986 · src/vibe-loop.mjs:126, src/session-publish.mjs:79",
+                "message": "원격 업로드 실패 후 vibe session publish로 재전송하면 loopRecord 대신 portable을 사용해 workMode가 빠집니다. 다른 기기에서 재개할 때도 모드가 유지되도록 공통 직렬화 함수에 저장하는 편이 좋습니다."
+              }
+            ],
+            "commit": "3b9fb37b8fa344d5ac865a051c7ec34e8a98b935",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "submissionId": "edd32a3e-f3da-4d99-8327-334eb845bd9e",
+            "createdAt": "2026-12-31T10:13:45.060Z",
+            "finishedAt": "2026-12-31T10:15:17.966Z",
+            "invalidatedAt": "2026-12-31T10:15:18.815Z",
+            "invalidationReason": "correction assigned"
+          },
+          {
+            "id": "aa20f7d6-9a11-4d2e-97b5-0f33a31dca5d",
+            "owner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T986의 a5f18db07에서 이전 병합 회귀와 기획 첫 실행, 정상 인계 수정 및 워커의 검증 기록을 확인했습니다. ARCH-65의 실패 후 재배정과 기기 간 재개에 세 가지 문제가 남아 있습니다.",
+            "findings": [
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:529–534",
+                "message": "기본 auto 모드에서 요청 기획이 실패하면 이전 경로를 worker로만 전달합니다. routeAgent는 비기본 모드에서만 이를 회피 대상으로 사용합니다. 제출된 카탈로그로 확인한 결과 opus@high 실패 후 같은 경로가 반복되며, avoid에 전달하면 fable@high가 선택됩니다. auto에서도 실패한 요청 경로를 회피하도록 수정하고 검증하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:2950–2956, 3020–3033",
+                "message": "일반 태스크가 중간 커밋을 남긴 뒤 exitCode 1로 종료되고 미커밋 변경이 없으면 stalled와 recovery 모두 실패를 기록하지 않습니다. run:이 없는 economy 태스크는 다음 실행도 sonnet@medium으로 시작합니다. 커밋 유무와 별개로 실제 실패의 경로를 보존해 다음 실행에 ARCH-65의 상향 규칙을 적용하세요."
+              },
+              {
+                "priority": "P2",
+                "where": "T986 · src/vibe-loop.mjs:538, 642, 729, 781–820",
+                "message": "dry-run의 launch.command가 설정에서 읽은 비기본 모드까지 명시적 --work-mode로 변환합니다. 다른 기기에서 speed로 시작한 작업을 로컬 설정이 economy인 기기에서 이어 갈 때, 스킬 지침대로 예고 명령을 실행하면 원격 기록을 읽은 뒤에도 economy가 우선합니다. 사용자가 지정한 옵션과 설정에서 읽은 값을 구분하고, 예고 명령을 통한 기기 간 재개에서도 저장된 모드가 유지되는지 검증하세요."
+              }
+            ],
+            "commit": "a5f18db07fe042e291c5eea2095a99c2daecb478",
+            "baseCommit": "bcfe2882e0a5f2b7268032092c7bd63b02156e0c",
+            "submissionId": "50cfa578-d74b-42ac-b8a5-cde5f446eb97",
+            "createdAt": "2026-12-31T10:17:39.777Z",
+            "finishedAt": "2026-12-31T10:19:04.804Z",
+            "invalidatedAt": "2026-12-31T10:19:06.058Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2840,
+      "at": "2026-12-31T10:19:06.600Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c2d85236-1ee4-4aa0-a3b0-5b62e46bfea6",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T10:19:06.600Z"
+        }
+      }
+    },
+    {
+      "sequence": 2841,
+      "at": "2026-12-31T10:19:06.785Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "c2d85236-1ee4-4aa0-a3b0-5b62e46bfea6",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T10:19:06.600Z"
+        }
+      }
+    },
+    {
+      "sequence": 2842,
+      "at": "2026-12-31T10:20:28.710Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 2843,
+      "at": "2026-12-31T10:20:28.797Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "7fe8b67f-00f1-4887-b164-2576839bab89",
+      "taskId": "T986",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "c2d85236-1ee4-4aa0-a3b0-5b62e46bfea6",
+          "runner": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T10:19:06.600Z",
+          "finishedAt": "2026-12-31T10:20:28.797Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2844,
+      "at": "2026-12-31T10:20:31.217Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "458f9f04-5c53-4c88-a679-fdebfa22bbf7",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T10:06:04.688Z",
+          "stoppedAt": "2026-12-31T10:20:31.217Z",
+          "dispatched": 6,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "7fe8b67f-00f1-4887-b164-2576839bab89",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
           "autopilot": true,
           "decisionWaitMs": 900000
         }
