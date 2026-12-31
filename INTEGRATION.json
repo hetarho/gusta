@@ -2708,6 +2708,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "84a304c6e062f4b3fe55134ad7e3ec3df503532d"
+    },
+    "59d6525f49f01783c515c8f3": {
+      "id": "59d6525f49f01783c515c8f3",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "backkey",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-backkey-b02f5e5a",
+      "head": "e1fab6ff43d827e6877aa45f60785ceb4563547b",
+      "land": "develop",
+      "status": "working",
+      "at": "2026-12-31T00:09:04.413Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
