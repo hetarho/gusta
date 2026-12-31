@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:28Z | - | gusta-session-start-oval-08c05ab8 | da4181b58a7c | f105438c03b0a29ad53f27e8 |
+| oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T09:30Z | - | gusta-session-start-oval-08c05ab8 | 3e0ae324b86d | f105438c03b0a29ad53f27e8 |
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T09:10Z | 2026-12-31T09:18Z | - | gusta-chat-63dd53c3 | 7dc8cee650e1 | - |
 | c541bb59 | srv2304254 | autopilot | 2026-12-31T09:18Z | 2026-12-31T09:22Z | - | gusta-chat-prod | 61459da51ac7 | - |
 
@@ -71,7 +71,7 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| oval | 2026-12-31T08:43Z | - | T982 T983 T984 | - | - |
+| oval | 2026-12-31T08:43Z | - | T982 T983 T984 T987 | - | - |
 | fb183c37 | 2026-12-31T09:10Z | chat-files-message chat-files-rows | T958 T959 T960 T961 T962 T981 | T958 | T958:src/web-files.mjs,src/chat-files.mjs,src/web-server.mjs,src/web-contract.json,src/web-contract.mjs,src/host-dev.mjs,test/web-files.test.mjs T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs T981:src/vibe-files.mjs,src/vibe-cli.mjs,test/vibe-files.test.mjs |
 | c541bb59 | 2026-12-31T09:18Z | checks mode plan-data | T973 T974 T975 T977 T978 T979 | T973 T974 T975 T977 T978 | T973:src/verification-plan.mjs,src/vibe-check.mjs,test/check-pass-sharing.test.mjs,skills/gusta-start/references/verification.md T974:src/test-trace.mjs,src/test-trace-hook.mjs,src/verification-plan.mjs,src/vibe-check.mjs,test/test-trace.test.mjs,skills/gusta-start/references/verification.md T975:spec/checks.json,spec/ssot/ARCH.md,package.json,test/own-check-plan.test.mjs T977:src/spec-apply.mjs,src/vibe.mjs,test/spec-apply.test.mjs,test/spec-apply-faults.test.mjs T978:src/vibe-loop.mjs,src/agent-adapter.mjs,src/loop-control.mjs,skills/gusta-start/references/request.md,skills/gusta-start/references/unit.md,test/vibe-loop-one-session.test.mjs T979:src/settings.mjs,src/agent-policy.mjs,src/agent-route.mjs,src/work-providers.mjs,src/work-runner.mjs,src/work-cli.mjs,src/vibe-loop.mjs,src/vibe-cli.mjs,skills/gusta-create-architecture/assets/FORMAT.md,docs/cli.md,web/src/i18n/strings.ts,test/work-mode.test.mjs |
 
