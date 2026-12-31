@@ -34,7 +34,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
                                                 같은 checkout에서 같은 kind·tag로 다시 열면 그 세션을 created:false로 돌려준다.
                                                 원래 checkout에 미커밋 변경이 있으면 거절, --from-head면 HEAD에서 열고 빠진 파일을 excluded로
-  vibe integration status|ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--verify <command> ...]
+  vibe integration status [--full]              작업·대기 세션, 관문과 마지막 반영을 표시한다. --full은 전체 공유 기록을 표시한다.
+  vibe integration ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--verify <command> ...]
                                                 ready: 마지막 merge 전에 이 세션의 관찰과 검수 명령을 기록한다
                                                 finish: 끝낸 작업을 통합 브랜치에 합치고 세션을 끝낸다. 일하는 세션이 남았으면 working에 그 세션을 알리고,
                                                 마지막 세션이면 합친 상태를 고정해 전체 검수 한 번 뒤 land에 반영한다. 세션 없는 checkout에서는(--tag 없이)
@@ -329,7 +330,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { yammy: ['interval', 'series', 'all'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { yammy: ['interval', 'series', 'all'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
 // command starts.
 const checkChoices = async (options) => {
@@ -357,7 +358,9 @@ const actions = {
     return result
   },
   integration: async (options) => {
-    const result = await (await import('./integration-run.mjs')).vibeIntegration(options)
+    if (options.full && options.step !== 'status') throw new SkillPackageError('--full은 integration status와 함께 쓰세요.')
+    const { vibeIntegration, integrationAnswer } = await import('./integration-run.mjs')
+    const result = await vibeIntegration(options, { answer: integrationAnswer })
     if (!result?.verified || !result.landed) return result
     return (await import('./choice-finish.mjs')).afterChoiceLanding(options, result)
       .catch(() => ({ ...result, choices: { cleaned: false } }))
