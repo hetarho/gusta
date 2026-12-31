@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:25Z | - | gusta-session-start-backkey-b02f5e5a | 0ab5c157a974 | 59d6525f49f01783c515c8f3 |
 | ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:25Z | - | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | d80e6e1ac09696ebe8160e7c |
 
 ## inbox
@@ -57,7 +56,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| backkey | 2026-12-31T00:17Z | - | T923 |
 | ansmodel | 2026-12-31T00:20Z | - | T924 T925 T926 |
 
 ## unlanded
@@ -67,6 +65,7 @@ gusta-kind: sessions
 | T924 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | 2026-12-31T00:25Z |
 
 ## log
+- 261231 ended the reservation of backkey at 2026-12-31T00:25Z
 - 261231 T924 done
 - 261231 T923 done
 - 261231 ansmodel: corrected duplicate refs after plan collision. Answer details are WEB-67 r113 T924 T925 T926.
@@ -86,4 +85,3 @@ gusta-kind: sessions
 - 261230 T922 done
 - 261230 T921 done
 - 261230 T920 done
-- 261230 T919 done
