@@ -619,6 +619,8 @@ export async function create({ env, settings, services, clock, journal, deps: in
   }
 
   const requests = createLiveRequests({ store, services, journal, clock, unavailable: hosting ? null : NO_USERS, release: releaseNow, publishing: busyReason, publish, mask: masked,
+    // An omakase project alone has one. Its service starts after this one.
+    consent: async (project, commit) => await services.omakase?.consent(project, commit) ?? null,
     // A card is shown even when the list cannot be read.
     neededEmpty: project => { try { return neededEmpty(project) } catch { return 0 } } })
   requests.restore()
@@ -629,7 +631,12 @@ export async function create({ env, settings, services, clock, journal, deps: in
 
   const unwatch = hosting ? deps.every(WATCH_MS, watch) : null
 
-  return { hosting, state, channelState, route, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, removeValue, requests, hosts,
+  // For the consent of an omakase project (src/web-omakase.mjs): the commit whose version has the address, or null, and the
+  // names of the values that the project says its product needs, saved or not.
+  const publishedCommit = project => publishedOf(store.read(project))?.commit ?? null
+  const neededNames = project => store.needs(project).filter(({ needed }) => needed).map(({ name }) => name)
+
+  return { hosting, state, channelState, route, release: releaseNow, publishedCommit, neededNames, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, removeValue, requests, hosts,
     dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 

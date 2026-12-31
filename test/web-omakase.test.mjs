@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import * as fs from 'node:fs/promises'
+import { existsSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { buildCatalog } from '../src/agent-catalog.mjs'
+import { projectAccess, run } from '../src/host-users.mjs'
+import { changeOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
+import { limitsRuntime, recordLimit } from '../src/provider-limits.mjs'
+import { lintSpec } from '../src/spec-lint.mjs'
+import { CONTRACT, projectId, SERVICES, webStateDir } from '../src/web-contract.mjs'
+import * as conversationsModule from '../src/web-conversations.mjs'
+import { createJournal } from '../src/web-journal.mjs'
+import { callLocal } from '../src/web-cli.mjs'
+import { create, routes } from '../src/web-omakase.mjs'
+import * as projectsModule from '../src/web-projects.mjs'
+import * as roomsModule from '../src/web-rooms.mjs'
+import { createWebServer } from '../src/web-server.mjs'
+import { SERVER_VERSION } from './helpers/kit.mjs'
+import { plannedOmakase } from './helpers/omakase-record.mjs'
+
+const IDENTITY = { GIT_AUTHOR_NAME: 'Test', GIT_AUTHOR_EMAIL: 'test@example.invalid', GIT_COMMITTER_NAME: 'Test', GIT_COMMITTER_EMAIL: 'test@example.invalid' }
+Object.assign(process.env, IDENTITY)
+const out = (root, ...args) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim()
+const tool = (...models) => ({ installed: true, loggedIn: true, models: models.map(model => ({ model, efforts: ['medium', 'high'] })) })
+const TOOLS = { claude: tool('opus', 'sonnet', 'haiku'), codex: tool('gpt-sol', 'gpt-terra') }
+const HOUR = 3600000
+
+// The services of a server with the real projects, conversations and rooms. `tools`: what the agent tools say of themselves.
+async function setup(t, { tools = TOOLS, base = 'preview.example', deps = {} } = {}) {
+  const temp = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'gusta-web-omakase-'))), root = path.join(temp, 'root')
+  const before = ['XDG_CONFIG_HOME', 'XDG_STATE_HOME'].map(key => [key, process.env[key]])
+  Object.assign(process.env, { XDG_CONFIG_HOME: path.join(temp, 'config'), XDG_STATE_HOME: path.join(temp, 'state') })
+  const env = { PATH: process.env.PATH, HOME: temp, XDG_STATE_HOME: path.join(temp, 'state') }
+  await fs.mkdir(root)
+  const journal = createJournal({ dir: path.join(webStateDir(env), 'events') })
+  const state = { tools, base, at: Date.now() }
+  const context = { root, env, journal, settings: { orchestrator: 'claude' }, clock: () => state.at, controlUrl: 'http://127.0.0.1:4600', services: {},
+    deps: { projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null, shareUsage: async () => {},
+      agentCatalog: async () => buildCatalog(state.tools, Object.keys(state.tools)), ...deps } }
+  const { services } = context
+  services.projects = projectsModule.create(context)
+  services.previews = { productAddress: label => state.base && `https://${label}.${state.base}`, list: async () => [], close: async () => {} }
+  services.conversations = conversationsModule.create(context)
+  services.rooms = roomsModule.create(context)
+  services.omakase = await create(context)
+  t.after(async () => {
+    for (const name of ['omakase', 'rooms', 'conversations']) await services[name].dispose?.()
+    for (const [key, value] of before) value === undefined ? delete process.env[key] : process.env[key] = value
+    await fs.rm(temp, { recursive: true, force: true })
+  })
+  const [sheet, start] = routes(context, services.omakase).map(({ handler }) => handler)
+  return { root, state, context, services, journal, sheet,
+    file: path.join(webStateDir(env), 'omakase-consents.json'),
+    press: (body = { hours: 72 }) => start({ body, params: {}, device: 'phone' }), start,
+    folders: async () => (await fs.readdir(root)).filter(name => name !== '.gusta-worktrees') }
+}
+const rewrite = async (runtime, fields) => writeFileSync(omakaseFile(runtime), JSON.stringify({ ...JSON.parse(readFileSync(omakaseFile(runtime), 'utf8')), ...fields }))
+const refusedWith = (reason, more = {}) => error => {
+  assert.deepEqual(error.data, { reason, ...more })
+  assert.equal(error.statusCode, CONTRACT.omakaseRefusals[reason])
+  return true
+}
+
+test('a start makes one local repository with GUSTA for every participant, registers it and answers its room', async t => {
+  const { root, state, services, journal, sheet, press, file, folders } = await setup(t)
+  assert.deepEqual(await sheet({}), { agents: ['claude', 'codex', 'agy'].map(tool => ({ tool, ready: tool !== 'agy', reason: tool === 'agy' ? 'not-installed' : null })),
+    refusal: null, hours: [24, 72, 168], working: null })
+  const pressed = state.at
+  const { room, conversation } = await press({ hours: 24, direction: '  A tool for bakers  ' })
+  const [name] = await folders(), target = path.join(root, name)
+  assert.match(name, /^omakase-[a-z0-9]{6}$/)
+  assert.equal(room, projectId(target))
+  assert.deepEqual(await services.projects.list(), [{ id: room, name, root: target }])
+  assert.equal((await services.conversations.list(`room:${room}`, { open: true })).conversations[0].id, conversation)
+  assert.equal((await services.rooms.list())[0].id, room)
+  assert.ok(journal.since(0, ['lobby']).some(({ kind, data }) => kind === 'rooms' && !data))
+
+  assert.equal(out(target, 'remote'), '')
+  assert.equal(out(target, 'status', '--porcelain', '--untracked-files=all'), '')
+  assert.deepEqual(out(target, 'log', '--reverse', '--format=%s').split('\n'), [`Install GUSTA ${SERVER_VERSION}`, `Update GUSTA to ${SERVER_VERSION}`, 'Begin the project'])
+  // The installs hold the files of the installer alone, and the last commit those of the spec alone.
+  const lock = JSON.parse(readFileSync(path.join(target, '.gusta-lock.json'), 'utf8'))
+  assert.deepEqual(out(target, 'ls-tree', '-r', '--name-only', 'HEAD~1').split('\n').sort(), ['.gusta-lock.json', ...Object.keys(lock.files)].sort())
+  for (const layout of ['.claude', '.codex']) assert.ok(lock.files[`${layout}/skills/gusta/SKILL.md`], layout)
+  assert.deepEqual(out(target, 'show', '--format=', '--name-only', 'HEAD').split('\n').sort(), ['spec/FORMAT.md', 'spec/SETTINGS.md', 'spec/STATE.md', 'spec/TASTE.md', 'spec/tasks/.gitkeep'])
+  assert.match(readFileSync(path.join(target, 'spec/SETTINGS.md'), 'utf8'), new RegExp(`^- land: ${out(target, 'symbolic-ref', '--short', 'HEAD')} `, 'm'))
+  assert.equal((await lintSpec({ targetRoot: target })).ok, true)
+
+  const record = await readOmakase(await limitsRuntime(target), { now: () => pressed })
+  assert.deepEqual([record.state, record.direction, record.hours, record.startedAt, Date.parse(record.deadline)], ['discussing', 'A tool for bakers', 24, new Date(pressed).toISOString(), pressed + 24 * HOUR])
+  assert.deepEqual(record.participants.map(({ tool }) => tool).sort(), ['claude', 'codex'])
+
+  // The consent is the server's alone.
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { [room]: { conversation, consent: { cycle: 1, at: new Date(pressed).toISOString() } } })
+  assert.equal(statSync(file).mode & 0o777, 0o600)
+  assert.deepEqual(services.omakase.now(room), { step: 'discussing', landed: 0, planned: 0, deadline: record.deadline, state: 'discussing', named: false, waitUntil: null, conversation })
+})
+
+test('a second start is refused until the owner is asked, and two presses at once make one project', async t => {
+  const { state, services, press, sheet, folders } = await setup(t)
+  const [first, second] = await Promise.allSettled([press(), press()])
+  assert.equal(first.status, 'fulfilled')
+  refusedWith('working', { working: null })(second.reason)
+  await assert.rejects(press(), refusedWith('working', { working: null }))
+  const [{ id, root }] = await services.projects.list(), runtime = await limitsRuntime(root), now = () => state.at
+  // Also while it rests.
+  await changeOmakase(runtime, 'stop', {}, { now })
+  assert.equal((await sheet({})).refusal, 'working')
+  assert.equal((await folders()).length, 1)
+  // The period is over, so the owner is asked.
+  await rewrite(runtime, { deadline: new Date(state.at - 1).toISOString() })
+  assert.equal((await sheet({})).refusal, null)
+  const { room } = await press()
+  assert.notEqual(room, id)
+  // A removed project works no longer, and nothing it was allowed stays.
+  await services.projects.remove(room)
+  assert.equal(services.omakase.now(room), null)
+  assert.equal((await sheet({})).refusal, null)
+})
+
+test('a start is refused without two agents, without a domain, from an external session and for a wrong value, and leaves nothing', async t => {
+  const { context, state, services, start, press, sheet, folders, file } = await setup(t)
+  await assert.rejects(start({ body: { hours: 72 }, params: {} }), refusedWith('trusted'))
+  for (const body of [undefined, { hours: 5 }, { hours: '72' }, { hours: 72, direction: 'x'.repeat(2001) }, { hours: 72, direction: {} }]) {
+    await assert.rejects(start({ body, params: {}, device: 'phone' }), refusedWith('value'))
+  }
+  state.base = null
+  assert.equal((await sheet({})).refusal, 'domain')
+  await assert.rejects(press(), refusedWith('domain'))
+  state.base = 'preview.example'
+  // One tool with one model: a second account of it would be no second participant.
+  state.tools = { claude: tool('opus'), codex: { ...TOOLS.codex, loggedIn: false } }
+  assert.deepEqual((await sheet({})).agents.slice(0, 2), [{ tool: 'claude', ready: true, reason: null }, { tool: 'codex', ready: false, reason: 'signed-out' }])
+  await assert.rejects(press(), refusedWith('agents'))
+  // An account at its limit, which the lobby's record holds.
+  state.tools = { claude: tool('opus'), codex: TOOLS.codex }
+  await recordLimit(path.join(webStateDir(context.env), 'lobby'), { tool: 'codex', kind: 'usage-limit', resetAt: new Date(state.at + HOUR).toISOString() })
+  assert.deepEqual((await sheet({})).agents[1], { tool: 'codex', ready: false, reason: 'quota' })
+  await assert.rejects(press(), refusedWith('agents'))
+  assert.deepEqual([await folders(), await services.projects.list(), existsSync(file)], [[], [], false])
+})
+
+test('a start that fails half-way leaves no folder, no project and no consent', async t => {
+  const { context, services, press, folders, file } = await setup(t)
+  const gone = async () => assert.deepEqual([await folders(), await services.projects.list(), existsSync(file)], [[], [], false])
+  // The install of the second tool, after the repository and the first one.
+  context.deps.changeKit = async (root, { layout }) => { if (layout === 'codex') throw new Error('disk full') }
+  await assert.rejects(press(), error => refusedWith('failed')(error) && /disk full/.test(error.message))
+  await gone()
+  delete context.deps.changeKit
+  // The room, after the registration.
+  const { newConversation } = services.rooms
+  services.rooms.newConversation = async () => { throw new Error('no room') }
+  await assert.rejects(press(), error => refusedWith('failed')(error) && /no room/.test(error.message))
+  await gone()
+  services.rooms.newConversation = newConversation
+  await press()
+  assert.equal((await folders()).length, 1)
+})
+
+test('the settled name replaces the first one everywhere, also after a restart, and is cut and without control characters', async t => {
+  const { state, context, services, press } = await setup(t)
+  const { room, conversation } = await press()
+  const [{ root, name: folder }] = await services.projects.list(), runtime = await limitsRuntime(root), now = () => state.at
+  const long = `Bread\u0007 \u202e${'n'.repeat(60)}`
+  await fs.rm(omakaseFile(runtime))
+  await plannedOmakase(runtime, now)
+  await rewrite(runtime, { product: { name: long, purpose: 'Times bread' } })
+  await services.omakase.refresh({ id: room, root })
+  const shown = `Bread ${'n'.repeat(34)}`
+  const look = async () => {
+    const [project] = await services.projects.list()
+    assert.deepEqual([project.name, project.root, (await services.rooms.list())[0].name], [shown, root, shown])
+    // The folder still finds it.
+    for (const key of [room, folder, shown]) assert.equal((await services.projects.find(key)).id, room)
+    const seen = services.omakase.now(room)
+    assert.deepEqual([seen.step, seen.named, seen.conversation], ['foundation', true, conversation])
+  }
+  await look()
+  services.omakase = undefined
+  services.omakase = await create(context)
+  await look()
+  await assert.rejects(press(), refusedWith('working', { working: shown }))
+  // Taken over, it is an ordinary room that keeps its name.
+  await changeOmakase(runtime, 'take', {}, { now })
+  await services.omakase.refresh({ id: room, root })
+  assert.deepEqual([services.omakase.now(room), (await services.projects.list())[0].name], [null, shown])
+})
+
+test('with the two users everything in the folder is written as the project user', { skip: process.platform !== 'linux' }, async t => {
+  const received = [], copy = '/opt/gusta-hyper-running', checkout = new URL('../', import.meta.url).href
+  const ids = { gusta: 990, 'gusta-work': 991 }, ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
+  const call = async (command, args, options) => {
+    if (command === 'getent') return ok(`${args[1]}:x:${ids[args[1]]}:1::/home/${args[1]}:/bin/bash\n`)
+    if (command === 'stat') return ok(args.slice(2).map(file => file.startsWith('/etc/gusta-hyper/') ? '0 81a4' : '0 41ed').join('\n'))
+    if (command === 'cat') return ok(`${ids[path.basename(args[0])]}\n`)
+    if (command === 'id') return ok('gusta-work\n')
+    received.push(args)
+    if (args[1] === 'install') { await fs.mkdir(args.at(-1), { recursive: true }); return ok() }
+    const [program, ...rest] = args.slice(args.indexOf('--') + 1).map(arg => arg === `${copy}/bin/node` ? process.execPath : arg.replace(`file://${copy}/gusta/`, checkout))
+    return run(program, rest, { ...options, env: { ...options.env, ...IDENTITY, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME } })
+  }
+  const { root, context, services, press, folders } = await setup(t, { deps: { projectAccess: ({ env }) => projectAccess({ env, call, uid: 990, platform: 'linux' }) } })
+  // The rooms are not what is looked at, and their sessions need a real host.
+  services.rooms = { newConversation: async () => ({ id: 'c1' }), close: async () => {}, dispose: async () => {} }
+  const own = [], { fs: io = fs } = context.deps
+  context.deps.fs = { ...io, mkdir: async (...args) => { own.push(args[0]); return fs.mkdir(...args) } }
+  services.projects = projectsModule.create(context)
+  const { room } = await press()
+  const [name] = await folders(), target = path.join(root, name)
+  assert.equal(room, projectId(target))
+  assert.deepEqual(own, [], 'the service user makes no folder')
+  assert.deepEqual(received.filter(args => args[1] === 'install').map(args => args.slice(1)),
+    [path.join(root, '.gusta-worktrees'), target].map(folder => ['install', '-d', '-m', '2750', '-o', 'gusta-work', '-g', 'gusta', folder]))
+  const invoked = received.filter(args => args.includes('--input-type=module')).map(args => { assert.equal(args[3], 'gusta-work'); return args.at(-2) })
+  assert.deepEqual(invoked.filter(name => ['beginRepository', 'changeKit', 'beginDocuments', 'changeOmakase'].includes(name)), ['beginRepository', 'changeKit', 'changeKit', 'beginDocuments', 'changeOmakase'])
+  assert.equal(out(target, 'status', '--porcelain', '--untracked-files=all'), '')
+})
+
+test('the server serves the start to a paired device alone', async t => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'gusta-omakase-server-')), env = { XDG_STATE_HOME: dir }
+  const stubs = { projects: { list: async () => [] }, conversations: {}, rooms: {} }
+  const modules = { './web-yammy.mjs': { create: () => ({ resume: async () => {} }), routes: () => [] }, './web-omakase.mjs': { create, routes } }
+  const server = await createWebServer({ env, root: dir, settings: { 'web-bind': '127.0.0.1', 'web-port': '0', 'web-hostnames': '-', 'publish-preview-port': '4601' }, deps: {
+    loadModule: async specifier => {
+      const stub = stubs[Object.keys(SERVICES).find(name => SERVICES[name] === specifier)]
+      return modules[specifier] ?? (stub ? { create: () => stub } : null)
+    }, clientDist: path.join(dir, 'dist'), log: () => {} } })
+  t.after(async () => { await server.close(); await fs.rm(dir, { recursive: true, force: true }) })
+  const post = (target, body, headers) => fetch(`${server.context.controlUrl}${target}`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', ...headers } })
+  const { path: start } = CONTRACT.routes.startOmakase
+  assert.equal((await post(start, { hours: 72 })).status, 401)
+  const paired = await post('/api/pair', { code: (await callLocal('/local/pair-code', {}, { env })).code })
+  const answer = await post(start, { hours: 72 }, { cookie: paired.headers.get('set-cookie').split(';')[0] })
+  // No domain is connected here: the device itself was let through.
+  assert.deepEqual([answer.status, (await answer.json()).reason], [409, 'domain'])
+})

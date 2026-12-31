@@ -453,6 +453,12 @@ export async function createWebServer({ env = process.env, root, settings, insta
       if (yammy) {
         started.push(context.services.yammy = await yammy.create(context))
         addRoutes(routes, yammy.routes(context, context.services.yammy))
+        // After the talk, which makes its proposals, so that it ends before it (ARCH-59).
+        const omakase = await load('./web-omakase.mjs')
+        if (omakase) {
+          started.push(context.services.omakase = await omakase.create(context))
+          addRoutes(routes, omakase.routes(context, context.services.omakase))
+        }
         // After the talk, which starts its runs, so that it ends before it (ARCH-50).
         const timed = await load('./host-yammy.mjs')
         if (timed) started.push(interval = await timed.create({ ...context, log }))

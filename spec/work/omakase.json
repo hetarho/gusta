@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T04:51:33.365Z",
-  "sourceCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+  "snapshotAt": "2026-12-31T04:59:01.748Z",
+  "sourceCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -88,53 +88,14 @@
   },
   "summary": {
     "total": 14,
-    "completed": 10,
-    "remaining": 4,
-    "running": 4,
+    "completed": 14,
+    "remaining": 0,
+    "running": 0,
     "review": 0,
     "blocked": 0,
     "unassigned": 0
   },
-  "tasks": [
-    {
-      "id": "T942",
-      "title": "The server starts an omakase project",
-      "dep": [
-        "T936",
-        "T941"
-      ],
-      "lane": "omakase-host",
-      "status": "doing"
-    },
-    {
-      "id": "T943",
-      "title": "The server leads an omakase project from step to step",
-      "dep": [
-        "T939",
-        "T942"
-      ],
-      "lane": "omakase-host",
-      "status": "doing"
-    },
-    {
-      "id": "T944",
-      "title": "The start press covers one publishing",
-      "dep": [
-        "T943"
-      ],
-      "lane": "omakase-host",
-      "status": "doing"
-    },
-    {
-      "id": "T945",
-      "title": "The owner's advice, stop, take-over and answers",
-      "dep": [
-        "T944"
-      ],
-      "lane": "omakase-host",
-      "status": "doing"
-    }
-  ],
+  "tasks": [],
   "attempts": [
     {
       "id": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
@@ -492,20 +453,79 @@
       "contributors": [
         "c3036292-1612-452c-94cf-01fd3177f7e9/worker-1"
       ],
-      "status": "doing",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-31T04:17:47.844Z",
       "startCommit": "9ff2086347079fe066105ebba78480474bc4e88a",
+      "verifiedCommit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+      "submittedBase": "45de94c4ee137514cad41d8a888da20b504fadec",
+      "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
+      "submittedAt": "2026-12-31T04:56:24.990Z",
+      "risk": null,
       "dispatch": {
-        "id": "205ce78d-9cc0-4e29-911e-68c05bdf0a8d",
+        "id": "d4c22aa8-0bae-4abe-8d8f-d32065955975",
         "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 1,
         "provider": "claude",
         "model": "opus",
-        "status": "running",
-        "startedAt": "2026-12-31T04:41:09.026Z"
+        "status": "finished",
+        "startedAt": "2026-12-31T04:56:26.683Z",
+        "finishedAt": "2026-12-31T04:59:00.419Z",
+        "error": null,
+        "summary": "I found no P1 or P2 in T942–T945 at bb26661d (base 45de94c4). I reviewed by reading the diff, the core record code, the cited SSOT (WEB-48/68/70, ARCH-51/59) and the tests. I ran no tests myself: test evidence is the workers' recorded task-tier runs, and `gusta check` and the full suite are left to the final gate.\n\n- T942: The start makes the repository, installs GUSTA, writes the record, registers the project and stores the consent in that order. A failure takes back what came before. The consent file is server-only with mode 0600.\n- T943: The proposal loop is reused through `propose`, not copied. Restart, usage-limit, held-room and paused paths all read the record before any model is called.\n- T944 (security read first): A publishing without a card needs all of these: the server-kept consent for the cycle, the project's own live loop, the step `publishing`, and the commit the server read before the review it started. The commit is pinned, and there is no wait between the last consent check and the engine's lock. A success uses the consent up on the server before the record hears of it. A forged project record cannot cause a second publishing.\n- T945: Advice, Stop, Go on, Take over, More and Put away match WEB-70. External access is opened field by field. Start, More and Put away are refused both by the allow-list and by the service.\n- Correction: The listener test failed because its own list of open routes lacked the four that T945 opens by acceptance. The list now has them, and the test also checks that an external act carries no device. The recorded rerun on a86a154f1 is 522 passed, 0 failed, and bb26661d differs from it only in the task document.\n\nThe three P3 notes need no change before integration. The first two were already disclosed in the task results."
       },
+      "review": {
+        "id": "acf1e745-78e3-44d8-9d73-3b5c983be6cf",
+        "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "I found no P1 or P2 in T942–T945 at bb26661d (base 45de94c4). I reviewed by reading the diff, the core record code, the cited SSOT (WEB-48/68/70, ARCH-51/59) and the tests. I ran no tests myself: test evidence is the workers' recorded task-tier runs, and `gusta check` and the full suite are left to the final gate.\n\n- T942: The start makes the repository, installs GUSTA, writes the record, registers the project and stores the consent in that order. A failure takes back what came before. The consent file is server-only with mode 0600.\n- T943: The proposal loop is reused through `propose`, not copied. Restart, usage-limit, held-room and paused paths all read the record before any model is called.\n- T944 (security read first): A publishing without a card needs all of these: the server-kept consent for the cycle, the project's own live loop, the step `publishing`, and the commit the server read before the review it started. The commit is pinned, and there is no wait between the last consent check and the engine's lock. A success uses the consent up on the server before the record hears of it. A forged project record cannot cause a second publishing.\n- T945: Advice, Stop, Go on, Take over, More and Put away match WEB-70. External access is opened field by field. Start, More and Put away are refused both by the allow-list and by the service.\n- Correction: The listener test failed because its own list of open routes lacked the four that T945 opens by acceptance. The list now has them, and the test also checks that an external act carries no device. The recorded rerun on a86a154f1 is 522 passed, 0 failed, and bb26661d differs from it only in the task document.\n\nThe three P3 notes need no change before integration. The first two were already disclosed in the task results.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T945 · src/omakase-talk.mjs:21 (`unread`)",
+            "message": "The T945 impl note says every participant of the next discussion round reads the owner's advice, but `unread` gives it to the orchestrator alone. WEB-70 and the acceptance only require the orchestrator, so this is no contract violation. The file is outside the task's touches and the worker disclosed the gap. Hand-off to planning: either drop the sentence from the note or add a small follow-up task for `omakase-talk.mjs`."
+          },
+          {
+            "priority": "P3",
+            "where": "T944 · src/yammy-run.mjs:450 (`tellOmakase`) with src/web-omakase.mjs:780",
+            "message": "One failed publishing can be counted twice. `follows` counts the failed request, and if the orchestrator then ends the same release proposal with `leave`, `tellOmakase` counts another failure. The work can then end with the reason `publish` after two real tries, where ARCH-59 says three. It errs towards not publishing, and the worker disclosed it (T944 limit 4). A follow-up in `yammy-run.mjs` could skip the count when `publishFailures` already rose during that proposal, as `unpublished` does for a complete one."
+          },
+          {
+            "priority": "P3",
+            "where": "T945 · src/web-omakase.mjs:633 (`goFurther`)",
+            "message": "Memo only. The record turns to `asking` as soon as the publishing ends, while the release proposal may still need a last coordinator or orchestrator turn. The card is already visible then, but the notice comes only after that turn. A press on More in this window waits on `works.get(id)?.done` and keeps the HTTP request and the `starting` lock open until the proposal ends. Nothing is lost or done twice, and the window is normally short."
+          }
+        ],
+        "commit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+        "baseCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+        "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
+        "createdAt": "2026-12-31T04:56:26.003Z",
+        "finishedAt": "2026-12-31T04:59:00.349Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "18128647-c621-432e-b9a0-bf930637c2ca",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers). These failures are absent on 77bbd25072fe2f88246918fecf70fb44c68f7210, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "a86a154f1f8cb7aaa8079095c05b5b4c1cc84773",
+          "baseCommit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+          "createdAt": "2026-12-31T04:55:28.009Z",
+          "finishedAt": "2026-12-31T04:55:28.009Z",
+          "invalidatedAt": "2026-12-31T04:55:28.664Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
       "steps": [
         {
           "taskId": "T942",
@@ -542,6 +562,25 @@
               "finishedAt": "2026-12-31T04:41:07.818Z"
             }
           ]
+        },
+        {
+          "taskId": "T945",
+          "commit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+          "at": "2026-12-31T04:56:24.953Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T04:56:24.554Z",
+              "finishedAt": "2026-12-31T04:56:24.751Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T04:56:24.554Z",
+          "finishedAt": "2026-12-31T04:56:24.751Z"
         }
       ]
     },
@@ -568,6 +607,8 @@
       "submittedBase": "9ff2086347079fe066105ebba78480474bc4e88a",
       "submissionId": "f5ad004c-c8d3-4e56-9db0-043c6d44dc1f",
       "submittedAt": "2026-12-31T04:49:44.721Z",
+      "integratedCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+      "integratedAt": "2026-12-31T04:51:34.801Z",
       "risk": null,
       "dispatch": {
         "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
@@ -729,6 +770,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T04:49:44.223Z",
           "finishedAt": "2026-12-31T04:49:44.439Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T04:51:33.887Z",
+          "finishedAt": "2026-12-31T04:51:34.267Z"
         }
       ]
     }
@@ -6393,6 +6441,628 @@
         "T947",
         "T948",
         "T949"
+      ],
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2008,
+      "at": "2026-12-31T04:51:34.525Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T04:51:33.887Z",
+            "finishedAt": "2026-12-31T04:51:34.267Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2009,
+      "at": "2026-12-31T04:51:34.801Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+        "integratedAt": "2026-12-31T04:51:34.801Z"
+      }
+    },
+    {
+      "sequence": 2010,
+      "at": "2026-12-31T04:54:45.769Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2011,
+      "at": "2026-12-31T04:54:46.137Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2012,
+      "at": "2026-12-31T04:54:46.247Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2013,
+      "at": "2026-12-31T04:55:28.050Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers)",
+        "review": {
+          "id": "18128647-c621-432e-b9a0-bf930637c2ca",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers). These failures are absent on 77bbd25072fe2f88246918fecf70fb44c68f7210, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "a86a154f1f8cb7aaa8079095c05b5b4c1cc84773",
+          "baseCommit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+          "createdAt": "2026-12-31T04:55:28.009Z",
+          "finishedAt": "2026-12-31T04:55:28.009Z"
+        }
+      }
+    },
+    {
+      "sequence": 2014,
+      "at": "2026-12-31T04:55:28.118Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "205ce78d-9cc0-4e29-911e-68c05bdf0a8d",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:41:09.026Z",
+          "finishedAt": "2026-12-31T04:55:28.118Z",
+          "error": null,
+          "summary": "T945를 마쳤습니다. 이 lane의 마지막 태스크입니다.\n\n**동작**\n- 작업 중에 소유자가 방에 쓴 메시지(로비에서 넘긴 것 포함)는 조언으로 기록에 남고, 쓴 대화에 소유자의 메시지로 보입니다. 코디네이터 턴을 시작하지 않고, 진행 중인 턴에도 전달되지 않으며, 대화를 넘겨받지도 않습니다. 오케스트레이터의 다음 프롬프트에 들어갑니다. 사진과 명령은 이유와 함께 거절합니다.\n- 끝나면 배포가 있든 없든 알림을 하나 남기고(기기 알림 포함) 방을 답이 필요한 상태로 표시합니다. 재시작해도 다시 알리지 않습니다. 작업 중에 나오던 권한·배포·미리보기·계정 알림은 이제 나오지 않습니다.\n- 멈춤, 이어 가기, 넘겨받기, 더 맡기기, 치우기가 경로로 동작합니다. 방의 기록과 `omakase` 이벤트도 제공합니다.\n- 외부 세션에는 기록 읽기, 이벤트, 멈춤, 이어 가기, 넘겨받기만 열었습니다. 도구·계정·모델·effort는 빼고 보여 줍니다.\n\n**검증**\n- `vibe check --tier task`(테스트 파일 19개)는 521개 통과, 1개 실패였습니다. 실패한 것은 외부 접속 리스너 테스트로, 허용 경로 목록에 새 경로 네 개가 없었습니다. 목록을 고친 뒤 그 파일만 다시 돌려 21개가 모두 통과했습니다.\n- 새 테스트 `test/web-omakase-owner.test.mjs`는 10개 모두 통과했고, 동시에 세 번 더 돌려도 같았습니다.\n- lint는 오류가 없습니다.\n\n**실행하지 않은 것**: 사용자가 둘인 실제 호스트, 전체 테스트, `gusta check`, 빌드.\n\n**남은 한계** (자세한 내용은 태스크 result의 limits)\n- 토론 중 조언은 오케스트레이터만 읽습니다. impl note는 다음 라운드의 모든 참여자가 읽기를 바라지만, 고칠 곳인 `src/omakase-talk.mjs`가 touches 밖입니다.\n- 저장된 대화에는 `advice` 표시를 넣을 필드가 없어, 표시는 프레임과 기록에만 있습니다.\n- `blocked`로 끝나면 `missing`에 배포를 막은 문제도 담습니다. WEB-70에는 맞지만 계약 주석과 다릅니다.\n- 요청 뒤에 터미널에서 `vibe omakase more`를 실행하면 서버가 이어서 진행하지 않습니다.\n- 외부 세션이 읽는 프레임의 `speaker`에는 오케스트레이터의 도구 이름이 남습니다.\n\ntouches 밖에서는 기존 테스트 네 개(`publish-external-allow`, `publish-external-listener`, `web-omakase-loop`, `omakase-publish`)를 새 동작에 맞게 고쳤습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2015,
+      "at": "2026-12-31T04:55:28.664Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "18128647-c621-432e-b9a0-bf930637c2ca",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node --import ./test/helpers/hermetic-env.mjs --test --test-concurrency=6 test/web-omakase-owner.test.mjs test/publish-external-allow.test.mjs test/web-omakase-loop.test.mjs test/omakase-publish.test.mjs test/web-omakase.test.mjs test/web-yammy.test.mjs test/web-yammy-placement.test.mjs test/web-rooms.test.mjs test/web-notices.test.mjs test/publish-external-listener.test.mjs test/web-handover.test.mjs test/web-server.test.mjs test/web-kit.test.mjs test/web-workspaces.test.mjs test/web-conversations.test.mjs test/web-project-channel.test.mjs test/host-rights.test.mjs test/web-contract-omakase.test.mjs test/surface-boundary.test.mjs` (an active session reaches the allowed routes of its rooms only, with reduced answers). These failures are absent on 77bbd25072fe2f88246918fecf70fb44c68f7210, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "a86a154f1f8cb7aaa8079095c05b5b4c1cc84773",
+            "baseCommit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+            "createdAt": "2026-12-31T04:55:28.009Z",
+            "finishedAt": "2026-12-31T04:55:28.009Z",
+            "invalidatedAt": "2026-12-31T04:55:28.664Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2016,
+      "at": "2026-12-31T04:55:29.006Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d3fd0039-9187-43b6-89b3-960e3a43379a",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:55:29.006Z"
+        }
+      }
+    },
+    {
+      "sequence": 2017,
+      "at": "2026-12-31T04:55:29.086Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d3fd0039-9187-43b6-89b3-960e3a43379a",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:55:29.006Z"
+        }
+      }
+    },
+    {
+      "sequence": 2018,
+      "at": "2026-12-31T04:56:23.795Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2019,
+      "at": "2026-12-31T04:56:24.182Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2020,
+      "at": "2026-12-31T04:56:24.299Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2021,
+      "at": "2026-12-31T04:56:24.990Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T942",
+            "commit": "e22a330dfa1395daa9caa152f2643be51da9341b",
+            "at": "2026-12-31T04:24:06.865Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:24:06.405Z",
+                "finishedAt": "2026-12-31T04:24:06.631Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T943",
+            "commit": "3b5cf38e0b657303998270e563b4e87f3b06fbf9",
+            "at": "2026-12-31T04:36:22.126Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:36:21.592Z",
+                "finishedAt": "2026-12-31T04:36:21.855Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T944",
+            "commit": "77bbd25072fe2f88246918fecf70fb44c68f7210",
+            "at": "2026-12-31T04:41:08.085Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:41:07.608Z",
+                "finishedAt": "2026-12-31T04:41:07.818Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T945",
+            "commit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+            "at": "2026-12-31T04:56:24.953Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T04:56:24.554Z",
+                "finishedAt": "2026-12-31T04:56:24.751Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+        "submittedBase": "45de94c4ee137514cad41d8a888da20b504fadec",
+        "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
+        "submittedAt": "2026-12-31T04:56:24.990Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T04:56:24.554Z",
+            "finishedAt": "2026-12-31T04:56:24.751Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2022,
+      "at": "2026-12-31T04:56:25.060Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d3fd0039-9187-43b6-89b3-960e3a43379a",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "worker",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:55:29.006Z",
+          "finishedAt": "2026-12-31T04:56:25.060Z",
+          "error": null,
+          "summary": "지적된 검사 실패를 해결했습니다. 같은 명령을 `vibe check --tier task`로 그대로 다시 돌려 522개가 모두 통과했습니다(커밋 a86a154f1).\n\n**원인**: 외부 접속 리스너 테스트(`test/publish-external-listener.test.mjs`)는 외부 세션에 허용된 경로 목록을 따로 갖고 있습니다. 거기에 T945가 연 네 경로(기록 읽기, 멈춤, 이어 가기, 넘겨받기)가 없어 실패했습니다. 제품 코드의 문제는 아니었습니다.\n\n**수정**: 이 목록은 이전 제출 커밋에서 이미 고쳤습니다. 다만 그때 실패한 파일만 따로 다시 돌려서, 호스트가 읽는 마지막 전체 기록이 실패로 남아 있었습니다.\n\n이번에 바꾼 파일은 태스크 문서의 `verified` 줄뿐입니다. 코드는 바꾸지 않았고 lint는 오류가 없습니다.\n\n**실행하지 않은 것**: 사용자가 둘인 실제 호스트, 전체 테스트, `gusta check`, 빌드. 남은 한계는 태스크 result의 limits에 적은 그대로입니다."
+        }
+      }
+    },
+    {
+      "sequence": 2023,
+      "at": "2026-12-31T04:56:26.003Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "acf1e745-78e3-44d8-9d73-3b5c983be6cf",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "reviewing",
+          "commit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+          "baseCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+          "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
+          "createdAt": "2026-12-31T04:56:26.003Z"
+        }
+      }
+    },
+    {
+      "sequence": 2024,
+      "at": "2026-12-31T04:56:26.683Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d4c22aa8-0bae-4abe-8d8f-d32065955975",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "starting",
+          "startedAt": "2026-12-31T04:56:26.683Z"
+        }
+      }
+    },
+    {
+      "sequence": 2025,
+      "at": "2026-12-31T04:56:26.767Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "d4c22aa8-0bae-4abe-8d8f-d32065955975",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "running",
+          "startedAt": "2026-12-31T04:56:26.683Z"
+        }
+      }
+    },
+    {
+      "sequence": 2026,
+      "at": "2026-12-31T04:59:00.349Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "acf1e745-78e3-44d8-9d73-3b5c983be6cf",
+          "owner": "c3036292-1612-452c-94cf-01fd3177f7e9/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "I found no P1 or P2 in T942–T945 at bb26661d (base 45de94c4). I reviewed by reading the diff, the core record code, the cited SSOT (WEB-48/68/70, ARCH-51/59) and the tests. I ran no tests myself: test evidence is the workers' recorded task-tier runs, and `gusta check` and the full suite are left to the final gate.\n\n- T942: The start makes the repository, installs GUSTA, writes the record, registers the project and stores the consent in that order. A failure takes back what came before. The consent file is server-only with mode 0600.\n- T943: The proposal loop is reused through `propose`, not copied. Restart, usage-limit, held-room and paused paths all read the record before any model is called.\n- T944 (security read first): A publishing without a card needs all of these: the server-kept consent for the cycle, the project's own live loop, the step `publishing`, and the commit the server read before the review it started. The commit is pinned, and there is no wait between the last consent check and the engine's lock. A success uses the consent up on the server before the record hears of it. A forged project record cannot cause a second publishing.\n- T945: Advice, Stop, Go on, Take over, More and Put away match WEB-70. External access is opened field by field. Start, More and Put away are refused both by the allow-list and by the service.\n- Correction: The listener test failed because its own list of open routes lacked the four that T945 opens by acceptance. The list now has them, and the test also checks that an external act carries no device. The recorded rerun on a86a154f1 is 522 passed, 0 failed, and bb26661d differs from it only in the task document.\n\nThe three P3 notes need no change before integration. The first two were already disclosed in the task results.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T945 · src/omakase-talk.mjs:21 (`unread`)",
+              "message": "The T945 impl note says every participant of the next discussion round reads the owner's advice, but `unread` gives it to the orchestrator alone. WEB-70 and the acceptance only require the orchestrator, so this is no contract violation. The file is outside the task's touches and the worker disclosed the gap. Hand-off to planning: either drop the sentence from the note or add a small follow-up task for `omakase-talk.mjs`."
+            },
+            {
+              "priority": "P3",
+              "where": "T944 · src/yammy-run.mjs:450 (`tellOmakase`) with src/web-omakase.mjs:780",
+              "message": "One failed publishing can be counted twice. `follows` counts the failed request, and if the orchestrator then ends the same release proposal with `leave`, `tellOmakase` counts another failure. The work can then end with the reason `publish` after two real tries, where ARCH-59 says three. It errs towards not publishing, and the worker disclosed it (T944 limit 4). A follow-up in `yammy-run.mjs` could skip the count when `publishFailures` already rose during that proposal, as `unpublished` does for a complete one."
+            },
+            {
+              "priority": "P3",
+              "where": "T945 · src/web-omakase.mjs:633 (`goFurther`)",
+              "message": "Memo only. The record turns to `asking` as soon as the publishing ends, while the release proposal may still need a last coordinator or orchestrator turn. The card is already visible then, but the notice comes only after that turn. A press on More in this window waits on `works.get(id)?.done` and keeps the HTTP request and the `starting` lock open until the proposal ends. Nothing is lost or done twice, and the window is normally short."
+            }
+          ],
+          "commit": "bb26661d1a097d10d408d8cfb6fc03c7a787de73",
+          "baseCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+          "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
+          "createdAt": "2026-12-31T04:56:26.003Z",
+          "finishedAt": "2026-12-31T04:59:00.349Z"
+        }
+      }
+    },
+    {
+      "sequence": 2027,
+      "at": "2026-12-31T04:59:00.419Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "d4c22aa8-0bae-4abe-8d8f-d32065955975",
+          "runner": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "claude",
+          "model": "opus",
+          "status": "finished",
+          "startedAt": "2026-12-31T04:56:26.683Z",
+          "finishedAt": "2026-12-31T04:59:00.419Z",
+          "error": null,
+          "summary": "I found no P1 or P2 in T942–T945 at bb26661d (base 45de94c4). I reviewed by reading the diff, the core record code, the cited SSOT (WEB-48/68/70, ARCH-51/59) and the tests. I ran no tests myself: test evidence is the workers' recorded task-tier runs, and `gusta check` and the full suite are left to the final gate.\n\n- T942: The start makes the repository, installs GUSTA, writes the record, registers the project and stores the consent in that order. A failure takes back what came before. The consent file is server-only with mode 0600.\n- T943: The proposal loop is reused through `propose`, not copied. Restart, usage-limit, held-room and paused paths all read the record before any model is called.\n- T944 (security read first): A publishing without a card needs all of these: the server-kept consent for the cycle, the project's own live loop, the step `publishing`, and the commit the server read before the review it started. The commit is pinned, and there is no wait between the last consent check and the engine's lock. A success uses the consent up on the server before the record hears of it. A forged project record cannot cause a second publishing.\n- T945: Advice, Stop, Go on, Take over, More and Put away match WEB-70. External access is opened field by field. Start, More and Put away are refused both by the allow-list and by the service.\n- Correction: The listener test failed because its own list of open routes lacked the four that T945 opens by acceptance. The list now has them, and the test also checks that an external act carries no device. The recorded rerun on a86a154f1 is 522 passed, 0 failed, and bb26661d differs from it only in the task document.\n\nThe three P3 notes need no change before integration. The first two were already disclosed in the task results."
+        }
+      }
+    },
+    {
+      "sequence": 2028,
+      "at": "2026-12-31T04:59:00.703Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
       ],
       "previousStatus": "approved",
       "status": "integrating",

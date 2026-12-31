@@ -7,8 +7,8 @@ import { readUiLanguage } from './ui-language.mjs'
 import { yymmdd } from './spec-format.mjs'
 import { draftLimit, initialVision, visionFirstState, visionReady, visionRow } from './taste.mjs'
 import { renderChoices } from './taste-doc.mjs'
-import { initializeProjectGit, managedInstructions } from './project-git.mjs'
-import { branchPlan, vibeSettings } from './settings.mjs'
+import { gitAt, initializeProjectGit, managedInstructions } from './project-git.mjs'
+import { applySettings, branchPlan, vibeSettings } from './settings.mjs'
 import { withMetadata } from './frontmatter.mjs'
 
 export function projectQuestions(t) {
@@ -42,6 +42,50 @@ export function validateAnswer(key, value) {
   return value.trim()
 }
 
+async function globalSettings() {
+  const global = await vibeSettings({ global: true })
+  if (!global.ok) throw new SkillPackageError(global.errors.join('\n'))
+  return Object.fromEntries(global.settings.map(entry => [entry.key, entry.value]))
+}
+const template = file => readFile(new URL('../skills/gusta-create-architecture/assets/' + file, import.meta.url), 'utf8')
+const calibrated = (state, level, language) => state.replace('level: ?', 'level: ' + level).replace('lang: ?', 'lang: ' + language)
+async function writeDocuments(root, documents) {
+  const spec = path.join(root, 'spec')
+  for (const [file, body] of documents) {
+    await mkdir(path.dirname(path.join(spec, file)), { recursive: true })
+    await writeFile(path.join(spec, file), body, { flag: 'wx' })
+  }
+  return documents.map(([file]) => 'spec/' + file)
+}
+async function commitFiles(git, files, message) {
+  await git(['--literal-pathspecs', 'add', '-f', '--pathspec-from-file=-', '--pathspec-file-nul'], files.join('\0') + '\0')
+  await git(['commit', '--quiet', '-m', message])
+}
+async function beginChoices(root) {
+  const runtime = path.join(root, '.git/gusta/v1')
+  await mkdir(runtime, { recursive: true })
+  await writeFile(path.join(runtime, 'CHOICES.md'), renderChoices([]), { flag: 'wx', mode: 0o600 })
+}
+
+// A project without questions and without VISION, which the plan of an omakase project gives later (ARCH-59): the
+// repository in the empty folder `root` first, and the documents once GUSTA is installed there. The always-on server calls
+// both as the project user.
+export async function beginRepository(root) {
+  await initializeProjectGit(root, branchPlan(await globalSettings()).land)
+}
+export async function beginDocuments(root) {
+  const git = gitAt(root), global = await globalSettings()
+  // Nobody is there to decide what the owner left open.
+  const own = { land: await git(['symbolic-ref', '--short', 'HEAD']), ...global.version === '?' && { version: 'off' }, ...global['agent-block'] === '?' && { 'agent-block': false } }
+  const state = calibrated(await template('STATE.md'), 'mid', await readUiLanguage()).replace('always: ARCH', 'always: -')
+    .replace('finish gusta-create-architecture interview', 'Yammy Omakase settles the product purpose, then its first proposal writes VISION and the architecture.')
+  const files = await writeDocuments(root, [['STATE.md', withMetadata(state, 'state', true)], ['FORMAT.md', await template('FORMAT.md')],
+    ['SETTINGS.md', applySettings(null, own)], ['TASTE.md', await template('TASTE.md')], ['tasks/.gitkeep', '']])
+  files.push(...await managedInstructions(root, { ...global, ...own }))
+  await commitFiles(git, files, 'Begin the project')
+  await beginChoices(root)
+}
+
 export async function newProject({ targetRoot = process.cwd(), name, stack = 'undecided', plan = 'undecided', problem, value, confirmVision = false, level = 'mid' }) {
   name = validateAnswer('name', name)
   stack = validateAnswer('stack', stack)
@@ -54,15 +98,10 @@ export async function newProject({ targetRoot = process.cwd(), name, stack = 'un
   const next = confirmVision ? '/gusta sketch initial' : '/gusta vision'
   const root = path.join(await realpath(targetRoot), name)
   const language = await readUiLanguage()
-  const global = await vibeSettings({ global: true })
-  if (!global.ok) throw new SkillPackageError(global.errors.join('\n'))
-  const settings = Object.fromEntries(global.settings.map(entry => [entry.key, entry.value]))
+  const settings = await globalSettings()
   const { land } = branchPlan(settings)
-  const assets = new URL('../skills/gusta-create-architecture/assets/', import.meta.url)
-  const template = file => readFile(new URL(file, assets), 'utf8')
   const status = 'open@' + yymmdd()
-  const state = visionFirstState(await template('STATE.md'), confirmVision)
-    .replace('level: ?', 'level: ' + level).replace('lang: ?', 'lang: ' + language)
+  const state = calibrated(visionFirstState(await template('STATE.md'), confirmVision), level, language)
     .replace('## ssot', '## ideation\n| id | st |\n|---|---|\n| initial | ' + status + ' |\n\n## ssot')
     .replace('\n\n## tasks', '\n' + visionRow(confirmVision) + '\n\n## tasks')
   const idea = ['---', 'gusta-kind: ideation', '---', '# IDEATION initial', '> st:' + status + ' | stage:0 | Initial project idea',
@@ -74,20 +113,14 @@ export async function newProject({ targetRoot = process.cwd(), name, stack = 'un
       ? '- Confirm the first milestone and architecture.' : '- Complete and confirm VISION first.', ''].join('\n')
   // mkdir is exclusive even for an existing empty directory or a dangling symlink.
   await mkdir(root)
-  const spec = path.join(root, 'spec')
   const git = await initializeProjectGit(root, land)
-  for (const dir of ['ssot', 'tasks', 'ideation']) await mkdir(path.join(spec, dir), { recursive: true })
-  const documents = [['STATE.md', withMetadata(state, 'state', true)], ['FORMAT.md', await template('FORMAT.md')], ['ideation/initial.md', idea],
-    ['ssot/VISION.md', vision], ['TASTE.md', await template('TASTE.md')], ['tasks/.gitkeep', '']]
-  for (const [file, body] of documents) await writeFile(path.join(spec, file), body, { flag: 'wx' })
+  const documents = await writeDocuments(root, [['STATE.md', withMetadata(state, 'state', true)], ['FORMAT.md', await template('FORMAT.md')], ['ideation/initial.md', idea],
+    ['ssot/VISION.md', vision], ['TASTE.md', await template('TASTE.md')], ['tasks/.gitkeep', '']])
   const installation = await installSkills({ targetRoot: root })
-  const files = [...documents.map(([file]) => 'spec/' + file), '.gusta-lock.json', ...installation.actions.map(action => action.relativePath)]
+  const files = [...documents, '.gusta-lock.json', ...installation.actions.map(action => action.relativePath)]
   files.push(...await managedInstructions(root, settings))
-  await git(['--literal-pathspecs', 'add', '-f', '--pathspec-from-file=-', '--pathspec-file-nul'], files.join('\0') + '\0')
-  await git(['commit', '--quiet', '-m', 'Initialize GUSTA with the product vision'])
-  const runtime = path.join(root, '.git/gusta/v1')
-  await mkdir(runtime, { recursive: true })
-  await writeFile(path.join(runtime, 'CHOICES.md'), renderChoices([]), { flag: 'wx', mode: 0o600 })
+  await commitFiles(git, files, 'Initialize GUSTA with the product vision')
+  await beginChoices(root)
   await registerProject({ targetRoot: root, exact: true })
   return { root, vision: 'spec/ssot/VISION.md', confirmed: confirmVision, next }
 }
