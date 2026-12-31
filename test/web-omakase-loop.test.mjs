@@ -208,7 +208,8 @@ test('language: a change applies to what is written from then on, and what stand
 test('what blocks in the review is repaired and looked at again', async t => {
   const room = await setup(t, { blocks: 1, features: ['Timer'] }), { conversation } = await room.press()
   await room.asked()
-  assert.deepEqual(room.calls.slice(CORE.length), [...proposal('foundation'), ...proposal('f1'), 'final-review 1', ...proposal('repair'), 'final-review 2', ...RELEASES])
+  await room.reported()
+  assert.deepEqual(room.calls.slice(CORE.length), [...proposal('foundation'), ...proposal('f1'), 'final-review 1', ...proposal('repair'), 'final-review 2', ...RELEASES, 'report'])
   assert.deepEqual((await room.tabs()).map(({ title }) => title).slice(1, 4), ['Timer', 'Repair 1', 'Deployment'])
   assert.deepEqual((await room.turns(conversation)).slice(-2).map(({ answer }) => answer), ['Findings that block the deployment: 1.', 'Nothing blocks the deployment.'])
   assert.deepEqual(room.notices(), [])
