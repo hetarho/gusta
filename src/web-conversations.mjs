@@ -253,6 +253,10 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
     return !markOf(place, id) && entry.loaded && !entry.stored && !entry.first && !entry.sending && entry.state === 'idle'
   }
 
+  // An empty one that a new conversation can take the place of. A message kept over a restart waits in a
+  // conversation that is empty otherwise. That one stays.
+  const replaceable = (place, id) => empty(place, id) && !entryOf(place, id).waiting.size
+
   // What names the conversation used last counts in the order it was asked for: a message that is accepted late does not
   // take the place of a conversation that was opened, or got a message, after it was sent.
   let asked = 0
@@ -398,6 +402,9 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return record(place, entry)
     },
 
+    // Whether `create` closes the tab of this one when it is passed over. Read it after `list`, which loads it.
+    replaceable,
+
     // `passOver`: which conversations are not answered. An open one of them that is empty is no tab any more.
     async create(place, { passOver = () => false } = {}) {
       const saved = await storeOf(place)
@@ -405,8 +412,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       // No wait from here on: two requests at once get the same empty conversation.
       const now = placeOf(place)
       askedAt.set(place, ++asked)
-      // A message kept over a restart waits in a conversation that is empty otherwise. That one stays a tab.
-      const taken = now.tabs.map(({ id }) => id).filter(id => empty(place, id) && !entryOf(place, id).waiting.size && passOver(id))
+      const taken = now.tabs.map(({ id }) => id).filter(id => replaceable(place, id) && passOver(id))
       if (taken.length) now.tabs = now.tabs.filter(({ id }) => !taken.includes(id))
       const blank = now.tabs.find(({ id }) => empty(place, id) && !passOver(id))
       if (!taken.length && blank && now.last === blank.id) return record(place, entryOf(place, blank.id))

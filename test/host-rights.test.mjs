@@ -523,6 +523,49 @@ test('a run that ended does not hold the mark while the coordinator has not hear
   assert.equal(rights.isExternal('a'), false)
 })
 
+test('the rights answer names every commanded conversation and the ones that hold the mark', async t => {
+  const { rights, rooms, journal, first, outside, end, tab, fresh } = await commanded(t)
+  const [list] = routes({ services: { rooms } }, rights)
+  const read = () => list.handler({ params: { id: 'a' } })
+  const holding = async () => (await read()).holding.map(({ id, state }) => [id, state])
+  // A trusted device's new conversation and the list judge alike.
+  const judged = async (expected, why) => {
+    assert.deepEqual(await holding(), expected, why)
+    await fresh()
+    assert.equal(rights.isExternal('a'), expected.length > 0, why)
+  }
+  assert.deepEqual((await read()).commanded, [first])
+  assert.equal((await read()).holding[0].title, 'x')
+  await judged([[first, 'idle']], 'open and idle')
+  await outside('again', first)
+  await tab(first, false)
+  await judged([[first, 'working']], 'closed and works')
+  await end(first, { type: 'answer', text: 'yes?', approval: { id: 'p', action: 'reply' } })
+  await judged([[first, 'question']], 'needs an answer')
+  await outside('go on', first)
+  await end(first)
+  await tab(first, false)
+  const empty = await fresh({ external: true })
+  assert.deepEqual([(await read()).commanded, await holding()], [[first, empty], []], 'an empty idle tab is replaced, a closed idle one rests')
+  const before = journal.since(0, ['room:a']).filter(({ kind }) => kind === 'rights').length
+  await outside('more', empty)
+  assert.deepEqual(await holding(), [[empty, 'working']])
+  await end(empty)
+  await tab(empty, false)
+  await judged([], 'closed and idle')
+  assert.deepEqual((await read()).commanded, [first, empty])
+  assert.equal(journal.since(0, ['room:a']).filter(({ kind }) => kind === 'rights').length, before + 1, 'the mark ended')
+})
+
+test('a conversation commanded in a marked room is told as a rights event', async t => {
+  const { rights, journal } = await live(t)
+  const events = () => journal.since(0, ['room:a']).filter(({ kind }) => kind === 'rights').map(({ data }) => data)
+  rights.markExternal('a', 'one')
+  rights.markExternal('a', 'two')
+  rights.markExternal('a', 'two')
+  assert.deepEqual(events(), [{ project: 'a', external: true }, { project: 'a', external: true }])
+})
+
 test('a new conversation from outside never ends the mark', async t => {
   const { rights, first, tab, fresh } = await commanded(t)
   await tab(first, false)
@@ -726,7 +769,8 @@ test('the routes list, answer and withdraw', async t => {
   const { id } = await rights.request({ project: 'a', kind: 'containers', reason: 'why' })
   await assert.rejects(answer.handler({ params: { id: 'a', request: id } }), { statusCode: 400 })
   assert.equal((await answer.handler({ params: { id: 'a', request: id }, body: { answer: 'always' } })).state, 'allowed')
-  assert.deepEqual((await list.handler({ params: { id: 'a' } })).always, ['containers'])
+  const told = await list.handler({ params: { id: 'a' } })
+  assert.deepEqual([told.always, told.commanded, told.holding], [['containers'], [], []])
   assert.deepEqual((await withdraw.handler({ params: { id: 'a', kind: 'containers' } })).always, [])
 })
 

@@ -208,6 +208,9 @@ import { ENV } from './env-names.mjs'
  *   takes a client frame with its `conversation` and answers the state of that conversation. `external`: a command of an
  *   external session, which marks the conversation and the room (WEB-33)
  * @property {(id: string, conversation: string, waiting: string) => Promise<WaitingMessage>} waiting opens no engine
+ * @property {(id: string) => Promise<{id: string, title: string, state: RoomState}[]>} externalHolders the conversations
+ *   an external session commanded that keep the mark of the room from ending now, in the order they were commanded. Empty
+ *   while the room is not marked (WEB-33).
  * @property {(id: string, options?: {external?: boolean}) => Promise<ConversationRecord>} newConversation
  * @property {(id: string, name: string, on: boolean, conversation?: string) => Promise<void>} flag something waits for the
  *   owner outside the engine
@@ -382,6 +385,8 @@ import { ENV } from './env-names.mjs'
  *   Gives a fresh id to `accept` before opening a marked Yammy tab. False leaves all tabs alone and returns null.
  *   Opens last unless it replaces the named empty tab. It is never the one used last and does not take the project folder.
  * @property {(place: string, id: string) => void} unmark the owner wrote there: the mark ends for good
+ * @property {(place: string, id: string) => boolean} replaceable whether `create` closes the tab of this one when
+ *   `passOver` names it: it is empty and nothing waits in it. It answers for what `list` has loaded.
  * @property {(place: string, id: string) => boolean} marked whether the mark of a run is still on it
  * @property {(place: string, id?: string) => Promise<string | null>} resolve checks an id from outside. Without one: `last`.
  * @property {(place: string, id: string, options?: {fromServer?: boolean}) => void} used a message goes into it: it becomes a tab

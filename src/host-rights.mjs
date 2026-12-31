@@ -112,11 +112,10 @@ export async function create(context) {
 
   // An event without a request says only that the mark of the room changed.
   function mark(project, on, marks = commanded) {
-    const changed = external.has(project) !== on
-    if (!changed && marks === commanded) return
+    if (external.has(project) === on && marks === commanded) return
     const others = [...external].filter(id => id !== project)
     commit({ external: new Set(on ? [...others, project] : others), commanded: marks })
-    if (changed) report(project, { project })
+    report(project, { project })
   }
 
   function markExternal(project, conversation) {
@@ -535,10 +534,12 @@ export function routes(context, service) {
   const local = { path: CONTRACT.localRoutes.rights, local: true }
   return [
     // Every client asks for it whenever it opens a room, an external one too. So the project's GUSTA is read again (WEB-46).
-    // That state comes as an event.
-    { ...rights, handler: ({ params }) => {
-      context.services.rooms?.kit?.(params.id).catch(() => { /* There is no such room. */ })
-      return service.list(params.id)
+    // That state comes as an event. Who holds the external mark is told here (WEB-33).
+    { ...rights, handler: async ({ params }) => {
+      const { rooms } = context.services
+      rooms?.kit?.(params.id).catch(() => { /* There is no such room. */ })
+      const holding = await rooms?.externalHolders(params.id)
+      return { ...service.list(params.id), commanded: service.commanded(params.id), ...(holding && { holding }) }
     } },
     { ...answerRights, handler: ({ params, body }) => service.answer(params.id, params.request, { answer: body?.answer, words: body?.words }) },
     { ...withdrawRights, handler: ({ params }) => service.withdraw(params.id, params.kind) },
