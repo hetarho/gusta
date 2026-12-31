@@ -28,7 +28,7 @@ Today (HYPER-48): the coordinator names the values, and only the owner enters on
 - -
 
 ## domains
-- [o] Environment values: HYPER-48 with its two constraints, and the store in ARCH-32 →HYPER
+- [o] HYPER: environment values, HYPER-48 with its two constraints, and the store in ARCH-32 →HYPER
 
 ## open
 - Which view stays: one list, or two shelves?
