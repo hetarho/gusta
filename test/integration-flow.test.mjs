@@ -830,7 +830,8 @@ test('a --verify command naming one device\'s paths is refused; one an older ver
   await commitIn(away.root, 'away.txt'); await commitIn(local.root, 'local.txt')
   // ready --verify records a portable command.
   const recorded = await vibeIntegration({ targetRoot: local.root, step: 'ready', tag: 'local001', verify: ['node --version 2>/dev/null'] })
-  assert.ok(recorded.state.participants[recorded.value.id].verificationCommands.includes('node --version 2>/dev/null'))
+  const stored = await (await openIntegration(await vibeSession({ targetRoot: local.root }))).read()
+  assert.ok(stored.state.participants[recorded.value.id].verificationCommands.includes('node --version 2>/dev/null'))
   // A display label (--host) on this device is not another device: its participant names this machine.
   const awayStore = await sessionStore(away.root), awayId = (await awayStore.ready({ tag: 'away0001', host: 'label-only' })).value.id
   assert.equal((await awayStore.read()).state.participants[awayId].host, 'label-only')

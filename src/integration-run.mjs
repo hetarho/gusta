@@ -9,7 +9,7 @@ import { git } from './workspace.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { coordView, recordLanded } from './vibe-coord.mjs'
 import { readSetting } from './settings.mjs'
-import { openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, gateObserving, acceptanceView, integrationAttention, hostName } from './integration-gate.mjs'
+import { openIntegration, participantSummary, gateExpired, executorGone, gateQuiet, gateSilent, gateObserving, acceptanceView, integrationAttention, finishCommand, hostName } from './integration-gate.mjs'
 import { readVerification, verificationTiers } from './vibe-brief.mjs'
 import { runVibeCheck } from './vibe-check.mjs'
 import { bumpGate, releaseGate, versionBump } from './version-bump.mjs'
@@ -812,6 +812,30 @@ const MERGE_NEXT = {
   'not-a-session-branch': () => 'Merge from the session\'s own branch and worktree (vibe session open).',
 }
 
+const pick = (value, fields) => Object.fromEntries(fields.filter((field) => value?.[field] !== undefined).map((field) => [field, value[field]]))
+const participantValue = (fields) => ({ value, state }) => {
+  const status = value.status ?? state?.participants?.[value.id]?.status
+  return pick({ ...value, status }, fields)
+}
+const acceptedNext = (context, gate) => gate.phase === 'failed' ? failedNext(gate)
+  : gate.phase === 'verified' ? `Every required check passed on candidate ${gate.candidate}. Land it: ${finishCommand(context)} --token ${gate.token}`
+    : `Required checks are still open on candidate ${gate.candidate}. Show them with an accept file to fill in: vibe integration pending --token ${gate.token}`
+// The fields of value that a session command answers with. They are named one by one: the store returns the
+// whole shared record, which grows with every session, and what it returns later stays out as well.
+const RECEIPTS = {
+  note: ({ value }) => pick(value, value.task === undefined ? ['commit', 'text', 'code'] : ['task', 'text']),
+  close: participantValue(['id', 'status', 'unchanged']),
+  withdraw: participantValue(['id', 'tag', 'branch', 'head', 'status', 'contained', 'rejoin', 'expired', 'unchanged']),
+  ready: participantValue(['id', 'status', 'alreadyLanded', 'landed', 'reconciled']),
+  accept: ({ value: { gate } }) => ({ gate: { ...pick(gate, ['token', 'phase', 'candidate']), open: acceptanceView(gate).filter((entry) => entry.open).map(({ id }) => id) } }),
+}
+// The short answer of a session command that worked. A refusal keeps everything it says.
+function receipt(context, step, result) {
+  if (!result.ok) return { schemaVersion: 1, ...result }
+  return { schemaVersion: 1, ok: true, ...pick(result, ['scope']), ...(step === 'ready' ? { participant: result.value.id } : {}), value: RECEIPTS[step](result),
+    ...(step === 'ready' ? pick(result, ['sessionBranch']) : {}), ...(step === 'accept' ? { nextAction: acceptedNext(context, result.value.gate) } : {}) }
+}
+
 export async function vibeIntegration(options = {}, injected = {}) {
   const machine = (options.verify ?? []).flatMap((command) => machinePaths(command, { exists: existsSync }))
   if (machine.length) throw new SkillPackageError('--verify 명령에 이 기기에만 있는 경로가 있습니다. 공유 통합 후보는 다른 기기·worktree에서 검사하므로 저장소 기준 상대 경로나 PATH의 설치된 명령(예: gusta lint)으로 바꾸세요.', machine)
@@ -860,14 +884,14 @@ export async function vibeIntegration(options = {}, injected = {}) {
     if (next.phase === 'failed') return { schemaVersion: 1, ok: false, reason: 'integration-failed', approval, gate: next, nextAction: failedNext(next) }
     return { ...await waitingAgent(context, next), approval }
   }
-  if (options.step === 'close') return { schemaVersion: 1, ...await store.end({ tag: options.tag, reason: options.reason ?? 'session-closed' }) }
+  if (options.step === 'close') return receipt(context, 'close', await store.end({ tag: options.tag, reason: options.reason ?? 'session-closed' }))
   if (options.step === 'withdraw') {
     if (!options.participant && !options.tag) throw new SkillPackageError('vibe integration withdraw --participant <id> (vibe integration status의 id) 또는 이 checkout 세션의 --tag <tag>')
-    return { schemaVersion: 1, ...await store.withdraw({ participant: options.participant, tag: options.tag, ...(options.reason ? { reason: options.reason } : {}) }) }
+    return receipt(context, 'withdraw', await store.withdraw({ participant: options.participant, tag: options.tag, ...(options.reason ? { reason: options.reason } : {}) }))
   }
   if (options.step === 'ready') {
     const value = options.file ? JSON.parse(await readFile(path.resolve(options.file), 'utf8')) : options.agentChecks
-    return { schemaVersion: 1, ...await store.ready({ tag: options.tag, ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }) }
+    return receipt(context, 'ready', await store.ready({ tag: options.tag, ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }))
   }
   if (options.step === 'abandon') {
     if (!options.token) throw new SkillPackageError('vibe integration abandon --token <token> (vibe integration status의 gate.token) [--reason <text>]')
@@ -878,19 +902,21 @@ export async function vibeIntegration(options = {}, injected = {}) {
       nextAction: 'The gate and its receipts are in history; cached successes stay reusable. Withdraw a participant that cannot pass here (vibe integration withdraw --participant <id>), then vibe integration finish claims a fresh candidate.' }
   }
   if (options.step === 'accept') {
-    const receipt = JSON.parse(await readFile(path.resolve(options.file ?? ''), 'utf8'))
-    const checks = validateAgentAcceptance(receipt.checks)
-    if (!receipt.token || !receipt.candidate || checks.some((entry) => entry.candidate !== receipt.candidate)) throw new SkillPackageError('agent 인수검증에는 token·정확한 candidate와 일치하는 관측 증거가 필요합니다.')
+    const observed = JSON.parse(await readFile(path.resolve(options.file ?? ''), 'utf8'))
+    const checks = validateAgentAcceptance(observed.checks)
+    if (!observed.token || !observed.candidate || checks.some((entry) => entry.candidate !== observed.candidate)) throw new SkillPackageError('agent 인수검증에는 token·정확한 candidate와 일치하는 관측 증거가 필요합니다.')
     const current = await store.read(), gate = current.state?.gate
-    if (!current.ok || !gate || gate.token !== receipt.token || gate.candidate !== receipt.candidate) throw new SkillPackageError('인수검증 대상이 현재 고정 통합 후보와 다릅니다.')
+    if (!current.ok || !gate || gate.token !== observed.token || gate.candidate !== observed.candidate) throw new SkillPackageError('인수검증 대상이 현재 고정 통합 후보와 다릅니다.')
     const verification = await readVerification(gate.path && gate.executor?.host === os.hostname() ? gate.path : context.root)
     validateAcceptanceAllocation(checks, verification.plan?.checks.map((entry) => entry.id) ?? [])
-    const saved = await store.accept({ ...receipt, checks })
-    return { schemaVersion: 1, ...saved, ...(saved.ok && saved.value.gate.phase === 'failed' ? { nextAction: failedNext(saved.value.gate) } : {}) }
+    return receipt(context, 'accept', await store.accept({ ...observed, checks }))
   }
   // The text of one waiting release entry, handed before finish (ARCH-37). Without --task: what the candidate holds.
   if (options.step === 'note' && options.enter) return { schemaVersion: 1, ...await enterHere(context, store, injected.store) }
-  if (options.step === 'note') return { schemaVersion: 1, ...await handEntry(context, store, { task: options.task, text: options.text, commit: options.commit }, injected.store) }
+  if (options.step === 'note') {
+    const handed = await handEntry(context, store, { task: options.task, text: options.text, commit: options.commit }, injected.store)
+    return options.task === undefined && options.commit === undefined ? { schemaVersion: 1, ...handed } : receipt(context, 'note', handed)
+  }
   if (options.step === 'merge') return mergeIntegration(options, injected)
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
   throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###>|--commit <sha> --text <line>, note --enter, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')

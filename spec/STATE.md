@@ -59,7 +59,7 @@ gusta-registered: true
 | T896 | A second repair gets the earlier ones and tests their assumption | ARCH | T888 T911 | todo |
 | T927 | Place the first Yammy proposal in the starting tab on the server | WEB ARCH | - | todo |
 | T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | todo |
-| T929 | Session integration commands answer with a short receipt | ARCH | - | todo |
+| T929 | Session integration commands answer with a short receipt | ARCH | - | doing@261231.t929 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
