@@ -1,6 +1,6 @@
 interface:
   display_name: "Gusta Yammy"
-  short_description: "기획 에이전트가 제안 하나를 동작하는 결과까지 만들고, 채택은 사용자가"
+  short_description: "An agent builds one working proposal; you decide on adoption"
   icon_small: "./agents/gusta.png"
   icon_large: "./agents/gusta.png"
   brand_color: "#dabb80"
