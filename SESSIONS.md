@@ -77,8 +77,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T976 | work | gusta-chat-prod | 2a95cfc08da5 | 2026-12-31T08:28Z |
+| T957 | work | gusta-chat-63dd53c3 | e9e91e9ae340 | 2026-12-31T08:48Z |
 
 ## log
+- 261231 T957 integrated
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:42Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:41Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:37Z
@@ -98,4 +100,3 @@ gusta-kind: sessions
 - 261231 T967 done
 - 261231 fix installed skills: refresh the copies of gusta and gusta-yammy from the current sources
 - 261231 sketch engineering-quality done: compare speed and judgement before changing routing
-- 261231 gusta-create-task EVAL r2: T967 to T972 ready, all six gap readings resolved
