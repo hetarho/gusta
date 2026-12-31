@@ -8,7 +8,6 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
-| 50f9658e | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T03:18Z | - | gusta-session-start-omakase-c3f156b2 | a551c933d41e | - |
 | worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T02:57Z | - | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 9870f9e9c8edfb35fcf4c299 |
 | chatfile | srv2304254 | autopilot | 2026-12-31T03:15Z | 2026-12-31T03:16Z | T956 | gusta-session-start-chatfile-5066dca4 | 97333c0f76b2 | a494d54e6d3b626f0fb56a11 |
 
@@ -62,11 +61,10 @@ gusta-kind: sessions
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
 
 ## reserved
-| tag | at | lanes | tasks | working | files |
-|---|---|---|---|---|---|
-| 50f9658e | 2026-12-31T02:42Z | omakase-core omakase-host omakase-web | T936 T937 T938 T939 T940 T941 T942 T943 T944 T945 T946 T947 T948 T949 | T941 | T936:src/omakase.mjs,src/vibe.mjs,test/omakase.test.mjs T937:src/omakase-talk.mjs,src/yammy-planner.mjs,src/agent-adapter.mjs,src/omakase.mjs,test/omakase-talk.test.mjs T938:src/yammy-planner.mjs,src/yammy-run.mjs,src/omakase.mjs,test/yammy-planner.test.mjs,test/yammy-run.test.mjs T939:src/yammy-run.mjs,src/choices.mjs,src/vibe-ab.mjs,src/tui-coordinator.mjs,test/omakase-choices.test.mjs T940:skills/gusta-sketch/SKILL.md,skills/gusta-sketch/references/omakase.md,skills/gusta-lobby/SKILL.md,README.md,docs/design-notes.md T941:src/web-contract.json,src/web-contract.mjs,web/src/api/omakase.ts,web/src/api/__fixtures__/server.json,test/web-contract-omakase.test.mjs T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
-| worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
-| chatfile | 2026-12-31T03:15Z | - | T956 | - | - |
+| tag | at | lanes | tasks |
+|---|---|---|---|
+| worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 |
+| chatfile | 2026-12-31T03:15Z | - | T956 |
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -79,6 +77,7 @@ gusta-kind: sessions
 | T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
 
 ## log
+- 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
 - 261231 T940 integrated
 - 261231 T936 T937 T938 T939 integrated
 - 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
@@ -98,4 +97,3 @@ gusta-kind: sessions
 - 261231 ideation progress-one-process converted, T935
 - 261231 ended the reservation of t929 at 2026-12-31T01:49Z
 - 261231 sketch progress-one-process: stage 1, branch and measurement ready
-- 261231 ended the reservation of jstart at 2026-12-31T01:30Z
