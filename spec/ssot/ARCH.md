@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r108 | Development and verification rules for the GUSTA kit.
+> r109 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -442,11 +442,15 @@ gusta-first: [1, 3, 5]
     - The answer counts only while every process that listens on that port belongs to the version's unit. ← the port may have been taken between its choice and the start
   - At its start the server starts the unit of each published version that is not running and stops every product unit no record names as published. A product the owner stopped is not started. ← a restart in the middle of publishing must leave one version, the recorded one
   - A server without the second user →=ARCH-18 hosts nothing, and the state it answers says so.
-  - Saved environment values are one file per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
+  - Saved environment values, their kinds and the value before a session's change are files per project that only the service user reads. They reach a unit through its environment file, never through a command's arguments. ← arguments are visible to every user of the server
     - Each version gets a copy of the values taken when it is published, and its unit reads that copy. ← a unit that starts again must not pick up values changed after the publishing
-  - No route, event, log or build record returns a value. A build record replaces each saved value by a mask before it is written, whatever the value's length.
+  - The server alone decides whether a value is open or secret →=WEB-48. Its kind is kept beside the value, and a value without a kind is secret.
+    - Only the values route of the owner and the project channel's own routes return an open value, with its last change by a session. No event, notice or log does.
+    - No route, event, log or build record returns a secret value. A build record replaces each saved secret value by a mask before it is written, whatever the value's length.
+    - An open value is not masked, unless a secret value has the same text. ← a mask over a short open value such as a number would hide most of a build record
+    - The copy of a version keeps which of its values were open when it was taken. A copy without that is masked whole.
     - One build record is kept per kept version, capped in size, in the server's state.
-    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved value masked.
+    - The process's output goes to one capped file per version that only the service user reads. Lines of it are returned only with every saved secret value masked.
   - The preview listener routes a product by its exact host names and by the label `live--<project>` under the preview base. For those hosts alone it answers every path, keeps the Host and Origin the visitor sent and passes the visitor's address. What it refuses and rewrites for a preview →=WEB-6 is unchanged.
     - A request reaches the recorded port only while every process that listens on it belongs to the published version's unit. Otherwise, and when that cannot be told, the listener says that the product does not answer. ← a product that ended frees its port, and whatever takes it would be open to the public
     - The listener opens the connection first, checks that this connection is the unit's, and only then sends the request over it. ← a port can change hands between a check and a later connection
@@ -1015,6 +1019,7 @@ gusta-first: [1, 3, 5]
   - `gusta vibe files` adds, lists and removes them without a screen →=ARCH-43.
 
 ## chg
+- r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.
 - r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
 - r106 261231 ARCH-60+ A conversation took photos only → files are kept outside the worktrees, within limits, and remove themselves.

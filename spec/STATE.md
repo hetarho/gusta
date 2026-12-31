@@ -32,15 +32,14 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| live-open-values | open@261231 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 2 | 2 | - | 0 |
-| ARCH | 108 | 108 | - | 0 |
-| WEB | 117 | 117 | - | 0 |
+| ARCH | 109 | 109 | - | 0 |
+| WEB | 118 | 118 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -63,6 +62,9 @@ gusta-registered: true
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
 | T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
+| T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
+| T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
+| T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -143,3 +145,4 @@ gusta-registered: true
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 after T960; T981 `gusta vibe files` after T957, when no session holds src/vibe-cli.mjs)
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
 - gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
+- gusta-implement-task T982 (open environment values: T982, then T983 and T984)
