@@ -87,6 +87,7 @@ gusta-kind: sessions
 | T1003 | omkworth | gusta-session-start-omkworth-0e16724e | d3fc6ee11de9 | 2026-12-31T22:13Z |
 
 ## log
+- 261231 sketch omakase-owner-approval start
 - 261231 T1003: the owner released the hold of the check that could not be compared; its tests pass on d3fc6ee11 and an independent review approved
 - 261231 T1003 done
 - 261231 ended the reservation of omkworth at 2026-12-31T20:01Z
@@ -106,4 +107,3 @@ gusta-kind: sessions
 - 261231 sketch external-mark-tabs start
 - 261231 ended the reservation of omkthree at 2026-12-31T14:30Z
 - 261231 T998 done
-- 261231 gusta-create-task WEB r123 T998 omakase message language
