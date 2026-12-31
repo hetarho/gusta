@@ -156,9 +156,13 @@ export function minPaceFromSettings(entries) {
 }
 
 // entries: readSettings().settings. A route saved in another place interprets another text.
-export function policyFromSettings(entries) {
+export function catalogPolicyFromSettings(entries) {
   const [agents, route] = ['agents', 'agents-route'].map((key) => entries.find((entry) => entry.key === key))
-  return resolvePolicy({ agents: agents?.value, route: route?.source === agents?.source ? route?.value : null })
+  return { agents: agents?.value, route: route?.source === agents?.source ? route?.value : null }
+}
+
+export function policyFromSettings(entries) {
+  return resolvePolicy(catalogPolicyFromSettings(entries))
 }
 
 // Changes whenever the policy or what it routes to changes.

@@ -424,6 +424,8 @@ SETTINGS `agents`는 GUSTA가 띄우는 세션의 도구·모델을 정하는 �
 - 해석은 `agents-route`에 저장됩니다. 정책 문장만 고쳐 해석과 맞지 않으면 다시 저장할 때까지 기본 정책으로 배정하고 경고합니다(`source: stale`).
 - 사용량 전환은 사용률을 알려 주는 도구에만 적용합니다. 전환 비율 이상인 계정은 그 아래 계정이 있으면 빠지고, 없으면 그대로 씁니다. 사용률을 모르는 도구는 한도에 걸렸을 때 넘어가며 `gusta agents`에 unknown으로 보입니다.
 
+`gusta agents`는 적용할 워커 모드를 표시합니다. `--work-mode auto|speed|economy`를 붙이면 저장된 설정을 바꾸지 않고 이번 목록에만 적용합니다. JSON에서는 `workMode`로 확인합니다.
+
 `gusta agents --json`은 모델 호출 없이(`--version`·`--help`·`claude auth status`·`codex debug models --bundled`·`codex login status`) 다음을 돌려줍니다. 출력을 읽지 못한 도구는 `status: unknown`과 `error`로 남고 추측하지 않습니다.
 
 | 키 | 뜻 |

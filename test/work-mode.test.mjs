@@ -1,3 +1,8 @@
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -57,4 +62,22 @@ test('worker setting, one-run override and refusal before dispatch', async () =>
   assert.equal(workModeFromSettings(settings, 'auto'), 'auto')
   assert.equal(SETTINGS['work-mode'].accepts('unknown'), false)
   await assert.rejects(runWorkCLI(['run', '--work-mode', 'unknown']), /auto.*speed.*economy/)
+})
+
+test('agents lists the effective work mode without saving the override', t => {
+  const root = mkdtempSync(join(tmpdir(), 'work-mode-'))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, 'spec'))
+  writeFileSync(join(root, 'spec', 'SETTINGS.md'), '# SETTINGS\n- work-mode: economy\n')
+  // Isolate the listing from installed tools, accounts and user settings.
+  const env = { HOME: root, USERPROFILE: root, PATH: root, XDG_CONFIG_HOME: root, XDG_STATE_HOME: root }
+  const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
+  const list = (...args) => spawnSync(process.execPath, [cli, 'agents', ...args], { cwd: root, env, encoding: 'utf8' })
+  const preview = list('--work-mode', 'speed', '--json')
+  assert.equal(preview.status, 0, preview.stderr)
+  assert.equal(JSON.parse(preview.stdout).workMode, 'speed')
+  assert.match(list().stdout, /work-mode: economy/)
+  const invalid = list('--work-mode=unknown')
+  assert.equal(invalid.status, 1)
+  assert.match(invalid.stderr, /auto.*speed.*economy/)
 })
