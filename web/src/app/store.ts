@@ -83,6 +83,8 @@ export type YammySheet = {
   choices?: YammyChoices;
   /** The start waits for its answer. `hidden`: the owner closed the sheet meanwhile, and only a refusal shows it again. */
   starting?: boolean; hidden?: boolean;
+  /** Later sends wait until the server says which ordinary tab can take them. */
+  replaceEmpty?: string;
 };
 export type OwnerScreen = { id: string; title: string; definition: unknown };
 /** `interrupt`, `stopRun`, `dismissRun` or `withdraw:<id of the waiting message>`. */
@@ -1603,9 +1605,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     else present(stream);
   }
 
-  /** Whether the owner typed, attached or sent something that is still in the conversation. */
-  const holdsWords = (key: string) => Boolean(state.drafts[key] || state.heldDrafts[key] || state.attachments[key]?.length
-    || state.preparing[key] || state.outbox[key]?.length || state.yammy[key]);
+  /** Input still in the box, including what a command is holding aside. */
+  const holdsInput = (key: string) => Boolean(state.drafts[key] || state.heldDrafts[key] || state.attachments[key]?.length
+    || state.preparing[key]);
+  const holdsWords = (key: string) => holdsInput(key) || Boolean(state.outbox[key]?.length || state.yammy[key]);
 
   // A temporary conversation that was not asked of the server gives way to a tab. The tab of a Yammy run opens by itself
   // (WEB-64): it takes the place only when this device showed it last, and never what the owner typed.
@@ -1695,7 +1698,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (place.shown === id) return;
     if (state.sheet) closeSheet();
     changePlace(stream, () => ({ shown: id }));
-    if (!isTemporary(id) && placeTabs(place).some((record) => record.id === id)) keep(shownStorageKey(stream), id);
+    afterShowing(stream, id);
+  }
+
+  function afterShowing(stream: string, id: string) {
+    if (!isTemporary(id) && placeTabs(state.places[stream]).some((record) => record.id === id)) keep(shownStorageKey(stream), id);
     set({ sendError: false });
     present(stream);
     void refreshRunStatus();
@@ -1991,9 +1998,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   // The conversation of a Yammy run is never one to begin in, also before its first message (WEB-64).
-  function isEmpty(stream: string, { id, title, state: work, result, mark }: ConversationRecord) {
+  function isEmpty(stream: string, { id, title, state: work, result, mark }: ConversationRecord, command?: number) {
     const key = conversationKey(stream, id);
-    return !mark && !title && work === 'idle' && result === null && !state.outbox[key]?.length && !state.conversations[key]?.messages.length;
+    return !mark && !title && work === 'idle' && result === null
+      && !state.outbox[key]?.some(({ id }) => id !== command) && !state.conversations[key]?.messages.length;
   }
 
   /** Takes a tab out of the line. It stops nothing (WEB-39). */
@@ -2551,7 +2559,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   }
 
   async function postNextMessage(stream: string) {
-    if (posting.has(stream) || !canPost()) return;
+    if (posting.has(stream) || state.yammy[stream]?.replaceEmpty || !canPost()) return;
     const entry = state.outbox[stream]?.find(({ state }) => state === 'queued');
     if (!entry) return;
     const { stream: place, id: conversation } = splitKey(stream);
@@ -2587,15 +2595,19 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const post = { after: lastKnown(stream), cut: false, blind: missesTurns(stream), repeats: repeatsTurn(stream, entry) };
       posted.set(id, post);
       changeMessage(stream, id, 'posting');
-      const answer = await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}) });
+      const starting = startsRun(text);
+      const placement = starting ? yammyPlacement(stream, id) : {};
+      const answer = await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}), ...placement });
       if (!active()) return;
       // `/gusta-yammy` started a run in a conversation of its own (WEB-28): nothing went into this one, so no frame follows.
-      const run = (answer as Pick<Room, 'yammy'> | null | undefined)?.yammy;
+      const reply = answer as (Pick<Room, 'yammy'> & { replaced?: unknown }) | null;
+      const run = starting && reply?.yammy;
       if (run) {
         set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
+        const record = readConversationRecord({ id: run.conversation, open: true, mark: 'yammy' });
+        if (record) placeYammy(stream, record, placement.replaceEmpty, reply?.replaced);
         acceptMessage(stream, id);
         void refreshRooms();
-        if (isViewed(stream)) void openLinked(place, run.conversation);
         return;
       }
       post.blind = post.repeats = false;
@@ -2877,6 +2889,44 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     setYammy(stream, info ? { info } : { error: frame.error === undefined ? 'setupError' : { text: frame.error } });
   }
 
+  // The sheet and the submitted command belong to the run. Everything else stays in the ordinary chat.
+  function yammyPlacement(key: string, command?: number): { replaceEmpty?: string } {
+    const { stream, id } = splitKey(key);
+    const place = state.places[stream];
+    const tab = id && place?.records[id];
+    if (state.external || !stream.startsWith(roomPrefix) || !tab || !tab.open || !place.order.includes(id)
+      || place.closing.includes(id) || !isEmpty(stream, tab, command) || holdsInput(key)
+      || state.conversations[key]?.waiting?.length) return {};
+    return { replaceEmpty: id };
+  }
+
+  function placeYammy(key: string, record: ConversationRecord, requested: string | undefined, replaced: unknown, inChat = true) {
+    const { stream } = splitKey(key);
+    const source = requested && requested === replaced ? requested : undefined;
+    const show = isViewed(key) && inChat;
+    if (show && state.sheet) closeSheet();
+    changePlace(stream, ({ order, records, shown, opening }) => {
+      const selection = { shown: show ? record.id : shown, opening: opening.filter((id) => id !== source) };
+      // A list delivered before the reply already has the server's order and may have a newer title.
+      if (order.includes(record.id)) return selection;
+      const swap = source && order.includes(source);
+      return {
+        order: swap ? order.map((id) => id === source ? record.id : id) : [...order, record.id],
+        records: { ...records, ...(swap && { [source]: { ...records[source], open: false } }), [record.id]: record },
+        ...selection,
+      };
+    });
+    if (show) afterShowing(stream, record.id);
+    // The closed empty id can no longer receive anything. Give later input its own ordinary tab.
+    if (source && (holdsInput(key) || state.outbox[key]?.length)) {
+      const temporary = addTemporary(stream);
+      moveLocal(key, conversationKey(stream, temporary));
+      if (state.places[stream]?.shown === source) changePlace(stream, () => ({ shown: temporary }));
+      void create(stream);
+    }
+    void loadTabs(stream);
+  }
+
   /**
    * Starts the run in a conversation of its own (WEB-28). The sheet waits for it, and a refusal leaves the sheet with its reason and
    * the choices. `inChat`: whether the room's chat is still on the screen when the conversation is there.
@@ -2885,24 +2935,26 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const { info, starting } = state.yammy[stream] ?? {};
     if (!info || starting || !id || !canPost()) return;
     const current = generation;
-    const { stream: place } = splitKey(stream);
     setYammy(stream, { info, choices, starting: true });
     // The conversation can get its name from the server meanwhile.
     const refuse = (error: YammySheet['error']) => setYammy(realKey(stream), { info, choices, error });
     try {
-      const page = await transport.post<{ conversation?: unknown } | null>(
-        routes.startYammy.path.replace(':id', encodeURIComponent(id)), startBody(choices));
+      const creation = creationOf(stream);
+      if (creation && !await creation) {
+        if (current === generation) refuse('yammyStartError');
+        return;
+      }
+      if (current !== generation) return;
+      const key = realKey(stream);
+      const placement = yammyPlacement(key);
+      if (placement.replaceEmpty) setYammy(key, { ...state.yammy[key], ...placement });
+      const page = await transport.post<{ conversation?: unknown; replaced?: unknown } | null>(
+        routes.startYammy.path.replace(':id', encodeURIComponent(id)), { ...startBody(choices), ...placement });
       if (current !== generation) return;
       const record = readConversationRecord(page?.conversation);
-      const shown = isViewed(realKey(stream)) && inChat();
-      closeYammy(realKey(stream), true);
+      closeYammy(key, true);
       void refreshRooms();
-      if (!record) return;
-      changePlace(place, ({ order, records }) => ({
-        records: { ...records, [record.id]: record }, order: order.includes(record.id) ? order : [...order, record.id],
-      }));
-      if (shown) showConversation(place, record.id);
-      void loadTabs(place);
+      if (record) placeYammy(key, record, placement.replaceEmpty, page?.replaced, inChat());
     } catch (error) {
       if (current !== generation) return;
       if (error instanceof HttpError && error.status === 401) return unpair();
@@ -2911,6 +2963,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (!(error instanceof HttpError)) return refuse('yammyNoAnswer');
       const text = refusalText(error);
       refuse(startRefusal(error.data) ?? (text ? { text } : 'yammyStartError'));
+    } finally {
+      if (current === generation) void postNextMessage(realKey(stream));
     }
   }
 
