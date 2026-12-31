@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:17Z | T923 | gusta-session-start-backkey-b02f5e5a | 6af0bb51038c | 59d6525f49f01783c515c8f3 |
+| backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:23Z | - | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 59d6525f49f01783c515c8f3 |
 | ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:20Z | T924 | gusta-session-start-ansmodel-0db5c496 | 0222188a21e0 | d80e6e1ac09696ebe8160e7c |
 
 ## inbox
@@ -60,7 +60,13 @@ gusta-kind: sessions
 | backkey | 2026-12-31T00:17Z | - | T923 |
 | ansmodel | 2026-12-31T00:20Z | - | T924 T925 T926 |
 
+## unlanded
+| id | tag | branch | commit | at |
+|---|---|---|---|---|
+| T923 | backkey | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 2026-12-31T00:23Z |
+
 ## log
+- 261231 T923 done
 - 261231 ansmodel: corrected duplicate refs after plan collision. Answer details are WEB-67 r113 T924 T925 T926.
 - 261231 gusta-create-task WEB r112 T924 T925 T926. All three gap readings resolved, including placement after choices.
 - 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
@@ -80,4 +86,3 @@ gusta-kind: sessions
 - 261230 T920 done
 - 261230 T919 done
 - 261230 gusta-update-ssot WEB r111, gusta-create-task T919 T920 T921 T922
-- 261230 ideation project-family converted
