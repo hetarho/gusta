@@ -3050,8 +3050,8 @@
       "host": "srv2304254",
       "pid": 2889063
     },
-    "phase": "preparing",
-    "signal": "2026-12-31T06:14:33.914Z",
+    "phase": "checking",
+    "signal": "2026-12-31T06:14:37.531Z",
     "cohort": [
       {
         "id": "5350c1d8da881acd02bf13dd",
@@ -3076,10 +3076,15 @@
         "publication": "merge"
       }
     ],
-    "candidate": null,
+    "candidate": "ba9854b83fb450f2e0ac40cc4140a11719767952",
     "checks": [],
     "agentChecks": [],
-    "rounds": []
+    "rounds": [],
+    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-3c9ce5fb-0d9c-49c5-8a20-0169fdb72f7e",
+    "branch": "integration/3c9ce5fb-0d9c-49c5-8a20-0169fdb72f7e",
+    "version": {
+      "skipped": "on-deploy"
+    }
   },
   "history": [
     {
