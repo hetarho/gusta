@@ -127,10 +127,31 @@ async function project(t, participants = THREE, hours = 72, language) {
     await ok('foundation', { state: 'working' })
     await ok('foundation', { state: 'landed', commit: 'c0' })
   }
+  // The feature that is next, without a look after it: one whose sessions fail is skipped.
   p.feature = async (state, reason) => {
     const { id } = await next()
     await ok('feature', { id, state: 'working' })
-    return ok('feature', { id, state, reason, commit: state === 'landed' ? `commit-${id}` : undefined })
+    const record = await ok('feature', { id, state, reason, commit: state === 'landed' ? `commit-${id}` : undefined })
+    return await p.step() === 'look' ? p.skipLook() : record
+  }
+  p.skipLook = async () => {
+    const { id } = await next()
+    await ok('look', { id })
+    await ok('look-failed', { id })
+    return ok('look-failed', { id })
+  }
+  p.land = async () => {
+    const { id } = await next()
+    await ok('feature', { id, state: 'working' })
+    return ok('feature', { id, state: 'landed' })
+  }
+  // Up to the settling of the rest of the plan. Returns the id of the look.
+  p.look = async () => {
+    await p.land()
+    const { id } = await next()
+    await ok('look', { id })
+    await p.each('look-words', () => ({ id, line: 'line', text: 'text' }))
+    return id
   }
   return p
 }
@@ -667,11 +688,108 @@ test('in the last part of the period no feature starts, one that works goes on, 
   assert.equal((await p.next()).id, 'f2')
   await p.ok('feature', { id: 'f2', state: 'landed' })
   assert.equal(await p.step(), 'final-review')
+  await p.no('not-next', 'look', { id: 'l2' })
   const other = await project(t)
   await other.build(3)
   other.clock.at = last + HOUR
   const { end } = await other.read()
   assert.deepEqual([end.reason, end.at], ['nothing-landed', new Date(last).toISOString()])
+})
+
+test('a landed feature brings a look before the next one or the review, and one that was left out brings none', async (t) => {
+  const p = await project(t)
+  await p.build(3)
+  await p.land()
+  assert.deepEqual(await p.next(), { state: 'building', step: 'look', id: 'l1', feature: 'f1' })
+  await p.no('not-next', 'feature', { id: 'f2', state: 'working' })
+  await p.no('not-next', 'look', { id: 'l9' })
+  const picture = (file, more) => ({ path: '/', width: 390, file, ...more })
+  for (const bad of [picture('/etc/x.png'), picture('looks/l1/../x.png'), picture('looks/l2/0.png'), picture('looks/l1/0.png', { width: '390' })]) await p.no('value', 'look', { id: 'l1', pictures: [bad] })
+  const { looks: [seen] } = await p.ok('look', { id: 'l1', pictures: [picture('looks/l1/0-390.png')] })
+  assert.deepEqual([seen.seen, seen.feature, seen.pictures], [true, 'f1', [picture('looks/l1/0-390.png')]])
+  assert.deepEqual(await p.next(), { state: 'building', step: 'look-words', id: 'l1', feature: 'f1', missing: ['p1', 'p2', 'p3'] })
+  await p.no('value', 'look-words', { id: 'l1', participant: 'p1', line: '', text: 'x' })
+  await p.ok('look-words', { id: 'l1', participant: 'p1', line: 'line', text: 'text' })
+  await p.no('recorded', 'look-words', { id: 'l1', participant: 'p1', line: 'line', text: 'text' })
+  await p.ok('look-words', { id: 'l1', participant: 'p2', line: 'line', text: 'text' })
+  await p.ok('skip', { participant: 'p3' })
+  assert.deepEqual(await p.next(), { state: 'building', step: 'reshape', id: 'l1', feature: 'f1' })
+  const stay = (await p.read()).features.slice(1).map(({ id, title, want }) => ({ feature: id, title, want }))
+  const settled = await p.ok('reshape', { id: 'l1', needs: [], features: stay })
+  assert.deepEqual([settled.looks[0].state, settled.looks[0].changes, settled.decisions], ['done', [], []])
+  assert.deepEqual(await p.next(), { state: 'building', step: 'feature', id: 'f2' })
+  await p.feature('left', 'no way')
+  assert.equal((await p.next()).id, 'f3')
+  await p.land()
+  assert.deepEqual([await p.step(), (await p.next()).id], ['look', 'l2'])
+  const { looks } = await p.skipLook()
+  assert.deepEqual([looks[1].seen, looks[1].state, await p.step()], [false, 'skipped', 'final-review'])
+})
+
+test('the rest of the plan changes with a decision and a reason for each change', async (t) => {
+  const p = await project(t, THREE, 72, 'ko')
+  await p.build(4)
+  const approved = (await p.read()).proposals[0].plan, id = await p.look()
+  const features = [{ feature: 'f3', title: 'F3', want: 'want' }, { feature: 'f2', title: 'Calm', want: 'softer', reason: 'too loud' },
+    { feature: '', title: 'New', want: 'more', revises: '', reason: 'missed' }, { feature: '', title: 'Again', want: 'larger', revises: 'f1', reason: 'too small' }]
+  const input = { id, needs: [], features, dropped: [{ feature: 'f4', reason: 'nobody needs it' }], order: 'first things first', purpose: 'Calm tea', concept: 'calmer', who: undefined }
+  await p.no('needs', 'reshape', { ...input, needs: ['payment'] })
+  await p.no('approved', 'reshape', { ...input, who: 'others' })
+  for (const broken of [{ order: '' }, { concept: '' }, { dropped: [] }, { dropped: [{ feature: 'f4', reason: '' }] }, { purpose: ' ' }, { vision: [] }, { features: features.slice(1) },
+    { features: features.map((entry) => ({ ...entry, reason: '' })) }, { features: features.map((entry) => ({ ...entry, revises: 'f2' })) }]) await p.no('reshape', 'reshape', { ...input, ...broken })
+  const record = await p.ok('reshape', input), { looks: [{ changes }], decisions } = record
+  assert.deepEqual(changes.map(({ kind, feature, reason }) => [kind, feature, reason]), [['concept', null, 'calmer'], ['drop', 'f4', 'nobody needs it'], ['change', 'f2', 'too loud'],
+    ['add', 'f5', 'missed'], ['revisit', 'f6', 'too small'], ['reorder', 'f3', 'first things first']])
+  assert.deepEqual(changes.map(({ decision }) => decisions.find((entry) => entry.id === decision).reason), changes.map(({ reason }) => reason))
+  assert.ok(decisions.every(({ about, choice }) => about && choice) && /계획에서 뺌/.test(decisions[1].choice))
+  assert.deepEqual(record.features.map(({ id, title, state }) => [id, title, state]), [['f1', 'F1', 'landed'], ['f4', 'F4', 'dropped'], ['f3', 'F3', 'planned'], ['f2', 'Calm', 'planned'], ['f5', 'New', 'planned'], ['f6', 'Again', 'planned']])
+  assert.deepEqual([record.features[5].revises, record.product, record.plan.purpose], ['f1', { name: 'Tea Timer', purpose: 'Calm tea' }, 'Calm tea'])
+  assert.deepEqual(record.proposals[0].plan, approved)
+  assert.equal((await p.next()).id, 'f3')
+})
+
+test('five features are ahead at most, ten are begun in a cycle, and without any the review follows', async (t) => {
+  const p = await project(t, THREE, 168)
+  await p.build(5)
+  const fresh = (count) => Array.from({ length: count }, (_, index) => ({ feature: '', title: `N${index}`, want: 'want', reason: 'better' }))
+  const ahead = async () => (await p.read()).features.filter(({ state }) => state === 'planned').map(({ id, title, want }) => ({ feature: id, title, want }))
+  let id = await p.look()
+  await p.no('ahead', 'reshape', { id, needs: [], features: [...await ahead(), ...fresh(2)] })
+  await p.ok('reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
+  for (let begun = 2; begun <= 5; begun++) {
+    id = await p.look()
+    await p.ok('reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
+  }
+  id = await p.look()
+  await p.no('ahead', 'reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
+  await p.ok('reshape', { id, needs: [], features: await ahead() })
+  id = await p.look()
+  const { state } = await p.ok('reshape', { id, needs: [], features: [], dropped: (await ahead()).map(({ feature }) => ({ feature, reason: 'enough' })) })
+  assert.deepEqual([state, await p.step()], ['checking', 'final-review'])
+})
+
+test('in the last part of the period no look begins, one that has begun is finished, and an older record gets none for what had landed', async (t) => {
+  const last = START + 72 * HOUR * (1 - OMAKASE.lastPart), p = await project(t)
+  await p.build(2)
+  const id = await p.look()
+  p.clock.at = last
+  assert.equal(await p.step(), 'reshape')
+  await p.ok('reshape', { id, needs: [], features: [{ feature: 'f2', title: 'F2', want: 'want' }] })
+  assert.equal(await p.step(), 'final-review')
+  const late = await project(t)
+  await late.build(1)
+  await late.land()
+  assert.equal(await late.step(), 'look')
+  late.clock.at = last
+  assert.equal(await late.step(), 'final-review')
+  const older = await project(t)
+  await older.build(3)
+  await older.land()
+  const { looks, ...stored } = JSON.parse(await readFile(older.file, 'utf8'))
+  await writeFile(older.file, JSON.stringify(stored))
+  assert.deepEqual([looks, (await older.next()).id], [[], 'f2'])
+  await older.land()
+  assert.deepEqual(await older.next(), { state: 'building', step: 'look', id: 'l1', feature: 'f2' })
 })
 
 test('a finding that blocks after two repairs and a third failed publishing end the work, and an error does', async (t) => {

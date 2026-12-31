@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import { skipLook } from './helpers/omakase-record.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { executeAgentAdapter, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -23,6 +24,18 @@ const ideaCase = { purpose: 'p', who: 'a cook timing tea', instead: 'a clock', b
 const ideaOf = (tool, needs = []) => ({ name: `idea-of-${tool}`, ...ideaCase, needs })
 const message = (fields) => ({ line: 'l', text: 't', withdraw: [], objections: [], ideas: [], revisions: [], ranking: [], rejections: [], ...fields })
 
+// The answer that leaves the rest of the plan of a reshape prompt as it is.
+const rows = (prompt, title) => prompt.split(`## ${title}\n`)[1].split('\n\n')[0].split('\n').filter((line) => line.startsWith('- {')).map((line) => JSON.parse(line.slice(2)))
+function kept(prompt) {
+  const [{ purpose, vision, without }] = rows(prompt, 'The product as planned now')
+  return { features: rows(prompt, 'The features').filter(({ state }) => state === 'planned').map(({ id, title, want }) => ({ feature: id, title, want, revises: '', reason: '' })), dropped: [], order: '', purpose, vision, without, concept: '', needs: [] }
+}
+// Lands the feature `id`, with the look after it skipped so that the next step is due.
+async function land(p, id) {
+  for (const state of ['working', 'landed']) await p.change('feature', { id, state })
+  await skipLook(p.change, `l${id.slice(1)}`)
+}
+
 // A project in its discussion with stubbed sessions. `reply({ tool, role, prompt })` may give or throw the answer of a
 // session, else each one says something that fits its step. calls: what each session was started with.
 async function project(t, { tools = TOOLS, isolate = async () => [], direction = null, saved = 'ko', display = 'en', reply = () => undefined } = {}) {
@@ -33,6 +46,7 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: START }, now = () => clock.at, calls = [], p = { root, runtime, clock, calls, reply }
   const usual = ({ tool, role, prompt }) => role === 'omakase-plan' ? plan(3, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) })
     : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false }] }
+      : role === 'omakase-look' ? { line: `sight of ${tool}`, text: 'I would change little.' } : role === 'omakase-reshape' ? kept(prompt)
       : message({ line: `line of ${tool}`, ideas: /round of ideas/.test(prompt) ? [ideaOf(tool)] : [],
         ranking: /This is the vote/.test(prompt) ? prompt.match(/the best first: (.*)\./)[1].split(', ') : [] })
   const deps = { now, env: {}, catalog: async (policy) => buildCatalog(tools, policy.tools), ranking: async () => null, isolate, language: async () => display, flags: async () => [],
@@ -362,7 +376,7 @@ test('the review before the deployment reads the commit of the release branch, a
   for (let step = 0; step < 3; step++) await p.next()
   await p.run('approve', { version: '1' })
   for (const state of ['working', 'landed']) await p.change('foundation', { state })
-  for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
+  for (const id of ['f1', 'f2', 'f3']) await land(p, id)
   p.reply = ({ tool }) => ({ findings: [{ text: `broken for ${tool}`, blocking: tool === 'agy' }] })
   const { next, record } = await p.next(), tip = await git(p.root, 'rev-parse', 'main')
   assert.deepEqual([asked(p), next.step, next.findings.length], [['agy', 'codex'], 'repair', 1])
@@ -372,6 +386,79 @@ test('the review before the deployment reads the commit of the release branch, a
   p.reply = () => undefined
   assert.equal((await p.next()).next.step, 'publish')
   assert.ok(p.calls[0].prompt.includes('broken for agy') && !p.calls[0].prompt.includes('broken for codex'))
+})
+
+// Up to the first landed feature.
+async function landedOne(t, options) {
+  const p = await project(t, options)
+  await toPlan(p)
+  for (let step = 0; step < 3; step++) await p.next()
+  await p.run('approve', { version: '1' })
+  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
+  return p
+}
+
+test('the looks give every session the pictures, what was approved and the time left, and the plan settles with the advice', async (t) => {
+  const p = await landedOne(t)
+  await p.change('advice', { text: 'make it larger' })
+  await p.change('look', { id: 'l1', pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }] })
+  await mkdir(path.join(p.runtime, 'looks/l1'), { recursive: true })
+  await writeFile(path.join(p.runtime, 'looks/l1/0-390.png'), 'picture')
+  // agy opens no file below the Git folder and gets a copy for as long as it looks.
+  let copied
+  p.reply = async ({ tool, prompt }) => {
+    if (tool !== 'agy') return undefined
+    copied = rows(prompt, 'The product now')[0].file
+    assert.deepEqual([copied.startsWith(p.root), await readFile(copied, 'utf8')], [false, 'picture'])
+  }
+  const words = await p.next()
+  await assert.rejects(readFile(copied), { code: 'ENOENT' })
+  assert.deepEqual([words.did.step, words.did.id, words.next.step, asked(p)], ['look-words', 'l1', 'reshape', ['agy', 'claude', 'codex']])
+  for (const { tool, role, prompt } of p.calls) {
+    assert.equal(role, 'omakase-look')
+    for (const part of [tool === 'agy' ? copied : path.join(p.runtime, 'looks/l1/0-390.png'), 'tea drinkers', 'a watch', 'no guessing', '"F2"', '72 hours are left', 'the concept, the look and the features', 'on the branch main']) assert.ok(prompt.includes(part), part)
+  }
+  assert.equal(words.record.advice[0].readAt, null)
+  let tries = 0
+  p.reply = ({ prompt }) => ({ ...kept(prompt), needs: tries++ ? [] : ['account'], dropped: [{ feature: 'f3', reason: 'not missed' }], features: kept(prompt).features.slice(0, 1) })
+  const { record, next } = await p.next()
+  assert.deepEqual([p.calls.length, /last answer was refused/.test(p.calls[1].prompt), next.step, next.id], [2, true, 'feature', 'f2'])
+  assert.ok(['make it larger', 'sight of claude', 'sight of codex'].every((part) => p.calls[0].prompt.includes(part)))
+  assert.deepEqual([Boolean(record.advice[0].readAt), record.looks[0].changes.map(({ kind }) => kind), record.decisions[0].choice], [true, ['drop'], '계획에서 뺌'])
+})
+
+test('without pictures the sessions are told so, and one that fails is skipped once another has answered', async (t) => {
+  const p = await landedOne(t)
+  assert.deepEqual((await p.next()).did, { step: 'look', id: 'l1', feature: 'f1' })
+  assert.equal(p.calls.length, 0)
+  p.reply = ({ tool }) => { if (tool === 'agy') throw unreadable() }
+  const { record, next } = await p.next()
+  assert.ok(p.calls.every(({ prompt }) => /product was not seen.*Read its code/.test(prompt)))
+  assert.deepEqual([record.looks[0].seen, record.looks[0].words.length, record.looks[0].failures, next.step], [false, 2, 0, 'reshape'])
+  assert.equal(record.participants.length, 3)
+})
+
+test('a look whose sessions fail twice is skipped, and the seats and the work stay', async (t) => {
+  for (const failing of ['omakase-look', 'omakase-reshape']) {
+    const p = await landedOne(t)
+    await p.next()
+    p.reply = ({ role }) => { if (role === failing) throw unreadable() }
+    if (failing === 'omakase-reshape') await p.next()
+    const { record, next } = await p.next()
+    assert.deepEqual([p.calls.length, record.looks[0].state, next.step, next.id], [failing === 'omakase-look' ? 6 : 2, 'skipped', 'feature', 'f2'])
+    assert.deepEqual([record.orchestrator, record.participants.length], ['p1', 3])
+  }
+})
+
+test('a limit during a look passes the seat of the orchestrator on', async (t) => {
+  const p = await landedOne(t)
+  await p.next()
+  await p.next()
+  p.reply = ({ tool }) => { if (tool === 'claude') throw limit('claude', new Date(START + HOUR).toISOString()) }
+  const { record, next } = await p.next()
+  assert.notEqual(record.orchestrator, 'p1')
+  assert.deepEqual([record.looks[0].state, next.step], ['done', 'feature'])
 })
 
 for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'English']]) {
@@ -399,7 +486,14 @@ for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'En
     }
     await p.run('approve', { version: '1' })
     for (const state of ['working', 'landed']) await p.change('foundation', { state })
-    for (const id of ['f1', 'f2', 'f3']) for (const state of ['working', 'landed']) await p.change('feature', { id, state })
+    for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
+    p.calls.length = 0
+    assert.equal((await p.run('next')).did.step, 'look')
+    for (const wanted of ['look-words', 'reshape']) {
+      await p.next()
+      assert.deepEqual([...new Set(tongues(p))], [tongue], wanted)
+    }
+    for (const id of ['f2', 'f3']) await land(p, id)
     await next()
     assert.equal(steps.at(-1), 'final-review')
   })
@@ -451,7 +545,8 @@ async function built(t, options) {
   await propose(p)
   await p.run('approve', { version: '1' })
   for (const state of ['working', 'landed']) await p.change('foundation', { state })
-  for (const [id, state, reason] of [['f1', 'landed'], ['f2', 'left', 'no way was found']]) for (const input of [{ state: 'working' }, { state, reason }]) assert.equal((await p.change('feature', { id, ...input })).ok, true)
+  await land(p, 'f1')
+  for (const input of [{ state: 'working' }, { state: 'left', reason: 'no way was found' }]) assert.equal((await p.change('feature', { id: 'f2', ...input })).ok, true)
   p.reply = options?.reply ?? (({ role }) => role === 'omakase-report' ? REPORT : usual())
   return p
 }
@@ -564,8 +659,10 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
   assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, more: 'x' }), REPORT)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
+  assert.throws(() => validateAgentResult('omakase-look', { line: 'x' }), /text/)
+  assert.throws(() => validateAgentResult('omakase-reshape', { features: [], needs: ['luck'] }), /needs/)
   const files = { schema: 's.json', result: 'r.json' }
-  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-report']) {
+  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']) {
     assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')
     for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, role, files, null), providerArguments(provider, 'planner', files, null))
     const claude = providerArguments('claude', role, files, null, { flags: ['--strict-mcp-config'], headlessMcp: 'inherit' })

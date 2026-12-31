@@ -21,6 +21,7 @@ import * as yammyModule from '../src/web-yammy.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
+import { skipLook } from './helpers/omakase-record.mjs'
 
 Object.assign(yammyModule.YAMMY, { lookMs: 5, waitMs: 10, heldMs: 10 })
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
@@ -76,7 +77,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
       // As `vibe omakase next`: one round, one review or the plan.
       async askOmakase({ args, signal }) {
         assert.deepEqual(args, ['vibe', 'omakase', 'next', '--target', root, '--json'])
-        const record = await read(), { step, round, discussion, missing } = nextOmakase(record, Date.now())
+        const record = await read(), { step, round, discussion, missing, id: look } = nextOmakase(record, Date.now())
+        if (step === 'look') { await skipLook(change, look); return { ok: true, did: step } }
         // With no step due it writes the report of the end.
         await model(['message', 'final-review'].includes(step) ? `${step} ${round}` : step === 'none' ? 'report' : step, signal)
         if (step === 'message') for (const participant of missing) await change(step, { participant, round, discussion, line: `Line ${round} of ${participant}`, text: `Text ${round} of ${participant}`,

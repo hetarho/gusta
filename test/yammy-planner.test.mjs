@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { builtFoundation, plannedOmakase } from './helpers/omakase-record.mjs'
+import { builtFoundation, plannedOmakase, skipLook } from './helpers/omakase-record.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { executeAgentAdapter, plannerFlags, secondTryMs, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
@@ -423,7 +423,10 @@ test('at a limit the seat goes to the next route and the record with it, and wit
 
 test('a release and a repair are told what they are for, and their ends count as no feature', async (t) => {
   const finish = async (change) => {
-    for (const id of ['f1', 'f2']) for (const state of ['working', 'landed']) await change('feature', { id, state })
+    for (const number of [1, 2]) {
+      for (const state of ['working', 'landed']) await change('feature', { id: `f${number}`, state })
+      await skipLook(change, `l${number}`)
+    }
   }
   const review = (blocking) => async (change) => { await finish(change); await change('final-review', { participant: 'p2', findings: [{ text: 'It does not start.', blocking }] }) }
   const release = await omakase(t, [step('complete', 'Asked for the publishing')], { on: 'release', prepare: review(false) })

@@ -11,17 +11,19 @@ import { MIN_PACE } from './agent-route.mjs'
 import { scoreRoutes } from './agent-score.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { addFeature, beginLook, failLook, lookDue, reshape } from './omakase-looks.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { accountPace, activeLimits, earliestReset, fiveHourShare, GUESS_MS, limitHolds, modelGroup, modelShare, readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { EFFORTS } from './spec-format.mjs'
-import { readUiLanguage } from './ui-language.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
-// of the period in which no feature starts. text: characters of the owner's direction, advice or words about a proposal.
+// of the period in which no feature and no look starts. begun: the features that one cycle may begin. lookFailures: how often a
+// session of one look may fail before the work goes on without it. text: characters of the owner's direction, advice or words about a proposal.
 // proposalHours: the time to a proposal, from the start, `more` or `another`.
-export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5,
+export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5, begun: 10, lookFailures: 2,
   leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000, proposalHours: 24 })
 // `proposing`, where the work waits for the owner's approval, is none of these.
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
@@ -229,7 +231,7 @@ function settleDiscussion(record) {
 function settleFeatures(record, at) {
   const features = cycleFeatures(record), row = features.filter(({ state }) => ['landed', 'left'].includes(state)).slice(-OMAKASE.leftInRow)
   if (row.length === OMAKASE.leftInRow && row.every(({ state }) => state === 'left')) { finish(record, 'left-in-row', Date.parse(record.changedAt)); return }
-  if (nextFeature(record, at)) return
+  if (currentLook(record, at) || nextFeature(record, at)) return
   if (features.some(({ state }) => state === 'landed')) { record.state = 'checking'; return }
   // By the last change, or by the last part of the period where that kept a planned feature from its start.
   finish(record, 'nothing-landed', Math.min(at, Math.max(lastPartAt(record), Date.parse(record.changedAt))))
@@ -237,6 +239,14 @@ function settleFeatures(record, at) {
 // The feature that works, else the first planned one while a feature may still start.
 const nextFeature = (record, at) => cycleFeatures(record).find(({ state }) => state === 'working') ??
   (at < lastPartAt(record) ? cycleFeatures(record).find(({ state }) => state === 'planned') : undefined)
+const currentLook = (record, at) => lookDue(record, cycleFeatures(record), at < lastPartAt(record))
+// The look comes before the next feature: the pictures, one message of each participant and the rest of the plan.
+function lookStep(record, look) {
+  const { id, feature } = look
+  if (!look.at) return { step: 'look', id, feature }
+  const missing = missingFrom(record, [...look.words, ...skipsOf(record, 'look', id)])
+  return missing.length ? { step: 'look-words', id, feature, missing } : { step: 'reshape', id, feature }
+}
 
 // The step due in a settled record, without a look at `waitUntil`.
 function dueStep(record, at) {
@@ -251,7 +261,11 @@ function dueStep(record, at) {
       const messages = unansweredOf(record)
       return messages.length ? { step: 'answer-owner', messages } : { step: 'none' }
     }
-    case 'building': return record.foundation.state === 'landed' ? { step: 'feature', id: nextFeature(record, at).id } : { step: 'foundation' }
+    case 'building': {
+      if (record.foundation.state !== 'landed') return { step: 'foundation' }
+      const look = currentLook(record, at)
+      return look ? lookStep(record, look) : { step: 'feature', id: nextFeature(record, at).id }
+    }
     case 'checking': {
       const missing = toReview(record, 'final')
       return missing.length ? { step: 'final-review', round: record.check, missing } : { step: 'repair', number: record.repairs + 1, findings: blocking(record) }
@@ -292,10 +306,15 @@ const REFUSED = {
   recorded: '이미 기록했습니다. 다시 묻지 않습니다.',
   participant: '지금 토론에 참여하는 에이전트가 아니거나 같은 모델이 이미 참여하고 있습니다.',
   features: `기능은 한 번에 1개 이상 ${OMAKASE.features}개 이하로 계획합니다.`,
+  ahead: `남은 기능은 ${OMAKASE.features}개까지, 한 회차에 시작하는 기능은 ${OMAKASE.begun}개까지입니다.`,
+  approved: '소유자가 승인한 사람과 상황, 지금 쓰는 것, 더 나은 점은 바꿀 수 없습니다.',
+  needs: '첫 배포에 결제, 비밀 값, 개인정보, 외부 계정이 필요한 계획은 받지 않습니다.',
+  reshape: '남은 기능을 빠짐없이 한 번씩 적고, 바꾼 것마다 이유를 적으세요.',
   value: `값이 빠졌거나 맞지 않습니다. 기간은 ${OMAKASE.hours.join('|')}시간, 글은 ${OMAKASE.text}자 이하, 언어는 ${LANGUAGES.join(' 또는 ')}입니다.`,
 }
 const refuse = (reason) => ({ ok: false, reason, message: REFUSED[reason] })
 const OK = { ok: true }
+const outcome = (reason) => reason ? refuse(reason) : OK
 const shortEnough = (text) => isText(text) && [...text.trim()].length <= OMAKASE.text
 const newId = (prefix, list) => `${prefix}${list.length + 1}`
 const route = ({ tool, account, model, effort }) => ({ tool, account: account ?? DEFAULT_ACCOUNT, model: model ?? null, effort: effort ?? null })
@@ -313,7 +332,7 @@ function begin({ hours, direction = null, language, participants, startedAt = nu
   return { ok: true, record: {
     schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + OMAKASE.proposalHours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
     state: 'discussing', resume: null, waitUntil: null, changedAt: iso(at), participants: seats, orchestrator: seats[0].id,
-    discussion: 1, messages: [], skips: [], winner: null, plan: null, proposals: [], talk: [], product: null, foundation: { state: 'planned', at: null }, features: [],
+    discussion: 1, messages: [], skips: [], winner: null, plan: null, proposals: [], talk: [], product: null, foundation: { state: 'planned', at: null }, features: [], looks: [],
     check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null, ...(language ? { language } : {}),
   } }
 }
@@ -389,7 +408,30 @@ const DUE = {
     if (done.ok && input.state === 'left') finish(record, 'foundation', at, { detail: input.reason })
     return done
   },
-  feature: (record, input, at) => input.id !== nextFeature(record, at).id ? refuse('not-next') : proceed(record.features.find(({ id }) => id === input.id), input, at),
+  feature(record, input, at) {
+    if (input.id !== nextFeature(record, at).id) return refuse('not-next')
+    const done = proceed(record.features.find(({ id }) => id === input.id), input, at)
+    if (done.ok && input.state === 'landed') record.looks ??= []
+    return done
+  },
+  // The three steps of a look take its `id`, as `next` named it. pictures: [{ path, width, file }], empty where none was taken.
+  look(record, { id, pictures = [] }, at) {
+    const due = currentLook(record, at)
+    return id !== due.id ? refuse('not-next') : outcome(beginLook(record, due, pictures, at))
+  },
+  'look-words'(record, { id, participant, line, text }, at) {
+    const look = currentLook(record, at)
+    if (id !== look.id) return refuse('not-next')
+    if (!isText(line) || !isText(text)) return refuse('value')
+    if (!lookStep(record, look).missing.includes(participant)) return refuse(seated(record).some((seat) => seat.id === participant) ? 'recorded' : 'participant')
+    look.words.push({ participant, line: line.trim(), text: text.trim(), at: iso(at) })
+    return OK
+  },
+  // `language`: that of the decisions, which the owner reads.
+  reshape(record, { id, language, ...input }, at) {
+    const look = currentLook(record, at), t = translator([language, record.language].find(isOmakaseLanguage) ?? 'en')
+    return id !== look.id ? refuse('not-next') : outcome(reshape(record, look, input, { at, most: { ahead: OMAKASE.features, begun: OMAKASE.begun }, t }))
+  },
   'final-review': (record, input, at) => review(record, 'final', input, at),
   // A repair ended, whether or not it landed: the review looks again.
   repair(record) {
@@ -461,7 +503,7 @@ const CHANGES = {
     const { name, purpose, features } = proposal.plan
     proposal.approvedAt = iso(at)
     record.product ??= { name, purpose }
-    features.forEach(({ title, want }) => record.features.push({ id: newId('f', record.features), cycle: record.cycle, title, want, state: 'planned', reason: null, proposal: null, commit: null, at: null }))
+    for (const { title, want } of features) addFeature(record, { title, want })
     Object.assign(record, { state: 'building', deadline: iso(at + record.hours * HOUR), waitUntil: null })
     return OK
   }),
@@ -509,9 +551,16 @@ const CHANGES = {
   }),
   // The step that `next` names goes on without the participant, whose answer could not be read.
   skip: working((record, { participant }, at) => {
-    const { step, missing, round = reviewRound(record, 'plan') } = dueStep(record, at)
+    const { step, missing, id, round = id ?? reviewRound(record, 'plan') } = dueStep(record, at)
     if (!missing?.includes(participant)) return refuse('not-next')
-    record.skips.push({ kind: { message: 'message', 'plan-review': 'plan', 'final-review': 'final' }[step], cycle: record.cycle, discussion: record.discussion, round, participant, at: iso(at) })
+    record.skips.push({ kind: { message: 'message', 'plan-review': 'plan', 'final-review': 'final', 'look-words': 'look' }[step], cycle: record.cycle, discussion: record.discussion, round, participant, at: iso(at) })
+    return OK
+  }),
+  // A session of the look `id` failed.
+  'look-failed': working((record, { id }, at) => {
+    const due = dueStep(record, at)
+    if (!['look-words', 'reshape'].includes(due.step) || due.id !== id) return refuse('not-next')
+    failLook(currentLook(record, at), OMAKASE.lookFailures)
     return OK
   }),
   // Another participant takes the seat of the orchestrator, whose tool is at a limit.

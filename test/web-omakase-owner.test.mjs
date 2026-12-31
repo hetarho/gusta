@@ -25,7 +25,7 @@ import { orchestratorPrompt } from '../src/yammy-planner.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
-import { builtFoundation, PARTICIPANTS, plannedOmakase } from './helpers/omakase-record.mjs'
+import { builtFoundation, PARTICIPANTS, plannedOmakase, skipLook } from './helpers/omakase-record.mjs'
 
 Object.assign(yammyModule.YAMMY, { lookMs: 5, waitMs: 10, heldMs: 10 })
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
@@ -83,7 +83,8 @@ const timer = setInterval(() => {
     deps: { projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null, shareUsage: async () => {},
       agentCatalog: async () => buildCatalog({ claude: tool('opus'), codex: tool('gpt-sol') }, ['claude', 'codex']),
       async askOmakase({ signal }) {
-        const record = await read(), { step, round, discussion, missing: [participant] = [], messages } = nextOmakase(record, Date.now())
+        const record = await read(), { step, round, discussion, missing: [participant] = [], messages, id: look } = nextOmakase(record, Date.now())
+        if (step === 'look') { await skipLook(change, look); return { ok: true } }
         await model(step, signal)
         if (step === 'none') {
           // As src/omakase-report.mjs: the owner may have answered before the text is there.

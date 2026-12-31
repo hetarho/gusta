@@ -63,7 +63,8 @@ const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
 // The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs, src/omakase-report.mjs): a message of the
-// discussion, the plan, an answer to the owner, a review and the report at the handover.
+// discussion, the plan, an answer to the owner, a review, a look at the product, the rest of the plan after it and the report
+// at the handover.
 // needs: what bars an idea.
 export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
 // Why the vote rejects an idea: the person would not miss it, or it cannot be finished in the time.
@@ -82,10 +83,13 @@ const proposalParts = { name: string, purpose: string, who: string, instead: str
 RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, plan: { anyOf: [object(proposalParts), { type: 'null' }] } })
 RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
+RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string })
+RESULT_SCHEMAS['omakase-reshape'] = object({ features: listOf(object({ feature: string, title: string, want: string, revises: string, reason: string })), dropped: listOf(object({ feature: string, reason: string })), order: string,
+  purpose: string, vision: listOf(string), without: listOf(string), concept: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })
 const REPORT_PAIR = object({ line: string, detail: string })
 RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
-const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-report']
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
 const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]

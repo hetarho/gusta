@@ -14,7 +14,7 @@ import { unitName } from '../src/publish-live-units.mjs'
 import { CONTRACT, webStateDir } from '../src/web-contract.mjs'
 import { create, OMAKASE_LOOP } from '../src/web-omakase.mjs'
 import { CURRENT_KIT } from './helpers/kit.mjs'
-import { builtFoundation, plannedOmakase } from './helpers/omakase-record.mjs'
+import { builtFoundation, plannedOmakase, skipLook } from './helpers/omakase-record.mjs'
 
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
 const A = 'a'.repeat(40), B = 'b'.repeat(40), COMMANDS = { build: 'make', serve: 'make serve' }
@@ -29,6 +29,7 @@ async function setup(t, { release, review = () => {} }) {
   const runtime = path.join(root, '.git/gusta/v1'), change = await plannedOmakase(runtime, Date.now, { features: 1 })
   await builtFoundation(change)
   for (const state of ['working', 'landed']) await change('feature', { id: 'f1', state })
+  await skipLook(change, 'l1')
   const file = path.join(webStateDir(env), 'omakase-consents.json'), consent = { cycle: 1, at: new Date().toISOString() }
   mkdirSync(path.dirname(file), { recursive: true })
   writeFileSync(file, JSON.stringify({ app: { conversation: 'c1', consent } }))
