@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T04:26Z | - | gusta-session-start-worktitl-547c9c0a | 9039976d66f0 | 9870f9e9c8edfb35fcf4c299 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T04:15Z | 2026-12-31T04:26Z | - | gusta-session-start-omakase-c3f156b2 | 9ff208634707 | - |
 
 ## inbox
@@ -68,7 +67,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
-| worktitl | 2026-12-31T02:51Z | work-line work-read | T950 T951 T952 T953 T954 T955 | - | - |
 | 50f9658e | 2026-12-31T04:15Z | omakase-host omakase-web | T942 T943 T944 T945 T946 T947 T948 T949 | T942 T943 T944 T945 T946 T947 T948 T949 | T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,src/publish-external-allow.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/api/transport.ts,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## unlanded
@@ -82,6 +80,7 @@ gusta-kind: sessions
 | T941 | work | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | 2026-12-31T03:26Z |
 
 ## log
+- 261231 ended the reservation of worktitl at 2026-12-31T04:44Z
 - 261231 T954 done
 - 261231 T955 done
 - 261231 T953 done
@@ -101,4 +100,3 @@ gusta-kind: sessions
 - 261231 T956 done
 - 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
 - 261231 T940 integrated
-- 261231 T936 T937 T938 T939 integrated
