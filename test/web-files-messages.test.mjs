@@ -16,6 +16,7 @@ import { routes } from '../src/web-handover.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { create as createLobby } from '../src/web-lobby.mjs'
 import { create as createRooms } from '../src/web-rooms.mjs'
+import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
 import { lockKit } from './helpers/kit.mjs'
 import { git } from './helpers/work-fixture.mjs'
 
@@ -121,6 +122,50 @@ test('the lobby renews an attached file on a waiting message and skips a refused
   await lobby.dispose()
   const [record] = await listFiles({ folder: lobbyFolder })
   assert.deepEqual([record.conversation, record.usedAt], [id, renewedAt])
+})
+
+test('waiting files carry one rule paragraph to the newly selected tool with their labels intact', { timeout: 5000 }, async t => {
+  const { context, services, start, upload } = await setup(t)
+  const { root, journal, deps } = context, tool = await fakeCoordinator(root, 'codex', context.env)
+  await mkdir(path.join(root, '.agents/skills/gusta'), { recursive: true })
+  await writeFile(path.join(root, '.agents/skills/gusta/SKILL.md'), '')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- orchestrator: claude\n- agents: claude,codex\n- permission-mode: bypass\n')
+  deps.agentCatalog = async () => ({ tools: [
+    { tool: 'claude', status: 'ok', installed: true, loggedIn: true, models: [{ model: 'opus' }] },
+    { tool: 'codex', status: 'ok', installed: true, loggedIn: true, models: [{ model: 'terra' }] },
+  ] })
+  let oldFrame, waiting = 0
+  deps.editorChat = async options => {
+    if (options.provider === 'codex') return editorChat({ ...options, env: { ...options.env, PATH: tool.env.PATH },
+      instructions: 'Answer the message.', selectRoute: () => ({ tool: 'codex' }) })
+    oldFrame = options.emit
+    return { dispose() {}, async receive(frame, { onAccepted } = {}) {
+      if (frame.type === 'withdraw') return oldFrame({ type: 'waiting', id: frame.id, withdrawn: true })
+      onAccepted?.()
+      if (frame.text === 'First turn') oldFrame({ type: 'start', text: frame.text, speaker: 'claude' })
+      else oldFrame({ type: 'waiting', text: frame.text, id: 'waiting-' + ++waiting })
+    } }
+  }
+  const rooms = start(createRooms), { id } = await services.conversations.create(place)
+  const file = await upload(place, 'notes.zip')
+  const send = text => rooms.receive('sample', { ...message(text), conversation: id })
+  await send('First turn')
+  await send(file.label)
+  await send('Details follow.')
+  await rooms.chooseModel('sample', { conversation: id, choice: { tool: 'codex' } })
+  const answered = new Promise(resolve => {
+    const off = journal.subscribe(({ conversation, data }) => {
+      if (conversation === id && data?.type === 'answer' && data.text !== 'Done.') { off(); resolve(data) }
+    })
+  })
+  oldFrame({ type: 'answer', text: 'Done.' })
+  assert.equal((await answered).error, false)
+  const [{ prompt }] = await tool.calls()
+  assert.equal(prompt.match(/Attachment rules\./g)?.length ?? 0, 1)
+  const joined = `${file.label}\n\nDetails follow.`
+  assert.ok(prompt.includes(JSON.stringify(joined)))
+  assert.equal((await (await openConversation(root, id)).read(id)).turns.at(-1).request, joined)
+  assert.equal(journal.since(0, [place]).findLast(({ data }) => data.type === 'start').data.text, joined)
 })
 
 test('a hand-over copies each lobby file once through the project writer and sends its new label', async t => {

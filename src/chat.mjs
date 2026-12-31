@@ -449,12 +449,12 @@ export function createChat({ root, project = root, guarded, whole = false, provi
   // false: the caller keeps the message, for `onReady` of this turn or for the next turn. Throws, as a turn does, when
   // the message holds a secret.
   // `line`: what the server told in the conversation right before this message. The session reads it with the message.
-  function pass(text, onRead, line) {
+  function pass(text, onRead, line, attached) {
     const turn = taking, message = typedText(text)
     if (!turn?.guard || !message || message.startsWith('/')) return false
     guardText(message, turn.guard)
     const at = new Date().toISOString()
-    const notes = (line ? toldNote([line]) : '') + (filesIn(message).length ? attachedFileNote : '')
+    const notes = (line ? toldNote([line]) : '') + (attached || filesIn(message).length ? attachedFileNote : '')
     return coordinator.pass?.(message, before => {
       turn.read.push(saved(message))
       turn.times.push(at)

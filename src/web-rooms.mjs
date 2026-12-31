@@ -721,16 +721,15 @@ export function create(context) {
     if (!session.waiting.size || talk.locked || talk.approval || !left && session.chosen === ownerModels.chosen(talk.key)) return
     // Photos leave only after the checks. The engine asks for them next.
     if (hasPhotos(session)) return
-    const text = takeWaiting(room, talk, session)
-    underway({ room, talk, text }, async way => {
+    const { text, attached } = takeWaiting(room, talk, session)
+    underway({ room, talk, text, attached }, async way => {
       await checkKit(room, talk)
       const next = await arrive(room, talk)
       way.text = undefined
-      await forward(room, talk, next, { type: 'send', text })
+      await forward(room, talk, next, { type: 'send', text }, attached ? { attached } : undefined)
     }).catch(error => keepRefused(room, talk, text, error))
   }
 
-  const waitingText = session => [...session.waiting.values()].map(({ text }) => text).join('\n\n')
   const hasPhotos = session => [...session.waiting.values()].some(({ photos }) => photos)
 
   // Photos are only in the engine, so what waits with them stays there until nothing refuses it (ARCH-13).
@@ -889,9 +888,10 @@ export function create(context) {
   }
 
   function takeWaiting(room, talk, session) {
-    const text = waitingText(session)
+    const messages = [...session.waiting.values()].map(({ text }) => text)
+    const attached = messages.some(text => filesIn(text).length > 0)
     for (const id of [...session.waiting.keys()]) forward(room, talk, session, { type: 'withdraw', id })
-    return text
+    return { text: messages.join('\n\n'), attached }
   }
 
   // The message was taken before, so it stays in the conversation with the reason.
@@ -926,7 +926,7 @@ export function create(context) {
     } catch (error) {
       if (talk.session !== session || !session.waiting.size) return false
       if (hasPhotos(session)) await tellHeld(room, talk, error)
-      else await keepRefused(room, talk, takeWaiting(room, talk, session), error)
+      else await keepRefused(room, talk, takeWaiting(room, talk, session).text, error)
       return false
     }
     if (talk.session !== session) return false
@@ -2058,7 +2058,9 @@ export function create(context) {
     async dispose() {
       const stopped = new Map()
       const add = (talk, entries) => stopped.set(talk.key, [...stopped.get(talk.key) ?? [], ...entries])
-      for (const { talk, text } of onWay) if (text) add(talk, [{ id: randomUUID(), text, images: [] }])
+      for (const { talk, text, attached } of onWay) {
+        if (text) add(talk, [{ id: randomUUID(), text, images: [], ...(attached && { attached }) }])
+      }
       for (const { talks } of rooms.values()) for (const talk of talks.values()) add(talk, (talk.session?.engine?.park?.() ?? []).filter(({ again }) => !again))
       kept.stop(stopped)
       disposed = true

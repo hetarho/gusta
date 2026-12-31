@@ -467,9 +467,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   const unread = () => sent.filter(entry => !entry.read)
   // A message with images waits for the next turn and holds no other one.
   const passable = () => waiting.filter(entry => !entry.images.length)
-  function take(message, images, line, onAccepted) {
+  function take(message, images, line, onAccepted, attached) {
     const text = typedText(message.text)
-    const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}) }
+    const entry = { id: randomUUID(), text, images, ...(Number.isSafeInteger(message.key) ? { key: message.key } : {}), ...(line ? { line } : {}),
+      ...(attached && { attached }) }
     place(entry)
     // The planning agent leaves when the message is sent, not when it is read (ARCH-51).
     const claim = chat.claim(text, images.length)
@@ -526,7 +527,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
         const written = whole && before ? listed(before) : ''
         if (written && route?.previousAnswered()) finished.push(written)
         send({ type: 'passed', id: entry.id, read: true, ...(written ? { [WRITTEN]: written } : {}) })
-      }, entry.line)
+      }, entry.line, entry.attached)
       if (!taken) return false
     } catch (error) {
       // It holds a secret. Waiting would only fail the next turn.
@@ -611,7 +612,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     const { again, author, message: waited } = waiting[0], other = waiting.findIndex(entry => entry.author !== author)
     const delivered = again ? [waiting[0]] : other < 0 ? waiting : waiting.slice(0, other), images = []
     waiting = waiting.slice(delivered.length)
-    const attached = delivered.some(entry => filesIn(entry.text).length > 0)
+    const attached = delivered.some(entry => entry.attached || filesIn(entry.text).length > 0)
     // The labels count through the whole turn.
     const line = delivered.map(entry => withLabels(entry.text, entry.images.length, images.push(...entry.images) - entry.images.length)).join('\n\n')
     await turn(line, { images, attached, delivered, author, message: waited, takenOver: delivered.some(({ line }) => line) })
@@ -653,7 +654,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     return typed.length > MESSAGE_LIMIT ? t('Messages can contain up to 24,000 characters.', '메시지는 24,000자까지 보낼 수 있습니다.') : null
   }
   // `secured`: what `secure` gave for this message. The images staged since then belong to another one.
-  async function submit(message, takeOver, secured, onAccepted) {
+  async function submit(message, { takeOver, photos: secured, onAccepted, attached } = {}) {
     if (disposed) return void (staged = [])
     const sends = message.type === 'send', photos = secured ?? staged, refused = sends ? refusal(message, photos) : null
     const images = sends ? photos : []
@@ -664,7 +665,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     }
     // Between turns a message waits only for the decision on an open proposal, behind those that already do (ARCH-13), or
     // while the caller lets no turn start.
-    if (sends && queues(message.text)) return take(message, images, takeOver, onAccepted)
+    if (sends && queues(message.text)) return take(message, images, takeOver, onAccepted, attached)
     if (active) return
     if (paused()) {
       send({ type: 'notice', text: t('The server is about to restart. Send this again after it.', '서버가 곧 재시작됩니다. 재시작이 끝난 뒤 다시 보내세요.') })
@@ -681,7 +682,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       line = message.approve ? '/approve' : '/cancel'
     } else if (!sends) return
     line = typedText(line)
-    const attached = filesIn(line).length > 0
+    attached ||= filesIn(line).length > 0
     line = withLabels(line, images.length)
     return turn(line, { approved: line === '/approve' ? approval : null, expectedDecision: message.expectedDecision, images, attached, onAccepted, takenOver: Boolean(takeOver) })
   }
@@ -775,10 +776,11 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     // `message`: a client's frame. The second argument is the server's own: `author` of a message that is not the owner's,
     // `takeOver`, the line that the server just told in the conversation because this message of the owner took it over
     // from the planning agent (ARCH-51), and `photos`: what `secure` gave for this message, from this
-    // engine or an earlier one. `onAccepted` runs once after a message passes intake checks. A message of another author
+    // engine or an earlier one. `attached` marks files detected before waiting messages were joined. `onAccepted` runs once
+    // after a message passes intake checks. A message of another author
     // resolves to whether it started a turn. The `start` frame and the
     // saved turn of such a one have its `message`, an id of the caller's.
-    async receive(message, { author, message: id, takeOver, photos, onAccepted } = {}) {
+    async receive(message, { author, message: id, takeOver, photos, onAccepted, attached } = {}) {
       if (authorOf(author) !== OWNER) return plan(message, { author, message: id, onAccepted })
       if (disposed) return
       if (Object.hasOwn(message, 'author')) return send({ type: 'notice', text: t('A message cannot name its author.', '메시지는 작성자를 지정할 수 없습니다.') })
@@ -804,7 +806,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       if (message.type === 'setup' || message.type === 'saveSetup') return setup(message)
       if (message.type === 'attach') return attach(message)
       if (message.type === 'withdraw') return withdraw(message)
-      return submit(message, takeOver, photos, onAccepted)
+      return submit(message, { takeOver, photos, onAccepted, attached })
     },
     // For a caller that must know before it hands a `send` frame over whether it would be taken. null: it would be refused.
     // Otherwise the images of the message, which leave the engine, so that no other client changes them until `receive`.
