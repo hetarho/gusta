@@ -33,6 +33,7 @@ const ROUTES = {
   // putting away are a trusted device's and are not named.
   // Each act marks the room by itself: it has no frame that the room would mark.
   roomOmakase: { ...quiet, answer: record => omakaseRecord(record) },
+  omakasePicture: { ...quiet, answer: picture => picture },
   stopOmakase: { ...acts, answer: record => omakaseRecord(record) },
   goOnOmakase: { ...acts, answer: record => omakaseRecord(record) },
   takeOmakase: { ...acts, answer: record => omakaseRecord(record) },
@@ -132,6 +133,8 @@ function omakaseRecord(value) {
     talk: rows(value.talk, ['id', 'at', 'cycle', 'discussion', 'by', 'text', 'answers', 'version']),
     answering: value.answering === true,
     features: rows(value.features, ['id', 'title', 'want', 'state', 'reason']),
+    looks: (Array.isArray(value.looks) ? value.looks : []).map(look => ({ ...pick(look, ['id', 'feature', 'at', 'seen', 'state']),
+      pictures: rows(look.pictures, ['path', 'width']), changes: rows(look.changes, ['kind', 'feature', 'reason', 'decision']) })),
     decisions: rows(value.decisions, ['id', 'at', 'about', 'choice', 'reason']),
     advice: rows(value.advice, ['id', 'at', 'text', 'readAt']),
     end: value.end && pick(value.end, ['reason', 'at']),

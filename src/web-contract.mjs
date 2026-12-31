@@ -133,7 +133,7 @@ import { ENV } from './env-names.mjs'
  *   waitUntil: string | null, conversation: string}} OmakaseRoom the Yammy Omakase project of a room (ARCH-59, WEB-68), as
  *   the `omakase` of the room in the list and in its `rooms` event. null for an ordinary room and for one taken over.
  *   `step`: one of CONTRACT.omakaseSteps, which alone tells `waiting` and `resting`. `state`: the core's, one of
- *   CONTRACT.omakaseStates. `planned` counts every feature of the cycle, those left out too, and is 0 before the approval.
+ *   CONTRACT.omakaseStates. `planned` counts every feature of the cycle, those left out too and those dropped not, and is 0 before the approval.
  *   `named` false: no name is settled, as before the first approval, and a client shows its own words in place of the room's `name`. `conversation`: the
  *   first one, where the stage stands.
  *
@@ -175,7 +175,12 @@ import { ENV } from './env-names.mjs'
  *   the owner's messages it answers. `version`: the one it brought
  * @property {boolean} answering a message of the owner about the proposal has no answer yet, so it cannot be approved
  * @property {{id: string, title: string, want: string, state: string, reason: string | null}[]} features `state`: one of
- *   CONTRACT.omakaseFeatureStates
+ *   CONTRACT.omakaseFeatureStates. `dropped`: a look took it out of the plan before it began
+ * @property {{id: string, feature: string, at: string, seen: boolean, state: 'open' | 'done' | 'skipped', pictures: {path: string, width: number}[],
+ *   changes: {kind: 'add' | 'change' | 'drop' | 'reorder' | 'revisit' | 'concept', feature: string | null, reason: string, decision: string}[]}[]} looks
+ *   the looks at the product (ARCH-59), the newest last. `seen`: false without pictures. A picture has no address here: it is
+ *   `GET /api/rooms/:id/omakase/looks/<id of the look>/pictures/<its place in pictures, from 0>`, a PNG, for an external
+ *   session with the room in its scope too
  * @property {{id: string, at: string, about: string, choice: string, reason: string}[]} decisions what the orchestrator decided
  * @property {{id: string, at: string, text: string, readAt: string | null}[]} advice
  * @property {{reason: string, at: string} | null} end `reason`: one of CONTRACT.omakaseEndReasons

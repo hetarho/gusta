@@ -23,5 +23,7 @@ export async function plannedOmakase(runtime, now, { features = 2, participants 
   return change
 }
 // The look `id` after a landed feature, without a session: it fails until the work goes on without it.
-export async function skipLook(change, id) { await change('look', { id }); for (let time = 0; time < OMAKASE.lookFailures; time++) await change('look-failed', { id }) }
+export async function skipLook(change, id) { await change('look', { id }); await leaveLook(change, id) }
+// The same for one that has begun.
+export async function leaveLook(change, id) { for (let time = 0; time < OMAKASE.lookFailures; time++) await change('look-failed', { id }) }
 export const builtFoundation = async (change) => { for (const state of ['working', 'landed']) await change('foundation', { state }) }

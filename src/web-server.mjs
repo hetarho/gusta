@@ -416,6 +416,8 @@ export async function createWebServer({ env = process.env, root, settings, insta
       throw error
     })
     if (result === undefined) send(res, 204)
+    // A picture: {type, body}.
+    else if (result?.body instanceof Uint8Array) send(res, 200, result.body, { 'content-type': result.type })
     // The client frames an option only under these, so it shows no frame that the header refuses.
     else sendJSON(res, 200, route.pattern === CONTRACT.routes.roomExhibits.path ? { ...result, frames: frames() } : result)
   }

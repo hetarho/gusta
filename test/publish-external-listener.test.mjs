@@ -276,7 +276,7 @@ test('an active session reaches the allowed routes of its rooms only, with reduc
   assert.deepEqual((await get('/api/rooms/a/rights')).json(), { requests: [{ id: 'r', project: 'a', kind: 'other', reason: 'why', state: 'waiting' }] })
 
   const allowed = new Set(['events', 'session', 'rooms', 'roomFrame', 'newRoomConversation', 'startYammy', 'stopYammy', 'notices', 'previews', 'rights', 'roomConversations', 'roomConversation', 'roomProgress', 'roomWork', 'roomExhibits', 'roomReleases', 'theme', 'liveRequests',
-    'roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase'])
+    'roomOmakase', 'omakasePicture', 'stopOmakase', 'goOnOmakase', 'takeOmakase'])
   for (const [name, { method, path: target }] of Object.entries(CONTRACT.routes)) {
     const inside = target.replace(/:\w+/g, 'a')
     if (!allowed.has(name)) assert.equal((await call(method, inside, { headers })).status, 404, name)

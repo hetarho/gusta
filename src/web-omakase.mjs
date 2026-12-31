@@ -30,6 +30,7 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { isHeld, oneLine } from './web-kit.mjs'
 import { lobbyDirectory } from './web-lobby.mjs'
+import { createLooks } from './web-omakase-look.mjs'
 import { askCore } from './web-yammy.mjs'
 import { proposalDue } from './yammy-run.mjs'
 
@@ -64,7 +65,7 @@ const inCycle = (record, state) => record.features.filter(feature => feature.cyc
 function roomOf(record, at) {
   if (!isOmakase(record)) return null
   const due = nextOmakase(record, at)
-  return { step: stepOf(record, due), landed: inCycle(record, 'landed').length, planned: inCycle(record).length, deadline: record.deadline, state: due.state,
+  return { step: stepOf(record, due), landed: inCycle(record, 'landed').length, planned: inCycle(record).filter(({ state }) => state !== 'dropped').length, deadline: record.deadline, state: due.state,
     named: Boolean(settledName(record)), waitUntil: due.until ?? null }
 }
 // The states in which the owner is asked and no work goes on, so that another project can start.
@@ -111,6 +112,8 @@ export function viewOf(record, at, t, address = null) {
     talk: (record.talk ?? []).map(({ id, at, cycle, discussion, by, text, answers, version }) => ({ id, at, cycle, discussion, by, text, ...(answers && { answers }), ...(version && { version }) })),
     answering: voteDue.step === 'answer-owner',
     features: record.features.map(({ id, title, want, state, reason }) => ({ id, title, want, state, reason })),
+    looks: (record.looks ?? []).map(({ id, feature, at, seen, state, pictures, changes }) => ({ id, feature, at, seen, state, pictures: pictures.map(({ path, width }) => ({ path, width })),
+      changes: changes.map(({ kind, feature, reason, decision }) => ({ kind, feature, reason, decision })) })),
     decisions: record.decisions.map(({ id, at, about, choice, reason }) => ({ id, at, about, choice, reason })),
     advice: record.advice.map(({ id, at, text, readAt }) => ({ id, at, text, readAt })),
     end: end?.reason ? { reason: end.reason, at: end.at } : null,
@@ -184,10 +187,12 @@ export async function create(context) {
   const { env, journal, services, deps = {}, clock = Date.now } = context
   const fs = deps.fs ?? nodeFs, file = path.join(webStateDir(env), 'omakase-consents.json')
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
+  const looks = createLooks({ env, settings: context.settings, access, deps: deps.omakaseLooks })
   // Project id → { conversation, consent, reviewed, published, proposed, asked }. `consent`: { cycle, at } while the press that
   // approved the proposal still covers a publishing. `reviewed`: { cycle, commit }, the tip of the release branch at the review
   // that the loop itself started and that found nothing blocking. `published`: the same of the publishing that used the consent
   // up. `proposed`: the cycle and the discussion whose proposal had its notice. `asked`: the cycle whose request at the end had it.
+  // `browserless`: the owner was told that the server has no browser for the looks.
   let kept = load()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
@@ -550,7 +555,7 @@ export async function create(context) {
     // Before the review, by the server itself: what a session records of its review is compared with it.
     const tip = reviews ? (await services.live.release(id)).commit : null
     if (reviews && kept.get(id)?.reviewed) keep(id, { reviewed: null })
-    const wait = name ? await build(work, record, name) : await talk(work, record)
+    const wait = name ? await build(work, record, name) : due.step === 'look' ? await see(work, record, due) : await talk(work, record)
     if (wait !== undefined) return wait
     const now = await look(work)
     if (tip && !over(work) && now.state === 'publishing' && reviewsOf(now, 'final').every(({ commit }) => commit === tip)) keep(id, { reviewed: { cycle: now.cycle, commit: tip } })
@@ -565,9 +570,32 @@ export async function create(context) {
     return launcher
   }
   const askNext = (root, launcher, signal) => (deps.askOmakase ?? askCore)({ root, args: ['vibe', 'omakase', 'next', '--target', root, '--json'], launcher, env, signal })
-  // The core carries out the step: one round of the discussion, the plan or a review.
+  // The core carries out the step: one round of the discussion, the plan, the words of a look or a review.
   async function talk(work, { participants }) {
-    const { id, root } = work.project, launcher = await launcherFor(participants)
+    const { root } = work.project, launcher = await launcherFor(participants)
+    return carry(work, async signal => {
+      const { ok, message } = await askNext(root, launcher, signal)
+      if (!ok) throw new Error(message)
+    })
+  }
+  // The look at the product begins: the server runs it and takes the pictures. Without them the look goes on from the code.
+  const see = (work, record, { id: look }) => carry(work, async signal => {
+    const { project } = work, runtime = work.runtime ??= await runtimeOf(project.root)
+    const { pictures, browserless } = await looks.take(project, { look, runtime, signal })
+    if (signal.aborted) return
+    if (browserless && !kept.get(project.id).browserless) {
+      keep(project.id, { browserless: true })
+      const t = await wordsOf(record)
+      await services.rooms.tell(project.id, t('This server has no browser for pictures of the product, so the agents judge it from its code. gusta vps doctor names what to install.',
+        '이 서버에는 제품 화면을 찍을 브라우저가 없어 에이전트가 코드만 보고 판단합니다. 설치할 것은 gusta vps doctor가 알려 줍니다.'), kept.get(project.id).conversation)
+    }
+    const { ok, message } = await change(work, 'look', { id: look, pictures })
+    // The last part of the period can have begun meanwhile, in which no look begins.
+    if (!ok && nextOmakase(await read(project), clock()).step === 'look') throw new Error(message)
+  }, 0)
+  // Runs a step that a Stop, by the owner or by a command of the project, aborts. `done`: what the step then answers.
+  async function carry(work, run, done) {
+    const { id } = work.project
     if (over(work)) return END
     // In one step with the mark that `writes` reads, as in web-yammy.mjs.
     if (paused() || services.rooms.changesKit(id)) return OMAKASE_LOOP.waitMs
@@ -576,8 +604,7 @@ export async function create(context) {
     watch.unref?.()
     lookNow(work)
     try {
-      const { ok, message } = await askNext(root, launcher, signal)
-      if (!ok) throw new Error(message)
+      await run(signal)
     } catch (error) {
       if (!signal.aborted) throw error
     } finally {
@@ -586,7 +613,7 @@ export async function create(context) {
       services.kit?.workEnded?.(id)
     }
     // After a Stop the record says that the work rests, or that it goes on already.
-    return signal.aborted ? over(work) ? END : 0 : undefined
+    return signal.aborted ? over(work) ? END : 0 : done
   }
 
   // One proposal carries out the step.
@@ -818,6 +845,13 @@ export async function create(context) {
       if (!record) throw await missing()
       return shown(project, record)
     },
+    // A picture of a look, by the id of the look and its place there (CONTRACT.routes.omakasePicture).
+    async picture(id, look, number) {
+      await projectOf(id)
+      const body = await looks.picture(id, look, number)
+      if (!body) throw Object.assign(new Error(translator(await readUiLanguage())('There is no such picture.', '이런 그림이 없습니다.')), { statusCode: 404 })
+      return { type: 'image/png', body }
+    },
     // Whether the end of the project is still to come. Until then what the owner writes goes to the orchestrator, and the owner
     // is told of nothing but the proposal (WEB-68). Not `atWork`: a proposal that waits holds back no other start.
     works(id) {
@@ -990,6 +1024,7 @@ export async function create(context) {
       const next = new Map(kept)
       next.delete(id)
       save(next)
+      void looks.forget(id).catch(error => process.emitWarning(`The pictures of a removed omakase project stay: ${oneLine(error)}`))
     },
     // A start that is under way ends first: it leaves a whole project or none. The next server goes on with the work.
     async dispose() {
@@ -1012,6 +1047,7 @@ export function routes(context, service) {
     // Only the control listener names a device, one that is paired.
     { ...CONTRACT.routes.startOmakase, handler: ({ body, device }) => service.start(body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.roomOmakase, handler: ({ params }) => service.record(params.id) },
+    { ...CONTRACT.routes.omakasePicture, handler: ({ params }) => service.picture(params.id, params.look, params.picture) },
     { ...CONTRACT.routes.stopOmakase, handler: ({ params, device }) => service.stop(params.id, { external: !device }) },
     { ...CONTRACT.routes.goOnOmakase, handler: ({ params, device }) => service.goOn(params.id, { external: !device }) },
     { ...CONTRACT.routes.takeOmakase, handler: ({ params, device }) => service.take(params.id, { external: !device }) },

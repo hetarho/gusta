@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1010 | Run the product for a look while it is made | WEB ARCH | T1007 T1009 | todo |
+| T1010 | Run the product for a look while it is made | WEB ARCH | T1007 T1009 | doing@261231.omkappr |
 | T1012 | Show the looks at the product and the differences in the final report | WEB | T1008 T1010 T1011 | todo |
 | T1013 | Install a browser and a Korean font with the setup of a server | ARCH | - | todo |
 

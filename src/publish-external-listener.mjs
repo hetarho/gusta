@@ -84,6 +84,7 @@ export function createExternalListener(context, { external, routes, clientDist, 
       : await answerAllowed(req, res, pathname, new URLSearchParams(search), caller)
     if (res.headersSent) return // An event stream.
     if (result === undefined) send(res, 204)
+    else if (result?.body instanceof Uint8Array) send(res, 200, result.body, { 'content-type': result.type })
     else sendJSON(res, 200, result)
   }
 

@@ -5,16 +5,15 @@
 import { lstat, readdir, readFile, rm } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { AGENT_FOLDER, OWNER_FILE } from './agent-folder.mjs'
 import { projectAccess } from './host-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { vibePrune } from './prune.mjs'
 import { sweepFiles } from './chat-files.mjs'
 import { webStateDir } from './web-contract.mjs'
 
+export { AGENT_FOLDER, OWNER_FILE }
 export const SWEEP_INTERVAL_MS = 60 * 60 * 1000
-// The folder of one agent run (agent-adapter.mjs) and the file in it that names the process it belongs to.
-export const AGENT_FOLDER = 'gusta-agent-'
-export const OWNER_FILE = 'owner.pid'
 // A folder without that file was made by an earlier version: it counts as left behind once it is this old.
 export const UNOWNED_KEEP_MS = 24 * 60 * 60 * 1000
 

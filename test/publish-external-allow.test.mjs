@@ -15,7 +15,7 @@ const ALLOWED = {
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
   roomProgress: QUIET, roomWork: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
   notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
-  roomOmakase: QUIET, stopOmakase: ACTS, goOnOmakase: ACTS, takeOmakase: ACTS,
+  roomOmakase: QUIET, omakasePicture: QUIET, stopOmakase: ACTS, goOnOmakase: ACTS, takeOmakase: ACTS,
 }
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
@@ -196,7 +196,8 @@ const omakaseRecord = () => {
   const { records: { asking } } = JSON.parse(readFileSync(new URL('../web/src/api/__fixtures__/omakase.json', import.meta.url), 'utf8'))
   const [first, { text, ...second }, ...messages] = asking.messages
   const lists = Object.fromEntries(['ideas', 'features', 'decisions'].map(name => [name, asking[name].map(entry => ({ ...entry, ...secret }))]))
-  return { ...asking, ...lists, ...secret, participants: [...asking.participants, { ...asking.participants[0], id: 'p3', replaces: 'p1' }], messages: [{ ...first, ...secret }, second, ...messages],
+  const looks = [{ id: 'l1', feature: 'f1', at: 'T', seen: true, state: 'done', pictures: [{ path: '/', width: 390, ...secret }], changes: [{ kind: 'drop', feature: 'f2', reason: 'Less.', decision: 'd1', ...secret }], ...secret }]
+  return { ...asking, ...lists, looks, ...secret, participants: [...asking.participants, { ...asking.participants[0], id: 'p3', replaces: 'p1' }], messages: [{ ...first, ...secret }, second, ...messages],
     advice: [{ id: 'a1', at: 'T', text: 'Less.', readAt: null, ...secret }], product: { ...asking.product, ...secret }, end: { reason: 'publish', at: 'T', ...secret }, ask: { ...asking.ask, report: { ...Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, { line: `${key}.`, detail: 'So.', ...secret }])), ...secret }, ...secret } }
 }
 const shownOmakase = (() => {

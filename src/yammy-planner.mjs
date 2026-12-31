@@ -119,17 +119,19 @@ const SEAT_STEPS = {
 - First have the product purpose written into spec/ssot/VISION.md from the plan: ${quoted({ ...product, vision: plan.vision })}. Tell the coordinator to write its prose in English from \`vision\`. The name stays as it is, and \`purpose\` is the owner's line, which is not copied there.
 - Then have the architecture, the checks and the settings settled, each with the value that the coordinator recommends. The architecture serves the planned features and nothing beyond them.
 - The settings keep the defaults of their registry. One long-lived branch is the land branch, and push and deploy stay off. Leave the permission mode as it is.
-- It is complete once the spec, an empty product that starts and its checks are on the land branch.`,
+- Have the architecture hold one decision about serving the product with these sub-lines, each command in backticks: \`- build:\` the command that builds it from a fresh checkout, installing what it needs, \`- serve:\` the one that serves it on 127.0.0.1 at $PORT only and stays in the foreground, and \`- pages:\` the paths of its pages, each in backticks, at most eight, \`/\` first. The looks at the product and the publishing use these commands.
+- It is complete once the spec, an empty product that starts with these commands and its checks are on the land branch.`,
   repair: (record, findings) => `The repair of what blocks the first deployment. Have each of these findings repaired and nothing else:
 ${list(findings.map(({ text }) => quoted(text)), 'None is on record.')}`,
   release: ({ publishReason }) => `The publishing of what has landed. The owner's press covers this one.
-- Have the coordinator ask for it with \`gusta web live publish\`, naming the command that builds the product and the one that serves it.
+- Have the coordinator ask for it with \`gusta web live publish\`, naming the commands of the lines \`build:\` and \`serve:\` in spec/ssot/ARCH.md.
 - The product runs with no environment value: the coordinator names none. When it needs one, have the product changed until it needs none, and have the change landed first.
 ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have the cause repaired and landed first.\n` : ''}- It is complete once the coordinator has asked for the publishing.`,
   feature: (record, { title, want }) => `This one feature of the plan and no other: ${quoted({ title, want })}
 - Your first message tells the coordinator the want as an owner would say it.
 - Go the way of every planning with it: talk, sketch, your pick of a wireframe, a showcase where a picture leaves a question open, your pick of a variant.
 - Then adopt it: tell the coordinator to write the decisions and the tasks, to implement them, to have them reviewed independently and to land them.
+- Have the sub-lines \`build:\`, \`serve:\` and \`pages:\` in spec/ssot/ARCH.md kept true where the feature changes one, such as with a new page.
 - It is complete once that work is on the land branch and every task of it is done.`,
 }
 // The prompt of the orchestrator in the planning agent's seat. record: the omakase record. run: the proposal, whose `omakase`

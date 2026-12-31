@@ -10,18 +10,20 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation, PLANNER } from '../src/conversations.mjs'
 import { create as createTimer } from '../src/host-yammy.mjs'
+import { endLanded, serveLanded, servingOf } from '../src/omakase-serve.mjs'
 import { changeOmakase, nextOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
-import { projectId } from '../src/web-contract.mjs'
+import { allowRoute, filterAnswer } from '../src/publish-external-allow.mjs'
+import { CONTRACT, projectId, webStateDir } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import * as noticesModule from '../src/web-notices.mjs'
-import { create, OMAKASE_LOOP } from '../src/web-omakase.mjs'
+import { create, OMAKASE_LOOP, routes } from '../src/web-omakase.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import * as yammyModule from '../src/web-yammy.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
-import { skipLook } from './helpers/omakase-record.mjs'
+import { leaveLook } from './helpers/omakase-record.mjs'
 
 Object.assign(yammyModule.YAMMY, { lookMs: 5, waitMs: 10, heldMs: 10 })
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
@@ -30,7 +32,7 @@ const FINDING = { text: 'The list does not load.', blocking: true }
 
 // `leaves`: the proposals that end without a way. `blocks`: how many reviews of the whole find what blocks. `before(call)` is
 // asked before each answer of a model with its name: a promise holds that answer back until it resolves.
-async function setup(t, { leaves = [], blocks = 0, features = ['Timer', 'Sounds'], before = () => {} } = {}) {
+async function setup(t, { leaves = [], blocks = 0, features = ['Timer', 'Sounds'], before = () => {}, looks = { findBrowser: async () => '/browser', serveLanded: async () => null } } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-loop-'))), root = path.join(base, 'omakase-aaaaaa'), bin = path.join(base, 'bin')
   const kept = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]]), log = path.join(base, 'prompts')
   Object.assign(process.env, { XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') })
@@ -74,11 +76,12 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     env: { PATH: bin + path.delimiter + process.env.PATH, HOME: base, XDG_STATE_HOME: path.join(base, 'state') },
     deps: { projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null,
       agentCatalog: async () => buildCatalog({ claude: tool('opus'), codex: tool('gpt-sol') }, ['claude', 'codex']),
+      omakaseLooks: looks,
       // As `vibe omakase next`: one round, one review or the plan.
       async askOmakase({ args, signal }) {
         assert.deepEqual(args, ['vibe', 'omakase', 'next', '--target', root, '--json'])
         const record = await read(), { step, round, discussion, missing, id: look } = nextOmakase(record, Date.now())
-        if (step === 'look') { await skipLook(change, look); return { ok: true, did: step } }
+        if (step === 'look-words') { await leaveLook(change, look); return { ok: true, did: step } }
         // With no step due it writes the report of the end.
         await model(['message', 'final-review'].includes(step) ? `${step} ${round}` : step === 'none' ? 'report' : step, signal)
         if (step === 'message') for (const participant of missing) await change(step, { participant, round, discussion, line: `Line ${round} of ${participant}`, text: `Text ${round} of ${participant}`,
@@ -358,4 +361,128 @@ test('a removed project is led no further, and a step that keeps failing ends th
   await broken.asked()
   const { end } = await broken.read()
   assert.deepEqual([end.reason, end.detail, broken.notices()], ['error', 'the disk is full', []])
+})
+
+// ---- The looks at the product
+
+const PNG = Buffer.from('89504e470d0a1a0a', 'hex')
+// A product that is served and a browser that takes a picture of each page. `log` tells the order.
+const camera = (log, { pages = ['/', '/list'], shoot } = {}) => ({
+  findBrowser: async () => '/browser',
+  serveLanded: async () => { log.push('serve'); return { port: 21000, pages, before: ['/there'] } },
+  endLanded: async (_, { before }) => { log.push(`end ${before}`) },
+  takePictures: shoot ?? (async ({ origin, paths, out }) => {
+    log.push(`${origin} ${paths}`)
+    return { ok: true, files: paths.map((page, index) => { const file = path.join(out, `${index}-390.png`); writeFileSync(file, Buffer.concat([PNG, Buffer.from([index])])); return { path: page, width: 390, file } }) }
+  }),
+})
+
+test('each landed feature is looked at while the product runs, and its pictures are read by the id of the look', async t => {
+  const log = [], room = await setup(t, { looks: camera(log), leaves: ['f2'], features: ['Timer', 'Sounds'] })
+  const { conversation } = await room.press()
+  await room.approve()
+  await room.asked()
+  // The feature that was left out has none, and the product has ended after its pictures.
+  assert.deepEqual(log, ['serve', 'http://localhost:21000 /,/list', 'end /there'])
+  const { looks: [look], ...record } = await room.read()
+  assert.deepEqual([look.id, look.feature, look.seen, look.pictures.map(({ file }) => file), record.looks], ['l1', 'f1', true, ['looks/l1/0-390.png', 'looks/l1/1-390.png'], undefined])
+  for (const { file } of look.pictures) assert.ok(existsSync(path.join(room.runtime, file)), file)
+
+  // An external session reads the same, and no answer names a file.
+  const { omakase } = room.services, shown = await omakase.record(room.id)
+  assert.deepEqual(shown.looks, [{ id: 'l1', feature: 'f1', at: look.at, seen: true, state: 'skipped', pictures: [{ path: '/', width: 390 }, { path: '/list', width: 390 }], changes: [] }])
+  assert.deepEqual(filterAnswer('roomOmakase', shown).looks, shown.looks)
+  const { path: address } = CONTRACT.routes.omakasePicture, { handler } = routes({}, omakase).find(route => route.path === address)
+  assert.deepEqual(allowRoute('GET', address.replace(':id', room.id).replace(':look', 'l1').replace(':picture', '1'), { projects: new Set([room.id]) }).params, { id: room.id, look: 'l1', picture: '1' })
+  const get = (look, picture, id = room.id) => handler({ params: { id, look, picture } })
+  // The server's copy: what a session writes in the project changes no picture.
+  writeFileSync(path.join(room.runtime, look.pictures[1].file), 'other')
+  assert.deepEqual(await get('l1', '1'), { type: 'image/png', body: Buffer.concat([PNG, Buffer.from([1])]) })
+  for (const [name, picture, id] of [['l1', '2'], ['l2', '0'], ['..', '0'], ['l1', '../l1/0'], ['l1/../l1', '0'], ['l1', '0', 'other']]) {
+    await assert.rejects(get(name, picture, id), error => error.statusCode === 404, `${name} ${picture}`)
+  }
+  const kept = path.join(webStateDir(room.context.env), 'omakase-looks', room.id)
+  assert.ok(existsSync(kept))
+  assert.ok(!(await room.turns(conversation)).some(({ answer }) => /no browser/.test(answer)))
+  omakase.forget(room.id)
+  await room.until(() => !existsSync(kept), 'the pictures stayed')
+})
+
+test('without a browser, a serve command or an answer the look goes on unseen, and a missing browser is told once', async t => {
+  const log = [], ways = { browser: { findBrowser: async () => null, serveLanded: async () => assert.fail('nothing is served without a browser') },
+    command: { findBrowser: async () => '/browser', serveLanded: async () => null },
+    start: { findBrowser: async () => '/browser', serveLanded: async () => { throw new Error('It ended.') } },
+    answer: camera(log, { pages: ['/'], shoot: async () => ({ ok: false, reason: 'no-answer' }) }) }
+  t.mock.method(process, 'emitWarning', () => {})
+  for (const [way, looks] of Object.entries(ways)) await t.test(way, async t => {
+    const room = await setup(t, { looks })
+    await room.press()
+    await room.approve()
+    await room.asked()
+    assert.deepEqual((await room.read()).looks.map(({ seen, pictures }) => [seen, pictures]), [[false, []], [false, []]])
+    const told = room.journal.since(0, [room.place]).filter(({ data }) => data.type === 'notice' && /no browser/.test(data.text))
+    assert.equal(told.length, way === 'browser' ? 1 : 0)
+    if (way === 'browser') assert.equal(told[0].conversation, room.services.omakase.now(room.id).conversation)
+  })
+  assert.deepEqual(log, ['serve', 'end /there', 'serve', 'end /there'])
+})
+
+test('a stop during a look ends the product, and the look begins again', async t => {
+  const log = []
+  let shots = 0, dark
+  const looks = camera(log, { shoot: async () => ++shots === 1 ? new Promise(resolve => { dark = () => resolve({ ok: false, reason: 'no-answer' }) }) : { ok: false, reason: 'no-answer' } })
+  const room = await setup(t, { looks: { ...looks, endLanded: async (...args) => { await looks.endLanded(...args); dark?.() } }, features: ['Timer'] })
+  await room.press()
+  await room.approve()
+  await room.until(() => dark, 'no picture was taken')
+  assert.equal((await room.services.omakase.stop(room.id)).state, 'resting')
+  await room.until(() => log.includes('end /there'), 'the product still runs')
+  assert.deepEqual((await room.read()).looks, [])
+  await room.services.omakase.goOn(room.id)
+  await room.asked()
+  assert.deepEqual([shots, (await room.read()).looks.map(({ seen }) => seen), log.at(-1)], [2, [false], 'end /there'])
+})
+
+test('a feature that a look dropped is not counted as planned', async t => {
+  const room = await setup(t)
+  await room.press()
+  await room.until(async () => (await room.read()).state === 'proposing')
+  await room.stop()
+  const { features } = await room.read(), at = new Date().toISOString()
+  room.rewrite({ state: 'resting', resume: 'building', features: [...features.length ? features : [{ id: 'f1', cycle: 1, title: 'Timer', want: 'It works.', state: 'landed', reason: null }], { id: 'f9', cycle: 1, title: 'Extra', want: 'More.', state: 'dropped', reason: 'Nobody needs it.', at }] })
+  await room.start()
+  const shown = await room.services.omakase.record(room.id)
+  assert.equal(room.services.omakase.now(room.id).planned, shown.features.length - 1)
+  assert.ok(CONTRACT.omakaseFeatureStates.includes(shown.features.at(-1).state))
+})
+
+test('the land branch is served by the commands of the architecture, and its worktree goes with what the build changed', async t => {
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-serve-'))), git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  const server = "require('node:http').createServer((_, res) => res.end(require('node:fs').readFileSync('made'))).listen(process.env.PORT, '127.0.0.1')"
+  mkdirSync(path.join(root, 'spec/ssot'), { recursive: true })
+  writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n')
+  writeFileSync(path.join(root, 'server.cjs'), server)
+  execFileSync('git', ['init', '-q', '-b', 'main', root])
+  git('add', '.')
+  git('commit', '-q', '-m', 'start')
+  assert.equal(await serveLanded(root), null)
+
+  const architecture = '- ARCH-2 [o] Serving\n  - build: `echo built > made`\n  - serve: `node server.cjs`\n  - pages: `/` `/list` `list` `/`\n'
+  assert.deepEqual(servingOf(architecture), { build: 'echo built > made', serve: 'node server.cjs', pages: ['/', '/list'] })
+  writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture)
+  git('add', '.')
+  git('commit', '-q', '-m', 'commands')
+  const { port, pages, before } = await serveLanded(root), url = `http://127.0.0.1:${port}/`
+  t.after(() => endLanded(root, { before }).catch(() => {}))
+  assert.deepEqual([pages, await (await fetch(url)).text(), git('worktree', 'list').trim().split('\n').length], [['/', '/list'], 'built\n', 2])
+  await endLanded(root, { before })
+  await assert.rejects(fetch(url))
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1)
+
+  // One that never answers leaves nothing either.
+  writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture.replace('node server.cjs', 'exit 3'))
+  git('commit', '-q', '-am', 'broken')
+  await assert.rejects(serveLanded(root), /not served|띄우지/)
+  assert.equal(git('worktree', 'list').trim().split('\n').length, 1)
 })
