@@ -7,7 +7,7 @@ import { createReadStream } from 'node:fs'
 import { readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { git, gitStream } from './workspace.mjs'
-import { readKitSecrets, findSecretLeaks, redactSecrets, secretSpans, settledText, spendStatus, secretForms } from './toolkit-secrets.mjs'
+import { readKitSecrets, findSecretLeaks, redactSecrets, secretSpans, settledText, spendStatus, secretForms, viewedForms, formSpans, settledForms } from './toolkit-secrets.mjs'
 import { SkillPackageError } from './errors.mjs'
 
 // One line in a unit's prompt, only when its environment carries secrets (no kit, no cost).
@@ -15,12 +15,14 @@ export const secretHint = (names) => `Toolkit secrets are in this session's envi
 
 // A private key block in letters without blanks. It goes on to its end line, or to the end of the text when that is still to come.
 const KEY_BLOCK = /-----BEGIN[A-Z]*PRIVATEKEY-----.*?(?:(-----END[A-Z]*PRIVATEKEY-----)|$)/gis
+const KEY_BEGIN = '-----BEGIN', KEY_BEGINS = new RegExp(KEY_BEGIN, 'i')
 
 // A check for text that crosses to or from an agent outside the host's own logs: a held kit secret,
 // a provider key from the environment or a private key block stops the step.
 // `find(letters, view)`: where secrets are in the letters of a text, without its blanks. `view` makes them of a text.
 // `whole`: [from, to) of each. `begun`: where one may have begun that is not whole yet, or the length.
 // `refuse()`: throws as the check does.
+// `reader(view)`: `find` for letters that are still being written, without reading the earlier ones again.
 // `roots`: a folder, or all folders a step belongs to. A branch can lack a kit that its project has.
 export async function agentGuard(roots, env = process.env) {
   const secrets = (await Promise.all([...new Set([roots].flat())].map(root => heldSecrets(root, { env })))).flat()
@@ -45,7 +47,30 @@ export async function agentGuard(roots, env = process.env) {
     }
     return { whole, begun }
   }
-  return Object.assign(guard, { find, refuse })
+  // `next(state, more)`: the state behind `more` letters, with the `whole` values up to there. `begun(state)`: as `find` gives it.
+  // Both give undefined where the end of the text cannot tell: the caller then reads all of it with `find`. A private key
+  // block has no longest length, so its first line is such a case.
+  function reader(view) {
+    const forms = viewedForms(secrets, view), longest = Math.max(KEY_BEGIN.length, ...forms.map(({ form }) => form.length))
+    return {
+      next({ length, tail, whole }, more) {
+        const text = tail + more, start = length - tail.length
+        if (KEY_BEGINS.test(text)) return undefined
+        const found = formSpans(text, forms, tail.length).map(([from, to]) => [start + from, start + to])
+        return { length: length + more.length, tail: text.slice(-4 * longest), whole: found.length ? [...whole, ...found] : whole }
+      },
+      begun({ length, tail }) {
+        let begun = tail.length, end
+        do {
+          end = begun
+          if (end < longest && tail.length < length) return undefined
+          begun = settledForms(tail.slice(0, end), forms).length
+        } while (begun < end)
+        return length - tail.length + begun
+      },
+    }
+  }
+  return Object.assign(guard, { find, refuse, reader })
 }
 
 // The check of a conversation, for all that a turn sends or keeps: its answer, its progress and its proposals.
