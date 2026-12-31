@@ -8,6 +8,7 @@ import { HttpError, type Connection, type ServerEvent, type Transport } from '..
 import type { ClientBuild } from '../app/client-build';
 import { createStore } from '../app/store';
 import type { ChatFrame } from '../chat/reduce';
+import type { FileUploader } from '../features/attach/file';
 import type { ImagePreparer } from '../features/attach/image';
 import type { Speech } from '../features/voice/speech';
 
@@ -27,13 +28,14 @@ export async function openSettings({ host, store }: { host: Element; store: Pick
   await pressTab(host, tab);
 }
 
-export async function mount({ answers = {}, language = 'en', storage, prepare, speech, client,
+export async function mount({ answers = {}, language = 'en', storage, prepare, upload, speech, client,
   rooms = [{ ...project, state: 'idle', status: '' }] }: {
   /** Replies of GET routes by path, read at request time. */
   answers?: Record<string, unknown>;
   language?: string;
   storage?: Pick<Storage, 'getItem' | 'setItem'>;
   prepare?: ImagePreparer;
+  upload?: FileUploader;
   speech?: Speech;
   client?: ClientBuild;
   rooms?: unknown[];
@@ -57,7 +59,7 @@ export async function mount({ answers = {}, language = 'en', storage, prepare, s
     post: post as Transport['post'],
     del: del as Transport['del'],
     events: (_streams, _after, onEvent, onState) => { deliver = onEvent; connection = onState; onState('online'); return () => {}; },
-  }, storage, { prepare, client, clock: () => 1000 });
+  }, storage, { prepare, upload, client, clock: () => 1000 });
   const initialHistory = window.history.state;
   const host = document.createElement('div');
   document.body.append(host);

@@ -3,6 +3,7 @@ import { access, appendFile, constants, lstat, mkdir, readFile, readdir, realpat
 import { homedir } from 'node:os'
 import path from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
+import { filesIn } from './chat-files.mjs'
 import { framed, typedText } from './chat.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { AGENT_TOOLS } from './providers.mjs'
@@ -58,6 +59,18 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
 const clean = text => framed(stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, ''))
 const bytes = value => Buffer.byteLength(JSON.stringify(value))
 const clipped = (text, max) => text.length > max ? text.slice(0, max - 1).replace(/[\ud800-\udbff]$/u, '') + '…' : text
+
+export function conversationTitle(text) {
+  const words = []
+  let firstFile
+  // A saved turn may join several messages, with photo or text lines after a file label.
+  for (const line of String(text ?? '').split(/\r?\n/u)) {
+    const [file] = filesIn(line)
+    if (file) firstFile ??= file.name
+    else words.push(line)
+  }
+  return clipped(words.join(' ').trim().replace(/\s+/gu, ' ') || firstFile || '', 80)
+}
 const privateToUser = info => !process.getuid || (info.uid === process.getuid() && !(info.mode & 0o077))
 const validText = text => typeof text === 'string' && text && clean(text) === text
 const validDate = at => typeof at === 'string' && Number.isFinite(Date.parse(at))
@@ -193,7 +206,7 @@ function recent(turns, limits) {
 
 // The entry of a conversation in the index. `count` is every turn, `replies` what `snapshot()` counts.
 const summary = (id, turns, limits) => ({
-  id, title: turns[0].title ?? clipped(shown(turns[0]).trim().replace(/\s+/gu, ' '), 80),
+  id, title: turns[0].title ?? conversationTitle(shown(turns[0])),
   at: new Date(turns.reduce((last, turn) => turn.at ? Math.max(last, Date.parse(turn.at)) : last, 0)).toISOString(),
   provider: (answered(turns).at(-1) ?? replied(turns).at(-1))?.provider ?? null, count: turns.length, replies: recent(replied(turns), limits).length,
 })

@@ -201,6 +201,111 @@ it('leaves pasted text to the field, also when a picture of it comes along', asy
   await start();
   expect(await paste([], 'words')).toBe(false);
   expect(await paste([file('cells.png', 30, 'image/png')], 'a\tb')).toBe(false);
-  expect(await paste([file('notes.txt', 5, 'text/plain')])).toBe(false);
   expect(thumbnails()).toEqual([]);
+});
+
+
+const fileId = '00000000-0000-4000-8000-000000000001';
+const filename = 'notes.zip';
+const label = `[File ${filename} · /files/${fileId}/${filename}]`;
+const listPath = '/api/rooms/sample/files';
+const limits = { count: 2, bytes: 4096 };
+
+it('lets copied text through with an SVG representation and uploads an SVG pasted alone', async () => {
+  const svg = file('diagram.svg', 24, 'image/svg+xml');
+  const upload = vi.fn(async (_path: string, _file: Blob) => ({
+    id: fileId, name: svg.name, label: `[File ${svg.name} · /files/${fileId}/${svg.name}]`, bytes: svg.size,
+  }));
+  app = await mount({ upload, answers: { [listPath]: { files: [], limits } } });
+  mounted = true;
+  await app.open();
+
+  try {
+    expect(await paste([svg], 'Copied text')).toBe(false);
+    expect(upload).not.toHaveBeenCalled();
+    expect(await paste([svg])).toBe(true);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(upload.mock.calls[0][1]).toBe(svg);
+    expect(app.host.querySelector('.composer .file-row-name')?.textContent).toBe(svg.name);
+  } finally {
+    if (app.button('Remove diagram.svg')) await app.click('Remove diagram.svg');
+  }
+});
+
+it('opens the unrestricted picker and renders progress for a pasted file and a dropped file', async () => {
+  let settle!: () => void;
+  const upload = vi.fn(async (_path: string, _file: Blob, { progress }: { progress: (share: number) => void }) => {
+    progress(0.5);
+    await new Promise<void>((resolve) => { settle = resolve; });
+    return { id: fileId, name: filename, label, bytes: 2048 };
+  });
+  app = await mount({ prepare, upload, answers: { [listPath]: { files: [], limits } } });
+  mounted = true;
+  await app.open();
+  const picker = app.host.querySelector<HTMLInputElement>('input[type="file"]')!;
+  expect(picker.hasAttribute('accept')).toBe(false);
+  const open = vi.spyOn(picker, 'click').mockImplementation(() => {});
+  await app.click('Attach files');
+  expect(open).toHaveBeenCalledOnce();
+  const zip = file(filename, 2048, 'application/zip');
+  expect(await paste([zip])).toBe(true);
+  const row = () => app.host.querySelector('.composer .file-row');
+  expect(row()?.textContent).toContain('notes.zip2 KB · 50%');
+  expect(row()?.querySelector('progress')?.value).toBe(50);
+  expect(app.button('Send')?.disabled).toBe(true);
+  await act(async () => settle());
+  expect(row()?.querySelector('progress')).toBeNull();
+  expect(app.button('Send')?.disabled).toBe(false);
+  await app.click('Remove notes.zip');
+  expect(row()).toBeNull();
+
+  const drop = Object.assign(new Event('drop', { bubbles: true, cancelable: true }), { dataTransfer: { files: [zip] } });
+  await act(async () => { app.host.querySelector('#draft')!.dispatchEvent(drop); });
+  expect(drop.defaultPrevented).toBe(true);
+  expect(upload).toHaveBeenCalledTimes(2);
+  await act(async () => settle());
+});
+
+it('renders waiting and sent labels as file rows, using the list to show expiry and removal', async () => {
+  const later = new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString();
+  const file = { id: fileId, name: filename, bytes: 2048, removed: false, removesAt: later };
+  const answers = { [listPath]: { files: [file], limits } };
+  app = await mount({ answers });
+  mounted = true;
+  await app.open();
+  await app.frame({ type: 'ready', waiting: true });
+  await app.frame({ type: 'start', text: `Read it
+${label}
+
+A follow-up without files` });
+  const body = () => app.host.querySelector('.message-list')!.textContent!;
+  expect(body()).toContain('notes.zip2 KB · Removed in 2 days');
+  expect(body()).not.toContain('/files/');
+  expect(body()).toContain('A follow-up without files');
+  await act(async () => app.store.setLanguage('ko'));
+  expect(body()).toContain('2일 후 삭제');
+  answers[listPath] = { files: [{ ...file, removed: true }], limits };
+  await app.type('#draft', '다음');
+  await app.click('보내기');
+  expect(app.host.querySelector('.message-list .file-row')?.getAttribute('data-removed')).toBe('true');
+  expect(body()).toContain('파일이 삭제되었습니다. 다시 첨부하세요.');
+  expect(body()).not.toContain('2 KB');
+
+  await app.frame({ type: 'waiting', id: 'other', text: '[File other.txt · /files/00000000-0000-4000-8000-000000000002/other.txt]' });
+  expect(app.host.querySelector('.waiting-message .file-row')?.textContent).toBe('other.txt');
+});
+
+it('refreshes retention on a text message accepted from another paired device', async () => {
+  const file = { id: fileId, name: filename, bytes: 2048, removed: false, removesAt: new Date(Date.now() + 60 * 60 * 1000).toISOString() };
+  const answers = { [listPath]: { files: [file], limits } };
+  app = await mount({ answers });
+  mounted = true;
+  await app.open();
+  await app.frame({ type: 'start', text: label });
+  const expiry = () => app.host.querySelector('.message-list .file-row-meta')?.textContent;
+  expect(expiry()).toBe('2 KB · Removed in 1 day');
+
+  answers[listPath] = { files: [{ ...file, removesAt: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString() }], limits };
+  await app.frame({ type: 'waiting', id: 'remote', text: 'Follow up from the other device' });
+  expect(expiry()).toBe('2 KB · Removed in 2 days');
 });

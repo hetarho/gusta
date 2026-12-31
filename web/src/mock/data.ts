@@ -310,6 +310,9 @@ const namedValues: Record<string, Omit<LiveValue, 'saved' | 'asked'>[]> = {
     { name: 'PAYMENT_KEY', needed: true, about: '결제 API의 비밀 키', form: 'sk_live_로 시작하는 문자열', without: '결제가 실패합니다' },
     { name: 'DATABASE_URL', needed: true, about: '주문을 저장하는 데이터베이스 주소', form: 'postgres://사용자:비밀번호@호스트/이름', without: '제품이 시작되지 않습니다' },
     { name: 'SENTRY_DSN', needed: false, about: '오류를 보내는 곳', form: '', without: '오류가 기록되지 않습니다' },
+    { name: 'PAGE_SIZE', needed: true, about: '한 페이지에 표시할 수', open: true },
+    { name: 'SITE_TITLE', needed: false, about: '화면의 제목', open: true },
+    { name: 'WELCOME_TEXT', needed: false, about: '첫 화면의 인사말', open: true },
   ],
 };
 
@@ -375,7 +378,7 @@ const notesVersions = [
   version('notes-v2', notesLog[1].id, notesLog[1].subject, 1400, true),
 ];
 
-const shopSaved = ['PAYMENT_KEY', 'SHOP_TITLE'];
+const shopSaved = ['PAYMENT_KEY', 'SHOP_TITLE', 'PAGE_SIZE', 'SITE_TITLE'];
 
 const products: Record<string, MockProduct> = {
   // Running, with two host names, three earlier versions and a request to publish that waits.

@@ -8,6 +8,8 @@ import path from 'node:path'
 import { projectAccess } from './host-users.mjs'
 import { processAlive } from './loop-control.mjs'
 import { vibePrune } from './prune.mjs'
+import { sweepFiles } from './chat-files.mjs'
+import { webStateDir } from './web-contract.mjs'
 
 export const SWEEP_INTERVAL_MS = 60 * 60 * 1000
 // The folder of one agent run (agent-adapter.mjs) and the file in it that names the process it belongs to.
@@ -44,30 +46,45 @@ export async function removeDeadFolders(dir = os.tmpdir(), deps = {}) {
   return removed
 }
 
-const LABELS = { workspace: 'conversation workspaces', session: 'sessions', candidate: 'integration candidates', yammy: 'Yammy candidates', variant: 'comparison variants', records: 'run records' }
+const LABELS = { workspace: 'conversation workspaces', session: 'sessions', candidate: 'integration candidates', yammy: 'Yammy candidates', variant: 'comparison variants', records: 'run records', files: 'attached files' }
 const sized = bytes => bytes >= 2 ** 30 ? `${(bytes / 2 ** 30).toFixed(1)} GB` : bytes >= 2 ** 20 ? `${(bytes / 2 ** 20).toFixed(1)} MB` : `${Math.ceil(bytes / 1024)} KB`
 
 // What one pass took from a project, as the room reads it: counts by kind, the space freed and how many stay for work
 // not landed. Null when nothing went.
 export function sweepLine({ removed, freedBytes, keptUnlanded }) {
-  const counts = Object.entries(removed).filter(([, count]) => count > 0)
-  if (!counts.length) return null
-  return `Removed after landing: ${counts.map(([kind, count]) => `${LABELS[kind] ?? kind} ${count}`).join(', ')} · ${sized(freedBytes)} freed · ${keptUnlanded} kept for work not landed.`
+  const counts = Object.entries(removed).filter(([kind, count]) => kind !== 'files' && count > 0)
+  const files = removed.files > 0 ? `attached files kept 7 days without use: ${removed.files}` : null
+  if (!counts.length && !files) return null
+  const landing = counts.length ? `Removed after landing: ${counts.map(([kind, count]) => `${LABELS[kind] ?? kind} ${count}`).join(', ')}` : null
+  return `${landing ?? 'Removed '}${landing && files ? ' · ' : ''}${files ?? ''} · ${sized(freedBytes)} freed${landing ? ` · ${keptUnlanded} kept for work not landed` : ''}.`
 }
 
 // The room serializes workspace removal with incoming messages and runs it as the project user.
 // vibePrune removes both landed worktrees and expired records, including records when pruning branches is off.
-function removals({ services, users }) {
+function removals({ services, users, env, log }) {
+  async function busy(place) {
+    try {
+      const ids = await services.conversations.busy(place)
+      if (!Array.isArray(ids)) throw new Error('unavailable')
+      return ids
+    } catch { log('The removal could not read busy conversations.\n'); return undefined }
+  }
   return {
+    async lobby() {
+      const result = await sweepFiles({ folder: path.join(webStateDir(env), 'lobby', 'files'), busy: () => busy('lobby') })
+      return { removed: { files: result.removed }, freedBytes: result.freedBytes, keptUnlanded: 0 }
+    },
     async workspaces({ id }) {
       const swept = await services.rooms.sweepWorkspaces(id)
       return { removed: { workspace: swept.removed }, freedBytes: swept.freed, keptUnlanded: swept.kept.filter(({ why }) => why === 'ahead' || why === 'dirty').length }
     },
-    async removal({ root }) {
+    async removal({ root, id }) {
       const other = await users()
-      const options = { targetRoot: root }
+      const readBusy = () => busy(`room:${id}`)
+      const busyConversations = other ? await readBusy() : readBusy
+      const options = { targetRoot: root, ...(busyConversations && { busyConversations }) }
       const pruned = await (other ? other.invoke('./prune.mjs', 'vibePrune', options) : vibePrune(options))
-      return { removed: { ...pruned.removed, records: pruned.records ?? 0 }, freedBytes: pruned.freedBytes, keptUnlanded: pruned.keptUnlanded }
+      return { removed: { ...pruned.removed, records: pruned.records ?? 0, files: pruned.files ?? 0 }, freedBytes: pruned.freedBytes, keptUnlanded: pruned.keptUnlanded }
     },
   }
 }
@@ -76,7 +93,7 @@ function removals({ services, users }) {
 export async function create({ env, services, deps: injected, log = text => process.stderr.write(text) }) {
   const given = injected?.sweep ?? {}
   const users = () => (injected?.projectAccess ?? projectAccess)({ env })
-  const steps = { ...removals({ services, users }), ...given }
+  const steps = { ...removals({ services, users, env, log }), ...given }
   const timers = { set: setInterval, clear: clearInterval, ...given.timers }
   let running = null, stopped = false
 
@@ -118,7 +135,13 @@ export async function create({ env, services, deps: injected, log = text => proc
         if (count) log(`Removed ${count} temporary agent folder(s).\n`)
       } catch { log('Could not finish removing temporary agent folders.\n') }
     }
-    if (!stopped) await everyProject()
+    if (!stopped) {
+      try {
+        const line = sweepLine(await steps.lobby())
+        if (line) log(`${line}\n`)
+      } catch { log('The removal skipped the lobby.\n') }
+      await everyProject()
+    }
   }
 
   function pass(starting = false) {

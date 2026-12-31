@@ -179,9 +179,11 @@ The server creates the wildcard record, gets the certificate and sets the base. 
 
 A room's **Live** view hosts the project's product on this server. The project's coordinator supplies the build and serve commands and asks to publish with `gusta web live publish`; nothing is public until you press publish in Live or on the card in the room.
 
-The coordinator also names the environment values the product needs, with `gusta web live values --set '<JSON list>'` or with `--values '<JSON list>'` on `gusta web live publish`. Each entry has `name`, `needed` (true unless given), `about`, `form` and `without`. A newer list replaces the earlier one, and `[]` empties it. `gusta web live status` prints each name as needed or optional and empty or saved, and never a value.
+The coordinator also names the environment values the product needs, with `gusta web live values --set '<JSON list>'` or with `--values '<JSON list>'` on `gusta web live publish`. Each entry has `name`, `needed` (true unless given), `open` (false unless given), `about`, `form` and `without`. A newer list replaces the earlier one, and `[]` empties it.
 
-You enter every value yourself, in the values sheet of Live on a trusted device. No command takes a value, and a session never asks you for one in the conversation. A name that left the list keeps its saved value until you remove it. A changed value applies from the next publishing.
+A value is secret unless it is open. The coordinator marks a value open only when it is no secret, and sets or changes an open one with `gusta web live values --name <NAME> --value <text>`, without a card or a press. The server refuses to keep a name or a value that holds a credential as open. `gusta web live status` prints each name as needed or optional and empty or saved, with the value of an open one and never that of a secret one.
+
+You enter every secret value yourself, in the values sheet of Live on a trusted device, where you also see and change the open ones. No command takes a secret value, and a session never asks you for one in the conversation. A name that left the list keeps its saved value until you remove it. A changed value applies from the next publishing.
 
 ## External access
 
@@ -492,9 +494,11 @@ Cloudflare에 있는 내 도메인으로 미리보기를 공개하려면 다음�
 
 방의 **라이브** 화면은 프로젝트의 제품을 이 서버에서 호스팅합니다. 프로젝트의 조정자가 빌드·서빙 명령을 주고 `gusta web live publish`로 게시를 요청합니다. 라이브나 방의 카드에서 게시를 누르기 전에는 아무것도 공개되지 않습니다.
 
-조정자는 제품에 필요한 환경 값의 이름도 알려 줍니다. `gusta web live values --set '<JSON 목록>'`을 쓰거나 `gusta web live publish`에 `--values '<JSON 목록>'`을 붙입니다. 항목마다 `name`, `needed`(주지 않으면 true), `about`, `form`, `without`이 있습니다. 새 목록은 이전 목록을 대신하고 `[]`는 목록을 비웁니다. `gusta web live status`는 이름마다 필수인지 선택인지, 비어 있는지 저장됐는지를 보여 주고 값은 보여 주지 않습니다.
+조정자는 제품에 필요한 환경 값의 이름도 알려 줍니다. `gusta web live values --set '<JSON 목록>'`을 쓰거나 `gusta web live publish`에 `--values '<JSON 목록>'`을 붙입니다. 항목마다 `name`, `needed`(주지 않으면 true), `open`(주지 않으면 false), `about`, `form`, `without`이 있습니다. 새 목록은 이전 목록을 대신하고 `[]`는 목록을 비웁니다.
 
-값은 모두 신뢰 기기의 라이브 값 시트에서 직접 넣습니다. 값을 받는 명령은 없고, 세션은 대화에서 값을 묻지 않습니다. 목록에서 빠진 이름의 저장된 값은 직접 지울 때까지 남습니다. 바꾼 값은 다음 게시부터 적용됩니다.
+값은 공개로 표시하지 않으면 비밀입니다. 조정자는 비밀이 아닌 값만 공개로 표시하고, 공개 값은 `gusta web live values --name <NAME> --value <text>`로 카드나 누름 없이 넣거나 바꿉니다. 자격 증명이 든 이름이나 값은 서버가 공개로 두기를 거절합니다. `gusta web live status`는 이름마다 필수인지 선택인지, 비어 있는지 저장됐는지를 보여 주며, 공개 값은 함께 보여 주고 비밀 값은 보여 주지 않습니다.
+
+비밀 값은 모두 신뢰 기기의 라이브 값 시트에서 직접 넣고, 공개 값도 거기서 보고 바꿉니다. 비밀 값을 받는 명령은 없고, 세션은 대화에서 비밀 값을 묻지 않습니다. 목록에서 빠진 이름의 저장된 값은 직접 지울 때까지 남습니다. 바꾼 값은 다음 게시부터 적용됩니다.
 
 ### 외부 접속
 

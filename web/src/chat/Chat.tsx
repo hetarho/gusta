@@ -23,6 +23,7 @@ import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
 import { fill as fillText, t } from '../i18n/strings';
 import { EmptyView } from '../ui/EmptyView';
+import { useFileRecords } from '../features/attach/Attachments';
 import { Composer } from './Composer';
 import { Messages } from './Messages';
 import { Question } from './Question';
@@ -205,6 +206,11 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const waiting = conversation.waiting?.filter(({ id }) => !pressed.includes(`withdraw:${id}`));
   const stopping = pressed.includes('interrupt');
   const outbox = state.outbox[view.stream];
+  const fileRecords = useFileRecords(view.stream, external, [
+    ...conversation.messages.filter(({ who, server }) => who === 'user' && !server),
+    ...conversation.waiting ?? [],
+    ...outbox?.filter(({ state }) => state === 'taken') ?? [],
+  ].map(({ text }) => text), state.sentMessages[view.stream] ?? 0, store.listAttachedFiles);
   const sendError = state.messageErrors[view.stream] || state.sendError;
   const locked = room?.state === 'locked' || Boolean(run);
   // The Yammy run of this conversation, until it ends or the owner writes here (WEB-28).
@@ -355,7 +361,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         <Messages lang={lang} conversation={staged ? { ...conversation, waiting, messages: [], partial: '' } : { ...conversation, waiting }} actions={{ copy, lang, fill: draftCommand, link }}
           online={state.connection === 'online'} withdraw={(id) => void store.postFrame(view, { type: 'withdraw', id })}
           withdrawError={(id) => pressError(`withdraw:${id}`, 'withdrawError')}
-          held={held} outgoing={outbox} choose={(text) => andShow(() => void store.choose(view, text))}
+          held={held} outgoing={outbox} fileRecords={fileRecords} choose={(text) => andShow(() => void store.choose(view, text))}
           rights={rights && { finished: finishedRequests(requests), card: (request) =>
             <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }}
           publishes={publishes && { finished: finishedPublishes(publishRequests), card: (request) =>
@@ -410,6 +416,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
       </div>
       {/* Only the change around the run band moves: a box that grows while typing must not stretch. */}
       <motion.div ref={input} layout={!reduceMotion} layoutDependency={banded} className="chat-input" transition={{ duration: reduceMotion ? 0 : 0.18 }}>
+        {state.draftStorageError && <p className="error" role="alert">{t(lang, 'draftStorageError')}</p>}
         {(boxTaken || kitHeld) && boxError && <p className="error" role="alert">
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}
@@ -424,10 +431,10 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {viewOnly(!boxTaken && !kitHeld && <Composer lang={lang} draft={draft} error={boxError} edit={fill}
           disabled={offline || Boolean(view.id && !room) || isSendBlocked(conversation, room)}
           send={() => andShow(() => void store.send(view))}
-          images={state.attachments[view.stream] ?? []} preparing={Boolean(state.preparing[view.stream])}
+          attachments={state.draftAttachments[view.stream] ?? []} external={external} preparing={Boolean(state.preparing[view.stream])}
           issue={state.imageIssues[view.stream]}
           addImages={(files) => void store.addImages(view.stream, files)}
-          removeImage={(index) => store.removeImage(view.stream, index)}
+          removeAttachment={(index) => store.removeAttachment(view.stream, index)}
           model={model}
           tools={<VoiceToggle lang={lang} {...voice} unavailable={voiceUnavailable} statusId={voiceStatusId} tell={() => askVoice(true)} />}
           status={<VoiceStatus lang={lang} {...voice} unavailable={voiceUnavailable} id={voiceStatusId} />}

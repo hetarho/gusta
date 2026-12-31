@@ -52,14 +52,17 @@ function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', projec
   if (!engine.getState().rooms[project]) throw new HttpError(404, null);
   const [name = '', rest] = parts;
   const route = `${method} ${name}${rest === undefined ? '' : '/*'}`;
-  const sent = (body ?? {}) as { name?: string; host?: string; answer?: 'publish' | 'not-now' };
+  const sent = (body ?? {}) as { name?: string; host?: string; value?: string; open?: boolean; undo?: string; answer?: 'publish' | 'not-now' };
   const done = <T>(refusal: string | undefined, answer: () => T) => {
     if (refusal) throw new HttpError(409, { error: refusal });
     return answer();
   };
   const state = () => liveState(engine.product(project));
   const hosts = () => ({ zone: hostZone, names: engine.product(project).hosts, failed: null });
-  const values = () => liveValues(project, engine.product(project).values);
+  const values = () => {
+    const answer = liveValues(project, engine.product(project).values);
+    return { ...answer, values: answer.values.map((item) => ({ ...item, ...engine.valueDetails(project, item.name) })) };
+  };
 
   switch (route) {
     case 'GET ': return state();
@@ -68,7 +71,7 @@ function liveRoute(engine: MockEngine, method: 'GET' | 'POST' | 'DELETE', projec
     case 'POST stop': return done(engine.toggleLive(project, false), state);
     case 'POST start': return done(engine.toggleLive(project, true), state);
     case 'GET values': return values();
-    case 'POST values': return done(engine.setValue(project, sent.name ?? '', true), values);
+    case 'POST values': return done(engine.setValue(project, sent.name ?? '', true, sent.value, sent.open, sent.undo), values);
     case 'DELETE values/*': return done(engine.setValue(project, rest, false), values);
     case 'GET hosts': return hosts();
     case 'POST hosts': return done(engine.addHost(project, sent.host ?? ''), hosts);

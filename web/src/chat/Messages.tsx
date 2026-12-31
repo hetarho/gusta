@@ -6,13 +6,14 @@ import { toldEnds } from '../features/rights/RightsCards';
 import { LiveText, type ChipActions } from './format';
 import { transcriptText, type Outgoing } from '../app/outbox';
 import { answerLines, firstUnread, questionOpen, type Conversation, type Message } from './reduce';
+import { FileRow, splitFileText, type FileRecords } from '../features/attach/Attachments';
 import type { Attachment } from '../features/attach/image';
 import { t, type Language } from '../i18n/strings';
 
 // How a turn without an answer ended (WEB-25).
 const endedTexts = { failed: 'turnFailed', stopped: 'turnStopped', cut: 'turnCut' } as const;
 
-export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes }: {
+export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes, fileRecords }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Why taking back this waiting message failed. */
   withdrawError?: (id: string) => string | undefined;
@@ -21,6 +22,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   /** No option can be pressed now. */
   held?: boolean;
   outgoing?: Outgoing[];
+  fileRecords?: FileRecords;
   /** The card of a finished request takes the place of the message that tells its end. */
   rights?: { finished: RightsRequest[]; card: (request: RightsRequest) => ReactNode };
   publishes?: { finished: PublishRequest[]; card: (request: PublishRequest) => ReactNode };
@@ -43,7 +45,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
     return (
       <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index < writtenAt ? index : index + 1}>
         <Planner lang={lang} author={author} />
-        <LiveText text={text} actions={actions} />
+        {who === 'user' && !server ? <MessageFiles {...{ text, actions, lang, fileRecords }} /> : <LiveText text={text} actions={actions} />}
         {!details && time && <time className="passed-mark answer-time" dateTime={at}>{time}</time>}
         {choices && <Choices lang={lang} options={choices} several={several} later={[...messages.slice(index + 1), ...afterTranscript]}
           open={questionOpen([...messages, ...afterTranscript], index)} choose={choose} held={held} />}
@@ -71,7 +73,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
       {conversation.waiting?.map(({ id, text, author, photos }) => (
         <article {...sideOf(lang, author, 'waiting-message')} key={id}>
           <Planner lang={lang} author={author} />
-          <LiveText text={text} actions={actions} />
+          <MessageFiles {...{ text, actions, lang, fileRecords }} />
           <Photos lang={lang} photos={photos} />
           <div className="waiting-mark">
             <span>{t(lang, 'waitingToSend')}</span>
@@ -84,7 +86,7 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         const { id, text, photos, state } = entry;
         return (
           <article className="message owner-message" aria-label={t(lang, 'you')} key={`outgoing-${id}`}>
-            <LiveText text={state === 'taken' ? transcriptText(entry) : text} actions={actions} />
+            <MessageFiles {...{ actions, lang, fileRecords }} text={state === 'taken' ? transcriptText(entry) : text} />
             {state !== 'taken' && <Photos lang={lang} photos={photos} />}
             {state !== 'taken' && <div className="waiting-mark">{t(lang, 'sendingMessage')}</div>}
           </article>
@@ -107,6 +109,21 @@ const Planner = ({ lang, author }: { lang: Language; author: Message['author'] }
 export function timeOfDay(at: string, lang: Language) {
   const date = new Date(at);
   return Number.isFinite(date.getTime()) ? date.toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' }) : '';
+}
+
+function MessageFiles({ text, actions, lang, fileRecords }: {
+  text: string; actions: ChipActions; lang: Language; fileRecords?: FileRecords;
+}) {
+  const message = splitFileText(text);
+  return <>
+    {message.text && <LiveText text={message.text} actions={actions} />}
+    {message.files.length > 0 && <ul className="file-rows">
+      {message.files.map(({ id, name }) => {
+        const record = fileRecords?.get(id);
+        return <FileRow key={id} lang={lang} name={name} record={record?.name === name ? record : undefined} />;
+      })}
+    </ul>}
+  </>;
 }
 
 function Photos({ lang, photos = [] }: { lang: Language; photos?: Attachment[] }) {

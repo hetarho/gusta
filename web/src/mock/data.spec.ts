@@ -101,7 +101,7 @@ describe('mock Live', () => {
     expect((await live('shop')).valuesNewer).toBe(true);
     expect(JSON.stringify(createEngine('default').getState().live)).not.toContain('kept-nowhere');
     expect(readValueNames(await transport.del(liveValuePath('shop', 'API_URL')))).not.toContain('API_URL');
-    expect(readValueNames(await transport.get(liveValuesPath('shop')))).toEqual(['PAYMENT_KEY', 'SHOP_TITLE']);
+    expect(readValueNames(await transport.get(liveValuesPath('shop')))).toEqual(['PAGE_SIZE', 'PAYMENT_KEY', 'SHOP_TITLE', 'SITE_TITLE']);
 
     // The needed values that are empty are counted again with each save and removal, for Live and for a waiting card.
     const counts = async () => [(await live('shop')).neededEmpty,

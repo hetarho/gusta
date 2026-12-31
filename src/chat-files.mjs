@@ -99,16 +99,19 @@ async function sizeOf(dir) {
   return bytes
 }
 
-// Removes the file and what was unpacked from it and leaves the record. Answers the bytes freed.
-async function removeContent(folder, record, now) {
+// Removes the contents and leaves the record. Answers the bytes freed, or null if the file is protected.
+async function removeContent(folder, record, now, protection) {
   const dir = path.join(folder, record.id)
   const bytes = await sizeOf(dir)
-  for (const name of await readdir(dir)) if (name !== RECORD) await rm(path.join(dir, name), { recursive: true, force: true })
+  const names = await readdir(dir)
+  if (protection && record.conversation !== null && !mayGo(record, await busyIds(protection.busy))) return null
+  for (const name of names) if (name !== RECORD) await rm(path.join(dir, name), { recursive: true, force: true })
   await writeRecord(dir, { ...record, removedAt: iso(now) })
   return bytes
 }
 
 const ended = processWatch()
+const reserved = async record => Boolean(record.reservedBy) && !await ended(record.reservedBy)
 
 // Whether the holder of a lock is gone. One that never wrote who it is was stopped in between.
 async function abandoned(lock) {
@@ -155,28 +158,40 @@ async function locked(folder, run) {
   finally { await rm(lock, { force: true }) }
 }
 
-// Removes the files used longest ago until `bytes` more fit. Nothing is removed when what may go does not make room.
-// Without `busy` only files that were never sent may go.
+// First check that enough space can be freed, then confirm protection before each removal in oldest-use order.
+// A conversation may become busy mid-pass. When too little space remains, completed removals still count.
 async function makeRoom(folder, bytes, { busy, now }) {
   const live = await Promise.all((await records(folder)).filter(record => !record.removedAt)
     .map(async record => ({ record, size: await sizeOf(path.join(folder, record.id)) })))
   let over = live.reduce((sum, { size }) => sum + size, bytes) - FILE_LIMITS.total
   if (over <= 0) return
-  const going = []
-  for (const { record, size } of live.filter(({ record }) => mayGo(record, busy))
-    .sort((a, b) => a.record.usedAt.localeCompare(b.record.usedAt) || a.record.at.localeCompare(b.record.at) || a.record.id.localeCompare(b.record.id))) {
-    if (over <= 0) break
-    going.push(record)
-    over -= size
+  const noRoom = () => refuse('FILE_NO_ROOM', 'There is no room for this file: the files that are kept are still in use.')
+  const active = live.some(({ record }) => record.conversation !== null) ? await busyIds(busy) : undefined
+  const protection = await Promise.all(live.map(({ record }) => reserved(record)))
+  const candidates = live.filter(({ record }, index) => !protection[index] && mayGo(record, active))
+  const available = candidates.reduce((sum, { size }) => sum + size, 0)
+  if (available < over) throw noRoom()
+  candidates.sort((a, b) => a.record.usedAt.localeCompare(b.record.usedAt) || a.record.at.localeCompare(b.record.at) || a.record.id.localeCompare(b.record.id))
+  for (const { record } of candidates) {
+    const freed = await removeContent(folder, record, now, { busy })
+    over -= freed ?? 0
+    if (over <= 0) return
   }
-  if (over > 0) throw refuse('FILE_NO_ROOM', 'There is no room for this file: the files that are kept are still in use.')
-  for (const record of going) await removeContent(folder, record, now)
+  throw noRoom()
+}
+
+// Missing or unavailable conversation state protects sent files.
+async function busyIds(source) {
+  try {
+    const ids = typeof source === 'function' ? await source() : source
+    return Array.isArray(ids) ? ids : undefined
+  } catch { return undefined }
 }
 
 const mayGo = (record, busy) => record.conversation === null || Boolean(busy) && !busy.includes(record.conversation)
 
 // Keeps the bytes of a stream as a new file. It is written under a temporary name, so a half-written file is never one.
-export async function saveFile({ folder, name, stream, busy, now = Date.now }) {
+export async function saveFile({ folder, name, stream, busy, reservedBy, now = Date.now }) {
   const id = randomUUID(), safe = safeName(name), part = path.join(folder, `${PART}${id}`)
   let bytes = 0
   const counted = new Transform({
@@ -192,7 +207,7 @@ export async function saveFile({ folder, name, stream, busy, now = Date.now }) {
     return await locked(folder, async () => {
       await makeRoom(folder, bytes, { busy, now })
       const at = iso(now)
-      const record = { id, name: safe, bytes, conversation: null, at, usedAt: at, removedAt: null }
+      const record = { id, name: safe, bytes, conversation: null, at, usedAt: at, removedAt: null, ...(reservedBy && { reservedBy }) }
       await writeRecord(part, record)
       await rename(part, path.join(folder, id))
       return fileOf(folder, record)
@@ -206,30 +221,45 @@ export async function listFiles({ folder }) {
 }
 
 // Binds the files of a sent message to its conversation and counts the days of all its files anew.
-export async function useFiles({ folder, ids = [], conversation, now = Date.now }) {
+export async function useFiles({ folder, ids = [], conversation, reservation, now = Date.now }) {
+  const unavailable = () => refuse('FILE_NOT_FOUND', 'A copied attachment is no longer available.')
   // Most conversations of a project have no file, and a project without one gets no folder for them.
-  if (!(await idsIn(folder)).length) return { bound: 0, renewed: 0 }
+  if (!(await idsIn(folder)).length) {
+    if (reservation) throw unavailable()
+    return { bound: 0, renewed: 0 }
+  }
   return locked(folder, async () => {
     const at = iso(now)
-    let bound = 0, renewed = 0
-    for (const record of await records(folder)) {
-      if (record.removedAt) continue
-      const binds = record.conversation === null && ids.includes(record.id)
-      if (!binds && record.conversation !== conversation) continue
-      await writeRecord(path.join(folder, record.id), { ...record, conversation: binds ? conversation : record.conversation, usedAt: at })
-      if (binds) bound++
-      renewed++
+    const live = (await records(folder)).filter(record => !record.removedAt)
+    const drafts = live.filter(record => record.conversation === null && ids.includes(record.id) && record.reservedBy?.id === reservation)
+    if (reservation) {
+      const files = await Promise.all(drafts.map(record => lstat(fileOf(folder, record).path).catch(absent(null))))
+      if (drafts.length !== ids.length || files.some(info => !info?.isFile())) throw unavailable()
     }
-    return { bound, renewed }
+    const renewed = [...drafts, ...live.filter(record => record.conversation === conversation)]
+    const changed = []
+    try {
+      for (const record of renewed) {
+        await writeRecord(path.join(folder, record.id), { ...record, conversation, usedAt: at, reservedBy: undefined })
+        changed.push(record)
+      }
+    } catch (error) {
+      if (reservation) for (const record of changed) await writeRecord(path.join(folder, record.id), record)
+      throw error
+    }
+    return { bound: drafts.length, renewed: renewed.length }
   })
 }
 
-export async function removeFile({ folder, id, now = Date.now }) {
+export async function removeFile({ folder, id, reservation, now = Date.now }) {
   if (!UUID.test(id) || !await readRecord(folder, id)) throw notFound()
   return locked(folder, async () => {
     const record = await readRecord(folder, id)
     if (!record) throw notFound()
     if (record.removedAt) return { removed: 0, freedBytes: 0 }
+    if (record.reservedBy?.id !== reservation && await reserved(record)) {
+      throw refuse('FILE_RESERVED', 'The file is being handed over.')
+    }
     return { removed: 1, freedBytes: await removeContent(folder, record, now) }
   })
 }
@@ -247,6 +277,7 @@ export async function sweepFiles({ folder, busy, now = Date.now }) {
   if (!names.length) return { removed: 0, freedBytes: 0 }
   return locked(folder, async () => {
     let removed = 0, freedBytes = 0
+    const expired = []
     for (const name of names) {
       const dir = path.join(folder, name)
       // One that another sweep or the end of its transfer took away meanwhile is no error.
@@ -263,10 +294,17 @@ export async function sweepFiles({ folder, busy, now = Date.now }) {
           await walk(dir, () => {})
           await rm(dir, { recursive: true, force: true })
         }
-      } else if (now() - Date.parse(record.usedAt) >= FILE_LIMITS.keepMs && mayGo(record, busy)) {
-        freedBytes += await removeContent(folder, record, now)
-        removed++
+      } else if (now() - Date.parse(record.usedAt) >= FILE_LIMITS.keepMs) {
+        expired.push(record)
       }
+    }
+    const active = expired.some(record => record.conversation !== null) ? await busyIds(busy) : undefined
+    for (const record of expired) {
+      if (!mayGo(record, active) || await reserved(record)) continue
+      const bytes = await removeContent(folder, record, now, { busy })
+      if (bytes === null) continue
+      freedBytes += bytes
+      removed++
     }
     return { removed, freedBytes }
   })

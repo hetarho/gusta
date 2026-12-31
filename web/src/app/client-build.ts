@@ -11,6 +11,9 @@ export type ClientBuild = ReturnType<typeof createClientBuild>;
 /** Stands for the build of a server that names none: one from before servers told it. Its client takes no handover. */
 export const UNNAMED_BUILD = 'unnamed';
 
+/** Builds carrying this suffix can restore file drafts from session storage. */
+export const FILE_DRAFT_BUILD_SUFFIX = ' file-drafts-v1';
+
 const RELOADED_KEY = 'hyper:reloaded-for';
 const HANDOVER_KEY = 'hyper:handover';
 

@@ -55,16 +55,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T957 | The removal of attached files runs with prune | ARCH | T956 T939 | todo |
-| T958 | The server takes a file as a stream | WEB ARCH | T957 T945 T952 | todo |
-| T959 | The session gets the rules of attached files beside the message | WEB ARCH | T958 | todo |
-| T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
-| T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
-| T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
-| T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
-| T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
-| T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -82,9 +72,9 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
+| files | 2 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-31T10:59:17.009Z | [history](work/files.json) |
 
 ## next
-- gusta-implement-task T957
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
@@ -143,7 +133,7 @@ gusta-registered: true
 - gusta-implement-task T932 (after T924)
 - gusta-implement-task T934 (after T931)
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
-- gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
-- gusta-implement-task T982 (open environment values: T982, then T983 and T984)
-- gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 after T960; T981 `gusta vibe files` after T957, when no session holds src/vibe-cli.mjs)
+- gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
+- gusta-implement-task T967 (engineering study: T967 then T968, then T969 T970 T971 independently, T972 last)
+- gusta-implement-task T982 (open environment values: T982, then T983 and T984)

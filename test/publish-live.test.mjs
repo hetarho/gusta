@@ -462,7 +462,7 @@ function channel(context, live) {
     catch (error) { return { status: error.statusCode, error: error.message } }
   }
 }
-const named = (name, more = {}) => ({ name, needed: true, about: `What ${name} is`, form: '', without: '', ...more })
+const named = (name, more = {}) => ({ name, needed: true, open: false, about: `What ${name} is`, form: '', without: '', ...more })
 
 test('the values a project session names are answered with their state, the named ones first, and never with a value', async t => {
   const { store, live, publish, context, events } = await machine(t)
@@ -470,8 +470,8 @@ test('the values a project session names are answered with their state, the name
   store.setValue('app', 'ZED', 'zed-secret')
   store.setValue('app', 'ADDED', 'added-secret')
   const list = [named('STRIPE_KEY', { form: 'sk_live_…', without: 'No payment is taken.' }), named('ZED', { needed: false }), named('MAIL_FROM'), named('API_KEY')]
-  const asked = (entry, saved) => ({ name: entry.name, saved, asked: true, needed: entry.needed, about: entry.about, form: entry.form, without: entry.without })
-  const values = [asked(list[0], false), asked(list[1], true), asked(list[2], false), asked(list[3], true), { name: 'ADDED', saved: true, asked: false }]
+  const asked = (entry, saved) => ({ name: entry.name, saved, asked: true, needed: entry.needed, open: false, about: entry.about, form: entry.form, without: entry.without })
+  const values = [asked(list[0], false), asked(list[1], true), asked(list[2], false), asked(list[3], true), { name: 'ADDED', saved: true, asked: false, open: false }]
   assert.deepEqual(await put({ values: list }), { values, neededEmpty: 2 })
   assert.deepEqual(await call('liveValues'), { names: ['ADDED', 'API_KEY', 'ZED'], values })
   const read = await channel(context, live)('GET', CONTRACT.projectRoutes.live)
@@ -489,7 +489,7 @@ test('the values a project session names are answered with their state, the name
   const next = [named('MAIL_FROM', { needed: false, about: `Sender, not ${SECRET} or zed-secret` })]
   assert.deepEqual(await put({ values: next }), { neededEmpty: 0, values: [
     { ...asked(next[0], true), about: `Sender, not ${MASK} or ${MASK}` },
-    ...['ADDED', 'API_KEY', 'ZED'].map(name => ({ name, saved: true, asked: false })),
+    ...['ADDED', 'API_KEY', 'ZED'].map(name => ({ name, saved: true, asked: false, open: false })),
   ] })
   assert.equal(events.length, 3)
   // No list removed or changed a saved value: the copy of the next version holds each as the owner saved it.
@@ -604,7 +604,7 @@ test('no route and no event gives a saved value, and the build record and the ou
   const call = caller(context, live), answers = []
   const ask = async (...args) => { const answer = await call(...args); answers.push(answer); return answer }
   assert.deepEqual(await ask('setLiveValue', { body: { name: 'TOKEN', value: 'tok "9\\z"' } }), { names: ['API_KEY', 'TOKEN'] })
-  assert.deepEqual(await ask('liveValues'), { names: ['API_KEY', 'TOKEN'], values: ['API_KEY', 'TOKEN'].map(name => ({ name, saved: true, asked: false })) })
+  assert.deepEqual(await ask('liveValues'), { names: ['API_KEY', 'TOKEN'], values: ['API_KEY', 'TOKEN'].map(name => ({ name, saved: true, asked: false, open: false })) })
   for (const body of [undefined, { name: SECRET, value: 'x' }, { name: 'A', value: `${SECRET}\n` }, { name: 'A' }]) assert.equal((await ask('setLiveValue', { body })).status, 400)
   assert.deepEqual(await ask('liveOutput'), { version: null, lines: [] })
 
@@ -944,3 +944,178 @@ async function until(done) {
   }
   assert.fail('it did not happen')
 }
+
+// The owner's route, a session's set and what a session and the owner read of one name.
+function values(context, live) {
+  const call = caller(context, live), channelled = channel(context, live)
+  return {
+    call,
+    owner: body => call('setLiveValue', { body }),
+    set: (name, value) => channelled('POST', CONTRACT.projectRoutes.liveValues, { name, value }),
+    list: entries => channelled('PUT', CONTRACT.projectRoutes.liveValues, { values: entries }),
+    read: async name => (await channelled('GET', CONTRACT.projectRoutes.live)).values.find(value => value.name === name),
+  }
+}
+// What an answer says of the kind and the value, without the texts of the list.
+const kindOf = ({ open, saved, value, change }) => ({ open, saved, ...(value !== undefined && { value }), ...(change && { change }) })
+
+test('a session sets and reads a value that is named open, and no secret or unmarked one', async t => {
+  const { store, live, context, events } = await machine(t)
+  const { call, set, list, read } = values(context, live)
+  await list([named('SITE_TITLE', { open: true }), named('MAIL_FROM')])
+  assert.deepEqual(kindOf(await read('SITE_TITLE')), { open: true, saved: false })
+  const answer = await set('SITE_TITLE', 'Shop')
+  assert.deepEqual([Object.keys(answer).sort(), answer.neededEmpty], [['neededEmpty', 'values'], 1])
+  assert.deepEqual(answer.values[0], await read('SITE_TITLE'))
+  assert.equal((await read('SITE_TITLE')).value, 'Shop')
+  // The owner reads the same entry.
+  assert.deepEqual((await call('liveValues')).values[0], await read('SITE_TITLE'))
+
+  // It stays open and settable after the list drops the mark, and after it left the list.
+  await list([named('SITE_TITLE'), named('MAIL_FROM')])
+  await set('SITE_TITLE', 'Store')
+  assert.equal((await read('SITE_TITLE')).value, 'Store')
+  await list([])
+  await set('SITE_TITLE', 'Outlet')
+  assert.deepEqual([(await read('SITE_TITLE')).asked, (await read('SITE_TITLE')).value], [false, 'Outlet'])
+  // A session's answer names a secret one and no value of it.
+  assert.deepEqual(await read('API_KEY'), { name: 'API_KEY', saved: true, asked: false, open: false })
+
+  await list([named('MAIL_FROM')])
+  const before = [store.names('app'), events.length]
+  for (const [name, reason] of [['API_KEY', /API_KEY cannot be open/], ['MAIL_FROM', /MAIL_FROM is not open/], ['NEVER_NAMED', /NEVER_NAMED is not open/]]) {
+    const refused = await set(name, 'x')
+    assert.ok(refused.status === 400 && reason.test(refused.error), refused.error)
+  }
+  store.setValue('app', 'STORED', 'stored-secret')
+  assert.deepEqual(await set('STORED', 'stored-secret'), { status: 400, error: 'The value STORED is secret: only the owner enters it.' })
+  assert.deepEqual([store.names('app'), events.length], [['API_KEY', 'SITE_TITLE', 'STORED'], before[1]])
+})
+
+test('the owner turns a value secret without sending it, and opens a secret one only with a value', async t => {
+  const { store, live, publish, context } = await machine(t)
+  const { owner, set, list, read } = values(context, live)
+  await owner({ name: 'TITLE', value: 'Shop', open: true })
+  assert.deepEqual(kindOf(await read('TITLE')), { open: true, saved: true, value: 'Shop' })
+  // Without `open` the kind stays.
+  await owner({ name: 'TITLE', value: 'Store' })
+  assert.deepEqual(kindOf(await read('TITLE')), { open: true, saved: true, value: 'Store' })
+
+  assert.deepEqual(await owner({ name: 'TITLE', open: false }), { names: ['API_KEY', 'TITLE'] })
+  assert.deepEqual(kindOf(await read('TITLE')), { open: false, saved: true })
+  assert.equal((await set('TITLE', 'x')).status, 400)
+  const { version } = await publish()
+  assert.match(readFileSync(store.copyFile('app', version), 'utf8'), /^TITLE="Store"$/m)
+
+  // The name stays secret after its value is removed and the list names it open again.
+  await owner({ name: 'TITLE', value: 'Again' })
+  assert.deepEqual(kindOf(await read('TITLE')), { open: false, saved: true })
+  await (caller(context, live))('removeLiveValue', { name: 'TITLE' })
+  await list([named('TITLE', { open: true }), named('LATER', { open: true })])
+  assert.deepEqual(kindOf(await read('TITLE')), { open: false, saved: false })
+  assert.equal((await set('TITLE', 'x')).status, 400)
+  // The choice works on a name without a value too.
+  await owner({ name: 'LATER', open: false })
+  assert.deepEqual([kindOf(await read('LATER')), (await set('LATER', 'x')).status], [{ open: false, saved: false }, 400])
+
+  // A secret value becomes open only with a value sent in the same request.
+  assert.equal((await owner({ name: 'TITLE', open: true })).status, 400)
+  await owner({ name: 'TITLE', value: 'Again' })
+  const refused = await owner({ name: 'TITLE', open: true })
+  assert.ok(refused.status === 400 && /only with a value/.test(refused.error), refused.error)
+  assert.deepEqual(kindOf(await read('TITLE')), { open: false, saved: true })
+  await owner({ name: 'TITLE', value: 'Anew', open: true })
+  assert.deepEqual(kindOf(await read('TITLE')), { open: true, saved: true, value: 'Anew' })
+  for (const body of [{ name: 'TITLE' }, { name: 'TITLE', value: 'x', open: 'yes' }, { name: 'TITLE', undo: 'at', value: 'x' }, null]) {
+    assert.equal((await owner(body)).status, 400, JSON.stringify(body))
+  }
+})
+
+test("a session's change tells its time and the value before, and the owner takes it back until the value changed", async t => {
+  const { live, context, events } = await machine(t)
+  const { owner, set, list, read, call } = values(context, live)
+  await list([named('LIMIT', { open: true })])
+  await set('LIMIT', '10')
+  const first = (await read('LIMIT')).change
+  assert.deepEqual(first, { at: '2026-12-25T10:00:00.000Z', previous: null })
+  // The same millisecond, and another time all the same.
+  await set('LIMIT', '20')
+  const second = (await read('LIMIT')).change
+  assert.deepEqual(second, { at: '2026-12-25T10:00:00.001Z', previous: '10' })
+
+  // The value that is saved already changes nothing and tells nothing.
+  const told = events.length
+  await set('LIMIT', '20')
+  assert.deepEqual([(await read('LIMIT')).change, events.length], [second, told])
+
+  assert.equal((await owner({ name: 'LIMIT', undo: first.at })).status, 409)
+  assert.deepEqual(await owner({ name: 'LIMIT', undo: second.at }), { names: ['API_KEY', 'LIMIT'] })
+  assert.deepEqual(kindOf(await read('LIMIT')), { open: true, saved: true, value: '10' })
+  const taken = await owner({ name: 'LIMIT', undo: second.at })
+  assert.ok(taken.status === 409 && /LIMIT has changed since/.test(taken.error), taken.error)
+
+  // With no value before, taking it back empties the value, and the list's mark decides again.
+  await owner({ name: 'LIMIT', open: false })
+  await call('removeLiveValue', { name: 'LIMIT' })
+  await list([named('LIMIT', { open: true }), named('MOTTO', { open: true })])
+  await set('MOTTO', '')
+  assert.deepEqual(kindOf(await read('MOTTO')).saved, true)
+  await owner({ name: 'MOTTO', undo: (await read('MOTTO')).change.at })
+  assert.deepEqual(kindOf(await read('MOTTO')), { open: true, saved: false })
+
+  // A change by the owner clears it, and so does a turn to secret.
+  await set('MOTTO', 'a')
+  const before = (await read('MOTTO')).change.at
+  await owner({ name: 'MOTTO', value: 'b' })
+  assert.deepEqual(kindOf(await read('MOTTO')), { open: true, saved: true, value: 'b' })
+  assert.equal((await owner({ name: 'MOTTO', undo: before })).status, 409)
+  await set('MOTTO', 'c')
+  const last = (await read('MOTTO')).change.at
+  await owner({ name: 'MOTTO', open: false })
+  assert.deepEqual(kindOf(await read('MOTTO')), { open: false, saved: true })
+  assert.equal((await owner({ name: 'MOTTO', undo: last })).status, 409)
+})
+
+test("a session's set is told without the value, makes the values newer than what runs and is refused from outside", async t => {
+  const { store, world, live, publish, context, events } = await machine(t)
+  const { owner, set, list } = values(context, live)
+  await list([named('TITLE', { open: true })])
+  await set('TITLE', 'old-title')
+  await publish()
+  assert.equal((await live.state('app')).valuesNewer, false)
+  const told = events.length
+  await set('TITLE', 'new-title')
+  assert.deepEqual(events.slice(told), [{ stream: 'room:app', kind: 'live', data: { change: 'values' } }])
+  assert.equal((await live.state('app')).valuesNewer, true)
+  await set('TITLE', 'old-title')
+  assert.equal((await live.state('app')).valuesNewer, false)
+  // A kind alone is no newer value.
+  await owner({ name: 'TITLE', open: false })
+  assert.equal((await live.state('app')).valuesNewer, false)
+  assert.doesNotMatch(JSON.stringify([events, await live.state('app')]), /-title/)
+  assert.equal(world.asked.some(entry => JSON.stringify(entry).includes('-title')), false)
+
+  assert.equal(allowRoute('POST', CONTRACT.projectRoutes.liveValues, { projects: ['app'], lobby: true }), null)
+  const bare = await machine(t, { projectAccess: async () => null })
+  assert.equal((await values(bare.context, bare.live).set('TITLE', 'x')).status, 409)
+  assert.deepEqual(store.names('app'), ['API_KEY', 'TITLE'])
+})
+
+test('an open value is read in a build record and an output line, and a secret one of the same text is not', async t => {
+  const { store, world, live, publish, context } = await machine(t)
+  const { owner } = values(context, live)
+  await owner({ name: 'TITLE', value: 'open-title', open: true })
+  await owner({ name: 'MODE', value: 'both-text', open: true })
+  await owner({ name: 'PIN', value: 'both-text' })
+  world.build = async () => ({ ok: true, output: `open-title both-text ${SECRET}\n` })
+  const { version } = await publish()
+  assert.equal((await live.buildRecord('app', version)).output, `open-title ${MASK} ${MASK}\n`)
+  const file = path.join(store.folder('app'), 'output', `${version}.log`)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, `open-title ${SECRET}\n`)
+  assert.deepEqual((await live.output('app')).lines, [`open-title ${MASK}`])
+  // Turned secret, it is masked at the next read of a record that was written with it.
+  await owner({ name: 'TITLE', open: false })
+  assert.equal((await live.buildRecord('app', version)).output, `${MASK} ${MASK} ${MASK}\n`)
+  assert.deepEqual((await live.output('app')).lines, [`${MASK} ${MASK}`])
+})

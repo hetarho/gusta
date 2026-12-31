@@ -134,7 +134,7 @@ export type Conversation = {
 export type ChatFrame =
   | { type: 'ready'; images?: ImageLimit; waiting?: boolean }
   /** With `text` a message starts to wait; then it is `withdrawn` or `delivered`. */
-  | { type: 'waiting'; id: string; text?: string; author?: string; images?: number; withdrawn?: boolean; delivered?: boolean }
+  | { type: 'waiting'; id: string; text?: string; author?: string; images?: number; withdrawn?: boolean; delivered?: boolean; refused?: boolean }
   /**
    * With `text` a message is passed to the working turn; then it is `read` or `returned` to wait under its id.
    * `written`: the text since the read before it. Later `progress` has only what follows.

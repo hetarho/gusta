@@ -14,7 +14,7 @@ test.after(() => rmSync(config, { recursive: true, force: true }))
 
 const route = CONTRACT.projectRoutes.live
 const { reason: _none, ...EMPTY } = notHosting('')
-// What the server answers about the values: never a value.
+// What the server answers about the values when none is open: an answer without `open` is of a secret one.
 const VALUES = [
   { name: 'API_KEY', saved: false, asked: true, needed: true, about: 'The key of the payment API', form: 'sk_…', without: 'No payment' },
   { name: 'DB_URL', saved: true, asked: true, needed: true, about: 'The database', form: '', without: '' },
@@ -148,6 +148,56 @@ test('values --set prints the server\'s reason for a refused list and exits 1', 
   await assert.rejects(run(new Error('connect ECONNREFUSED'), ['values', '--set', '[]']), /ECONNREFUSED/)
 })
 
+// An open value, as it is answered, beside secret ones: one answered without `open` and one with `open: false`.
+const MIXED = [
+  { name: 'LOG_LEVEL', saved: true, asked: true, needed: true, open: true, value: 'info', change: { at: 1, previous: 'debug' } },
+  { name: 'BANNER', saved: true, asked: true, needed: false, open: true, value: 'a\n"b"\u001b\u007f\u009b\u2028' + 'x'.repeat(500) },
+  { name: 'EMPTY_TEXT', saved: true, asked: false, open: true, value: '' },
+  { name: 'REGION', saved: false, asked: true, needed: true, open: true },
+  { name: 'API_KEY', saved: true, asked: true, needed: true, open: false, value: 'hidden' },
+  { name: 'DB_URL', saved: true, asked: true, needed: true, value: 'hidden' },
+]
+const MIXED_LINES = [
+  'Environment values:',
+  '  LOG_LEVEL: needed, open, saved: "info"',
+  '  BANNER: optional, open, saved: "a\\n\\"b\\"\\u001b\\u007f\\u009b\\u2028' + 'x'.repeat(500) + '"',
+  '  EMPTY_TEXT: no longer asked for, open, saved: ""',
+  '  REGION: needed, open, empty',
+  '  API_KEY: needed, saved',
+  '  DB_URL: needed, saved',
+  'Needed values that are empty: 1',
+]
+
+test('status and values print an open value beside its name and no secret or earlier one', async () => {
+  const status = await run({ ...PUBLISHED, values: MIXED })
+  assert.ok(status.text.includes(`\n${MIXED_LINES.join('\n')}\n`), status.text)
+  assert.doesNotMatch(status.text, /hidden|debug/)
+  const named = await run({ values: MIXED, neededEmpty: 1 }, ['values', '--set', '[]'])
+  assert.equal(named.text, [...MIXED_LINES, ''].join('\n'))
+  assert.deepEqual(JSON.parse((await run({ ...PUBLISHED, values: MIXED }, ['status', '--json'])).text).values, MIXED)
+})
+
+test('values --name --value sets an open value and prints the list, an empty text included', async () => {
+  for (const value of ['info', '']) {
+    const { calls, text, codes } = await run({ values: MIXED, neededEmpty: 1 }, ['values', '--name', 'LOG_LEVEL', '--value', value])
+    assert.deepEqual(calls, [[CONTRACT.projectRoutes.liveValues, { name: 'LOG_LEVEL', value }, 'POST']])
+    assert.equal(text, [...MIXED_LINES, ''].join('\n'))
+    assert.deepEqual(codes, [])
+  }
+  const refused = Object.assign(new Error('The value API_KEY cannot be open.'), { statusCode: 400 })
+  const { text, codes } = await run(refused, ['values', '--name', 'API_KEY', '--value', 'x'])
+  assert.deepEqual([text, codes], ['The value API_KEY cannot be open.\n', [1]])
+})
+
+test('half of a change, or one beside a list or another step, prints the usage and sends nothing', async () => {
+  const change = ['--name', 'A', '--value', 'x']
+  for (const args of [['values', '--name', 'A'], ['values', '--value', 'x'], ['values', '--set', '[]', '--name', 'A'], ['values', '--set', '[]', '--value', 'x'],
+    ['values', '--set', '[]', ...change], ['values', ...change, '--json'], ['status', ...change], ['status', '--name', 'A'], ['publish', ...change], ['publish', '--value', 'x']]) {
+    const request = () => assert.fail('nothing is sent')
+    await assert.rejects(liveCLI('live', args, { callProject: request }), /gusta web live status/)
+  }
+})
+
 test('publish --values sends the list with the request, alone or with the commands', async () => {
   const alone = await ask([{ ...request, state: 'published' }], ['--values', JSON.stringify(LIST)])
   assert.deepEqual(alone.calls, [[route, { values: SENT }]])
@@ -160,7 +210,7 @@ test('JSON that is no list of objects is refused before any request, with the fi
   for (const text of ['', 'API_KEY', '{"name":"API_KEY"}', '["API_KEY"]', '[null]', '[[]]', '[{"name":"A"}, 1]']) {
     for (const args of [['values', '--set', text], ['publish', '--values', text]]) {
       await assert.rejects(liveCLI('live', args, { env: { [PROJECT_ENV.token]: 'secret-token' }, callProject: request }),
-        /JSON list of objects with the fields name, needed, about, form, without/)
+        /JSON list of objects with the fields name, needed, open, about, form, without/)
     }
   }
 })
@@ -173,9 +223,9 @@ test('--json prints the state as JSON', async () => {
 test('a project named in the arguments is refused, and so is any other step', async () => {
   for (const args of [[], ['status', 'other'], ['status', '--project', 'other'], ['stop'], ['other'],
     ['status', '--build', 'b', '--serve', 's'], ['publish', 'other'], ['publish', '--project', 'other'], ['publish', '--build', 'b'], ['publish', '--serve', 's'], ['publish', '--json'],
-    // A list is named with `values --set` or `publish --values` only, and no flag takes a value of an environment value.
+    // A list is named with `values --set` or `publish --values` only.
     ['values'], ['values', '--values', '[]'], ['values', '--set', '[]', '--json'], ['values', '--set', '[]', '--build', 'b', '--serve', 's'], ['values', '--set', '[]', 'API_KEY'],
-    ['values', '--set', '[]', '--value', 'x'], ['status', '--set', '[]'], ['status', '--values', '[]'], ['publish', '--set', '[]']]) {
+    ['status', '--set', '[]'], ['status', '--values', '[]'], ['publish', '--set', '[]']]) {
     const request = () => assert.fail('nothing is sent')
     await assert.rejects(liveCLI('live', args, { callProject: request }), /gusta web live status/)
   }
