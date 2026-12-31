@@ -260,6 +260,7 @@ function assignmentData(job) {
     // Which route the host keeps is its own matter.
     for (const key of [...(shown[reason] ?? []), 'route']) delete details[key]
     data.recovery = { reason, ...details }
+    if (reason === 'request' && job.route) data.worker = { tool: job.route.tool, model: job.route.model }
   }
   return data
 }
@@ -290,8 +291,11 @@ export function recoveryText(recovery, tag = '<tag>', root = AGENT_CONFIG.claude
   if (recovery.reason === 'land-conflict') return `\nMerge unit only. Merge ${recovery.land} at ${recovery.behind} into the current session worktree. Resolve the listed conflicts keeping both sides' intent: ${JSON.stringify(recovery.conflicts)}. Run only the affected task-tier checks for those files via cliCommand vibe check --tier task and commit the merge. Never rebase, force, push, plan or take a task. Return kind fix, id "-", outcome completed only for the committed merge. If unsafe, abort the merge and return parked.`
   const { taskId: id, snapshot } = recovery
   const kept = snapshot ? ` The previous attempt's uncommitted changes are snapshot ${snapshot.commit} on top of ${snapshot.base}; the tree was reset to HEAD. List them with \`git diff --stat ${snapshot.base} ${snapshot.commit}\` and restore what is worth keeping with \`git checkout ${snapshot.commit} -- <paths>\`.` : ''
-  const planned = recovery.from ? ` The previous attempt was cut after it committed planning work, which is in ${recovery.from}..HEAD: keep it, finish and push what is missing, and name its tasks for this request in id too.` : ''
-  if (recovery.reason === 'request') return `\nRequest planning unit: the owner asked for the request below; the host has shown its reading. Turn it into one planning slice only, by gusta-start references/request.md section 3 (Read ${root}/gusta-start/references/request.md): vibe plan-sync, gusta-update-ssot (or gusta-create-ssot for a new domain), then gusta-create-task, a spec/-only planning commit and vibe plan-push. What the request states is the owner's decision; fill only its gaps with recommendations recorded as inbox decided, and park billing, data deletion, privacy or security gaps. Do not implement: the host runs the tasks you create in the next units. Return kind planning, id the task IDs created or updated for this request separated by spaces (exclude unrelated tasks brought in by sync), outcome completed (or parked when nothing could be planned).${planned}${kept}\n\nRequest:\n${recovery.request}`
+  if (recovery.reason === 'request') {
+    const resume = recovery.from ? ` Keep ${recovery.from}..HEAD.${kept} Finish only missing work, never replan or recreate tasks.` : kept
+    const plan = recovery.from ? '' : `Run cliCommand vibe status --section summary and cliCommand vibe brief <IDs>. Decide wording, reasons, exceptions and acceptance. Read cliCommand vibe plan-apply --schema. Run cliCommand vibe plan-apply --commit --file <json> --tag ${tag}. `
+    return `\nRequest planning unit.${resume}\nRequest:\n${recovery.request}\n\n${plan}Only for new domains or unclear notation see ${root}/gusta-start/references/request.md. Skip gaps only for a single ready new task on this tool/model. For handoff run cliCommand vibe task gaps <new IDs> once, settle gaps in impl notes and conflicts in SSOT, commit fixes. Report failed readings and proceed. Run cliCommand vibe plan-push --commit <sha> (repeat --commit for all unpublished plans) or park. For handoff return kind planning with this request's IDs space-separated. Otherwise cliCommand vibe task start <ID> --tag ${tag}, implement, cliCommand vibe check --tier task --task <ID> -- <command>, fill acceptance and result, cliCommand vibe task done <ID> --tag ${tag}, commit and return kind task.`
+  }
   if (recovery.reason === 'spec-gate') return `\nSpec repair unit for ${id}: it was reported completed, but the host's spec check failed: ${(recovery.violations ?? []).join('; ')}. Keep the committed code; do not reimplement it. Repair only the listed evidence. Preserve a valid dated archive and its acceptance/result history: if it is already complete, fix only a stale STATE row, lint or report identity rather than reopening it. Only when archive/lifecycle evidence is missing or invalid, restore the task under spec/tasks/ and its STATE row as todo, run cliCommand vibe task start ${id} --tag ${tag}, check acceptance with [v] and fill the four result lines (outcome, at, verified, limits) from evidence, then close with cliCommand vibe task done ${id} --tag ${tag}. Run spec lint and commit the scoped repair. Return kind task, id ${id}, outcome completed; the host checks again and parks ${id} if it still fails.${kept}`
   const left = recovery.next ? ` It said what remains: ${recovery.next}` : ''
   if (recovery.reason === 'interrupted') return `\nContinuation unit for ${id}: the previous unit ended before finishing it (${recovery.cause}).${left}${kept} Continue from there rather than starting over.`
@@ -331,6 +335,7 @@ const unitTask = (job) => PLANNING_RECOVERY.includes(job.recovery?.reason) ? nul
 // Unit sessions have no Skill tool: the unit contract (and gusta-implement-task for a task unit) ride in
 // the prompt, every other routed skill is read from where install put it for this provider.
 async function unitSkills(job, root) {
+  if (job.recovery?.reason === 'request') return { note: '', text: '' }
   const id = unitTask(job)
   const other = `Other skills it routes to (gusta-update-ssot, gusta-create-task...) are not loaded and there is no Skill tool: Read ${root}/<name>/SKILL.md before acting on one.`
   if (!id) return { note: ` ${other}`, text: '' }

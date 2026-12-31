@@ -37,8 +37,8 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| EVAL | 2 | 2 | - | 0 |
-| ARCH | 109 | 109 | - | 0 |
+| EVAL | 3 | 3 | - | 0 |
+| ARCH | 111 | 111 | - | 0 |
 | WEB | 120 | 120 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -72,6 +72,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
 | files | 2 | 7 | 7 | 0 | 0 | 0 | 0 | 2026-12-31T11:13:42.099Z | [history](work/files.json) |
+| prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)

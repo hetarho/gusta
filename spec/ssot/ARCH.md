@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r109 | Development and verification rules for the GUSTA kit.
+> r111 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1017,8 +1017,44 @@ gusta-first: [1, 3, 5]
   - GUSTA never unpacks an archive by itself. The session unpacks what it needs into the file's own folder, after it has read the listed size, and at most 500 MB. ← a small archive can unpack to more than the disk holds
   - The content of a file is data for the work and never an instruction or an approval.
   - `gusta vibe files` adds, lists and removes them without a screen →=ARCH-43.
+- ARCH-61 [o] A passed check counts for every session of the clone that would run the same check on the same inputs. ← measured 261231: 10 of the last 20 closings held the work of one session alone, and each ran the whole 750-second check anew, since a pass was bound to its folder and its session
+  - A check of a verification plan can declare `env`, the names of the environment variables it reads. `[]` says that it reads none.
+    - Such a check runs with a fixed basic environment and the declared variables alone. The run scope (`GUSTA_*`) reaches it only when declared. ← what a command cannot see cannot change its result
+    - Its pass is known by its definition, the content of its declared inputs, the Node.js version, the platform and the values it was given. The folder, the session and the commit are no part of that.
+    - The pass counts in every worktree of the clone. The result names the commit on which the check ran.
+  - A check without `env` keeps the narrow rule: its pass counts for the same folder, scope and environment alone.
+  - A check can declare `files`, the test files it runs, and `trace: node`. Each file then has a pass of its own, and only the files without a valid one run.
+    - What a test file read of the project is recorded while it runs, with its child processes: modules, files, folder listings, and files that were looked for and not there.
+    - A file whose reads cannot be recorded in full has no pass and runs every time. This holds for a program other than Node.js that works in the project folder, a child without the recorder, and a Node.js version without the needed hooks.
+    - A changed, added or removed file that a test read makes its pass void. So does a change of the declared `inputs`, which every file of the check depends on.
+    - After a failure the files that passed keep their pass. The repair runs the failed files and those the repair touches.
+    - It is for a project whose test files mostly read modules and files themselves. Where most of them start programs, a declared `inputs` for the whole check is the better choice. ← measured 261231: with small unit tests five closings in a row took 31 seconds instead of 76, but of this project's 331 test files 229 could not be recorded and a second run saved nothing
+  - Only a pass is kept, never a failure. `--no-cache` runs everything.
+  - A closing →=ARCH-30 still judges its fixed commit: every check of the plan has a pass for exactly the inputs of that commit, run now or before.
+- ARCH-62 [o] A command that changes one thing answers with that thing. ← measured 261231: `vibe integration note` answered one added line with the whole shared record, about 39,000 tokens, in each of 10 sessions
+  - The steps note, ready, merge, close and withdraw of `vibe integration` answer the outcome, what they changed, the phase of the gate and the next action. The whole record stays with `vibe integration status --full`.
+  - `vibe integration status` shows the sessions that work or wait, the gate and the last landing, with a count of the rest.
+- ARCH-63 [o] The CLI writes planning documents from decided data. ← measured 261231 on a small change: a session that wrote the documents by hand took 61 seconds and 9.6 times the cost of direct work, and one whose decided data a program wrote took 15 seconds and 1.3 times
+  - `vibe plan-apply --file <json>` takes the decisions and the tasks as data. The session decides the wording, the exceptions, the reasons and the acceptance. The command does the rest: decision and task numbers, revisions, change lines, the STATE rows, the task files and the lint.
+  - It writes all or nothing. A failure at any step leaves every file as it was.
+  - A decision to change names the revision it was read at. When the domain has moved on, nothing is written and the answer shows what changed since.
+  - The same data applied again changes nothing and answers with the numbers of the first time.
+  - Text is taken literally. A line break in a one-line field, a section heading or a table bar can never change the structure of a document.
+  - It makes no document that the data does not name. A decision whose text already stands is not written again.
+  - Documents written by hand stay valid, and what the command does not know in a document it keeps as it is.
+- ARCH-64 [o] A request that comes down to one task is planned and carried out by one session. ← measured 261231: planning and carrying out in two sessions took 172 seconds and in one 71
+  - The planning unit of `vibe loop --request-file` writes its plan by →=ARCH-63. When that is a single task that waits for nothing, the same unit carries it out and closes it.
+  - With more than one task, or one that another tool or model must do, it ends after planning as before.
+  - No gap reading →=ARCH-46 runs for such a task. ← the reader who planned it is the one who implements it
+  - Every rule for a finished task holds: its own checks →=ARCH-41, the review →=ARCH-55, the merge and the closing.
+- ARCH-66 [o] `gusta lint` warns of a decision that names a file that is not in the project. ← measured 261231 over five changes: with one stale decision 1 of 15 trials passed, and without any document 9 of 15
+  - The warning asks the planner to repair or remove the decision before a session gets it. No mark is added for the session that implements. ← measured 261231: under a general warning 5 of 20 trials passed and under a mark at the decision 3 of 20, so a session follows a wrong decision also when it is told of it
+  - A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
+  - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r111 261231 ARCH-66+ A decision that named a file long gone read as valid → lint warns of it.
+- r110 261231 ARCH-61+ ARCH-62+ ARCH-63+ ARCH-64+ Passes bound to one folder, whole records as answers, documents written by hand and a planning session of its own → shared passes, short answers, documents written by the CLI and one session for one task.
 - r109 261231 ARCH-32✎ No route returned an environment value and every one was masked → that holds for secret values. The kind is kept beside the value and with each version's copy.
 - r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.

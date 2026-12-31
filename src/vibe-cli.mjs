@@ -34,7 +34,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 전용 하위 브랜치·worktree를 준비하고 root를 반환. 계획·구현은 그 경로에서만.
                                                 같은 checkout에서 같은 kind·tag로 다시 열면 그 세션을 created:false로 돌려준다.
                                                 원래 checkout에 미커밋 변경이 있으면 거절, --from-head면 HEAD에서 열고 빠진 파일을 excluded로
-  vibe integration status|ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--verify <command> ...]
+  vibe integration status [--full]              작업·대기 세션, 관문과 마지막 반영을 표시한다. --full은 전체 공유 기록을 표시한다.
+  vibe integration ready|finish --tag <tag> [--token <token>] [--now] [--no-push] [--verify <command> ...]
                                                 ready: 마지막 merge 전에 이 세션의 관찰과 검수 명령을 기록한다
                                                 finish: 끝낸 작업을 통합 브랜치에 합치고 세션을 끝낸다. 일하는 세션이 남았으면 working에 그 세션을 알리고,
                                                 마지막 세션이면 합친 상태를 고정해 전체 검수 한 번 뒤 land에 반영한다. 세션 없는 checkout에서는(--tag 없이)
@@ -132,6 +133,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 active·inbox·log도 합쳐 보여 준다(coordination.legacy). runnable은 다른 생존 세션이
                                                 잡은 태스크와 아직 land에 안 들어간 완료 태스크(unlanded)를 뺀다 — 뺀 것은 held
   vibe sync                                     원격 push 브랜치를 HEAD에 반영 (STATE는 섹션 단위 병합)
+  vibe plan-apply --schema | --file <path|-> [--tag <tag>] [--dry-run] [--commit]
+                                                JSON으로 결정과 태스크를 작성한다. -는 표준 입력, --dry-run은 번호 예약 없이 미리 보기, --commit은 작성한 문서만 커밋.
   vibe plan-sync                                기획 브랜치(SETTINGS plan, 미정이면 land)의 최신을 HEAD에 합침 — 기획·채번 전
   vibe plan-push [--commit <sha> ...]           spec/만 바꾼 기획 커밋(기본 HEAD)을 기획 브랜치에 올리고 다시 합침.
                                                 코드가 아직 land에 없는 태스크의 완료는 빼고 올린다(leftOpen) — land에는 코드와 함께 완료로 들어간다.
@@ -322,6 +325,7 @@ const allowed = {
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
+  'plan-apply': ['file', 'tag', 'remote'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
   claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], files: [], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
@@ -330,7 +334,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { yammy: ['interval', 'series', 'all'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
 // command starts.
 const checkChoices = async (options) => {
@@ -358,7 +362,9 @@ const actions = {
     return result
   },
   integration: async (options) => {
-    const result = await (await import('./integration-run.mjs')).vibeIntegration(options)
+    if (options.full && options.step !== 'status') throw new SkillPackageError('--full은 integration status와 함께 쓰세요.')
+    const { vibeIntegration, integrationAnswer } = await import('./integration-run.mjs')
+    const result = await vibeIntegration(options, { answer: integrationAnswer })
     if (!result?.verified || !result.landed) return result
     return (await import('./choice-finish.mjs')).afterChoiceLanding(options, result)
       .catch(() => ({ ...result, choices: { cleaned: false } }))
@@ -373,6 +379,7 @@ const actions = {
   format: async (options) => (await import('./vibe-format.mjs')).vibeFormat(options),
   status: async (options) => (await import('./vibe.mjs')).vibeStatus(options),
   sync: async (options) => (await import('./vibe.mjs')).vibeSync(options),
+  'plan-apply': async (options) => (await import('./spec-apply.mjs')).vibePlanApply(options),
   'plan-sync': async (options) => (await import('./vibe-plan.mjs')).vibePlanSync(options),
   'plan-push': async (options) => (await import('./vibe-plan.mjs')).vibePlanPush(options),
   push: async (options) => (await import('./vibe.mjs')).vibePush(options),
