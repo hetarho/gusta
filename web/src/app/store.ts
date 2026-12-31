@@ -1969,14 +1969,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   async function openLinked(stream: string, id: string) {
     const link = linked = Symbol();
     // The id can come from the address of the page.
-    if (single || isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return;
+    if (single) return;
+    if (isTemporary(id) || splitKey(conversationKey(stream, id)).id !== id) return t(state.lang, 'actionFailed');
     enter(stream);
-    // An external session opens no tab (WEB-32): it is shown only what it knows already, or what the past list names.
-    if (state.external && !state.places[stream]?.records[id]) {
-      await loadPast(stream);
-      if (linked !== link) return;
-    }
-    if (state.external || placeTabs(state.places[stream]).some((record) => record.id === id)) return showConversation(stream, id);
+    if (state.places[stream]?.records[id] && (state.external || placeTabs(state.places[stream]).some((record) => record.id === id))) return showConversation(stream, id);
     const current = generation;
     // A client that a notification opened is not connected yet.
     if (state.connection !== 'online') {
@@ -1990,6 +1986,21 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     // The owner can have gone elsewhere meanwhile.
     if (current !== generation || link !== linked || state.view?.stream !== stream) return;
+    // A link can name an ID the lists have never mentioned. Read it before showing anything, including for an external
+    // session, whose past list may be paginated and which cannot open a tab.
+    if (!state.places[stream]?.records[id]) {
+      try {
+        const page = readConversationPage(await transport.get(pagePath(stream, id)));
+        if (current !== generation || link !== linked || state.view?.stream !== stream) return;
+        if (!page || page.conversation.id !== id) return t(state.lang, 'actionFailed');
+        keepRecord(stream, page.conversation);
+      } catch (error) {
+        if (current !== generation || link !== linked || state.view?.stream !== stream) return;
+        if (error instanceof HttpError && error.status === 401) { unpair(); return; }
+        return error instanceof HttpError && refusalText(error) || t(state.lang, 'actionFailed');
+      }
+    }
+    if (state.external) return showConversation(stream, id);
     await openConversation(stream, id);
   }
 

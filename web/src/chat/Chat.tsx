@@ -57,11 +57,13 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, yammyBand, model, link, parts }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, yammyBand, otherWork, model, link, parts }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
   /** Actions of the Yammy band in the working proposal's conversation (WEB-28). */
   yammyBand?: { open: () => void; stoppingAll: boolean; stopAllError?: string; stopAll: () => void };
+  /** The line above the Yammy line while other conversations have work (WEB-71). */
+  otherWork?: ReactNode;
   /** The input box's control of the conversation's tool and model. */
   model?: ReactNode;
   /** What pressing a link in a message does (WEB-64). */
@@ -411,6 +413,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {(boxTaken || kitHeld) && boxError && <p className="error" role="alert">
           {typeof boxError === 'string' ? boxError : t(lang, 'sendError')}
         </p>}
+        {otherWork}
         {yammy ? <div className="foot-line" data-run={banded || undefined}>{banded ? band : yammy}{status}</div> : band}
         {project && viewOnly(<KitCard lang={lang} kit={kit} change={state.kits[project]} result={state.kitResults[project]}
           lacks={lacks?.tool} starting={Boolean(lacks ? lacks.starting : state.kitStarting[project])}

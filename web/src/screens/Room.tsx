@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, typ
 import { createPortal } from 'react-dom';
 import type { LiveSource } from '../api/live';
 import type { RecordReads } from '../api/progress';
-import { linkedTopic, type ExhibitReads, type LinkedTopic } from '../api/exhibits';
+import { linkedRoomView, linkedTopic, type ExhibitReads, type LinkedTopic } from '../api/exhibits';
 import type { ReleaseReads } from '../api/releases';
 import { centreIn } from '../app/reveal';
 import type { ChipActions } from '../chat/format';
@@ -15,7 +15,7 @@ import { t, type Language } from '../i18n/strings';
 const views = ['chat', 'sketch', 'showcase', 'status'] as const;
 
 export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, roomState,
-  online, progress, picks, exhibitPicks, exhibitMemory, statusTab, keepStatusTab, omakase }: {
+  online, progress, picks, exhibitPicks, exhibitMemory, statusTab, keepStatusTab, showConversation, omakase }: {
   /** Where in the header the switch between the views stands. */
   switchPlace: HTMLElement | null;
   /** The buttons for a new and for the past conversations. They stand after the switch in a chat without a tab line, and
@@ -37,11 +37,18 @@ export function Room({ switchPlace, headerButtons, tabbed, lang, chat, roomId, r
   statusTab: () => string | null; keepStatusTab: (tab: string) => void;
   /** What the request of an omakase project and its record need (WEB-70). */
   omakase: Pick<Parameters<typeof useOmakaseParts>[0], 'room' | 'source' | 'calls' | 'external' | 'dev' | 'home'>;
+  showConversation: (id: string) => Promise<string | void>;
 }) {
   const [selected, select] = useState<(typeof views)[number]>('chat');
   // The topic that a link in the chat named. The switch leaves the link and shows what was shown last.
   const [linked, setLinked] = useState<LinkedTopic>();
   const link = (address: string) => {
+    const destination = linkedRoomView(address, roomId);
+    if (destination?.kind === 'chat' && tabbed) return () => showConversation(destination.conversation);
+    if (destination?.kind === 'status') return () => {
+      keepStatusTab('progress');
+      select('status');
+    };
     const named = linkedTopic(address, roomId);
     return named && (() => {
       setLinked(named);

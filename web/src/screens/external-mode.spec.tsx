@@ -255,6 +255,33 @@ it('shows the tabs and the past conversations of a room in scope and starts a ne
   expect(written).not.toHaveBeenCalled();
 });
 
+it('follows a conversation link in a room of the external session', async () => {
+  const server = conversations();
+  const old = server.add(roomView.stream, [['Old', 'Long ago']], false);
+  server.add(roomView.stream, [['First', `[Old](/rooms/${project.id}?view=chat&conversation=${old})`]]);
+  const app = await openPage({ server });
+  // A closed conversation need not be in the lists the client has read.
+  const get = app.get.getMockImplementation()!;
+  app.get.mockImplementation(async (path) => path === `${openTabsPath(roomView.stream).replace('?open=1', '')}?closed=1`
+    ? { conversations: [], next: null, last: null, at: 0 } : get(path));
+  await app.open(roomView);
+  await press(app.host.querySelector('.message .text-link'));
+  expect(messages()).toContain('Long ago');
+});
+
+it('says at a missing conversation link why it cannot be followed in an external session', async () => {
+  const server = conversations();
+  server.add(roomView.stream, [['First', `[Missing](/rooms/${project.id}?view=chat&conversation=00000000-0000-4000-8000-000000000099)`]]);
+  const app = await openPage({ server });
+  await app.open(roomView);
+  const message = app.host.querySelector('.message-list')!;
+  const before = app.store.getState().places[roomView.stream].shown;
+  await press(message.querySelector('.text-link'));
+  expect(message.querySelector('.text-link')?.nextElementSibling?.textContent).toBe('There is no such conversation.');
+  expect(app.store.getState().places[roomView.stream].shown).toBe(before);
+  expect(tab('First')?.getAttribute('aria-selected')).toBe('true');
+});
+
 it('shows the open conversations of a readable lobby as tabs to read', async () => {
   const server = conversations();
   server.add(lobbyStream, [['First', 'One']]);
@@ -348,7 +375,7 @@ it('requests nothing outside the external routes and writes nothing on the devic
 
   const allowed = [
     ['get', routes.session.path], ['get', routes.rooms.path], ['get', routes.notices.path], ['get', rights], ['get', publishes],
-    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
+    ['get', routes.theme.path], ['get', exhibits], ['get', progress], ['get', routes.roomWork.path.replace(':id', project.id)], ['get', releases], ['get', `${routes.lobbyConversations.path}?open=1`], ['post', `/api/rooms/${project.id}/frame`],
     ['post', `/api/rooms/${project.id}/conversation`], ['post', externalRoutes.logout.path],
     // An external session reads the omakase record of a room in its scope (WEB-68).
     ['get', roomOmakasePath(project.id)],

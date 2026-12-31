@@ -31,6 +31,7 @@ import { OmakaseDialog, OmakaseStart, type OmakaseCalls } from './features/omaka
 import { newExhibitMemory, type ExhibitPicks } from './features/exhibit/Exhibit';
 import { proposalRequest, type RecordPicks } from './features/live/Record';
 import { kitReason } from './features/kit/KitCard';
+import { OtherWork } from './features/status/OtherWork';
 import { RoomMenu } from './features/menu/RoomMenu';
 import { offeredVersion } from './features/upgrade/UpgradeNotice';
 import { YammyDialog, YammyStart } from './features/yammy/YammyStart';
@@ -260,6 +261,12 @@ export function App({ store, speech, calls }: {
   function showChat(view: View) {
     if (!hasPanel(view.stream)) turn({ view, times: toChat + 1 });
   }
+  /** Shows the conversation a link or a line names. Resolves to the reason when it cannot. */
+  async function followConversation(stream: string, id: string) {
+    // Without a connection a known one is read at once, and as a tab when the connection is back.
+    if (state.connection !== 'online' && state.places[stream]?.records[id]) store.showConversation(stream, id);
+    return store.openLinked(stream, id);
+  }
   function startInRoom(view: View, id: string) {
     showChat(view);
     void store.newRoomConversation(id);
@@ -472,24 +479,33 @@ export function App({ store, speech, calls }: {
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
                       omakase={{ room: omakase, source: store.omakase, calls: omakaseCalls, external: isExternal, dev: state.dev, home: back }}
+                      showConversation={(id) => followConversation(view.stream, id)}
                       chat={(link, parts) => <>
                         {tabLine(view)}
-                        <ConversationPanel state={state} stream={view.stream} reading={reading}>
-                          {/* The one line of an omakase room is that of its work, also in the conversation of a proposal: no band of a run (WEB-28). */}
-                          <Chat store={store} state={state} view={chatView} room={omakase && chatRoom ? { ...chatRoom, yammy: null } : chatRoom} speech={speech} secure={secure} link={link} parts={parts}
-                            model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
-                            yammy={room && (omakase
-                              ? <OmakaseLine key={room.id} lang={lang} project={room.id} omakase={omakase} calls={omakaseCalls}
-                                online={state.connection === 'online'} dev={state.dev}>{parts.decisions}</OmakaseLine>
-                              : <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
-                                open={() => openYammy(view, chatView)} />)}
-                            yammyBand={room && !omakase ? {
-                              open: () => openYammy(view, chatView),
-                              stoppingAll: yammyStopping,
-                              stopAllError: yammyBandError,
-                              stopAll: () => { void stopYammy(room.id, 'band'); },
-                            } : undefined} />
-                        </ConversationPanel>
+                        <OtherWork lang={lang} read={store.progress.work} roomId={view.id!} shown={state.places[view.stream]?.shown}
+                          states={Object.values(state.places[view.stream]?.records ?? {})} online={state.connection === 'online'}
+                          show={(id) => followConversation(view.stream, id)}
+                          progress={link(`/rooms/${encodeURIComponent(view.id!)}?view=status&tab=progress`)}>
+                          {(otherWork) => (
+                            <ConversationPanel state={state} stream={view.stream} reading={reading}>
+                              {/* The one line of an omakase room is that of its work, also in the conversation of a proposal: no band of a run (WEB-28). */}
+                              <Chat store={store} state={state} view={chatView} room={omakase && chatRoom ? { ...chatRoom, yammy: null } : chatRoom} speech={speech} secure={secure} link={link} parts={parts}
+                                model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
+                                yammy={room && (omakase
+                                  ? <OmakaseLine key={room.id} lang={lang} project={room.id} omakase={omakase} calls={omakaseCalls}
+                                    online={state.connection === 'online'} dev={state.dev}>{parts.decisions}</OmakaseLine>
+                                  : <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
+                                    open={() => openYammy(view, chatView)} />)}
+                                otherWork={room && otherWork}
+                                yammyBand={room && !omakase ? {
+                                  open: () => openYammy(view, chatView),
+                                  stoppingAll: yammyStopping,
+                                  stopAllError: yammyBandError,
+                                  stopAll: () => { void stopYammy(room.id, 'band'); },
+                                } : undefined} />
+                            </ConversationPanel>
+                          )}
+                        </OtherWork>
                         {room && !omakase && (
                           <YammyDialog lang={lang} sheet={state.yammy[chatView.stream] ?? null} run={yammyRun}
                             titleOf={(conversation) => state.places[view.stream]?.records[conversation]?.title}

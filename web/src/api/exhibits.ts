@@ -64,6 +64,18 @@ export function linkedTopic(address: string, roomId: string): LinkedTopic | unde
   return (kind === 'sketch' || kind === 'showcase') && topic ? { kind, topic } : undefined;
 }
 
+/** A conversation or Progress address in this room. */
+export function linkedRoomView(address: string, roomId: string): { kind: 'chat'; conversation: string } | { kind: 'status' } | undefined {
+  let url: URL;
+  try { url = new URL(address, window.location.href); } catch { return undefined; }
+  if (url.origin !== window.location.origin || url.pathname !== `/rooms/${encodeURIComponent(roomId)}`) return undefined;
+  const view = url.searchParams.get('view');
+  const conversation = url.searchParams.get('conversation');
+  if (view === 'chat' && conversation) return { kind: 'chat', conversation };
+  if (view === 'status' && url.searchParams.get('tab') === 'progress') return { kind: 'status' };
+  return undefined;
+}
+
 const isText = (value: unknown): value is string => typeof value === 'string' && value !== '';
 const texts = (value: unknown) => (Array.isArray(value) ? value.filter(isText) : []);
 const textOr = <T>(value: unknown, other: T) => (isText(value) ? value : other);
