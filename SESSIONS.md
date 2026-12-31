@@ -59,6 +59,7 @@ gusta-kind: sessions
 | backkey | 2026-12-31T00:17Z | - | T923 |
 
 ## log
+- 261231 gusta-create-task WEB r112 T924 T925 T926. All three gap readings resolved, including placement after choices.
 - 261231 gusta-create-task WEB r112 T923, reusing the backkey reservation. Checked gaps in the planning session. task gaps dry-run only to keep the three-session limit.
 - 261231 gusta-create-task WEB start
 - 261231 gusta-create-task WEB start
@@ -78,4 +79,3 @@ gusta-kind: sessions
 - 261230 gusta-update-ssot WEB r111, gusta-create-task T919 T920 T921 T922
 - 261230 ideation project-family converted
 - 261230 sketch project-family start
-- 261230 ended the reservation of yamseq at 2026-12-30T14:55Z
