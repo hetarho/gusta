@@ -1,6 +1,6 @@
 // `gusta web live`: a project session reads what its project hosts (WEB-48) over the project's channel and asks the
-// owner to publish, and names the environment values the product needs. No step here publishes or takes a value of an
-// environment value, and the server's answers hold no saved value.
+// owner to publish, names the environment values the product needs and sets the open ones. No step here publishes or
+// takes a secret value, and the server's answers hold the saved values of open ones only.
 import { setTimeout as delay } from 'node:timers/promises'
 import { parseArgs } from 'node:util'
 import { SkillPackageError } from './errors.mjs'
@@ -14,9 +14,9 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 export const LIVE_CLI = { timeoutMs: 30_000 }
 // `gusta web request` ends with the same code when the owner has not answered: the session ends its turn.
 const LATER = 75
-const FIELDS = 'name, needed, about, form, without'
-const USAGE = `gusta web live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>'
-  <JSON list>: the environment values the product needs, each an object with ${FIELDS}. Without needed a value is needed. It replaces the earlier list, and [] empties it.`
+const FIELDS = 'name, needed, open, about, form, without'
+const USAGE = `gusta web live status [--json] | publish [--build <command> --serve <command>] [--values '<JSON list>'] | values --set '<JSON list>' | values --name <NAME> --value <text> (an open value)
+  <JSON list>: the environment values the product needs, each an object with ${FIELDS}. Without needed a value is needed, and without open it is secret. It replaces the earlier list, and [] empties it.`
 
 const listed = values => values.join(', ') || '-'
 
@@ -32,13 +32,18 @@ function namedList(text, t) {
   ))
 }
 
-// One line for each value, never with a value, then the count of needed ones the owner has not entered.
+// A value as a JSON string on one line. JSON leaves DEL, the C1 controls and the two line separators as they are.
+const quoted = value => JSON.stringify(value).replace(/[\u007f-\u009f\u2028\u2029]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
+// One line for each value, with the value of an open one alone, then the count of needed ones the owner has not entered.
 function valueLines(values, t) {
   if (!values.length) return [`${t('Environment values', '환경 값')}: -`]
   const kind = ({ asked, needed }) => asked === false ? t('no longer asked for', '더 이상 요청하지 않음') : needed === false ? t('optional', '선택') : t('needed', '필수')
+  // An answer without `open` is of a secret value.
+  const held = ({ open, saved, value }) => !saved ? t('empty', '비어 있음') : `${t('saved', '저장됨')}${open === true ? `: ${quoted(value)}` : ''}`
   return [
     `${t('Environment values', '환경 값')}:`,
-    ...values.map(value => `  ${value.name}: ${kind(value)}, ${value.saved ? t('saved', '저장됨') : t('empty', '비어 있음')}`),
+    ...values.map(value => `  ${value.name}: ${kind(value)}, ${value.open === true ? `${t('open', '공개')}, ` : ''}${held(value)}`),
     `${t('Needed values that are empty', '비어 있는 필수 값')}: ${values.filter(({ asked, needed, saved }) => asked !== false && needed !== false && !saved).length}`,
   ]
 }
@@ -88,14 +93,16 @@ export async function liveCLI(command, args, deps = {}) {
   } = deps
   const t = translator(await readUiLanguage())
   let parsed
-  try { parsed = parseArgs({ args, options: { json: { type: 'boolean' }, build: { type: 'string' }, serve: { type: 'string' }, values: { type: 'string' }, set: { type: 'string' } }, allowPositionals: true }) }
+  try { parsed = parseArgs({ args, options: { json: { type: 'boolean' }, build: { type: 'string' }, serve: { type: 'string' }, values: { type: 'string' }, set: { type: 'string' }, name: { type: 'string' }, value: { type: 'string' } }, allowPositionals: true }) }
   catch { throw new SkillPackageError(USAGE) }
-  const { positionals, values: { json, set, values, ...commands } } = parsed, [step] = positionals
+  const { positionals, values: { json, set, values, name, value, ...commands } } = parsed, [step] = positionals
   // The project is the channel's: no argument names one.
   const bare = !Object.keys(commands).length && values === undefined
-  const fits = positionals.length === 1 && (step === 'status' ? bare && set === undefined
-    : step === 'values' ? bare && !json && set !== undefined
-      : step === 'publish' && !json && set === undefined && (commands.build === undefined) === (commands.serve === undefined))
+  // One open value is changed with both its name and its value, and never together with a list.
+  const one = name !== undefined && value !== undefined, none = name === undefined && value === undefined
+  const fits = positionals.length === 1 && (step === 'status' ? bare && none && set === undefined
+    : step === 'values' ? bare && !json && (set === undefined ? one : none)
+      : step === 'publish' && !json && none && set === undefined && (commands.build === undefined) === (commands.serve === undefined))
   if (!fits) throw new SkillPackageError(USAGE)
   // Refused before any request.
   const list = set ?? values
@@ -112,9 +119,10 @@ export async function liveCLI(command, args, deps = {}) {
   if (step === 'publish') return publish({ ...commands, ...(named && { values: named }) }, { env, call, clock, sleep, write, exit, t })
   if (step === 'values') {
     let answer
-    try { answer = await call(CONTRACT.projectRoutes.liveValues, { values: named }, LIVE_CLI.timeoutMs, 'PUT') }
+    const [body, method] = named ? [{ values: named }, 'PUT'] : [{ name, value }, 'POST']
+    try { answer = await call(CONTRACT.projectRoutes.liveValues, body, LIVE_CLI.timeoutMs, method) }
     catch (error) {
-      // The server's reason is the instruction: the earlier list is kept.
+      // The server's reason is the instruction: what was kept before stays.
       if (!(error.statusCode >= 400 && error.statusCode < 500)) throw error
       write(`${error.message}\n`)
       return exit(1)

@@ -55,8 +55,9 @@ test('a coordinator under the always-on server learns the preview command once, 
   // WEB-48: one line reads the hosted product, one asks for a publishing and says who publishes.
   const status = /^`gusta web live status` prints .*\n/m
   const publish = /^To ask for a publishing .*`gusta web live publish`.* it publishes nothing, the owner's press on the card in the room publishes\. On exit 75 end the turn\.\n/m
-  // One line names the values: the command, the fields, that the list replaces, and that only the owner enters a value.
-  const values = /^Name the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `about`, `form` and `without`, and the list replaces the earlier one\. The owner enters every value in Live: never ask the owner for a value in the conversation, and never enter, suggest or read one\.\n/m
+  // One line names the values: the command, the fields, that the list replaces, which values the session sets itself and
+  // that only the owner enters a secret one.
+  const values = /^Name the environment values the product needs with `gusta web live values --set '<JSON list>'`, or with `--values '<JSON list>'` on `publish`: each entry has `name`, `needed` \(default true\), `open` \(default false\), `about`, `form` and `without`, and the list replaces the earlier one\. Mark a value `open` only when it is no secret\. Set an open value yourself with `gusta web live values --name <NAME> --value <text>`; a change applies from the next publishing\. The owner enters a secret value in Live: never enter, suggest or read a secret one, and never ask the owner for it in the conversation\.\n/m
   // WEB-57: an older CLI does not know `web`, and says so of the word after it. That answer alone sends the session to
   // the alias, once.
   const clause = /^When the CLI answers that the command `web` itself is unknown \(an older one calls the word after `web` an unknown option\), run the same arguments once under `gusta hyper`\.\n/m
