@@ -9,7 +9,6 @@ gusta-kind: sessions
 |---|---|---|---|---|---|---|---|---|
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T08:48Z | - | gusta-chat-63dd53c3 | e9e91e9ae340 | - |
 | oval | srv2304254 | autopilot | 2026-12-31T08:43Z | 2026-12-31T08:43Z | - | gusta-session-start-oval-08c05ab8 | 3ee607e05bba | f105438c03b0a29ad53f27e8 |
-| c541bb59 | srv2304254 | autopilot | 2026-12-31T08:48Z | 2026-12-31T08:53Z | - | gusta-chat-prod | 0232a36235f4 | - |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -71,7 +70,6 @@ gusta-kind: sessions
 |---|---|---|---|---|---|
 | fb183c37 | 2026-12-31T08:43Z | chat-files-core chat-files-message chat-files-rows | T957 T958 T959 T960 T961 T962 T981 | T958 | T957:src/prune.mjs,src/host-sweep.mjs,src/web-conversations.mjs,src/web-rooms.mjs,src/web-lobby.mjs,test/chat-files-prune.test.mjs,test/host-sweep.test.mjs T958:src/web-files.mjs,src/web-server.mjs,src/web-contract.json,src/web-contract.mjs,src/host-dev.mjs,test/web-files.test.mjs T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs T981:src/vibe-files.mjs,src/vibe-cli.mjs,test/vibe-files.test.mjs |
 | oval | 2026-12-31T08:43Z | - | T982 T983 T984 | - | - |
-| c541bb59 | 2026-12-31T08:48Z | checks mode paths plan-data slots | T973 T974 T975 T977 T978 T979 T980 T985 | T973 T974 T975 T985 | T973:src/verification-plan.mjs,src/vibe-check.mjs,test/check-pass-sharing.test.mjs,skills/gusta-start/references/verification.md T974:src/test-trace.mjs,src/test-trace-hook.mjs,src/verification-plan.mjs,src/vibe-check.mjs,test/test-trace.test.mjs,skills/gusta-start/references/verification.md T975:spec/checks.json,spec/ssot/ARCH.md,package.json,test/own-check-plan.test.mjs T977:src/spec-apply.mjs,src/vibe-cli.mjs,src/vibe.mjs,test/spec-apply.test.mjs,test/spec-apply-faults.test.mjs T978:src/vibe-loop.mjs,src/agent-adapter.mjs,src/loop-control.mjs,skills/gusta-start/references/request.md,skills/gusta-start/references/unit.md,test/vibe-loop-one-session.test.mjs T979:src/settings.mjs,src/agent-policy.mjs,src/agent-route.mjs,src/work-providers.mjs,src/work-runner.mjs,src/work-cli.mjs,src/vibe-loop.mjs,src/vibe-cli.mjs,skills/gusta-create-architecture/assets/FORMAT.md,docs/cli.md,web/src/i18n/strings.ts,test/work-mode.test.mjs T980:src/spec-lint.mjs,src/missing-paths.mjs,test/missing-paths.test.mjs T985:src/work-runner.mjs,test/work-runner-free-slot.test.mjs |
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -80,6 +78,7 @@ gusta-kind: sessions
 | T957 | work | gusta-chat-63dd53c3 | e9e91e9ae340 | 2026-12-31T08:48Z |
 
 ## log
+- 261231 ended the reservation of c541bb59 at 2026-12-31T08:53Z
 - 261231 ended the reservation of c541bb59 at 2026-12-31T08:48Z
 - 261231 T957 integrated
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:42Z
@@ -99,4 +98,3 @@ gusta-kind: sessions
 - 261231 T969 done
 - 261231 T968 done
 - 261231 T967 done
-- 261231 fix installed skills: refresh the copies of gusta and gusta-yammy from the current sources
