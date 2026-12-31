@@ -213,7 +213,10 @@ export async function runCheck(options = {}, command, injected = {}) {
       if (trace) traces.set(check.id, trace)
       const hit = trace ? trace.hit : plan ? !options.noCache && await cachedPass(runtime, identity.key) : preparedCheck.hit
       const metadata = plan ? { id: check.id, command: check.command, inputs: identity.inputs, inputFingerprint: identity.inputFingerprint, executionFingerprint: identity.executionFingerprint } : {}
-      if (trace) metadata.testFiles = trace.counts
+      if (trace) {
+        metadata.testFiles = trace.counts
+        if (trace.commits.length && !hit?.commit) metadata.provenCommits = trace.commits
+      }
       if (hit) {
         if (plan) observed.set(check.id, identity.key)
         results.push({ ...metadata, ok: true, status: 'cached', ...(plan && hit.commit ? { provenCommit: hit.commit } : {}), exitCode: 0, cached: true, log: hit.log ?? null, tail: [], failedTests: [], ms: 0, ...added, ...e2e })

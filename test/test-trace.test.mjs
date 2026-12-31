@@ -44,11 +44,15 @@ test('only direct and child module readers rerun, including new tests and quoted
     'other space.test.mjs': "if (!process.env.NODE_OPTIONS.includes('--no-warnings')) throw Error()",
     'shared.mjs': '',
   })
+  const preload = new URL('./helpers/hermetic-env.mjs', import.meta.url).href
+  await put('plan.json', JSON.stringify(plan({ command: `node --test --import ${preload} {files}` })))
   counts(await run(), 3, 3)
   await put('unrelated')
   counts(await run(), 3, 0)
   await put('shared.mjs', 'export const value = 1')
-  counts(await run(), 3, 2)
+  const partial = await run()
+  counts(partial, 3, 2)
+  assert.equal(partial.provenCommits.length, 1)
   await put('new.test.mjs')
   counts(await run(), 4, 1)
   counts(await run({ noCache: true }), 4, 4)
@@ -100,7 +104,7 @@ test('a changed file and missing or broken records cannot supply a pass', traced
     'writer.test.mjs': "import {writeFileSync} from 'node:fs'; writeFileSync('input','changed')",
     'missing.test.mjs': "process.removeAllListeners('exit')",
     'broken.test.mjs': `import fs from 'node:fs'
-      process.on('exit', () => fs.writeFileSync(process.env.GUSTA_TRACE_DIR + '/' + process.env.GUSTA_TRACE_FILE + '.' + process.pid + '.0', '{'))`,
+      process.on('exit', () => fs.writeFileSync(process.env.NODE_GUSTA_TRACE_DIR + '/' + process.env.NODE_GUSTA_TRACE_FILE + '.' + process.pid + '.0', '{'))`,
   })
   for (let i = 0; i < 2; i++) {
     await put('input', 'original')
@@ -142,4 +146,25 @@ test('stat and lstat track file bytes and readlink tracks a changed target with 
   await unlink(link)
   await symlink('second', link)
   counts(await run(), 3, 1)
+})
+
+test('a failing command after successful files must run again', traced, async t => {
+  const { run, put } = await project(t, { 'pass.test.mjs': '' })
+  await put('plan.json', JSON.stringify(plan({ command: 'node --test {files} && node -e "process.exit(1)"' })))
+  for (let i = 0; i < 2; i++) {
+    const result = await run()
+    assert.equal(result.ok, false)
+    assert.equal(result.testFiles.ran, 1)
+  }
+})
+
+test('a missing CommonJS extension candidate cannot supply a pass', traced, async t => {
+  const { run, put } = await project(t, {
+    'optional.test.mjs': `import { createRequire } from 'node:module'
+      try { createRequire(import.meta.url)('./optional-plugin') }
+      catch (error) { if (error.code !== 'MODULE_NOT_FOUND') throw error }`,
+  })
+  counts(await run(), 1, 1, 1)
+  await put('optional-plugin.js', 'module.exports = 1')
+  counts(await run(), 1, 1)
 })

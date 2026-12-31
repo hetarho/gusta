@@ -9,16 +9,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const { readFileSync, writeFileSync, statSync, lstatSync } = fs
-const directory = process.env.GUSTA_TRACE_DIR
+const directory = process.env.NODE_GUSTA_TRACE_DIR
 if (directory) {
   const { root, files } = JSON.parse(readFileSync(path.join(directory, 'manifest'), 'utf8'))
-  const inherited = process.env.GUSTA_TRACE_FILE
+  const inherited = process.env.NODE_GUSTA_TRACE_FILE
   const index = inherited ?? files.indexOf(path.resolve(process.argv[1] ?? ''))
   if (index >= 0 && (inherited !== undefined || process.env.NODE_TEST_CONTEXT)) record(root, String(index), inherited === undefined)
 }
 
 function record(root, index, primary) {
-  process.env.GUSTA_TRACE_FILE = index
+  process.env.NODE_GUSTA_TRACE_FILE = index
   const output = path.join(directory, `${index}.${process.pid}.${threads.threadId}`)
   // An interrupted process leaves an invalid record, even when its parent succeeds.
   writeFileSync(output, '')
@@ -58,7 +58,9 @@ function record(root, index, primary) {
     },
     resolve(specifier, context, next) {
       try { return next(specifier, context) } catch (error) {
-        if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('file:')) {
+        // CommonJS can probe extensions and directory entries beyond the literal path.
+        if (error.code === 'MODULE_NOT_FOUND') complete = false
+        else if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('file:')) {
           observe(new URL(specifier, context.parentURL), 'existence')
         } else complete = false
         throw error
@@ -100,7 +102,7 @@ function record(root, index, primary) {
   })
   for (const name of ['glob', 'watch', 'watchFile']) watch(name, () => { complete = false })
 
-  const hasHook = env => env.GUSTA_TRACE_DIR === directory && env.GUSTA_TRACE_FILE === index
+  const hasHook = env => env.NODE_GUSTA_TRACE_DIR === directory && env.NODE_GUSTA_TRACE_FILE === index
     && env.NODE_OPTIONS?.includes(import.meta.url)
   const containsRoot = value => String(value).includes(root)
   function launch(program, args, options) {

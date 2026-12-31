@@ -7,7 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
-const cacheVersion = 2
+const cacheVersion = 3
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
@@ -130,9 +130,9 @@ export async function prepareTestTrace({ root, runtime, check, identity, noCache
     else pending.push(file)
   }
   const counts = { total: files.length, reused: proofs.size, ran: pending.length, untraceable: 0 }
-  const commits = new Set([...proofs.values()].map(pass => pass.commit))
+  const commits = [...new Set([...proofs.values()].map(pass => pass.commit))]
   return {
-    counts, hit: pending.length ? null : { commit: commits.size === 1 ? [...commits][0] : undefined },
+    counts, commits, hit: pending.length ? null : { commit: commits.length === 1 ? commits[0] : undefined },
     async current() {
       if (JSON.stringify(files) !== JSON.stringify(await testFiles(root, check.files))) return false
       const after = snapshot(root)
@@ -150,16 +150,24 @@ export async function prepareTestTrace({ root, runtime, check, identity, noCache
       const directory = await mkdtemp(path.join(runtime, 'trace-'))
       try {
         await writeFile(path.join(directory, 'manifest'), JSON.stringify({ root, files: selected.map(file => path.resolve(root, file)) }))
-        const result = await execute(command, { ...env, GUSTA_TRACE_DIR: directory, GUSTA_TRACE_FILE: undefined,
+        // Keep recorder state separate from GUSTA_* run scope stripped by test preloads.
+        const result = await execute(command, { ...env, NODE_GUSTA_TRACE_DIR: directory, NODE_GUSTA_TRACE_FILE: undefined,
           NODE_OPTIONS: [env.NODE_OPTIONS, '--import=' + hook].filter(Boolean).join(' ') })
         const records = selected.map(() => []), inspect = snapshot(root), updates = new Map()
         for (const name of await readdir(directory)) records[Number(name.split('.')[0])]?.push(name)
         counts.untraceable = 0
+        const collected = []
         for (const [index, file] of selected.entries()) {
-          const record = await collect(root, directory, records[index], file, inspect)
+          collected.push(await collect(root, directory, records[index], file, inspect))
+        }
+        // A failing wrapper can leave every test green. Only a known file failure
+        // lets us keep successful siblings when the command itself failed.
+        const keep = result.stable && (result.ok || collected.some(record => record?.failed))
+        for (const [index, file] of selected.entries()) {
+          const record = collected[index]
           if (!record) counts.untraceable++
           proofs.delete(file)
-          const pass = record?.reads && result.stable ? { commit, reads: record.reads } : null
+          const pass = record?.reads && keep ? { commit, reads: record.reads } : null
           if (pass) proofs.set(file, pass)
           updates.set(result.pass.key + ':' + file, pass)
         }
