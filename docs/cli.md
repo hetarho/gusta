@@ -154,49 +154,32 @@ gusta work run --work feature --status
 
 ## 직접 설치하기
 
+[설치 안내](install.ko.md)에서 준비물부터 첫 요청까지 확인하세요.
+
 ### npx로 설치하기
 
-Node.js 20 이상이 필요합니다. 프로젝트에 `package.json`이 없어도 됩니다. Git 저장소 최상위 폴더에서 먼저 설치 계획을 확인하세요.
-
-```bash
-gusta install --dry-run
-gusta install
-gusta check
-```
-
-설치한 스킬과 `.gusta-lock.json`을 검토한 뒤 함께 커밋하세요. 새 작업 폴더에는 커밋한 파일만 들어갑니다. 설치 후에는 새 대화를 열어야 스킬을 쓸 수 있습니다.
-
-새 설치는 `all`(Claude 전용과 Codex를 포함한 여러 도구의 공용 스킬)을 씁니다. 범위를 좁힐 때는 `--agent claude`, `--agent codex`, `--agent both`(Claude와 Codex), `--agent shared`(공용) 중에서 고르세요. `agy`·`copilot`·`gemini`·`opencode`·`cursor`는 설치할 때 모두 `shared`를 가리키므로 같은 파일을 여러 번 설치하지 않습니다.
-
-기존 프로젝트의 `install`과 `check`는 `.gusta-lock.json`에 기록된 도구만 대상으로 합니다. 공용 스킬만 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 이후 `agent-block`과 `check`로 전체 설치를 확인하세요.
-
-두 도구를 따로 업데이트했다면 `gusta outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `check`로 실제 파일을 확인하세요.
-
-`install`을 다시 실행하면 스킬을 갱신합니다. 기획 문서 이관과 프로젝트 규칙 확인까지 하려면 [기존 프로젝트 이관](#기존-프로젝트-이관)을 참고하세요.
+전역 CLI 없이 설치하려면 [설치 안내의 npx 명령](install.ko.md#설치)을 쓰세요.
 
 ### 개발 의존성으로 버전 고정하기
 
 CI에서 `lint`를 돌리거나 스킬셋 버전 변경을 PR 리뷰로 관리하고 싶은 Node 프로젝트라면 의존성으로 고정할 수 있습니다.
 
 ```bash
-npm install --save-dev @haeram/gusta   # pnpm add --save-dev @haeram/gusta
+npm install --save-dev --save-exact @haeram/gusta   # pnpm add --save-dev --save-exact @haeram/gusta
 npx @haeram/gusta install
 ```
 
 ### 설치 위치
 
-```text
-<project>/
-├── .claude/skills/<skill-name>/...
-├── .agents/skills/gusta/...
-├── .agents/skills/gusta-yammy/...
-├── .agents/gusta/<internal-skill-name>/...
-└── .gusta-lock.json
-```
+도구별 폴더는 [커밋할 파일](install.ko.md#커밋할-파일)을 참고하세요.
 
-Codex는 `.codex/skills`와 `.agents/skills`를 모두 읽습니다. 전용 설치(`--agent codex`·`--agent both`)는 기존 `.codex/skills`와 `.codex/gusta`를 유지합니다. 공용 설치를 추가하면 중복을 막기 위해 잠금 파일에 있는 Codex 사본만 `.agents`로 옮기고 `shared` 버전으로 관리합니다. 이후 `--agent codex`를 지정해도 공용 사본을 갱신합니다. `--dry-run`으로 생성·제거 건수를 먼저 확인하세요. 로컬 수정과 충돌하면 아무 파일도 바꾸지 않습니다.
+### 잠금 파일
 
 잠금 파일에는 마지막 설치에 쓴 패키지 버전과 도구별 버전, 파일 경로, 해시가 기록됩니다. 다른 스킬 폴더는 그대로 둡니다. 직접 수정한 파일과 충돌하면 설치를 중단합니다.
+
+기존 프로젝트의 `install`과 `check`는 기본적으로 `.gusta-lock.json`에 기록된 도구를 대상으로 합니다. 공용 스킬을 추가하려면 `gusta install --agent shared`, 전부 추가하려면 `gusta install --agent all`을 실행하세요. 공용 스킬을 추가하면 잠금 파일로 관리하는 Codex 전용 사본은 공용 사본으로 바뀝니다. 이후에는 `--agent codex`를 지정해도 공용 사본을 갱신합니다.
+
+도구별로 따로 업데이트했다면 `gusta outdated`로 `agentVersions`를 확인하세요. 버전이 서로 다르면 `mixed: true`로 표시하고, 오래된 버전을 기준으로 변경 이력을 보여 줍니다. 도구별 버전이 없는 예전 설치본은 `gusta check`로 실제 파일을 확인하세요.
 
 ### 설정 확인하기
 

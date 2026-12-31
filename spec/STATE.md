@@ -78,7 +78,7 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T963 | A short install guide in both languages, and a check of the links between guides | ARCH | - | todo |
+| T963 | A short install guide in both languages, and a check of the links between guides | ARCH | - | doing@261231.guides01 |
 | T964 | A short workflow guide in both languages, with the long text kept as a reference | ARCH | T963 | todo |
 | T965 | The Yammy guide in both languages | ARCH | T964 | todo |
 | T966 | The README opens with the moment of choosing, and the site follows its links | ARCH SITE | T965 | todo |
