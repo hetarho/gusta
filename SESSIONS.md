@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | omakase | srv2304254 | autopilot | 2026-12-31T02:42Z | 2026-12-31T02:42Z | - | gusta-session-start-omakase-c3f156b2 | ba7d747c633a | 5350c1d8da881acd02bf13dd |
-| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:18Z | T951 | gusta-session-start-worktitl-547c9c0a | e3a54d52384b | 9870f9e9c8edfb35fcf4c299 |
+| worktitl | srv2304254 | autopilot | 2026-12-31T02:50Z | 2026-12-31T03:24Z | - | gusta-session-start-worktitl-547c9c0a | 6fedb19091a2 | 9870f9e9c8edfb35fcf4c299 |
 | 50f9658e | srv2304254 | autopilot | 2026-12-31T03:19Z | 2026-12-31T03:19Z | - | gusta-session-start-omakase-c3f156b2 | c333d63e47a5 | - |
 
 ## inbox
@@ -77,8 +77,10 @@ gusta-kind: sessions
 | T939 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
 | T956 | chatfile | gusta-session-start-chatfile-5066dca4 | 58fb4ad5aef1 | 2026-12-31T03:18Z |
+| T951 | worktitl | gusta-session-start-worktitl-547c9c0a | 6fedb19091a2 | 2026-12-31T03:24Z |
 
 ## log
+- 261231 T951 done
 - 261231 ended the reservation of chatfile at 2026-12-31T03:20Z
 - 261231 T956 done
 - 261231 ended the reservation of 50f9658e at 2026-12-31T03:18Z
@@ -98,4 +100,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
 - 261231 T896 done
 - 261231 T935 done
-- 261231 ideation progress-one-process converted, T935
