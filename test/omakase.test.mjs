@@ -5,7 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, omakaseLanguage, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
+import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE_REPORT, omakaseLanguage, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
@@ -465,6 +465,56 @@ test('a publishing that ran when the work was stopped or the period passed still
 })
 
 // ---- The command
+
+const REPORT = Object.fromEntries(OMAKASE_REPORT.map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
+
+test('the report of an end is begun once and kept with that end alone', async (t) => {
+  const p = await project(t)
+  await p.build(1)
+  await p.no('state', 'begin-report')
+  await p.feature('landed')
+  await p.each('final-review', passed)
+  await p.ok('publish', { ok: true, commit: 'c1' })
+  const { changedAt } = await p.read(), begun = await p.ok('begin-report'), of = ({ id, cycle, end }, report = REPORT) => ({ id, cycle, end, report })
+  // The owner sees no change by the beginning, and nobody begins it again.
+  assert.deepEqual([begun.changedAt, begun.end.reportDue, (await p.read()).end], [changedAt, undefined, begun.end])
+  await p.no('recorded', 'begin-report')
+  for (const report of [null, { ...REPORT, why: undefined }, { ...REPORT, why: { line: 'x', detail: ' ' } }, { ...REPORT, why: { line: 'a\nb', detail: 'x' } }]) await p.no('value', 'report', of(begun, report))
+  for (const other of [{ id: 'other' }, { cycle: 2 }, { end: { ...begun.end, at: new Date(START + 1).toISOString() } }]) await p.no('not-next', 'report', { ...of(begun), ...other })
+  // A message of the owner leaves it wanted.
+  await p.ok('advice', { text: 'Thanks' })
+  assert.deepEqual((await p.ok('report', of(begun))).end, { ...begun.end, report: REPORT })
+  await p.no('recorded', 'report', of(begun))
+
+  // A further cycle starts without one, and the late one of the cycle before counts nowhere.
+  assert.equal((await p.ok('more', { hours: 24, text: 'More' })).end, null)
+  await p.no('state', 'report', of(begun))
+  await p.ok('error', { detail: 'broken' })
+  await p.no('not-next', 'report', of(begun))
+  const second = await p.ok('begin-report')
+  await p.ok('take')
+  await p.no('state', 'report', of(second))
+})
+
+test('no report is due without a settled product or time that is left', async (t) => {
+  const early = await project(t)
+  for (let round = 0; round < 3; round++) await early.say()
+  await early.ok('plan', plan(1))
+  await early.ok('error', {})
+  await early.no('recorded', 'begin-report')
+  const late = await project(t)
+  await late.build(1)
+  late.clock.at = START + 72 * HOUR
+  assert.equal((await late.read()).end.reason, 'period')
+  await late.no('recorded', 'begin-report')
+  // The end came in time, and the period passed before the report did.
+  const slow = await project(t)
+  await slow.build(1)
+  await slow.ok('error', {})
+  const { id, cycle, end } = await slow.ok('begin-report')
+  slow.clock.at = START + 72 * HOUR
+  await slow.no('not-next', 'report', { id, cycle, end, report: REPORT })
+})
 
 test('the command starts on the tools that can run and gives the state without a screen', async (t) => {
   const { root } = await fixture(t, 0)

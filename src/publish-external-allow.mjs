@@ -112,6 +112,7 @@ const yammyRun = value => ({ ...pick(value, ['conversation', 'deadline', 'step',
 // An omakase project that works in a room beside its run, or null.
 const omakaseRoom = value => pick(value, ['step', 'landed', 'planned', 'deadline', 'state', 'named', 'waitUntil', 'conversation'])
 const run = value => ({ ...(value?.yammy !== undefined && { yammy: value.yammy && yammyRun(value.yammy) }), ...(value?.omakase !== undefined && { omakase: value.omakase && omakaseRoom(value.omakase) }) })
+const omakaseReport = report => Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, pick(report[key], ['line', 'detail'])]))
 // Its record without what tells the participants' tools, accounts, models and efforts (WEB-68). An event leaves out the text of
 // messages that the client has.
 function omakaseRecord(value) {
@@ -127,7 +128,8 @@ function omakaseRecord(value) {
     decisions: rows(value.decisions, ['id', 'at', 'about', 'choice', 'reason']),
     advice: rows(value.advice, ['id', 'at', 'text', 'readAt']),
     end: value.end && pick(value.end, ['reason', 'at']),
-    ask: value.ask && { ...pick(value.ask, ['deployed', 'reason', 'address', 'purpose', 'landed', 'missing']), left: rows(value.ask.left, ['title', 'reason']) },
+    ask: value.ask && { ...pick(value.ask, ['deployed', 'reason', 'address', 'purpose', 'landed', 'missing']), left: rows(value.ask.left, ['title', 'reason']),
+      ...(value.ask.report && { report: omakaseReport(value.ask.report) }) },
   }
 }
 // In the conversation of an omakase discussion each message begins with its writer, such as "Claude (opus) · Ideas".

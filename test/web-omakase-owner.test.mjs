@@ -84,6 +84,12 @@ const timer = setInterval(() => {
       async askOmakase({ signal }) {
         const { step, round, discussion, missing: [participant] = [] } = nextOmakase(await read(), Date.now())
         await model(step, signal)
+        if (step === 'none') {
+          // As src/omakase-report.mjs: the owner may have answered before the text is there.
+          const begun = await changeOmakase(runtime, 'begin-report')
+          await model('report', signal)
+          return begun.ok ? changeOmakase(runtime, 'report', { id: begun.record.id, cycle: begun.record.cycle, end: begun.record.end, report: report(begun.record.cycle) }) : { ok: true }
+        }
         if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps' }] }) })
         else if (step === 'plan') await change(step, { name: 'Other name', purpose: 'Other', vision: [], features: [{ title: 'Themes', want: 'Two themes.' }] })
         else if (step === 'settle-plan') await change(step, {})
@@ -169,6 +175,7 @@ const timer = setInterval(() => {
   }
   return room
 }
+const report = cycle => Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, { line: `${key} of cycle ${cycle}`, detail: 'So it is.' }]))
 // A gate for `before`: `reached` resolves when the model with this name is asked, and `open` lets it answer.
 function gate(wanted, time = 1) {
   let reach, open
@@ -238,6 +245,57 @@ test('the end is asked once: one notice, one notification and a room that needs 
   await room.until(() => room.prompts().at(-1).includes('Is it fast?'))
   await room.until(async () => (await room.turns(room.conversation)).at(-1).request === 'Is it fast?')
   assert.deepEqual([(await room.read()).advice, room.now().state, room.services.rooms.state(room.id)], [[], 'asking', 'question'])
+})
+
+test('the report follows the request: the notice does not wait for it, and it comes to the same card and to an external session', async t => {
+  const held = gate('report'), room = await setup(t, { before: held.before }), scope = { ...GRANT, projects: new Set([room.id]) }
+  await room.start()
+  await held.reached
+  assert.deepEqual([room.notices().length, room.services.rooms.state(room.id)], [1, 'question'])
+  const { ask: before } = await room.press('roomOmakase'), count = room.events('omakase').length
+  assert.equal('report' in before, false)
+  held.open()
+  await room.until(() => room.events('omakase').length > count)
+  const { ask, ...record } = await room.press('roomOmakase'), told = room.journal.since(0, [room.place]).filter(({ kind }) => kind === 'omakase').at(-1)
+  assert.deepEqual([ask, told.data.ask, record.state], [{ ...before, report: report(1) }, ask, 'asking'])
+  assert.deepEqual([(await room.external('roomOmakase')).ask, filterEvent(told, scope).data.ask], [ask, ask])
+  assert.doesNotMatch(JSON.stringify(room.events('omakase')), /reportDue/)
+  // A restart shows it and writes none.
+  await room.start()
+  await room.until(() => room.services.rooms.state(room.id) === 'question')
+  await delay(50)
+  assert.deepEqual([(await room.press('roomOmakase')).ask, room.notices().length, room.calls.filter(name => name === 'report').length], [ask, 1, 1])
+
+  // Another cycle begins without it and gets its own.
+  assert.equal((await room.press('moreOmakase', { hours: 24, text: 'More themes.' })).ask, null)
+  await room.until(async () => (await room.press('roomOmakase')).ask?.report, 'the second report never came')
+  assert.deepEqual([(await room.press('roomOmakase')).ask.report, room.notices().length], [report(2), 2])
+})
+
+test('an answer of the owner does not wait for the report, and a report that fails leaves the one request', async t => {
+  const stuck = gate('report'), room = await setup(t, { before: stuck.before })
+  await room.start()
+  await stuck.reached
+  // The session is killed with the answer.
+  const answer = await room.press('takeOmakase')
+  assert.deepEqual([answer.state, 'report' in answer.ask], ['taken', false])
+  stuck.open()
+  await delay(50)
+  assert.equal((await room.read()).end.report, undefined)
+
+  const failing = await setup(t, { before: name => { if (name === 'report') throw new Error('no session') } })
+  await failing.start()
+  await failing.until(() => failing.calls.includes('report'))
+  await delay(50)
+  const { ask, state } = await failing.press('roomOmakase')
+  assert.deepEqual([state, ask.deployed, ask.address, 'report' in ask, failing.notices().length, failing.calls.filter(name => name === 'report').length], ['asking', true, ADDRESS, false, 1, 1])
+})
+
+test('work that ends by failing steps asks at once and then has its report', async t => {
+  const room = await setup(t, { before: name => { if (name === 'final-review') throw new Error('the disk is full') } })
+  await room.start()
+  await room.until(async () => (await room.read()).end?.report, 'the report never came')
+  assert.deepEqual([(await room.read()).end.reason, room.notices().map(({ summary }) => summary)], ['error', ['Tea Timer ended without a deployment. It stopped by an error.']])
 })
 
 test('an end without a deployment says so with its reason and no address, and nothing was told before it', async t => {

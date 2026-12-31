@@ -23,6 +23,8 @@ export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), part
   leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000 })
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
 export const [IDEAS, OBJECTIONS, VOTE] = [1, 2, 3]
+// The five answers of the report at the handover, in the order in which they are read.
+export const OMAKASE_REPORT = Object.freeze(['what', 'why', 'value', 'appeal', 'audience'])
 const HOUR = 3600000
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
@@ -143,11 +145,18 @@ const reviewRound = (record, kind) => kind === 'plan' ? 1 : record.check
 export const reviewsOf = (record, kind) => record.reviews.filter((review) => review.kind === kind && review.cycle === record.cycle && review.round === reviewRound(record, kind))
 const toReview = (record, kind) => missingFrom(record, [...reviewsOf(record, kind), ...skipsOf(record, kind, reviewRound(record, kind))], seated(record).filter(({ id }) => id !== record.orchestrator))
 const blocking = (record) => reviewsOf(record, 'final').flatMap(({ findings }) => findings).filter((finding) => finding.blocking)
+// What does not work yet, by the last review of the whole. What blocked in an earlier look has had its repair since.
+export function missingOf(record) {
+  const reviews = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle), last = Math.max(0, ...reviews.map(({ round }) => round))
+  return reviews.filter(({ round }) => round === last).flatMap(({ findings }) => findings)
+    .filter(({ blocking }) => !blocking || last === record.check).map(({ text }) => text)
+}
 const cycleFeatures = (record) => record.features.filter(({ cycle }) => cycle === record.cycle)
 const lastPartAt = (record) => Date.parse(record.deadline) - record.hours * HOUR * OMAKASE.lastPart
 
+// `reportDue`: the report of this end may still be written, once (omakase-report.mjs). It never leaves the core.
 function finish(record, reason, at, { detail = null, deployed = false } = {}) {
-  record.end = { reason, at: iso(at), during: record.resume ?? record.state, detail, deployed }
+  record.end = { reason, at: iso(at), during: record.resume ?? record.state, detail, deployed, ...(record.product && at < Date.parse(record.deadline) ? { reportDue: true } : {}) }
   Object.assign(record, { state: 'asking', resume: null, waitUntil: null })
 }
 
@@ -213,6 +222,16 @@ export function nextOmakase(record, at) {
   const now = record ? settle(structuredClone(record), at) : null, due = dueStep(now, at)
   const waits = due.step !== 'none' && Date.parse(now.waitUntil) > at
   return { state: now?.state ?? null, ...(waits ? { step: 'wait', until: now.waitUntil } : due) }
+}
+
+// ---- The report
+
+const isPlainLine = (value) => isText(value) && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value.trim())
+// The five pairs of a report and nothing else. null where one lacks its text or has more than one line.
+export function completeReport(report) {
+  const pairs = OMAKASE_REPORT.map((key) => [key, report?.[key]])
+  if (!pairs.every(([, pair]) => isPlainLine(pair?.line) && isPlainLine(pair?.detail))) return null
+  return Object.fromEntries(pairs.map(([key, { line, detail }]) => [key, { line: line.trim(), detail: detail.trim() }]))
 }
 
 // ---- Changes
@@ -406,6 +425,22 @@ const CHANGES = {
     for (const entry of record.advice) if (ids.includes(entry.id)) entry.readAt ??= iso(at)
     return OK
   }),
+  // The one attempt at the report of this end begins. The owner sees no change by it.
+  'begin-report': inStates(['asking'], (record) => {
+    if (!record.end.reportDue) return refuse('recorded')
+    delete record.end.reportDue
+    return { ok: true, quiet: true }
+  }),
+  // `id`, `cycle` and `end`: those of the record that its writer read. One for any other end is late.
+  report: inStates(['asking'], (record, { id, cycle, end, report }, at) => {
+    const same = record.id === id && record.cycle === cycle && ['at', 'reason', 'deployed'].every((key) => record.end[key] === end?.[key])
+    if (!same || at >= Date.parse(record.deadline)) return refuse('not-next')
+    if (record.end.report) return refuse('recorded')
+    const complete = completeReport(report)
+    if (!complete) return refuse('value')
+    record.end.report = complete
+    return OK
+  }),
   error: working((record, { detail = null }, at) => { finish(record, 'error', at, { detail }); return OK }),
 }
 // A publishing that ran when the owner pressed Stop or when the period passed is finished first: its success still counts.
@@ -449,10 +484,10 @@ export function changeOmakase(runtime, step, input = {}, { now = Date.now } = {}
       return begun
     }
     if (!stored) return refuse('no-record')
-    const record = settle(stored, at), result = change(record, step, input, at)
+    const record = settle(stored, at), { quiet, ...result } = change(record, step, input, at)
     if (!result.ok) return result
     if (result.changed === false) return { ...result, record }
-    record.changedAt = iso(at)
+    if (!quiet) record.changedAt = iso(at)
     settle(record, at)
     await atomicJSON(file, record)
     return { ...result, record }
@@ -478,10 +513,20 @@ export async function vibeOmakase(options = {}, { now = Date.now, env = process.
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
   if (extra.length) fail(`vibe omakase ${step}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
   const context = await session({ targetRoot, remote }), { runtime } = context
-  const answer = ({ ok, record, ...result }) => ({ schemaVersion: 1, ok, ...result, ...(ok ? { record, next: nextOmakase(record, now()) } : {}) })
+  const told = (record) => {
+    if (!record?.end) return record
+    const { reportDue, ...end } = record.end
+    return { ...record, end }
+  }
+  const answer = ({ ok, record, ...result }) => ({ schemaVersion: 1, ok, ...result, ...(ok ? { record: told(record), next: nextOmakase(record, now()) } : {}) })
   if (step === 'status') return answer({ ok: true, record: await readOmakase(runtime, { now }) })
-  // Carries out what the participants write themselves. Every other step is only named.
-  if (step === 'next') return answer({ ok: true, ...await (await import('./omakase-talk.mjs')).omakaseStep(context, { now, env, catalog, ranking, ...deps }) })
+  // Carries out what the participants write themselves. Every other step is only named. Once the owner is asked it writes the
+  // report, where that is still due.
+  if (step === 'next') {
+    const given = { now, env, catalog, ranking, language: uiLanguage, ...deps }, { record, did } = await (await import('./omakase-talk.mjs')).omakaseStep(context, given)
+    const written = !did && record?.state === 'asking' && await (await import('./omakase-report.mjs')).writeReport(context, given)
+    return answer({ ok: true, record: written || record, did })
+  }
   const { hours, started, ...input } = rest
   if (hours !== undefined) input.hours = Number(hours)
   if (step === 'start') {

@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T996 | Write and serve the omakase handover report | ARCH WEB | - | todo |
+| T996 | Write and serve the omakase handover report | ARCH WEB | - | doing@261231.omkrept |
 | T997 | Present the omakase handover on the discussion stage | ARCH WEB | T996 | todo |
 
 ## work

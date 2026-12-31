@@ -195,7 +195,7 @@ const omakaseRecord = () => {
   const [first, { text, ...second }, ...messages] = asking.messages
   const lists = Object.fromEntries(['ideas', 'features', 'decisions'].map(name => [name, asking[name].map(entry => ({ ...entry, ...secret }))]))
   return { ...asking, ...lists, ...secret, participants: [...asking.participants, { ...asking.participants[0], id: 'p3', replaces: 'p1' }], messages: [{ ...first, ...secret }, second, ...messages],
-    advice: [{ id: 'a1', at: 'T', text: 'Less.', readAt: null, ...secret }], product: { ...asking.product, ...secret }, end: { reason: 'publish', at: 'T', ...secret }, ask: { ...asking.ask, ...secret } }
+    advice: [{ id: 'a1', at: 'T', text: 'Less.', readAt: null, ...secret }], product: { ...asking.product, ...secret }, end: { reason: 'publish', at: 'T', ...secret }, ask: { ...asking.ask, report: { ...Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, { line: `${key}.`, detail: 'So.', ...secret }])), ...secret }, ...secret } }
 }
 const shownOmakase = (() => {
   const without = value => Array.isArray(value) ? value.map(without) : value && typeof value === 'object'

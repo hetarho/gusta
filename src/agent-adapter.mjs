@@ -62,7 +62,8 @@ export const PLANNER_ROLE = 'planner'
 const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
-// The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs): a message of the discussion, the plan and a review.
+// The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs, src/omakase-report.mjs): a message of the
+// discussion, the plan, a review and the report at the handover.
 // needs: what bars an idea.
 export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
 const listOf = (items) => ({ type: 'array', items })
@@ -74,8 +75,10 @@ RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: lis
   withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), ranking: listOf(string) })
 RESULT_SCHEMAS['omakase-plan'] = object({ name: string, purpose: string, vision: listOf(string), features: listOf(object({ title: string, want: string })), answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
+const REPORT_PAIR = object({ line: string, detail: string })
+RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
-const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-review']
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-review', 'omakase-report']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
 const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]
@@ -781,8 +784,8 @@ export async function executeAgentAdapter({ provider, model, effort = null, job,
     const run = await launch(prompt, job.resume ?? null, job.timeoutMs)
     try { returned = await read(run) } catch (error) {
       const resume = provider === 'claude' ? session : sessionId
-      // The strengths session has one try. A gap reading is never repeated (ARCH-46): its first answer counts.
-      if (!error.format || !resume || ['strengths', 'gaps'].includes(job.role)) throw error
+      // The strengths session and the report of an omakase project have one try. A gap reading is never repeated (ARCH-46): its first answer counts.
+      if (!error.format || !resume || ['strengths', 'gaps', 'omakase-report'].includes(job.role)) throw error
       const goOn = error.work || error.denied
       log(`\n[gusta] result rejected: ${error.message} — ${goOn ? 'sending the same session back to the task once' : 'asking the same session once for corrected JSON'}\n`)
       // The planning agent's time is what is left of its run: the second try takes the rest of it and never more.

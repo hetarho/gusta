@@ -18,7 +18,7 @@ import { OWNER } from './conversations.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { changeOmakase, chooseParticipants, IDEAS, isOmakase, isOmakaseLanguage, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
+import { changeOmakase, chooseParticipants, completeReport, IDEAS, isOmakase, isOmakaseLanguage, limitsEnd, missingOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
 import { toolLabel } from './providers.mjs'
@@ -69,7 +69,7 @@ const atWorkIn = record => isOmakase(record) && record.state !== 'asking'
 
 // An OmakaseRecord of web-contract.mjs. `address`: that of the hosted product, or null.
 export function viewOf(record, at, t, address = null) {
-  const due = nextOmakase(record, at), { orchestrator, end } = record, product = record.product ?? { name: '', purpose: '' }
+  const due = nextOmakase(record, at), { orchestrator, end } = record, product = record.product ?? { name: '', purpose: '' }, report = completeReport(end?.report)
   const said = discussion => record.messages.filter(message => message.discussion === discussion)
   const discussions = Array.from({ length: record.discussion }, (_, index) => said(index + 1))
   const until = message => said(message.discussion).slice(0, said(message.discussion).indexOf(message) + 1)
@@ -94,14 +94,8 @@ export function viewOf(record, at, t, address = null) {
     ask: end && { deployed: end.deployed, reason: end.deployed ? null : end.reason, address: end.deployed ? address : null, purpose: product.purpose || record.plan?.purpose || '',
       landed: inCycle(record, 'landed').map(({ title }) => title),
       left: inCycle(record).filter(({ state }) => state !== 'landed').map(({ title, reason }) => ({ title, reason: reason ?? t('The work ended before it had landed.', '반영되기 전에 작업이 끝났습니다.') })),
-      missing: missingOf(record) },
+      missing: missingOf(record), ...(report && { report }) },
   }
-}
-// What does not work yet, by the last review of the whole. What blocked in an earlier look has had its repair since.
-function missingOf(record) {
-  const reviews = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle), last = Math.max(0, ...reviews.map(({ round }) => round))
-  return reviews.filter(({ round }) => round === last).flatMap(({ findings }) => findings)
-    .filter(({ blocking }) => !blocking || last === record.check).map(({ text }) => text)
 }
 
 // What stands in the first conversation of what the participants wrote (ARCH-59), one turn for each round of the discussion,
@@ -174,9 +168,10 @@ export async function create(context) {
   const known = new Map()
   // The start under way.
   let starting = null
-  // Project id → the loop that leads it: { project, runtime, session, building, cut, written, refusal, gone, over, wake }.
+  // Project id → the loop that leads it: { project, runtime, session, building, cut, written, refusal, ends, gone, over, wake }.
   // `session`: aborts the sessions of the core. `building`: the proposal that works. `cut`: the conversation of the one that Stop
   // ended. `written`: the turns that stand in the first conversation. `refusal`: why the last request to publish was refused.
+  // `ends`: it led the work before the owner was asked, so that the end is a new one.
   const works = new Map()
   // Project id → what the devices were told last: { changedAt, record, room, messages: the ids of those they have }, and the
   // telling that is under way.
@@ -185,6 +180,8 @@ export async function create(context) {
   const asking = new Set()
   // Project id → the publishing under the consent that runs, until its end is in the record.
   const publishings = new Map()
+  // Project id → aborts the session that writes the report of its end (WEB-70). Nothing waits for it.
+  const reports = new Map()
   let disposed = false
 
   // A missing or damaged file gives no consent.
@@ -442,10 +439,42 @@ export async function create(context) {
     await change(work, 'publish', { ok: false, reason: work.refusal ?? t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
   }
 
+  // The work has ended: the owner is asked, and only then is the report written. Nothing here waits for it.
+  async function handOver(work, record) {
+    await notify(work, record)
+    // An end that this server did not see come has its facts alone.
+    if (work.ends && record.end.reportDue && !over(work)) {
+      void report(work.project, record).catch(error => process.emitWarning(`The report of an omakase project was not written: ${oneLine(error)}`))
+    }
+  }
+  async function report(project, { participants }) {
+    const { id, root } = project
+    if (reports.has(id)) return
+    const session = new AbortController(), { signal } = session
+    reports.set(id, session)
+    try {
+      const held = isHeld(await services.rooms.kit(id)), launcher = await launcherFor(participants)
+      if (signal.aborted || held || paused() || services.rooms.changesKit(id)) return
+      await askNext(root, launcher, signal)
+      const record = signal.aborted ? null : await read(project)
+      if (record?.end?.report && !signal.aborted) await tell(project, record)
+    } catch (error) {
+      if (!signal.aborted) throw error
+    } finally {
+      if (reports.get(id) === session) reports.delete(id)
+    }
+  }
+  // The owner has answered, or the project leaves: a report that is still being written is not wanted any more.
+  function dropReport(id) {
+    reports.get(id)?.abort()
+    reports.delete(id)
+  }
+
   // One step. Answers how long the next one waits in ms, or END.
   async function step(work) {
     const { id } = work.project, record = await look(work), at = clock(), due = nextOmakase(record, at)
     if (over(work)) return END
+    work.ends ||= due.state !== 'asking'
     // Until the owner lets it go on. The period goes on meanwhile, and its end is the end of the work.
     if (due.state === 'resting') return Math.min(Date.parse(record.deadline) - at, OMAKASE_LOOP.heldMs)
     // The owner has the project.
@@ -456,7 +485,7 @@ export async function create(context) {
     if (due.state === 'asking' && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
     await writeDown(work, record).catch(error => process.emitWarning(`What the agents of an omakase project wrote is not in its conversation: ${oneLine(error)}`))
     if (due.step === 'none') {
-      await notify(work, record)
+      await handOver(work, record)
       return END
     }
     if (due.step === 'wait') return Date.parse(due.until) - at
@@ -475,10 +504,16 @@ export async function create(context) {
     return 0
   }
 
+  // What a session of the core runs through, with the sign-ins of those who take part. null: the server's own account.
+  async function launcherFor(participants) {
+    const launcher = projectLauncher({ users: await access(), env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
+    for (const tool of launcher ? new Set(participants.filter(({ out }) => !out).map(({ tool }) => tool)) : []) await launcher.ensure(tool)
+    return launcher
+  }
+  const askNext = (root, launcher, signal) => (deps.askOmakase ?? askCore)({ root, args: ['vibe', 'omakase', 'next', '--target', root, '--json'], launcher, env, signal })
   // The core carries out the step: one round of the discussion, the plan or a review.
   async function talk(work, { participants }) {
-    const { id, root } = work.project, launcher = projectLauncher({ users: await access(), env: { ...env, ...underBothNames({ [ENV.mark]: '1' }) }, shared: deps.sharedSignIns })
-    for (const tool of launcher ? new Set(participants.filter(({ out }) => !out).map(({ tool }) => tool)) : []) await launcher.ensure(tool)
+    const { id, root } = work.project, launcher = await launcherFor(participants)
     if (over(work)) return END
     // In one step with the mark that `writes` reads, as in web-yammy.mjs.
     if (paused() || services.rooms.changesKit(id)) return OMAKASE_LOOP.waitMs
@@ -487,7 +522,7 @@ export async function create(context) {
     watch.unref?.()
     lookNow(work)
     try {
-      const { ok, message } = await (deps.askOmakase ?? askCore)({ root, args: ['vibe', 'omakase', 'next', '--target', root, '--json'], launcher, env, signal })
+      const { ok, message } = await askNext(root, launcher, signal)
       if (!ok) throw new Error(message)
     } catch (error) {
       if (!signal.aborted) throw error
@@ -557,7 +592,9 @@ export async function create(context) {
         process.emitWarning(`A step of an omakase project failed: ${oneLine(error)}`)
         if (++failures === OMAKASE_LOOP.tries) {
           await change(work, 'error', { detail: oneLine(error) })
-          return void await look(work)
+          const record = await look(work)
+          if (record?.state === 'asking' && !over(work)) await handOver(work, record)
+          return
         }
         wait = OMAKASE_LOOP.waitMs * failures
       }
@@ -568,7 +605,7 @@ export async function create(context) {
   // Leads the project until the owner is asked or has it. One loop for each project, and none where no proposal is served.
   function lead(project) {
     if (disposed || works.has(project.id) || !services.yammy) return
-    const work = { project, runtime: null, session: null, building: null, cut: null, written: new Set(), refusal: null, gone: false, wake: null }
+    const work = { project, runtime: null, session: null, building: null, cut: null, written: new Set(), refusal: null, ends: false, gone: false, wake: null }
     work.over = new Promise(resolve => { work.end = resolve })
     works.set(project.id, work)
     work.done = loop(work).catch(error => process.emitWarning(`An omakase project does not go on: ${oneLine(error)}`))
@@ -644,6 +681,7 @@ export async function create(context) {
     language ??= await omakaseLanguage(before)
     keep(id, { consent: { cycle: before.cycle + 1, at }, reviewed: null })
     const begun = await changeOf(project, 'more', { hours, text, language }).catch(error => ({ ok: false, message: oneLine(error) }))
+    if (begun.ok) dropReport(id)
     if (!begun.ok) {
       keep(id, { consent: null })
       throw await not(begun.message)
@@ -725,6 +763,7 @@ export async function create(context) {
       const project = await projectOf(id)
       await markFor(id, external)
       await changeOf(project, 'take')
+      dropReport(id)
       keep(id, { consent: null, reviewed: null })
       if (works.has(id)) await end(works.get(id))
       await services.rooms.takeTabs(id)
@@ -759,6 +798,7 @@ export async function create(context) {
       const { ok, message } = await changeOf(project, 'away'), record = await read(project)
       const not = why => refusal('failed', t(`The project was not put away: ${why}`, `프로젝트를 치우지 못했습니다: ${why}`))
       if (!ok && record?.state !== 'away') throw await not(message)
+      dropReport(id)
       keep(id, { consent: null, reviewed: null })
       const answer = await shown(project, record)
       try { await services.projects.remove(id) } catch (error) { throw await not(oneLine(error)) }
@@ -818,7 +858,10 @@ export async function create(context) {
       if (kept.size) for (const project of await services.projects.list()) if (kept.has(project.id) && known.get(project.id)?.room !== null) lead(project)
     },
     // Its loop ends, before anything else of a removed project does.
-    async leave(id) { if (works.has(id)) await end(works.get(id)) },
+    async leave(id) {
+      dropReport(id)
+      if (works.has(id)) await end(works.get(id))
+    },
     // The project is removed, and with it what the owner allowed.
     forget(id) {
       for (const map of [known, told, telling, asking]) map.delete(id)
@@ -830,6 +873,7 @@ export async function create(context) {
     // A start that is under way ends first: it leaves a whole project or none. The next server goes on with the work.
     async dispose() {
       disposed = true
+      for (const id of [...reports.keys()]) dropReport(id)
       await starting?.catch(() => {})
       await Promise.all([...works.values()].map(end))
     },

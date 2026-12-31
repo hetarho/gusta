@@ -137,6 +137,11 @@ import { ENV } from './env-names.mjs'
  *   `named` false: no name is settled, and a client shows its own words in place of the room's `name`. `conversation`: the
  *   first one, where the stage stands.
  *
+ * @typedef {{line: string, detail: string}} OmakaseAnswer a main sentence and its supporting one, each a nonempty line of plain text
+ * @typedef {{what: OmakaseAnswer, why: OmakaseAnswer, value: OmakaseAnswer, appeal: OmakaseAnswer, audience: OmakaseAnswer}} OmakaseReport
+ *   the five answers in the order in which they are read: what was made, why, what value it can offer, why it is appealing and
+ *   who would use it. `vibe omakase status --json` gives the same as `record.end.report`
+ *
  * @typedef {object} OmakaseRecord `GET /api/rooms/:id/omakase`: the core's record for the stage, the card and the decisions.
  *   It answers after a take-over too, and 404 for a project that never was one. Every text of it is shown as plain text:
  *   sessions wrote it. The `omakase` event on the stream of the room is the changed record without the `text` of the
@@ -165,8 +170,10 @@ import { ENV } from './env-names.mjs'
  * @property {{id: string, at: string, text: string, readAt: string | null}[]} advice
  * @property {{reason: string, at: string} | null} end `reason`: one of CONTRACT.omakaseEndReasons
  * @property {{deployed: boolean, reason: string | null, address: string | null, purpose: string, landed: string[],
- *   left: {title: string, reason: string}[], missing: string[]} | null} ask the request to the owner (WEB-70), null before it.
- *   `reason`: that of an end without a deployment. `missing`: the findings of the last review that do not block
+ *   left: {title: string, reason: string}[], missing: string[], report?: OmakaseReport} | null} ask the request to the owner (WEB-70), null before it.
+ *   `reason`: that of an end without a deployment. `missing`: the findings of the last review that do not block.
+ *   `report`: what the orchestrator wrote at the handover, as the core saved it. It is there only once all of it is, so it can
+ *   follow in a later event of the same request, and an older record has none
  *
  *   `GET /api/omakase` answers `{ agents: [{ tool, ready, reason }], refusal, hours, working }` for the start sheet:
  *   `refusal`: why a start would be refused now, or null. `hours`: the periods offered. `working`: the name of the project

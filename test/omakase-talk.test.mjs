@@ -1,9 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
+import { executeAgentAdapter, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { changeOmakase, readOmakase, tally } from '../src/omakase.mjs'
@@ -285,14 +285,126 @@ test('an older record without a language keeps the language of the display and g
   assert.deepEqual([language, [...new Set(tongues(p))], 'language' in await p.read()], ['en', ['Korean'], false])
 })
 
+// ---- The report at the handover
+
+const REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
+// A project whose plan of two features is settled: the first landed, the second was left out. `reply` then answers for the report.
+async function built(t, options) {
+  const p = await project(t, options), usual = p.reply
+  p.reply = ({ role }) => role === 'omakase-plan' ? plan(2, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) }) : undefined
+  while ((await p.read()).state !== 'building') await p.next()
+  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  for (const [id, state, reason] of [['f1', 'landed'], ['f2', 'left', 'no way was found']]) for (const input of [{ state: 'working' }, { state, reason }]) assert.equal((await p.change('feature', { id, ...input })).ok, true)
+  p.reply = options?.reply ?? (({ role }) => role === 'omakase-report' ? REPORT : usual())
+  return p
+}
+const facts = async (p) => { const { report, ...end } = (await p.run('status')).record.end; return { report, end } }
+
+test('a deployed product gets one report in the recorded language, and a further cycle one of its own', async (t) => {
+  const p = await built(t, { saved: 'ko', display: 'en' })
+  await p.next()
+  assert.equal((await p.change('publish', { ok: true, commit: 'c' })).ok, true)
+  const before = await facts(p)
+  // The marker of the core is in no answer, and reading asks nobody.
+  assert.deepEqual([before.report, 'reportDue' in before.end], [undefined, false])
+  const { did, next, record } = await p.next(), [{ role, tool, prompt }] = p.calls
+  assert.deepEqual([did, next, p.calls.length, role, tool, record.end.report], [null, { state: 'asking', step: 'none' }, 1, 'omakase-report', 'claude', REPORT])
+  const part = (title) => prompt.split(`## ${title}`)[1].split('\n## ')[0]
+  assert.match(part('The outcome'), /was deployed/)
+  assert.ok(part('What landed in this cycle').includes('"F1"') && !part('What landed in this cycle').includes('"F2"'))
+  assert.match(part('What was planned for this cycle'), /"F2".*"left out".*no way was found/)
+  assert.match(part('What does not work yet'), /note of codex[^]*note of agy|note of agy[^]*note of codex/)
+  assert.match(prompt, /in Korean[^]*Invent no figure, no reaction/)
+  assert.ok(prompt.includes('90 characters at most'))
+  // From the file, as after a restart. It is never written again.
+  assert.deepEqual(await facts(p), { report: REPORT, end: before.end })
+  await p.next()
+  assert.equal(p.calls.length, 0)
+
+  assert.equal((await p.run('more', { hours: '24', text: 'More', language: 'en' })).record.end, null)
+  await p.change('error', { detail: 'broken' })
+  const second = { ...REPORT, what: { line: 'second', detail: 'second' } }
+  p.reply = () => second
+  assert.deepEqual((await p.next()).record.end.report, second)
+  // It ended while the next plan was still open: the product is the settled one, and what landed before is told apart.
+  assert.match(p.calls[0].prompt, /"Tea Timer"[^]*without a deployment, because the work stopped by an error[^]*What landed in this cycle\n- Nothing\.[^]*What had landed before\n- .*"F1"[^]*in English/)
+})
+
+test('a report that cannot be taken leaves the facts and is not asked for again', async (t) => {
+  const PAIR = { line: 'x', detail: 'x' }
+  const cases = {
+    failure: () => { throw new Error('killed') },
+    unreadable: () => { throw unreadable() },
+    overlong: () => ({ ...REPORT, value: { ...PAIR, detail: '😀'.repeat(91) } }),
+    blank: () => ({ ...REPORT, value: { ...PAIR, line: ' ' } }),
+    lines: () => ({ ...REPORT, value: { ...PAIR, line: 'a\nb' } }),
+    incomplete: () => ({ ...REPORT, audience: undefined }),
+    secret: () => ({ ...REPORT, value: { ...PAIR, line: '-----BEGIN PRIVATE KEY-----' } }),
+    // Last, because the limit is recorded and holds the account from then on.
+    limit: () => { throw limit('claude', new Date(START + HOUR).toISOString()) },
+  }
+  const p = await built(t, { tools: { claude: tool('opus', 'sonnet'), codex: tool('gpt-sol') } }), file = path.join(p.runtime, 'omakase.json')
+  await p.change('error', { detail: 'broken' })
+  const ended = await readFile(file, 'utf8'), { end } = await facts(p), { orchestrator, participants } = await p.read()
+  // As many characters as fit, each counted once.
+  const full = { ...REPORT, value: { line: '😀'.repeat(90), detail: 'x' } }
+  p.reply = () => full
+  assert.deepEqual((await p.next()).record.end.report, full)
+  for (const [name, reply] of Object.entries(cases)) await t.test(name, async () => {
+    await writeFile(file, ended)
+    p.reply = reply
+    const { record, next } = await p.next()
+    assert.deepEqual([p.calls.length, next, record.waitUntil, record.orchestrator, record.participants, await facts(p)], [1, { state: 'asking', step: 'none' }, null, orchestrator, participants, { report: undefined, end }])
+    p.reply = () => REPORT
+    await p.next()
+    assert.equal(p.calls.length, 0)
+  })
+})
+
+test('an answer of the owner or the end of the period while the report is written drops it', async (t) => {
+  const p = await built(t), file = path.join(p.runtime, 'omakase.json')
+  await p.change('error', {})
+  const ended = await readFile(file, 'utf8')
+  const meanwhile = { taken: () => p.change('take'), away: () => p.change('away'), planning: () => p.change('more', { hours: 24, text: 'More' }), asking: () => { p.clock.at = START + 72 * HOUR } }
+  for (const [state, act] of Object.entries(meanwhile)) {
+    await writeFile(file, ended)
+    p.reply = async () => { await act(); return REPORT }
+    await p.next()
+    const record = await p.read()
+    assert.deepEqual([p.calls.length, record.state, record.end?.report], [1, state, undefined])
+  }
+})
+
+test('where the tool of the orchestrator cannot be kept to reading another one writes the report, and the seat stays', async (t) => {
+  let bars = false
+  const p = await built(t, { isolate: async (tool) => bars && tool === 'claude' ? null : [] })
+  bars = true
+  await p.change('error', {})
+  const { record } = await p.next()
+  assert.deepEqual([p.calls.map(({ tool }) => tool), record.end.report, record.orchestrator, record.participants.every(({ out }) => !out)], [['codex'], REPORT, 'p1', true])
+})
+
+test('an answer that cannot be read is asked for once more in a review and never for the report', async (t) => {
+  const { root } = await fixture(t, 0), bin = path.join(root, 'bin'), log = path.join(root, 'runs')
+  await mkdir(bin)
+  await writeFile(path.join(bin, 'claude'), `#!${process.execPath}\nrequire('node:fs').appendFileSync(${JSON.stringify(log)}, 'x')\nconsole.log(JSON.stringify({ type: 'result', subtype: 'success', result: 'No JSON.' }))\n`, { mode: 0o755 })
+  for (const [role, runs] of [['omakase-review', 2], ['omakase-report', 1]]) {
+    await writeFile(log, '')
+    await assert.rejects(executeAgentAdapter({ provider: 'claude', env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH}` }, log: () => {}, job: { schemaVersion: 1, role, workspace: root, prompt: 'x' } }), /structured_output/)
+    assert.equal((await readFile(log, 'utf8')).length, runs, role)
+  }
+})
+
 test('the reading sessions have a strict answer, the mark and the limits of the planning agent', () => {
   const talk = { line: 'l', text: 't', ideas: [{ name: 'n', purpose: 'p', why: 'w', needs: ['payment'] }], withdraw: [], objections: [], ranking: ['i1'] }
   assert.deepEqual(validateAgentResult('omakase-talk', talk), talk)
   assert.throws(() => validateAgentResult('omakase-talk', { ...talk, ideas: [{ ...talk.ideas[0], needs: ['luck'] }] }), /ideas/)
   assert.throws(() => validateAgentResult('omakase-plan', { ...plan(1), features: null }), /features/)
   assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
+  assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, more: 'x' }), REPORT)
+  assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
   const files = { schema: 's.json', result: 'r.json' }
-  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-review']) {
+  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-review', 'omakase-report']) {
     assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')
     for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, role, files, null), providerArguments(provider, 'planner', files, null))
     const claude = providerArguments('claude', role, files, null, { flags: ['--strict-mcp-config'], headlessMcp: 'inherit' })
