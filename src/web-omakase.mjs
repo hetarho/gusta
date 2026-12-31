@@ -338,7 +338,7 @@ export async function create(context) {
       try { guardText(value, guard) } catch { return t('(This text held a secret value and is not shown.)', '(비밀 값이 들어 있어 표시하지 않습니다.)') }
       return value
     }
-    return safe(viewOf(record, clock(), t, address ?? null))
+    return { ...safe(viewOf(record, clock(), t, address ?? null)), conversation: kept.get(id)?.conversation ?? null }
   }
   // One telling at a time for each project: a record that was read earlier never follows a newer one.
   function tell(project, record) {

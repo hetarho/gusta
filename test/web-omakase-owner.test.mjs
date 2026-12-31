@@ -316,7 +316,8 @@ test('Take over lets the working turn end, starts no other, ends the consent and
   await room.start()
   await room.until(() => room.prompts().length === 1)
   const [, tab] = await room.tabs(), answer = await room.press('takeOmakase')
-  assert.equal(answer.state, 'taken')
+  // The stage stays in the first conversation, which only the record names from here on (WEB-69).
+  assert.deepEqual([answer.state, answer.conversation], ['taken', room.conversation])
   // The turn is not cut.
   assert.equal(services.rooms.answering().length, 1)
   room.rests()
@@ -394,6 +395,7 @@ test('an external session reads the record and its events without the agents, an
   const HIDDEN = /"(?:tool|account|model|effort)"|claude|codex|opus|gpt-sol/i
   const record = await room.external('roomOmakase')
   assert.deepEqual([record.state, record.participants, record.features[0].title, record.messages.length], ['building', [{ id: 'p1' }, { id: 'p2' }], 'Title 1', 6])
+  assert.equal(record.conversation, room.conversation)
   assert.doesNotMatch(JSON.stringify(record), HIDDEN)
   // The same record names them for a paired device.
   assert.deepEqual((await room.press('roomOmakase')).participants[0], { id: 'p1', tool: 'claude', account: 'default', model: 'opus', effort: null })
@@ -407,6 +409,7 @@ test('an external session reads the record and its events without the agents, an
 
   const events = room.journal.since(0, [room.place]).filter(({ kind }) => kind === 'omakase'), shown = events.map(event => filterEvent(event, scope))
   assert.ok(events.length >= 4)
+  assert.ok(shown.every(({ data }) => data.conversation === room.conversation))
   assert.doesNotMatch(JSON.stringify(shown), HIDDEN)
   // A message has its text once: in the first event that names it.
   assert.deepEqual([shown[0].data.messages.every(({ text }) => text === 'text'), shown.slice(1).some(({ data }) => data.messages.some(({ text }) => text !== undefined))], [true, false])

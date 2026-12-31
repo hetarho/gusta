@@ -117,7 +117,7 @@ const run = value => ({ ...(value?.yammy !== undefined && { yammy: value.yammy &
 function omakaseRecord(value) {
   const rows = (part, fields) => (Array.isArray(part) ? part : []).map(row => pick(row, fields))
   return {
-    ...pick(value, ['state', 'step', 'deadline', 'hours', 'direction', 'cycle', 'waitUntil', 'orchestrator']),
+    ...pick(value, ['state', 'step', 'deadline', 'hours', 'direction', 'cycle', 'waitUntil', 'orchestrator', 'conversation']),
     participants: rows(value.participants, ['id', 'replaces']),
     messages: (Array.isArray(value.messages) ? value.messages : []).map(message => ({ ...pick(message, ['id', 'round', 'participant', 'line', 'text', 'points', 'at']),
       ...(message.objections && { objections: rows(message.objections, ['idea', 'text']) }) })),
