@@ -70,6 +70,7 @@ gusta-kind: sessions
 | c541bb59 | 2026-12-31T08:24Z | answers checks plan-data | T973 T974 T975 T976 T977 T978 | T973 T974 T975 T976 | T973:src/verification-plan.mjs,src/vibe-check.mjs,test/check-pass-sharing.test.mjs,skills/gusta-start/references/verification.md T974:src/test-trace.mjs,src/test-trace-hook.mjs,src/verification-plan.mjs,src/vibe-check.mjs,test/test-trace.test.mjs,skills/gusta-start/references/verification.md T975:spec/checks.json,spec/ssot/ARCH.md,package.json,test/own-check-plan.test.mjs T976:src/integration-run.mjs,src/vibe-cli.mjs,test/integration-answers.test.mjs T977:src/spec-apply.mjs,src/vibe-cli.mjs,src/vibe.mjs,test/spec-apply.test.mjs,test/spec-apply-faults.test.mjs T978:src/vibe-loop.mjs,src/agent-adapter.mjs,src/loop-control.mjs,skills/gusta-start/references/request.md,skills/gusta-start/references/unit.md,test/vibe-loop-one-session.test.mjs |
 
 ## log
+- 261231 sketch live-open-values start
 - 261231 fix web: the whole room of an omakase project has the Yammy colour (WEB-68)
 - 261231 T972 effort: an unconfirmed effort stays unknown and unranked (EVAL-6); Claude and Codex record it in their session files, and the pilot now reads it there
 - 261231 fix engineering-eval: confirm the model and effort of a live run from the session file of Claude and Codex
@@ -89,4 +90,3 @@ gusta-kind: sessions
 - 261231 EVAL r1 created: compare coordinator decisions and engineering outcomes
 - 261231 ideation engineering-quality converted
 - 261231 gusta-create-ssot EVAL start
-- 261231 gusta-create-ssot QUALITY start
