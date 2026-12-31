@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T04:59:01.748Z",
-  "sourceCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
+  "snapshotAt": "2026-12-31T04:59:12.353Z",
+  "sourceCommit": "d8836c0e99a839448da2b6fd8138378efc32e5c8",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -29,7 +29,7 @@
       "T948",
       "T949"
     ],
-    "runner": {
+    "lastRun": {
       "id": "c3036292-1612-452c-94cf-01fd3177f7e9",
       "adapter": "builtin",
       "providers": {
@@ -52,35 +52,9 @@
         }
       ],
       "startedAt": "2026-12-31T04:15:40.056Z",
-      "autopilot": true,
-      "decisionWaitMs": 900000
-    },
-    "lastRun": {
-      "id": "025a6918-7936-43b6-8a88-3645de24c75d",
-      "adapter": "builtin",
-      "providers": {
-        "worker": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        },
-        "reviewer": {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      },
-      "workers": [
-        {
-          "provider": "route",
-          "model": null,
-          "version": null
-        }
-      ],
-      "startedAt": "2026-12-31T03:19:20.186Z",
-      "stoppedAt": "2026-12-31T03:34:30.072Z",
-      "dispatched": 2,
-      "outcome": "held-by-others",
+      "stoppedAt": "2026-12-31T04:59:11.714Z",
+      "dispatched": 15,
+      "outcome": "completed",
       "failures": [],
       "autopilot": true,
       "decisionWaitMs": 900000
@@ -461,6 +435,9 @@
       "submittedBase": "45de94c4ee137514cad41d8a888da20b504fadec",
       "submissionId": "af3e0652-8692-4ff4-a130-cd7fb202aefc",
       "submittedAt": "2026-12-31T04:56:24.990Z",
+      "integratedCommit": "d8836c0e99a839448da2b6fd8138378efc32e5c8",
+      "integratedAt": "2026-12-31T04:59:03.200Z",
+      "cleanedAt": "2026-12-31T04:59:08.935Z",
       "risk": null,
       "dispatch": {
         "id": "d4c22aa8-0bae-4abe-8d8f-d32065955975",
@@ -582,6 +559,13 @@
           "startedAt": "2026-12-31T04:56:24.554Z",
           "finishedAt": "2026-12-31T04:56:24.751Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T04:59:02.359Z",
+          "finishedAt": "2026-12-31T04:59:02.723Z"
+        }
       ]
     },
     {
@@ -609,6 +593,7 @@
       "submittedAt": "2026-12-31T04:49:44.721Z",
       "integratedCommit": "45de94c4ee137514cad41d8a888da20b504fadec",
       "integratedAt": "2026-12-31T04:51:34.801Z",
+      "cleanedAt": "2026-12-31T04:59:09.998Z",
       "risk": null,
       "dispatch": {
         "id": "af45adaa-5145-45fc-9a03-b18bac775e77",
@@ -7068,6 +7053,171 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2029,
+      "at": "2026-12-31T04:59:02.929Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T04:59:02.359Z",
+            "finishedAt": "2026-12-31T04:59:02.723Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2030,
+      "at": "2026-12-31T04:59:03.200Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "d8836c0e99a839448da2b6fd8138378efc32e5c8",
+        "integratedAt": "2026-12-31T04:59:03.200Z"
+      }
+    },
+    {
+      "sequence": 2031,
+      "at": "2026-12-31T04:59:08.445Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2032,
+      "at": "2026-12-31T04:59:08.935Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "d1a6f4bb-dca9-4f1d-973a-d89bc5ca7676",
+      "taskId": "T945",
+      "tasks": [
+        "T942",
+        "T943",
+        "T944",
+        "T945"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T04:59:08.935Z"
+      }
+    },
+    {
+      "sequence": 2033,
+      "at": "2026-12-31T04:59:09.068Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2034,
+      "at": "2026-12-31T04:59:09.998Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "45ba4680-a296-469c-9fdc-43aeea2fb129",
+      "taskId": "T949",
+      "tasks": [
+        "T946",
+        "T947",
+        "T948",
+        "T949"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T04:59:09.998Z"
+      }
+    },
+    {
+      "sequence": 2035,
+      "at": "2026-12-31T04:59:11.714Z",
+      "type": "group",
+      "group": "omakase",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "c3036292-1612-452c-94cf-01fd3177f7e9",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-31T04:15:40.056Z",
+          "stoppedAt": "2026-12-31T04:59:11.714Z",
+          "dispatched": 15,
+          "outcome": "completed",
+          "failures": [],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
