@@ -8,7 +8,6 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | repair2 | srv2304254 | autopilot | 2026-12-31T01:50Z | 2026-12-31T02:02Z | - | gusta-session-start-repair2-a635e884 | 9e659054a16b | 5628f800b9cde28e09476812 |
-| progone1 | srv2304254 | autopilot | 2026-12-31T02:00Z | 2026-12-31T02:03Z | - | gusta-session-start-progone1-a4be6788 | ce27f816da34 | 602d58a6d093073a5896a90d |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -62,7 +61,6 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | repair2 | 2026-12-31T01:50Z | - | T894 T896 |
-| progone1 | 2026-12-31T02:00Z | - | T935 |
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -71,6 +69,7 @@ gusta-kind: sessions
 | T896 | repair2 | gusta-session-start-repair2-a635e884 | 9e659054a16b | 2026-12-31T02:02Z |
 
 ## log
+- 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
 - 261231 T896 done
 - 261231 T935 done
 - 261231 ideation progress-one-process converted, T935
@@ -89,5 +88,4 @@ gusta-kind: sessions
 - 261231 ideation conversation-list-read converted: T932
 - 261231 ideation journal-partial-read converted
 - 261231 sketch conversation-list-read: branch with measurements ready
-- 261231 T930 done
 - 261231 T930 done
