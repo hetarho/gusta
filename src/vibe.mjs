@@ -1116,3 +1116,6 @@ export async function vibeCheck(options = {}, command) {
   process.stdout.write(`${JSON.stringify(result)}\n`)
   return result.exitCode
 }
+
+// The record of an omakase project (ARCH-59): omakase.mjs.
+export const vibeOmakase = async (options = {}, injected = {}) => (await import('./omakase.mjs')).vibeOmakase(options, injected)

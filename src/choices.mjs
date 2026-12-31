@@ -12,10 +12,12 @@ import { allLanded, choiceSources, decisionRef, digest, liveHubs, refreshSources
 import { portable } from './vibe-ab-remote.mjs'
 import { readFeedback } from './vibe-ab-hub.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
-import { forgetPick, heldHere, refuseHeld } from './yammy-run.mjs'
+import { forgetPick, heldHere, orchestratorHere, refuseHeld } from './yammy-run.mjs'
 
 const fail = text => { throw new SkillPackageError(text) }
 const CACHES = 'refs/gusta/choice-cache/'
+// `by` of a stored choice that the orchestrator of an omakase project made in the owner's place (ARCH-59).
+const ORCHESTRATOR = 'orchestrator'
 const actionTypes = ['list', 'select', 'clear', 'dismiss', 'discard', 'prepare', 'finish']
 const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revision + '.json')
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
@@ -73,22 +75,32 @@ async function stillLanded(ctx, stored, tips = {}) {
   return allLanded(ctx, moved)
 }
 
+// A pick of the orchestrator of an omakase project is final (ARCH-59), so it decides also once its set has changed: a sketch
+// while its record keeps the same pages, a showcase unless another comparison was started under the name since.
+async function stillFinal(ctx, group, stored, commit) {
+  if (stored.by !== ORCHESTRATOR) return false
+  if (group.kind === 'sketch') return Boolean(group.settledBy) && [...stored.selected].sort().join() === [...group.selected].sort().join()
+  const made = Date.parse(group.createdAt ?? '')
+  return Number.isNaN(made) || await recordedAt(ctx, commit) + 1000 > made
+}
+
 async function decorate(ctx, group) {
   const { shared } = ctx
   const { source, published, options, chosen, id, kind, title, hub, tips, createdAt } = group
   const ref = decisionRef(id)
   const share = shared && published
   const local = share ? sharedCopy(ctx.cache, ref) : ref
-  const decides = async stored => stored?.schemaVersion === 1 && stored.id === id && stored.source === source && valid(options, stored.selected, kind) && await stillLanded(ctx, stored, tips)
+  const decides = async (stored, commit) => stored?.schemaVersion === 1 && stored.id === id && valid(options, stored.selected, kind)
+    && (stored.source === source || await stillFinal(ctx, group, stored, commit)) && await stillLanded(ctx, stored, tips)
   let { at: tip, stored } = await readStored(ctx, local, id)
   // A choice the remote did not take (settleChoice) is held at this machine's own ref: it decides here until a published
   // one does. The published choice it was made over (`over`) is an older one, so the held one stands before it.
   let held = ''
   if (share) {
     const own = await readStored(ctx, ref, id)
-    if (await decides(own.stored) && (!await decides(stored) || await writtenOver(ctx.root, own.stored.over, tip))) ({ at: held, stored } = own)
+    if (await decides(own.stored, own.at) && (!await decides(stored, tip) || await writtenOver(ctx.root, own.stored.over, tip))) ({ at: held, stored } = own)
   }
-  const matches = await decides(stored)
+  const matches = await decides(stored, held || tip)
   // Where no choice is stored the planning record settles it (group.settledBy): what it kept is the choice, and a
   // record that moved on keeping nothing dropped them all. A showcase whose variants all landed is settled too, with the
   // one marked in its hub or none. Such a set is past, so it lists under archived only.
@@ -103,6 +115,7 @@ async function decorate(ctx, group) {
   const data = { id, kind, title, options, selected, revision, shared: share, ...(hub ? { hub } : {}), ...(!matches && chosen?.length && group.chosenAt ? { chosenAt: group.chosenAt } : {}) }
   if (settled) Object.assign(data, { settledBy: group.settledBy, archived: true }, selected.length ? {} : { discarded: true })
   if (matches && stored.by) data.by = stored.by
+  if (matches && stored.by === ORCHESTRATOR) data.settledBy = stored.by
   if (matches && stored.dismissed === true) data.archived = true
   // Discarding rejects every option at this source. A new source asks again.
   if (matches && stored.discarded === true) data.discarded = true
@@ -239,7 +252,7 @@ const stale = ({ t }) => t('Could not save. Refresh to check the remote and the 
 // alternatives it names. Never publish paths, prompts, diffs or server details.
 // `hold`: a record the remote does not take stays on this machine instead of failing. Returns whether it was shared.
 // `by`: what made the choice when no step of the coordinator did ('record': the planning record, 'landed': the landing of
-// every variant, whose commits it names).
+// every variant, whose commits it names), or the orchestrator of an omakase project in place of the owner.
 async function save(ctx, entry, selected, dismissed, discarded, { hold = false, by } = {}) {
   const { data, ref, local, tip } = entry
   const { root } = ctx
@@ -340,10 +353,11 @@ async function processChoices(ctx, options) {
   if (why !== undefined && (action !== 'select' || typeof why !== 'string' || why.length > 140 || /[|\x00-\x1f\x7f\u2028\u2029]/u.test(why))) {
     fail(t('Use a short reason without pipes or newlines.', '이유는 줄바꿈과 세로줄 없이 140자 이내로 적어 주세요.'))
   }
-  const discard = action === 'discard'
-  await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss' || discard, discard)
+  const discard = action === 'discard', agent = await settledByAgent(ctx, options.env)
+  await save(ctx, entry, action === 'select' ? selected : action === 'dismiss' ? data.selected : [], action === 'dismiss' || discard || (agent && action === 'select'), discard,
+    { by: agent && action !== 'clear' ? ORCHESTRATOR : undefined })
   if (action !== 'clear') await forgetPick(ctx.runtime, ...topicOf(data.id))
-  if (action === 'select' || action === 'clear') {
+  if (!agent && (action === 'select' || action === 'clear')) {
     // A successful selection remains valid even if this device cannot update its local history.
     try {
       const { galleryChoice } = await import('./taste.mjs')
@@ -360,6 +374,10 @@ async function processChoices(ctx, options) {
   return { groups: list(), warnings, notice, group: next.data }
 }
 
+// Whether a choice made here is the orchestrator's (ARCH-59) and never the owner's. Every command of a held conversation has
+// asked refuseHeld before, so a choice that comes this far there is one, also when the project was stopped in between.
+const settledByAgent = (ctx, env) => heldHere(ctx.runtime, env).catch(() => false)
+
 // The kind and the slug of a set.
 const topicOf = id => [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 1)]
 
@@ -371,9 +389,10 @@ const topicOf = id => [id.slice(0, id.indexOf(':')), id.slice(id.indexOf(':') + 
 // → { selected, shared, source }: the choice that stands and the source it names, with `kept: true` when it is a choice
 // that stood already and nothing was recorded. null when the catalog has no such set or it lacks an option named.
 // The caller has asked refuseHeld before its first change: a refusal here would come after what the step removes.
-export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = null }) {
+export async function settleChoice({ targetRoot, kind, slug, selected = [], why, replaces = null, env }) {
   const ctx = await context(targetRoot)
   if (!ctx) return null
+  const agent = await settledByAgent(ctx, env)
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
     await forgetPick(ctx.runtime, kind, slug)
     const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => readChoices(ctx, { action: 'list', localOnly: true }))
@@ -383,8 +402,8 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
     // A stored choice decides only at the source the catalog reads now, so that source is the one it names.
     const own = Boolean(replaces) && replaces === source
     if (!selected.length && !own && entry.decided && data.archived && data.selected.length) return { selected: data.selected, shared: data.shared, source, kept: true }
-    const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true })
-    if (selected.length) {
+    const shared = await save(ctx, entry, selected, true, !selected.length, { hold: true, by: agent ? ORCHESTRATOR : undefined })
+    if (selected.length && !agent) {
       const { galleryChoice } = await import('./taste.mjs')
       await galleryChoice(ctx, entry.data, selected, typeof why === 'string' ? why.replace(/[|\x00-\x1f\x7f\u2028\u2029]+/gu, ' ').slice(0, 140) : undefined).catch(() => {})
     }
@@ -405,11 +424,13 @@ export async function settleChoice({ targetRoot, kind, slug, selected = [], why,
 // function that runs while no other command of this machine changes a choice, and that is given `take(beside)` to take the
 // choice it goes by (take, above).
 // In a conversation that the planning agent of a Yammy run holds (`env`) nothing is due: no choice is stored (ARCH-51).
+// In one of an omakase project the variant its record keeps is the orchestrator's choice. A drop read from the record stays
+// 'record', so prune still keeps its branches for a time.
 // Without a judge this machine's list stands in for the shared one, and a choice the remote does not take is held here.
 export async function settleByRecord({ targetRoot, slug, judge, env } = {}) {
   const ctx = await context(targetRoot)
   if (!ctx) return []
-  const held = await heldHere(ctx.runtime, env)
+  const agent = orchestratorHere(ctx.runtime, env), held = !agent && await heldHere(ctx.runtime, env)
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), async () => {
     let synced = true
     const { entries } = await readChoices(ctx, { action: 'settle' }).catch(() => {
@@ -434,7 +455,7 @@ export async function settleByRecord({ targetRoot, slug, judge, env } = {}) {
       if (!due || !valid(data.options, due.selected, data.kind)) continue
       // A judge leaves such a landing whole too (choiceInDoubt), so the outcome does not depend on which command runs first.
       if (due.by === 'landed' && (slug || lost)) continue
-      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: data.settledBy })
+      await save(ctx, entry, data.selected, true, !data.selected.length, { hold: true, by: agent && due.by === 'record' && data.selected.length ? ORCHESTRATOR : data.settledBy })
       await forgetPick(ctx.runtime, 'showcase', name)
       settled.push({ slug: name, selected: data.selected, dropped: !data.selected.length })
     }
@@ -458,8 +479,9 @@ export async function choices({ targetRoot, action = 'list', id, revision, selec
     return { ...await openGallery(ctx, { language, id }), ...(forward.length ? { forward } : {}) }
   }
   if (!actionTypes.includes(action) || (localOnly && action !== 'list')) fail('Invalid choices action')
-  if (action !== 'list') await refuseHeld(ctx.runtime, env)
-  const run = () => processChoices(ctx, { action, id, revision, selected, why, localOnly, archived, signal: action === 'list' ? signal : undefined })
+  // An orchestrator settles wireframes and variants. Which Yammy candidate lands stays the owner's.
+  if (action !== 'list') await refuseHeld(ctx.runtime, env, String(id).startsWith('yammy:') ? 'candidate' : 'choice')
+  const run = () => processChoices(ctx, { action, id, revision, selected, why, localOnly, archived, env, signal: action === 'list' ? signal : undefined })
   if (localOnly) return run()
   return controlTransaction(path.join(ctx.runtime, 'choices', 'sync'), run)
 }
