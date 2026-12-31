@@ -3138,10 +3138,11 @@
       "branch": "gusta-session-start-omklang-51f75460",
       "head": "8afe9c434d8d2f8d9469ca214d07875ceb24243b",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T13:19:49.500Z",
+      "status": "paused",
+      "at": "2026-12-31T13:19:51.120Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "5f41fd0d55e13acfc54bfb3d": {
       "id": "5f41fd0d55e13acfc54bfb3d",
