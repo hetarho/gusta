@@ -11,7 +11,7 @@ import { scoreRoutes } from './agent-score.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
-import { accountPace, activeLimits, fiveHourShare, limitHolds, modelGroup, modelShare, readLimits } from './provider-limits.mjs'
+import { accountPace, activeLimits, earliestReset, fiveHourShare, GUESS_MS, limitHolds, modelGroup, modelShare, readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { vibeSession } from './vibe-session.mjs'
@@ -36,6 +36,8 @@ export const isOmakase = (record) => Boolean(record) && !['taken', 'away'].inclu
 
 // Two versions of one family count as one model. A tool at its own setting has no name for its model.
 export const modelOf = ({ tool, model }) => model ? modelFamily(tool, model) ?? model : `${tool}:own`
+
+export const sameRoute = (a, b) => a.tool === b.tool && (a.model ?? null) === (b.model ?? null)
 
 // Every account and model that can run now, the best first for the kind of work (ARCH-52). An account that the score drops
 // stands behind the others, and one past the switch rule behind all that are under it. author: the route under review.
@@ -63,6 +65,10 @@ export function omakaseRoutes({ catalog, limits, policy, minPace = null, ranking
   }).map(({ tool, account, model, effort }) => ({ tool, account, model, effort }))
 }
 
+// Those that a command can still use: none that it closed, and none that a session of it could not use (`out` of readerDesk).
+export const openRoutes = (routes, { closed = [], out = [] }) => routes.filter((route) => !closed.some((other) => sameRoute(other, route)) &&
+  !out.some((block) => (!block.account || block.account === route.account) && limitHolds(block, route)))
+
 // Who discusses, the orchestrator first: the best route of each tool, and with one tool alone further models of it.
 // routes: those that can run now, the best first. Fewer than OMAKASE.least: the project does not start.
 export function chooseParticipants(routes) {
@@ -78,6 +84,12 @@ export function chooseParticipants(routes) {
 }
 
 export const seated = (record) => record.participants.filter(({ out }) => !out)
+// The change that gives the orchestrator's seat to the best route, also where that is another participant's. null: none is left.
+export function orchestratorAfter(record, routes) {
+  const others = seated(record).filter(({ id }) => id !== record.orchestrator), holder = (route) => others.find((other) => sameRoute(other, route))
+  const next = routes.find((route) => holder(route) || !others.some((other) => modelOf(other) === modelOf(route)))
+  return !next ? null : holder(next) ? ['orchestrator', { participant: holder(next).id }] : ['replace', { participant: record.orchestrator, by: next }]
+}
 // Of `among`, those whose seat has no entry yet. An entry of the one who sat there before counts for the seat.
 function missingFrom(record, entries, among = seated(record)) {
   const seatOf = (id) => record.participants.find((participant) => participant.id === id)?.seat
@@ -399,6 +411,12 @@ async function load(runtime) {
 
 // The record as it stands now, null in any other project. Nothing is written.
 export const readOmakase = async (runtime, { now = Date.now } = {}) => settle(await load(runtime), now())
+
+// Until when the work waits while no account can run: the first reset on record, else the usual guess. tools: those of the policy.
+export async function limitsEnd(runtime, at, tools = null) {
+  const held = activeLimits(await readLimits(runtime), at).filter(({ tool }) => !tools || tools.includes(tool))
+  return iso(earliestReset(held) ?? at + GUESS_MS)
+}
 
 // One change as one transaction: `start`, a step that `nextOmakase` names, or one of CHANGES. Returns { ok, record }, or
 // { ok: false, reason, message } with nothing written.

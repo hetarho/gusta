@@ -62,16 +62,20 @@ export const PLANNER_ROLE = 'planner'
 const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
-// The reading sessions of an omakase project (src/omakase-talk.mjs): a message of the discussion, the plan and a review.
+// The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs): a message of the discussion, the plan and a review.
 // needs: what bars an idea.
 export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
 const listOf = (items) => ({ type: 'array', items })
+// The orchestrator in the planning agent's seat (src/yammy-planner.mjs): `leave` in place of `empty` and `ask`.
+export const SEAT_ACTIONS = ['say', 'complete', 'leave']
+RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, action: { type: 'string', enum: SEAT_ACTIONS },
+  decisions: listOf(object({ about: string, choice: string, reason: string })) })
 RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, purpose: string, why: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })),
   withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), ranking: listOf(string) })
 RESULT_SCHEMAS['omakase-plan'] = object({ name: string, purpose: string, vision: listOf(string), features: listOf(object({ title: string, want: string })), answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
-const SEATS = [PLANNER_ROLE, 'omakase-talk', 'omakase-plan', 'omakase-review']
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-review']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
 const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]
@@ -102,15 +106,17 @@ export function validateAgentResult(role, result) {
     if (!Array.isArray(result?.entries) || !result.entries.length || Object.keys(result).length !== 1 || !result.entries.every(valid)) fail('The answer does not have the form of the strengths table.')
     return { entries: result.entries }
   }
-  if (role === 'planner') {
-    const { action, text, pick, reason } = result ?? {}
-    if (!PLANNER_ACTIONS.includes(action) || typeof text !== 'string' || typeof reason !== 'string') fail('The answer needs action (say|complete|empty|ask), text and reason.')
+  if (role === 'planner' || role === 'omakase-seat') {
+    // An `ask` of the orchestrator is read, and its caller leaves the proposal with it.
+    const { action, text, pick, reason } = result ?? {}, orchestrator = role === 'omakase-seat', actions = orchestrator ? SEAT_ACTIONS : PLANNER_ACTIONS
+    if (!(actions.includes(action) || orchestrator && action === 'ask') || typeof text !== 'string' || typeof reason !== 'string') fail(`The answer needs action (${actions.join('|')}), text and reason.`)
+    if (orchestrator && !fits(RESULT_SCHEMAS[role].properties.decisions, result.decisions)) fail('decisions is a list of about, choice and reason, empty for none.')
     if (!text.trim()) fail('text is empty: it holds the message, the title of the proposal, the last message or the question.')
     const fields = ['kind', 'slug', 'option'].map((key) => pick?.[key])
     if (!pick || fields.some((value) => typeof value !== 'string')) fail('pick needs kind, slug and option, each empty for no pick.')
     const [kind, slug, option] = fields.map((value) => value.trim()), picked = [kind, slug, option].some(Boolean)
     if (picked && (action !== 'say' || !PLANNER_PICKS.includes(kind) || !slug || !option)) fail('A pick goes with action say alone and names kind (sketch|showcase), slug and option. Leave all three empty otherwise.')
-    return { action, text, pick: picked ? { kind, slug, option } : null, reason }
+    return { action, text, pick: picked ? { kind, slug, option } : null, reason, ...(orchestrator ? { decisions: result.decisions } : {}) }
   }
   if (SEATS.includes(role)) {
     const wrong = Object.entries(RESULT_SCHEMAS[role].properties).filter(([key, schema]) => !fits(schema, result?.[key])).map(([key]) => key)

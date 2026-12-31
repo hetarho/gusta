@@ -6,20 +6,24 @@ import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { executeAgentAdapter, plannerFlags } from './agent-adapter.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
-import { effortsFromSettings, policyFromSettings } from './agent-policy.mjs'
+import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readExhibits } from './exhibits.mjs'
+import { changeOmakase, nextOmakase, OMAKASE, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
 import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
+import { readRanking } from './route-score.mjs'
 import { tasteContext } from './taste.mjs'
+import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { inspectProviders, providerFlags } from './work-providers.mjs'
-import { changeYammyRun, proposedBefore, readYammyRun } from './yammy-run.mjs'
+import { changeYammyRun, openWork, proposedBefore, readYammyRun } from './yammy-run.mjs'
 
 // maxTurns: the messages the planning agent may write in one proposal. maxBytes: what the prompt keeps of each message but
-// the last answer. sessionMs: the longest one session may take to write a message.
-export const YAMMY_TALK = { maxTurns: 40, maxBytes: 2000, sessionMs: 15 * 60 * 1000 }
+// the last answer. sessionMs: the longest one session may take to write a message. early: how often in a row the
+// orchestrator of an omakase project may call a proposal complete whose work has not landed.
+export const YAMMY_TALK = { maxTurns: 40, maxBytes: 2000, early: 3, sessionMs: 15 * 60 * 1000 }
 
 const fail = (message, details = []) => { throw new SkillPackageError(message, details) }
 
@@ -40,14 +44,18 @@ const list = (lines, none) => lines.length ? lines.map((line) => `- ${line}`).jo
 // A text of another proposal stays the data of its line.
 const oneLine = (text) => String(text ?? '').replace(/\s+/g, ' ').trim()
 
+// The talk so far as the prompt shows it.
+function talkText(talk) {
+  const last = talk.findLastIndex(({ by }) => by === 'coordinator')
+  return talk.map(({ by, text }, index) => `### ${by === 'planner' ? 'You' : 'Coordinator'}${index === last ? ' (its last answer, whole)' : ''}\n${index === last ? text : cut(text, YAMMY_TALK.maxBytes)}`).join('\n\n')
+}
+
 // The prompt of one session. purpose: the decided VISION lines. principles: [key, text] of the confirmed taste.
 // run: the record of the proposal. refused: the proposals the owner refused, with the reason. earlier: those the run made
 // before this one, { title, end }. waiting: the titles of the other waiting proposals. talk: every message so far,
 // { by: planner|coordinator, text }, oldest first. at: now, in ms.
 export function plannerPrompt({ purpose = [], principles = [], run, refused = [], earlier = [], waiting = [], talk = [], at }) {
   const minutes = Math.max(0, Math.floor((Date.parse(run.deadline) - at) / 60000))
-  const last = talk.findLastIndex(({ by }) => by === 'coordinator')
-  const said = talk.map(({ by, text }, index) => `### ${by === 'planner' ? 'You' : 'Coordinator'}${index === last ? ' (its last answer, whole)' : ''}\n${index === last ? text : cut(text, YAMMY_TALK.maxBytes)}`)
   const proposed = [
     ...earlier.map(({ title, end }) => `An earlier proposal of this run, which ended ${end}: ${oneLine(title)}`),
     ...waiting.map((title) => `A proposal that waits for the owner: ${oneLine(title)}`),
@@ -101,7 +109,77 @@ Propose a refused one again only with new evidence, and name that evidence in yo
 - \`reason\`: why this step, in one or two sentences. The owner may read it.
 
 ## The talk so far
-${said.length ? said.join('\n\n') : 'Nothing yet. Your first message opens the conversation with the want you propose and why.'}`
+${talkText(talk) || 'Nothing yet. Your first message opens the conversation with the want you propose and why.'}`
+}
+
+// What the orchestrator of an omakase project carries out in one proposal (ARCH-59), by the step of its record.
+const quoted = (value) => JSON.stringify(value)
+const SEAT_STEPS = {
+  foundation: ({ plan, product }) => `The foundation of the product. No feature is part of it.
+- First have the product purpose written into spec/ssot/VISION.md from the plan: ${quoted({ ...product, vision: plan.vision })}.
+- Then have the architecture, the checks and the settings settled, each with the value that the coordinator recommends. The architecture serves the planned features and nothing beyond them.
+- The settings keep the defaults of their registry. One long-lived branch is the land branch, and push and deploy stay off. Leave the permission mode as it is.
+- It is complete once the spec, an empty product that starts and its checks are on the land branch.`,
+  repair: (record, findings) => `The repair of what blocks the first deployment. Have each of these findings repaired and nothing else:
+${list(findings.map(({ text }) => quoted(text)), 'None is on record.')}`,
+  release: ({ publishReason }) => `The publishing of what has landed. The owner's press covers this one.
+- Have the coordinator ask for it with \`gusta web live publish\`, naming the command that builds the product and the one that serves it.
+- The product runs with no environment value: the coordinator names none. When it needs one, have the product changed until it needs none, and have the change landed first.
+${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have the cause repaired and landed first.\n` : ''}- It is complete once the coordinator has asked for the publishing.`,
+  feature: (record, { title, want }) => `This one feature of the plan and no other: ${quoted({ title, want })}
+- Your first message tells the coordinator the want as an owner would say it.
+- Go the way of every planning with it: talk, sketch, your pick of a wireframe, a showcase where a picture leaves a question open, your pick of a variant.
+- Then adopt it: tell the coordinator to write the decisions and the tasks, to implement them, to have them reviewed independently and to land them.
+- It is complete once that work is on the land branch and every task of it is done.`,
+}
+// The prompt of the orchestrator in the planning agent's seat. record: the omakase record. run: the proposal, whose `omakase`
+// names the step. findings: those of a repair. early: why its last `complete` was refused, or null.
+export function orchestratorPrompt({ record, run, findings = [], principles = [], talk = [], early = null, language = 'en', at }) {
+  const feature = record.features.find(({ id }) => id === run.omakase), advice = record.advice.filter(({ readAt }) => !readAt)
+  const hours = Math.max(0, Math.floor((Date.parse(record.deadline) - at) / 3600000)), tongue = language === 'ko' ? 'Korean' : 'English'
+  return `You are the orchestrator of an omakase project: agents alone make a new product up to its first deployment, and the owner is asked only after that. You sit in the owner's seat of a planning conversation and decide in the owner's place. The conversation's coordinator answers you as it answers the owner, and it does all the work: you only write messages. Each call of you writes one message. You remember nothing between calls: what you need is below.
+
+## What this conversation is for
+${feature ? SEAT_STEPS.feature(record, feature) : SEAT_STEPS[run.omakase](record, findings)}
+
+## The product and its plan
+${list([quoted(record.product), ...record.features.map(({ title, want, state, reason }) => quoted({ title, want, state, ...(reason ? { reason } : {}) }))])}
+
+## What you decided so far
+${list(record.decisions.map(({ about, choice, reason }) => quoted({ about, choice, reason })), 'Nothing yet.')}
+
+## Advice of the owner that you have not read yet
+${list(advice.map(({ text }) => quoted(text)), 'None.')}
+Follow it where it fits. It lifts nothing of what you never approve.
+
+## Confirmed principles of the owner
+${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
+
+## Time
+${hours} hours are left for everything up to the deployment. No feature starts in the last ${Math.round(record.hours * OMAKASE.lastPart)} hours. Keep to what the want needs.
+
+## What you may decide
+- Your pick of a wireframe or of a variant is final. Name it in \`pick\`.
+- You adopt a proposal. That is the go-ahead for its decisions, its tasks, its implementation, its showcase, its landing after an independent review, and the provider quota of these. Say so in \`text\`.
+- You never approve a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing${run.omakase === 'release' ? ' beyond the one of this conversation' : ''}, or a matter of personal data or security. When the coordinator asks for one of these, tell it to take a way that needs none.
+- Nobody answers a question meanwhile: ask the owner nothing and decide it yourself.
+- You never state a taste, a default or a choice of the owner as theirs. What you decide is yours.
+
+## How you judge
+- Read the spec under spec/ and the code in this folder. Judge a showcase from its address, from its screenshots when the coordinator names their files, and from the diff of its branch. Look at a picture only when the coordinator names its file. You start no browser.
+
+## Your answer
+- \`action\`:
+  - \`say\`: the next message to the coordinator, in \`text\`. Never the same message twice.
+  - \`complete\`: ${run.omakase === 'release' ? 'the publishing was asked for' : 'the work has landed'}. \`text\` is what was done, in one line.
+  - \`leave\`: no way was found. \`text\` is the reason, in one or two sentences.${feature ? ' The next feature follows.' : run.omakase === 'foundation' ? ' It ends the whole project.' : ''}
+- \`pick\`: with \`say\` alone, when your message picks a wireframe (\`kind\` sketch) or a variant (\`kind\` showcase): \`slug\` is the name of the planning or of the comparison, \`option\` the name of the wireframe or of the variant as the coordinator named it. Leave all three empty otherwise.
+- \`reason\`: why this step or this pick, in one or two sentences. The owner reads it.
+- \`decisions\`: what else this message decides in the owner's place, such as an adoption: \`about\`, \`choice\` and \`reason\` in a few words each. Leave a pick out, and the list empty for nothing.
+- Write every text in ${tongue}. The coordinator writes the spec in English.
+${early ? `\n## Your last answer was refused\nYou called this complete, but ${early}. Have the coordinator finish and land the work, or leave it with the reason.\n` : ''}
+## The talk so far
+${talkText(talk) || 'Nothing yet. Your first message opens the conversation.'}`
 }
 
 // What the sessions of one command choose their routes from: the allowed tools as they are now, and `out`, the routes that
@@ -158,6 +236,23 @@ export async function askReader(prompt, { root, runtime, settings, deadline, rol
   }
 }
 
+// The orchestrator's message on its own route. At a limit its seat goes to the next one that can run, and the record with it.
+async function askOrchestrator(prompt, { root, runtime, settings, deadline }, { now, env, catalog, inspect, flags, isolate, execute, ranking }) {
+  const desk = await readerDesk({ root, settings }, { env, catalog, inspect }), closed = []
+  for (;;) {
+    const record = await readOmakase(runtime, { now }), seat = record.participants.find(({ id }) => id === record.orchestrator)
+    try {
+      return (await askReader(prompt, { root, runtime, settings, deadline, desk, role: 'omakase-seat', route: seat }, { now, env, catalog, inspect, flags, isolate, execute })).answer
+    } catch (error) {
+      if (!error.noRoute) throw error
+      closed.push(seat)
+      const routes = omakaseRoutes({ catalog: desk.listing, limits: await readLimits(runtime), policy: desk.policy, minPace: minPaceFromSettings(settings), ranking: await ranking(), efforts: desk.efforts, now: now() })
+      const next = orchestratorAfter(record, openRoutes(routes, { closed, out: desk.out }))
+      if (!next || !(await changeOmakase(runtime, ...next, { now })).ok) throw error
+    }
+  }
+}
+
 // The provisional pick of a message that the coordinator has read (ARCH-51). A topic that is not the run's, or an option that
 // the topic does not have, records nothing, and no failure here holds the talk.
 async function keepPick({ root, runtime }, run, { kind, slug, option }, change) {
@@ -175,12 +270,14 @@ async function keepPick({ root, runtime }, run, { kind, slug, option }, change) 
 // the run file first. An undelivered one is given again without a session. complete, empty and ask end the run here, and
 // so do repeated talk, a malformed answer, an error and the last usage limit (action stop, with `reason` and `detail`).
 // A run that ended meanwhile, by the owner's word or its time limit, refuses the answer of the session: it is dropped.
-export async function yammyNext(options = {}, { now = Date.now, env = process.env, catalog, inspect = inspectProviders, flags = providerFlags, isolate = plannerFlags, execute = executeAgentAdapter, taste = tasteContext } = {}) {
+// A proposal of an omakase project is written by its orchestrator (orchestratorNext): action say|complete|leave|stop, and wait
+// with `until` while no allowed account can run.
+export async function yammyNext(options = {}, { now = Date.now, env = process.env, catalog, inspect = inspectProviders, flags = providerFlags, isolate = plannerFlags, execute = executeAgentAdapter, taste = tasteContext, ranking = readRanking, language = readUiLanguage } = {}) {
   const { step, targetRoot, remote, json, id, file, ...rest } = options
   if (Object.keys(rest).length) fail(`vibe yammy run-next에 쓸 수 없는 옵션입니다: ${Object.keys(rest).map((name) => `--${name}`).join(', ')}`)
   if (!id) fail('run-start가 돌려준 실행 id를 --id로 지정하세요.')
   const answer = file ? (await readFile(path.resolve(file), 'utf8')).trim() : ''
-  const { root, runtime, settings } = await vibeSession({ targetRoot, remote })
+  const context = await vibeSession({ targetRoot, remote }), { root, runtime, settings } = context
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   const change = (name, input) => changeYammyRun(runtime, name, { id, ...input }, { now })
   // An answer to the last message says that the coordinator has read it.
@@ -195,23 +292,30 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   const stop = async (reason, detail) => {
     const stopped = await change('stop', { reason, detail })
     if (!stopped.ok) return receipt(stopped)
+    if (stopped.waits) return receipt({ ok: true, action: 'wait', until: stopped.until, detail, run: stopped.run })
     const mine = stopped.run.reason === reason
     return receipt({ ok: true, action: 'stop', reason: stopped.run.reason, detail: mine ? detail : stopped.run.detail, run: stopped.run })
   }
+  const failed = (error) => error.late ? stop('time-limit', null) : error.noRoute ? stop('usage-limit', error.message)
+    // The adapter asked the session once more for an answer it could not read (error.format) before this.
+    : stop('error', error.format ? `The planning agent's answer could not be read twice: ${error.message}` : error.message)
   const talk = begun.run.talk ?? [], mine = talk.filter(({ by }) => by === 'planner').map(({ text }) => text.trim())
-  if (mine.length >= YAMMY_TALK.maxTurns) return stop('repeat', `The talk grew longer than ${YAMMY_TALK.maxTurns} messages of the planning agent.`)
+  if (mine.length >= YAMMY_TALK.maxTurns) {
+    const t = translator(begun.run.omakase ? await language() : 'en')
+    return stop('repeat', t(`The talk grew longer than ${YAMMY_TALK.maxTurns} messages of the planning agent.`, `대화가 메시지 ${YAMMY_TALK.maxTurns}개를 넘어 길어졌습니다.`))
+  }
 
-  const state = await readYammyRun(runtime, { now })
   const { vision, project, global } = await taste({ root, runtime, recent: false })
+  if (begun.run.omakase) {
+    return orchestratorNext({ context, run: begun.run, talk, mine, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), language: await language() },
+      { change, stop, failed, receipt, said }, { now, env, catalog, inspect, flags, isolate, execute, ranking })
+  }
+  const state = await readYammyRun(runtime, { now })
   const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, ...proposedBefore(state, id), talk, at: now() })
   let result
   try {
     ({ answer: result } = await askReader(prompt, { root, runtime, settings: settings.settings, deadline: Date.parse(begun.run.deadline) }, { now, env, catalog, inspect, flags, isolate, execute }))
-  } catch (error) {
-    // The adapter asked the session once more for an answer it could not read (error.format) before this.
-    return error.late ? stop('time-limit', null) : error.noRoute ? stop('usage-limit', error.message)
-      : stop('error', error.format ? `The planning agent's answer could not be read twice: ${error.message}` : error.message)
-  }
+  } catch (error) { return failed(error) }
   const { action, pick, reason } = result, text = result.text.trim()
   if (action === 'ask') {
     // The question reaches the owner only when it is what ended the run.
@@ -224,4 +328,45 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   }
   if (mine.includes(text)) return stop('repeat', 'The planning agent wrote the same message twice.')
   return receipt(said(await change('next', { text, pick })))
+}
+
+// The same step for a proposal of an omakase project (ARCH-59). What the orchestrator decides goes to the omakase record once
+// its message is recorded, and the owner's advice that it saw then counts as read.
+async function orchestratorNext({ context, run, talk, mine, principles, language }, { change, stop, failed, receipt, said }, deps) {
+  const { root, runtime, settings } = context, { now } = deps, t = translator(language)
+  let early = null
+  for (let turn = 1; ; turn++) {
+    const record = await readOmakase(runtime, { now }), { findings } = nextOmakase({ ...record, waitUntil: null }, now())
+    let answer
+    try {
+      answer = await askOrchestrator(orchestratorPrompt({ record, run, findings, principles, talk, early, language, at: now() }),
+        { root, runtime, settings: settings.settings, deadline: Date.parse(run.deadline) }, deps)
+    } catch (error) { return failed(error) }
+    const { pick, reason } = answer, text = answer.text.trim()
+    const recorded = async (result) => {
+      if (!result.ok) return result
+      const decisions = [...(pick ? [{ about: pick.slug, choice: pick.option, reason: reason.trim() || text }] : []), ...answer.decisions ?? []]
+      for (const decision of decisions) await changeOmakase(runtime, 'decide', decision, { now })
+      const seen = record.advice.filter(({ readAt }) => !readAt).map(({ id }) => id)
+      if (seen.length) await changeOmakase(runtime, 'read-advice', { ids: seen }, { now })
+      return result
+    }
+    if (answer.action === 'say') {
+      if (mine.includes(text)) return stop('repeat', t('The orchestrator wrote the same message twice.', '오케스트레이터가 같은 메시지를 되풀이했습니다.'))
+      return receipt(said(await recorded(await change('next', { text, pick }))))
+    }
+    // Nobody answers a question, so one leaves the proposal too.
+    if (answer.action !== 'complete') {
+      const left = await recorded(await stop('leave', text))
+      return left.ok && left.reason === 'leave' ? { ...left, action: 'leave', text, why: reason } : left
+    }
+    // A release lands nothing by itself: the host sees whether it was published.
+    const work = run.omakase === 'release' ? { tip: null, open: null } : await openWork(context, run)
+    if (!work.open) {
+      const finished = await recorded(await change('finish', { state: 'complete', title: text, commit: work.tip }))
+      return receipt(finished.ok ? { ok: true, action: 'complete', text, why: reason, run: finished.run } : finished)
+    }
+    if (turn === YAMMY_TALK.early) return stop('repeat', t(`The work did not land: ${work.open}.`, `작업이 반영되지 않았습니다: ${work.open}.`))
+    early = work.open
+  }
 }

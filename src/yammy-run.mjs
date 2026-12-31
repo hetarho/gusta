@@ -10,6 +10,7 @@ import { routeAgent } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
+import { changeOmakase, isOmakase, limitsEnd, nextOmakase, readOmakase } from './omakase.mjs'
 import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
 import { quoteFields, quoteLine, sections } from './spec-format.mjs'
@@ -17,7 +18,8 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { git } from './workspace.mjs'
 
-export const STOP_REASONS = ['owner', 'time-limit', 'usage-limit', 'error', 'repeat', 'question']
+// leave: the orchestrator of an omakase project found no way.
+export const STOP_REASONS = ['owner', 'time-limit', 'usage-limit', 'error', 'repeat', 'question', 'leave']
 const PICK_KINDS = ['sketch', 'showcase']
 // refused: the newest refused proposals. text: characters of a title or a reason. earlier: ended proposals kept beside the
 // working and the waiting ones and those of the working series, which all stay. nextMs: the least time left for a next
@@ -37,7 +39,8 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 // the run started last with --series, else null. held: the conversations no owner has taken over since the
 // planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug }.
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
-// of the last proposal that found nothing. interval: the value last seen by run-due, and when it was first seen.
+// of the last proposal that found nothing. `omakase` on a proposal and on its series: the step of an omakase project that it
+// carries out, foundation, repair, release or the id of a feature (ARCH-59). interval: the value last seen by run-due, and when it was first seen.
 const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
@@ -81,7 +84,7 @@ function endSeries(state, at, reason) {
 function end(state, run, ended, at, fields = {}) {
   Object.assign(run, { state: ended, endedAt: iso(at), ...fields })
   if (!run.next?.delivered) run.next = null
-  if (run.series && run.series === state.series?.id && (ended === 'empty' || ENDS_RUN.includes(run.reason))) endSeries(state, at, run.reason)
+  if (run.series && run.series === state.series?.id && (run.omakase || ended === 'empty' || ENDS_RUN.includes(run.reason))) endSeries(state, at, run.reason)
 }
 
 // A deadline that passed ends its proposal and its run in every reading. The next transaction writes it.
@@ -170,6 +173,8 @@ const REFUSED = {
   'no-run': '해당하는 Yammy 실행이 없습니다. run-status로 확인하세요.',
   'no-proposal': '완성된 제안이 아닙니다.',
   'not-held': '기획 에이전트의 대화가 아닙니다. 소유자가 넘겨받았으면 소유자의 선택으로 다시 실행하세요.',
+  omakase: '오마카세가 만드는 프로젝트에서는 소유자가 넘겨받을 때까지 Yammy 실행을 시작하지 않습니다.',
+  'not-due': '오마카세가 지금 할 단계가 아닙니다. vibe omakase next로 확인하세요.',
   'no-message': '보낼 메시지가 아닙니다. 이미 보냈거나 버린 메시지입니다.',
 }
 const refuse = (reason, run = null) => ({ ok: false, reason, message: REFUSED[reason], ...(run ? { run } : {}) })
@@ -206,8 +211,8 @@ function onProposal(state, input, act) {
 
 // What stays of an ended proposal beside the last one. With its works: the caller may stop them only after the next started.
 const inShort = (run) => {
-  const { id, series, number, conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told } = run
-  return { id, series, number, want: wantOf(run), conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told }
+  const { id, series, number, omakase, conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told } = run
+  return { id, series, number, ...(omakase ? { omakase } : {}), want: wantOf(run), conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told }
 }
 // Makes the record of a new proposal the last one.
 function propose(state, at, fields) {
@@ -223,11 +228,14 @@ function propose(state, at, fields) {
 }
 // A request to the owner that the coordinator of a complete proposal still writes, as the server alone knows.
 const asksStill = (run) => run?.state === 'complete' && !run.settled && !run.told && !run.takenAt
+// No allowed account can run: a proposal of an omakase project waits for one in place of its end.
+const waitsForLimit = (run, input) => Boolean(run?.omakase) && run.state === 'working' && input.reason === 'usage-limit'
 // The whole run: the proposal that works, with `asking` also one whose request is not settled, and the run itself. The command
 // takes it with the owner's reason alone; the code around the talk may give another. A file without a series has its one
 // working proposal to stop.
 function stopAll(state, input, at) {
   const { series } = state, working = workingRuns(state)
+  if (waitsForLimit(working[0], input)) return { ok: true, waits: true, run: working[0], series }
   if (!series && working.length !== 1) return refuse(working.length ? 'no-id' : 'no-run')
   const run = working[0] ?? (input.asking && asksStill(state.run) ? state.run : null)
   if (run) end(state, run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
@@ -239,6 +247,7 @@ function stopAll(state, input, at) {
 // past beside another reason than `due` says that a run is put off. facts: quota(), routable() and landTip(). routable() asks
 // the tools without a limit on record too, so it comes last: only a run that would start now waits for them.
 async function dueness(state, value, at, facts) {
+  if (isOmakase(await facts.omakase?.())) return { due: false, reason: 'omakase', dueAt: null }
   const every = yammyIntervalMs(value)
   if (every === null) return { due: false, reason: 'off', dueAt: null }
   const seenAt = state.interval?.value === value ? Date.parse(state.interval.seenAt) : at
@@ -258,7 +267,12 @@ function seeInterval(state, value, at) {
 // What each step does to the record inside its transaction. next, answer, deliver, note, work, pick, unpick, hold and release
 // belong to the code around the talk and have no command.
 const CHANGES = {
-  async start(state, { conversation = null, hours, level, focus = null, interval, series = false }, at, facts) {
+  // omakase: the step it carries out, which must be the one that the record of the omakase project names.
+  async start(state, { conversation = null, hours, level, focus = null, interval, series = false, omakase = null }, at, facts) {
+    const record = await facts.omakase?.() ?? null
+    if (isOmakase(record) ? !omakase : omakase) return refuse(omakase ? 'not-due' : 'omakase')
+    if (omakase && proposalDue(record, at) !== omakase) return refuse('not-due')
+    if (omakase) [hours, level, focus] = [record.hours, YAMMY_LEVELS.at(-1), null]
     if (interval !== undefined) {
       seeInterval(state, interval, at)
       const { due, reason, dueAt } = await dueness(state, interval, at, facts)
@@ -268,15 +282,17 @@ const CHANGES = {
     if (refused) return refused
     // A run never starts a second one: only the owner's word opens its conversation again.
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
-    const landTip = await facts.landTip(), deadline = iso(at + hours * 3600000)
-    state.series = series ? { id: randomUUID(), startedAt: iso(at), deadline, hours, level, focus, state: 'working', reason: null, endedAt: null } : null
-    return propose(state, at, { series: state.series?.id ?? null, number: 1, conversation, deadline, hours, level, focus, landTip })
+    const landTip = await facts.landTip(), deadline = record && omakase ? record.deadline : iso(at + hours * 3600000), own = omakase ? { omakase } : {}
+    state.series = series || omakase ? { id: randomUUID(), startedAt: iso(at), deadline, hours, level, focus, ...own, state: 'working', reason: null, endedAt: null } : null
+    return propose(state, at, { series: state.series?.id ?? null, number: 1, ...own, conversation, deadline, hours, level, focus, landTip })
   },
   // The next proposal of the run, in a conversation of its own. `late` and `stuck` end the run here.
   async continue(state, { conversation = null }, at, facts) {
     const { series } = state
     if (!series) return refuse('no-run')
     const refused = (reason, run) => ({ ...refuse(reason, run), series })
+    // Its next step comes from the record of the omakase project.
+    if (series.omakase) return refused('omakase', state.run)
     if (series.state !== 'working') return refused('ended', state.run)
     const [working] = workingRuns(state)
     if (working) return refused('working', working)
@@ -290,7 +306,7 @@ const CHANGES = {
     return propose(state, at, { series: id, number: state.run.number + 1, conversation, deadline, hours, level, focus, landTip: await facts.landTip() })
   },
   finish: (state, input, at) => ofRun(state, input, (run) => {
-    end(state, run, input.state, at, { title: short(input.title) || null })
+    end(state, run, input.state, at, { title: short(input.title) || null, ...(input.commit ? { commit: input.commit } : {}) })
     if (run.state === 'empty') state.emptyTip = run.landTip
     return { ok: true, run }
   }),
@@ -302,6 +318,7 @@ const CHANGES = {
     if (!input.id && input.reason !== 'owner' || ambiguous(state, input)) return refuse('no-id')
     const run = toEnd(state, input)
     if (run?.state === 'stopped') return { ok: true, run }
+    if (waitsForLimit(run, input)) return { ok: true, waits: true, run }
     const stop = () => {
       end(state, run, 'stopped', at, { reason: input.reason, detail: short(input.detail) || null })
       return { ok: true, run }
@@ -397,12 +414,39 @@ const CHANGES = {
   }),
 }
 
+// The step of an omakase project that a proposal carries out now, by the name that `run-start --omakase` takes.
+export function proposalDue(record, at) {
+  const { step, id } = nextOmakase(record, at)
+  return step === 'feature' ? id : step === 'publish' ? 'release' : ['foundation', 'repair'].includes(step) ? step : null
+}
+// What the start and the end of a proposal mean for the record of its omakase project. The owner's Stop, a take-over and the
+// end of the period stand in that record by themselves. A release that ends without its request counts as a failed publishing.
+function tellOmakase(runtime, run, deps) {
+  const { omakase: step, state, reason, detail, commit = null } = run, change = (name, input) => changeOmakase(runtime, name, input, deps)
+  const entry = (input) => change(step === 'foundation' ? step : 'feature', { id: step, proposal: run.id, ...input }), built = !['repair', 'release'].includes(step)
+  if (state === 'working') return built ? entry({ state: 'working' }) : null
+  if (state === 'taken' || ['owner', 'time-limit'].includes(reason)) return null
+  if (reason === 'error') return change('error', { detail })
+  if (state !== 'complete') return built ? entry({ state: 'left', reason: detail ?? reason ?? state }) : step === 'repair' ? change('repair') : change('publish', { ok: false, reason: detail ?? reason ?? state })
+  return built ? entry({ state: 'landed', commit }) : step === 'repair' ? change('repair') : null
+}
+
 // One change as one transaction: the reading, every check and the write.
 export function changeYammyRun(runtime, step, input, { now = Date.now, facts } = {}) {
   const file = runFile(runtime)
   return controlTransaction(file, async () => {
     const state = await load(runtime), before = JSON.stringify(state), at = now()
-    const result = await CHANGES[step](settle(state, at), input, at, facts)
+    settle(state, at)
+    const working = () => workingRuns(state).filter((run) => run.omakase).map(({ id }) => id), worked = working()
+    const result = await CHANGES[step](state, input, at, facts)
+    // Before the run file is written: a server that ends in between finds the proposal working, and ends it again.
+    const works = working(), begun = works.find((id) => !worked.includes(id)), ended = worked.find((id) => !works.includes(id))
+    const told = begun || ended ? await tellOmakase(runtime, all(state).find(({ id }) => id === (begun ?? ended)), { now }) : null
+    if (begun && told?.ok === false) return refuse('not-due')
+    if (result.waits) {
+      const until = await limitsEnd(runtime, at), waited = await changeOmakase(runtime, 'wait', { until }, { now })
+      result.until = waited.record?.waitUntil ?? null
+    }
     if (JSON.stringify(state) !== before) await atomicJSON(file, state)
     return result
   })
@@ -412,6 +456,16 @@ export function changeYammyRun(runtime, step, input, { now = Date.now, facts } =
 export async function forgetPick(runtime, kind, slug) {
   const there = (state) => state.picks.some((pick) => pick.kind === kind && pick.slug === slug)
   await load(runtime).then((state) => there(state) && changeYammyRun(runtime, 'unpick', { kind, slug })).catch(() => {})
+}
+
+// What keeps a proposal of an omakase project from being complete: { open, tip }, `open` null once its work has landed. The
+// land branch must have moved since the proposal began, and every task it brought there must be done.
+export async function openWork(context, run) {
+  const tip = await landTip(context)
+  if (!tip || tip === run.landTip) return { tip, open: 'the land branch has no new commit since this proposal began' }
+  const tasks = async (ref) => ref ? (await git(context.root, ['ls-tree', '--name-only', ref, '--', 'spec/tasks/'])).split('\n').map((file) => /^spec\/tasks\/(T\d+)\./.exec(file)?.[1]).filter(Boolean) : []
+  const before = await tasks(run.landTip), left = (await tasks(tip)).filter((id) => !before.includes(id))
+  return { tip, open: left.length ? `these tasks are still open on the land branch: ${left.join(', ')}` : null }
 }
 
 // Where land stands on this device, without a fetch: its remote-tracking branch, else the local one. null: no land branch.
@@ -439,7 +493,7 @@ function accountFacts({ settings, runtime }, { now, catalog }) {
 
 const TARGET = ['id', 'conversation']
 // The options of each step. --target, --remote and --json go with every one.
-const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [],
+const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [],
   'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-refuse': [...TARGET, 'title', 'reason'] }
 const RUN_ONLY = [...new Set(Object.values(STEPS).flat())].filter((name) => !['hours', 'level', 'reason'].includes(name))
 export const isRunStep = (step) => String(step ?? '').startsWith('run-')
@@ -461,12 +515,13 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   if (level !== undefined && !YAMMY_LEVELS.includes(level)) fail(`--level에 ${YAMMY_LEVELS.join('|')} 중 하나를 지정하세요.`)
   if (step === 'run-finish' && !['complete', 'empty'].includes(state)) fail('--state에 complete|empty 중 하나를 지정하세요.')
   if (step === 'run-stop' && !STOP_REASONS.includes(reason)) fail(`--reason에 ${STOP_REASONS.join('|')} 중 하나를 지정하세요.`)
+  if (rest.omakase && Object.keys(rest).some((name) => !['omakase', 'conversation'].includes(name))) fail('--omakase는 --conversation과만 함께 씁니다. 기간은 오마카세 기록을 따릅니다.')
   if (rest.all && reason !== 'owner') fail('--all은 --reason owner와만 씁니다.')
   if (step === 'run-refuse' && !reason?.trim()) fail('--reason에 소유자가 거절한 이유를 지정하세요.')
 
   const context = await vibeSession({ targetRoot, remote }), { values } = context.settings
   const readCatalog = catalog ?? ((policy) => agentCatalog({ targetRoot: context.root, env }, { agents: policy.tools.join(','), limits: () => null }))
-  const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context) }
+  const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context), omakase: () => readOmakase(context.runtime, { now }) }
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   if (step === 'run-status') {
     const read = await readYammyRun(context.runtime, { now })

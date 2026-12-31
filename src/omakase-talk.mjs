@@ -3,8 +3,8 @@
 import { executeAgentAdapter, IDEA_NEEDS, plannerFlags } from './agent-adapter.mjs'
 import { minPaceFromSettings } from './agent-policy.mjs'
 import { SkillPackageError } from './errors.mjs'
-import { IDEAS, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, changeOmakase, readOmakase, reviewsOf, seated, tally, VOTE } from './omakase.mjs'
-import { activeLimits, earliestReset, GUESS_MS, limitHolds, readLimits } from './provider-limits.mjs'
+import { changeOmakase, IDEAS, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
+import { readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { tasteContext } from './taste.mjs'
 import { readUiLanguage } from './ui-language.mjs'
@@ -20,7 +20,6 @@ const HOUR = 3600000
 const cut = (text, most) => [...text.replace(/\s+/g, ' ').trim()].slice(0, most).join('')
 const list = (lines, none) => lines.length ? lines.map((line) => `- ${line}`).join('\n') : `- ${none}`
 const data = (entries, none) => list(entries.map((entry) => JSON.stringify(entry)), none)
-const sameRoute = (a, b) => a.tool === b.tool && (a.model ?? null) === (b.model ?? null)
 const unread = (record, id) => id === record.orchestrator ? record.advice.filter(({ readAt }) => !readAt) : []
 
 // ---- Prompts
@@ -231,17 +230,13 @@ export async function omakaseStep(context, { now = Date.now, env = process.env, 
     const reviewing = step.endsWith('-review'), author = reviewing ? record.participants.find(({ id }) => id === record.orchestrator) : null
     const routes = omakaseRoutes({ catalog: desk.listing, limits: await readLimits(runtime), policy: desk.policy, minPace: minPaceFromSettings(settings), ranking: scores, efforts: desk.efforts, now: now(),
       ...(reviewing ? { kind: 'review', author } : {}) })
-    return routes.filter((route) => !spoiled.has(modelOf(route)) && !closed.some((other) => sameRoute(other, route)) && !desk.out.some((block) => (!block.account || block.account === route.account) && limitHolds(block, route)))
+    return openRoutes(routes, { closed, out: desk.out }).filter((route) => !spoiled.has(modelOf(route)))
   }
   // Who goes on in place of a participant that gave no answer, as a change of the record. null: nobody can.
   async function successor(participant, limited) {
     const routes = await routesLeft(), others = seated(record).filter(({ id }) => id !== participant)
+    if (['plan', 'settle-plan'].includes(step)) return orchestratorAfter(record, routes)
     const free = (route) => !others.some((other) => modelOf(other) === modelOf(route))
-    if (['plan', 'settle-plan'].includes(step)) {
-      // The orchestrator's seat goes to the best route, also where that is another participant's.
-      const next = routes.find((route) => free(route) || others.some((other) => sameRoute(other, route))), other = next && others.find((entry) => sameRoute(entry, next))
-      return !next ? null : other ? ['orchestrator', { participant: other.id }] : ['replace', { participant, by: next }]
-    }
     const answered = step === 'message' ? messagesOf(record).filter(({ round }) => round === first.round).length : reviewsOf(record, step === 'plan-review' ? 'plan' : 'final').length
     if (!limited && answered >= (step === 'message' ? OMAKASE.least : 1)) return ['skip', { participant }]
     const by = routes.filter(free).find(({ tool }) => !others.some((other) => other.tool === tool)) ?? routes.find(free)
@@ -255,8 +250,7 @@ export async function omakaseStep(context, { now = Date.now, env = process.env, 
     const next = await successor(participant, Boolean(error.noRoute))
     if (next) return change(...next)
     if (!error.noRoute) return change('error', { detail: error.message })
-    const held = activeLimits(await readLimits(runtime), now()).filter(({ tool }) => desk.policy.tools.includes(tool))
-    return change('wait', { until: new Date(earliestReset(held) ?? now() + GUESS_MS).toISOString() })
+    return change('wait', { until: await limitsEnd(runtime, now(), desk.policy.tools) })
   }
 
   // Each turn records an answer, changes who sits there, waits or ends the work, so that the step is through in the end.
