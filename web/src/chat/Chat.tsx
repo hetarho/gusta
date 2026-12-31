@@ -433,7 +433,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           send={() => andShow(() => void store.send(view))}
           attachments={state.draftAttachments[view.stream] ?? []} external={external} preparing={Boolean(state.preparing[view.stream])}
           issue={state.imageIssues[view.stream]}
-          addImages={(files) => void store.addImages(view.stream, files)}
+          addImages={(files, imagesOnly) => void store.addImages(view.stream, files, imagesOnly)}
           removeAttachment={(index) => store.removeAttachment(view.stream, index)}
           model={model}
           tools={<VoiceToggle lang={lang} {...voice} unavailable={voiceUnavailable} statusId={voiceStatusId} tell={() => askVoice(true)} />}

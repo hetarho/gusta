@@ -155,7 +155,9 @@ it('keeps a room in scope with its commands and no setting', async () => {
   // One sketch of the room waits: the word of its view carries the count.
   expect(viewTab('Sketch').textContent).toBe('Sketch1 waiting for your choice');
   expect(app.host.querySelector('textarea')).not.toBeNull();
-  expect(app.host.querySelector('input[type="file"]')?.getAttribute('accept')).toBe('image/*');
+  // Images only, so + picks them without a popover (WEB-72).
+  expect([...app.host.querySelectorAll('input[type="file"]')].map((input) => input.getAttribute('accept'))).toEqual(['image/*']);
+  expect(app.button('Attach files')!.hasAttribute('popovertarget')).toBe(false);
   await app.frame({ type: 'waiting', id: 'file', text: '[File notes.zip · /files/00000000-0000-4000-8000-000000000001/notes.zip]' });
   expect(app.host.querySelector('.waiting-message .file-row')?.textContent).toBe('notes.zip');
   expect(app.get).not.toHaveBeenCalledWith('/api/rooms/sample/files');

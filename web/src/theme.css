@@ -597,6 +597,20 @@
   /* A row of the room's menu. A dimmed one keeps its reason readable. */
   .menu-row { @apply flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-raised; outline-offset: -2px; }
   .menu-row .icon { @apply shrink-0 text-accent; }
+  /* What + offers. It stands over the button, which gives it its place. */
+  .attach-popover {
+    inset: auto;
+    margin: 0 0 calc(var(--spacing) * 2);
+    min-width: 10rem;
+    border: 1px solid;
+    border-color: var(--edge-dense);
+    border-radius: var(--radius-glass);
+    padding: var(--spacing);
+    color: var(--color-ink);
+    background: var(--solid-dense);
+    box-shadow: var(--depth-dense);
+  }
+  .attach-popover > .menu-row { min-height: var(--size-touch); }
   .menu-row[aria-disabled="true"] > :not(.menu-text), .menu-row[aria-disabled="true"] .menu-name { @apply opacity-45; }
   .menu-text { @apply min-w-0 flex-1; overflow-wrap: anywhere; }
   .menu-text > span { @apply block; }

@@ -242,11 +242,18 @@ it('opens the unrestricted picker and renders progress for a pasted file and a d
   app = await mount({ prepare, upload, answers: { [listPath]: { files: [], limits } } });
   mounted = true;
   await app.open();
-  const picker = app.host.querySelector<HTMLInputElement>('input[type="file"]')!;
-  expect(picker.hasAttribute('accept')).toBe(false);
-  const open = vi.spyOn(picker, 'click').mockImplementation(() => {});
-  await app.click('Attach files');
-  expect(open).toHaveBeenCalledOnce();
+  const [images, files] = app.host.querySelectorAll<HTMLInputElement>('input[type="file"]');
+  expect([images, files].map((input) => input.getAttribute('accept'))).toEqual(['image/*', null]);
+  // The + button opens the popover, and each of its rows opens its own picker (WEB-72).
+  const popover = document.getElementById(app.button('Attach files')!.getAttribute('popovertarget')!)!;
+  expect(popover.getAttribute('popover')).toBe('auto');
+  const rows = [...popover.querySelectorAll('button')];
+  expect(rows.map((button) => button.textContent)).toEqual(['Image', 'File']);
+  for (const [at, input] of [images, files].entries()) {
+    const open = vi.spyOn(input, 'click').mockImplementation(() => {});
+    await act(async () => rows[at].click());
+    expect(open).toHaveBeenCalledOnce();
+  }
   const zip = file(filename, 2048, 'application/zip');
   expect(await paste([zip])).toBe(true);
   const row = () => app.host.querySelector('.composer .file-row');
@@ -308,4 +315,16 @@ it('refreshes retention on a text message accepted from another paired device', 
   answers[listPath] = { files: [{ ...file, removesAt: new Date(Date.now() + 36 * 60 * 60 * 1000).toISOString() }], limits };
   await app.frame({ type: 'waiting', id: 'remote', text: 'Follow up from the other device' });
   expect(expiry()).toBe('2 KB · Removed in 2 days');
+});
+
+it('refuses another file from the image row and uploads nothing', async () => {
+  const upload = vi.fn();
+  const refuse: ImagePreparer = async () => ({ refused: 'type' });
+  app = await mount({ prepare: refuse, upload });
+  mounted = true;
+  await app.open();
+  await pick([file('notes.zip', 20, 'application/zip')]);
+  expect(alerts()).toEqual(['Could not read this image.']);
+  expect(upload).not.toHaveBeenCalled();
+  expect(app.host.querySelector('.composer .file-row')).toBeNull();
 });

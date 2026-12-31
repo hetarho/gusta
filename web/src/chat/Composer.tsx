@@ -10,7 +10,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
   lang: Language; draft: string; disabled: boolean; error: boolean | string;
   edit: (text: string) => void; send: () => void;
   attachments: Attachment[]; external: boolean; preparing: boolean; issue?: ImageIssue;
-  addImages: (files: File[]) => void; removeAttachment: (index: number) => void;
+  addImages: (files: File[], imagesOnly?: boolean) => void; removeAttachment: (index: number) => void;
   /** The control of the conversation's tool and model, before the further button. */
   model?: ReactNode;
   /** A further icon button, before Send. */

@@ -3018,10 +3018,11 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return run;
   }
 
-  function addImages(key: string, files: readonly Blob[]) {
+  /** `imagesOnly`: the owner asked for images, so another file is refused and not uploaded. */
+  function addImages(key: string, files: readonly Blob[], imagesOnly = false) {
     if (state.phase !== 'home') return Promise.resolve();
     // The photo path also accepts unnamed blobs from callers that supply the image bytes directly.
-    const photo = (file: Blob) => isPhotoMime(file.type) || (!file.type && !('name' in file));
+    const photo = (file: Blob) => imagesOnly || isPhotoMime(file.type) || (!file.type && !('name' in file));
     const images = files.filter(photo);
     const other = files.filter((file) => !photo(file));
     return Promise.all([prepareImages(key, images), addFiles(realKey(key), other)]).then(() => {});
@@ -4017,7 +4018,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     choose: (view: View, text: string) => choose(inConversation(view), text),
     postFrame: (view: View, frame: InputFrame) => postFrame(inConversation(view), frame),
     editDraft: (stream: string, text: string) => editDraft(keyOf(stream), text),
-    addImages: (stream: string, files: readonly Blob[]) => addImages(keyOf(stream), files),
+    addImages: (stream: string, files: readonly Blob[], imagesOnly?: boolean) => addImages(keyOf(stream), files, imagesOnly),
     removeImage: (stream: string, index: number) => removeImage(keyOf(stream), index),
     removeAttachment: (stream: string, index: number) => removeAttachment(keyOf(stream), index),
     listAttachedFiles: async (stream: string) => state.external ? [] : (await readFiles(transport, stream)).files,

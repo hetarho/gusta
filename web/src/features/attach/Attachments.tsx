@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
-import { PageIcon, PaperclipIcon } from '../../chat/icons';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type RefObject, type ToggleEvent } from 'react';
+import { createPortal } from 'react-dom';
+import { ImageIcon, PageIcon, PlusIcon } from '../../chat/icons';
 import { fill, t, type Language } from '../../i18n/strings';
 import type { Attachment, ImageIssue } from './image';
 import { readFileLabel, type readFiles, type UploadRow, type UploadedFile } from './file';
@@ -115,16 +116,41 @@ export function Thumbnails({ lang, images, remove }: {
   );
 }
 
-export function AttachButton({ lang, external, add }: { lang: Language; external: boolean; add: (files: File[]) => void }) {
-  const input = useRef<HTMLInputElement>(null);
+/** The + button. Its popover tells images from files (WEB-72). An external session sends images only, so there the button picks them at once. */
+export function AttachButton({ lang, external, add }: { lang: Language; external: boolean; add: (files: File[], imagesOnly?: boolean) => void }) {
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const popover = useRef<HTMLDivElement>(null);
+  const images = useRef<HTMLInputElement>(null);
+  const files = useRef<HTMLInputElement>(null);
+  const picked = (imagesOnly: boolean) => ({ currentTarget }: ChangeEvent<HTMLInputElement>) => {
+    add([...currentTarget.files ?? []], imagesOnly);
+    // The same file can be picked again after it is removed.
+    currentTarget.value = '';
+  };
+  const pick = (input: RefObject<HTMLInputElement | null>) => () => {
+    popover.current?.hidePopover?.();
+    input.current?.click();
+  };
+  // Over the button. From the foot of the window, so it stays there when the keyboard of a phone leaves.
+  const place = ({ newState, currentTarget }: ToggleEvent<HTMLDivElement>) => {
+    if (newState !== 'open') return;
+    const { left, top } = button.current!.getBoundingClientRect();
+    currentTarget.style.left = `${left}px`;
+    currentTarget.style.bottom = `${window.innerHeight - top}px`;
+  };
   return (
     <>
-      <input ref={input} type="file" accept={external ? "image/*" : undefined} multiple hidden onChange={({ currentTarget }) => {
-        add([...currentTarget.files ?? []]);
-        // The same file can be picked again after it is removed.
-        currentTarget.value = '';
-      }} />
-      <button type="button" className="tool" aria-label={t(lang, 'attach')} onClick={() => input.current?.click()}><PaperclipIcon /></button>
+      <input ref={images} type="file" accept="image/*" multiple hidden onChange={picked(true)} />
+      {!external && <input ref={files} type="file" multiple hidden onChange={picked(false)} />}
+      <button ref={button} type="button" className="tool" aria-label={t(lang, 'attach')}
+        {...external ? { onClick: pick(images) } : { popoverTarget: id }}><PlusIcon /></button>
+      {/* Outside the input box, whose rules for its buttons would restyle the rows. The browser closes it on a press outside, Escape and Back. */}
+      {!external && createPortal(
+        <div ref={popover} id={id} popover="auto" className="attach-popover" onBeforeToggle={place}>
+          <button type="button" className="menu-row" onClick={pick(images)}><ImageIcon />{t(lang, 'image')}</button>
+          <button type="button" className="menu-row" onClick={pick(files)}><PageIcon />{t(lang, 'file')}</button>
+        </div>, document.body)}
     </>
   );
 }

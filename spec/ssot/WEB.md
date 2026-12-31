@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r119 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r120 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1115,7 +1115,10 @@ gusta-first: [1, 2, 5]
   - An external session →=WEB-32 sees the line and follows it in a room of its scope, as it reads the room's conversations and Progress.
   - The lobby has no such line.
 - WEB-72 [o] The owner attaches files of any type, such as a zip or a pdf, to a message in the lobby and in rooms.
-  - One paperclip button takes photos and files. A file can also be pasted, or dropped on the box. A photo goes the way of photos →~WEB-11.
+  - A + button opens a small popover over it with two rows, Image and File. A press outside, Escape or the phone's Back closes it.
+    - Image picks images only, and another file picked there is refused with the reason in words. ← the owner wants images to have a way of their own
+    - File picks a file of any type.
+  - A file can also be pasted, or dropped on the box. A photo goes the way of photos →~WEB-11, whichever way it came.
   - Limits, storage and removal →=ARCH-60.
   - A chosen file is uploaded at once. Its row shows the name, the size and the share uploaded, and a button removes it. Send waits until every upload has ended.
   - A file over a limit, or one whose upload failed, is refused with the reason in words. The text and the other files stay.
@@ -1124,7 +1127,7 @@ gusta-first: [1, 2, 5]
   - A message with files is passed to a working turn as any text is →~ARCH-13. Withdrawing one that waits returns its files to the box.
   - A hand-over →~WEB-2 that names a file of the lobby gives the project a copy of its own.
   - There is no screen that lists or manages files. ← they clean up by themselves
-  - An external session attaches photos only →=WEB-32.
+  - An external session attaches photos only →=WEB-32. Its + button opens the choice of images at once, without the popover.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1197,6 +1200,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r120 261231 WEB-72✎ One paperclip button took photos and files → a + button opens a popover with Image, which takes images only, and File.
 - r119 261231 WEB-59✎ The new browser keys were `gusta:status-tab` alone → also `gusta:file-drafts`, for the attached files of unsent drafts.
 - r118 261231 WEB-48✎ Every environment value was secret and only the owner entered one → a value is open or secret, secret by default: the coordinator reads and changes the open ones, and the owner takes a change back. The values sheet one list of names and states → open values as cards with their value, secret ones in a locked list below.
 - r117 261231 WEB-11✎ WEB-23✎ WEB-25✎ WEB-32✎ WEB-72+ A message took photos only → also files of any type, shown with the days they are kept.
