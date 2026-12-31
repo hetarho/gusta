@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| t929 | srv2304254 | autopilot | 2026-12-31T00:56Z | 2026-12-31T00:59Z | - | gusta-session-start-t929-1cdf8a67 | 8d53aae499eb | b6e6fd6ecc3516aba6a5b308 |
 | listread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:13Z | - | gusta-session-start-listread-86d56372 | 800ecd779e05 | aacd3e08eb49d7d145bb2444 |
 
 ## inbox
@@ -61,7 +60,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| t929 | 2026-12-31T00:56Z | - | T930 |
 | listread | 2026-12-31T01:09Z | - | T932 |
 
 ## unlanded
@@ -79,6 +77,7 @@ gusta-kind: sessions
 | T932 | listread | gusta-session-start-listread-86d56372 | 800ecd779e05 | 2026-12-31T01:13Z |
 
 ## log
+- 261231 ended the reservation of t929 at 2026-12-31T01:14Z
 - 261231 T932 done
 - 261231 ended the reservation of jread at 2026-12-31T01:11Z
 - 261231 T931 done
@@ -98,4 +97,3 @@ gusta-kind: sessions
 - 261231 gusta-create-task WEB r114 T927 server placement then T928 client handoff
 - 261231 T927 T928 gaps: manual review and dry-run only. Unit prohibits subordinate agents. Confirmed source identity, draft timing, failure, external rights, tab order and response handling. T926 archived separately at 4f7866967266.
 - 261231 T926 done
-- 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
