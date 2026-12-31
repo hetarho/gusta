@@ -77,7 +77,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
       async askOmakase({ args, signal }) {
         assert.deepEqual(args, ['vibe', 'omakase', 'next', '--target', root, '--json'])
         const record = await read(), { step, round, discussion, missing } = nextOmakase(record, Date.now())
-        await model(step === 'message' ? `${step} ${round}` : step === 'final-review' ? `${step} ${round}` : step, signal)
+        // With no step due it writes the report of the end.
+        await model(['message', 'final-review'].includes(step) ? `${step} ${round}` : step === 'none' ? 'report' : step, signal)
         if (step === 'message') for (const participant of missing) await change(step, { participant, round, discussion, line: `Line ${round} of ${participant}`, text: `Text ${round} of ${participant}`,
           ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps' }] }), ...(round === 3 && { ranking: ['i1', 'i2'] }) })
         else if (step === 'plan') await change(step, { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: features.map(title => ({ title, want: `The ${title} works.` })) })
@@ -137,6 +138,8 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
     rewrite: fields => writeFileSync(omakaseFile(runtime), JSON.stringify({ ...JSON.parse(readFileSync(omakaseFile(runtime), 'utf8')), ...fields })),
     prompts: () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [],
     asked: () => until(async () => (await read()).state === 'asking' && services.omakase.now(id).state === 'asking', 'the work never ended'),
+    // The report is asked for after the owner is, and holds nothing up.
+    reported: () => until(() => calls.includes('report'), 'no report was asked for'),
     // The marked conversations in the order of their tabs: title, whether each is open and its state.
     tabs: async () => (await services.conversations.list(place, { open: true })).conversations.filter(({ mark }) => mark),
     // Beside the one request at the end, see test/web-omakase-owner.test.mjs.
@@ -152,8 +155,9 @@ test('the steps go from the discussion to the review, each feature in a marked c
   const room = await setup(t, { leaves: ['f1'], features: ['Timer', 'Sounds', 'Themes'] }), { room: id, conversation } = await room.press()
   assert.equal(id, room.id)
   await room.asked()
+  await room.reported()
   // A feature that was left out is followed by the next one.
-  assert.deepEqual(room.calls, [...CORE, ...['foundation', 'f1', 'f2', 'f3'].flatMap(proposal), 'final-review 1', ...RELEASES])
+  assert.deepEqual(room.calls, [...CORE, ...['foundation', 'f1', 'f2', 'f3'].flatMap(proposal), 'final-review 1', ...RELEASES, 'report'])
   const record = await room.read()
   assert.deepEqual([record.foundation.state, record.features.map(({ state, reason }) => [state, reason]), record.end.reason, record.repairs],
     ['landed', [['left', 'No way.'], ['landed', null], ['landed', null]], 'publish', 0])
@@ -224,7 +228,8 @@ test('a restart in each step goes on and sends no message twice', async t => {
     await room.start()
   }
   await room.asked()
-  assert.deepEqual(room.calls, [...wanted.flatMap(name => [name, name]), ...RELEASES])
+  await room.reported()
+  assert.deepEqual(room.calls, [...wanted.flatMap(name => [name, name]), ...RELEASES, 'report'])
   const tabs = await room.tabs(), first = await room.turns(conversation)
   assert.deepEqual(tabs.map(({ title }) => title), ['Foundation', 'Timer', 'Deployment', 'Deployment', 'Deployment'])
   assert.deepEqual([first.length, new Set(first.map(({ message }) => message)).size], [6, 6])
