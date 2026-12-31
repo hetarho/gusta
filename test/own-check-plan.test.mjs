@@ -27,7 +27,9 @@ test('the batch plan covers the unchanged manual and CI check in order', async (
   assert.deepEqual(batch.slice(0, 3), [web, scripts.test + ' {files}', validate].map(command => settings + ' ' + command))
   const install = scripts['build:web'].split(' && ')[0]
   assert.equal(batch[3], `export ${settings} && (test -s web/dist/index.html && test -s web/dist/build.json || (${install} && npm --prefix web run build)) && ${pack}`)
-  for (const file of files) assert.ok(checks[3].inputs.some(input => file === input || (file + '/').startsWith(input)), file)
+  for (const file of [...files, 'scripts/assert-pack.mjs', 'scripts/native-pack.mjs']) {
+    assert.ok(checks[3].inputs.some(input => file === input || (input.endsWith('/') && (file + '/').startsWith(input))), file)
+  }
 })
 
 test('the traced Git selection covers every test file under test/', async () => {

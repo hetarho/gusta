@@ -40,7 +40,7 @@
       "command": "export XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" && (test -s web/dist/index.html && test -s web/dist/build.json || (npm --prefix web ci --prefer-offline --no-audit --no-fund && npm --prefix web run build)) && npm run pack:check",
       "env": [],
       "inputs": [
-        "package.json", "package-lock.json", "scripts/assert-pack.mjs", "bin/", "src/", "skills/",
+        "package.json", "package-lock.json", "scripts/assert-pack.mjs", "scripts/native-pack.mjs", "bin/", "src/", "skills/",
         "web/", "CHANGELOG.md", "README.md", "LICENSE", ".gitignore"
       ]
     }
