@@ -8,6 +8,7 @@ import { coordinatorSkill } from './orchestrator.mjs'
 import { SHARED_CLIENTS, PROVIDERS } from './providers.mjs'
 import { callLocal } from './web-cli.mjs'
 import { projectId } from './web-contract.mjs'
+import { beginDocuments, beginRepository } from './new-project.mjs'
 import { HOST_USERS, projectAccess } from './host-users.mjs'
 import { changeKit, installRefusal, oneLine } from './web-kit.mjs'
 import { shareAccountUsage } from './web-lobby.mjs'
@@ -36,19 +37,20 @@ export function create(context) {
   }
   const runGit = (users, args, cwd) => users ? asProject(users, ['git', '-C', cwd, ...args]) : run(args, { cwd, env: baseEnv, windowsHide: true })
   // The root folder is the server's, so the project user cannot make a folder there.
-  async function make(users, folder) {
+  async function makeFolder(users, folder) {
     const made = await users.admin(['install', '-d', '-m', '2750', '-o', HOST_USERS.project, '-g', HOST_USERS.service, folder])
     if (made.code !== 0) throw refuse(made.stderr?.trim() || `The folder ${folder} was not made`)
   }
+  const isThere = target => io.lstat(target).then(() => true, error => { if (error.code === 'ENOENT') return false; throw error })
   // GUSTA puts the worktrees of a project beside it (worktreeHome in src/work-runtime.mjs).
-  const makeWorktrees = async (users, root) => { if (users) await make(users, path.join(root, '.gusta-worktrees')) }
+  const makeWorktrees = async (users, root) => { if (users) await makeFolder(users, path.join(root, '.gusta-worktrees')) }
   async function clone(users, url, folder, root) {
     if (!users) {
       const ssh = await runGit(null, ['config', '--get', 'core.sshCommand'], root).then(r => r.stdout.trim(), () => null)
       await run(['clone', '--', url, folder], { cwd: root, env: remoteEnv(baseEnv, ssh), windowsHide: true })
       return
     }
-    await make(users, folder)
+    await makeFolder(users, folder)
     const variables = Object.entries(remoteEnv({})).map(([name, value]) => `${name}=${value}`)
     try { await asProject(users, ['env', ...variables, 'git', 'clone', '--', url, folder], { timeout: 0 }) }
     catch (error) {
@@ -98,11 +100,22 @@ export function create(context) {
     for (const entry of entries) {
       if (!entry.available || !entry.root) continue
       const real = await io.realpath(entry.root).catch(() => null)
-      if (real && inside(root, real)) result.push({ id: projectId(real), name: path.basename(real), root: real })
+      if (real && inside(root, real)) {
+        const id = projectId(real)
+        // An omakase project is called by the name its plan settled (WEB-68). The folder keeps its first one.
+        result.push({ id, name: context.services.omakase?.nameOf(id) ?? path.basename(real), root: real })
+      }
     }
     return result
   }
-  async function find(id) { return (await list()).find(p => p.id === id || p.name === id) }
+  // The folder's name before a settled one, which sessions chose and another project can have too.
+  async function find(id) {
+    const all = await list()
+    return all.find(p => p.id === id || path.basename(p.root) === id) ?? all.find(p => p.name === id)
+  }
+  // Its routing counts the accounts by the figures the server holds (ARCH-16). A failure leaves the project added.
+  const share = project => Promise.resolve().then(() => shareUsage(project))
+    .catch(() => process.emitWarning(`The usage figures were not written into the limits record of the project ${project.name}.`))
   async function add(source) {
     const root = await rootPath(), users = await access(), provider = coordinator()
     let name, target
@@ -112,7 +125,7 @@ export function create(context) {
       if (!nameOK(name) || url.startsWith('-')) throw refuse('Invalid repository URL')
       target = path.join(root, name)
       await makeWorktrees(users, root)
-      if (await io.lstat(target).then(() => true, e => { if (e.code === 'ENOENT') return false; throw e })) throw refuse('Project folder already exists', 409)
+      if (await isThere(target)) throw refuse('Project folder already exists', 409)
       const temporary = path.join(root, `.${name}-${randomUUID()}`)
       try {
         await clone(users, url, temporary, root)
@@ -143,9 +156,41 @@ export function create(context) {
     const notInstalled = await install(users, target, provider)
     context.journal.append('lobby', 'rooms')
     const project = { id: projectId(target), name, root: target }
-    // Its routing counts the accounts by the figures the server holds (ARCH-16). A failure leaves the project added.
-    await Promise.resolve().then(() => shareUsage(project)).catch(() => process.emitWarning(`The usage figures were not written into the limits record of the project ${name}.`))
+    await share(project)
     return { ...project, ...notInstalled && { notInstalled } }
+  }
+  // Makes a new project without a remote in the folder `name` (ARCH-59), with GUSTA for `tools`. `begin(project)` writes what
+  // it starts with, before it is registered. Answers { project, undo }. A failure here leaves no folder, and `undo` takes
+  // back a project that was made. The caller tells the devices.
+  async function make(name, { tools, begin }) {
+    const root = await rootPath(), users = await access(), target = path.join(root, name)
+    const inProject = work => users ? users.invoke('./new-project.mjs', work.name, target) : work(target)
+    let registered = false
+    const undo = async () => {
+      if (registered) await removeProject(target)
+      await discard(users, target)
+    }
+    if (!nameOK(name)) throw refuse('Invalid project folder name')
+    await makeWorktrees(users, root)
+    if (await isThere(target)) throw refuse('Project folder already exists', 409)
+    await (users ? makeFolder(users, target) : io.mkdir(target))
+    const project = { id: projectId(target), name, root: target }
+    try {
+      await inProject(beginRepository)
+      for (const tool of tools) {
+        const notInstalled = await install(users, target, tool)
+        if (notInstalled) throw refuse(notInstalled, 424)
+      }
+      await inProject(beginDocuments)
+      await begin(project)
+      await registerProject({ targetRoot: target, exact: true, mark: false, kitless: true })
+      registered = true
+    } catch (error) {
+      await undo().catch(left => process.emitWarning(`The folder of a project that was not made stays: ${left.message}`))
+      throw error
+    }
+    await share(project)
+    return { project, undo }
   }
   // Answers nothing, or with what the hosted product left on the server (`left`).
   async function remove(id) {
@@ -156,10 +201,11 @@ export function create(context) {
     // While the project is still listed (WEB-48). What cannot be removed does not keep it.
     const cleaned = await context.services.live?.remove(project.id).catch(error => ({ ok: false, reason: error.message }))
     await removeProject(project.root)
+    context.services.omakase?.forget(project.id)
     context.journal.append('lobby', 'rooms')
     if (cleaned && !cleaned.ok) return { id: project.id, name: project.name, left: cleaned.reason }
   }
-  return { list, find, add, remove }
+  return { list, find, add, make, remove }
 }
 
 export function routes(context, service) {
