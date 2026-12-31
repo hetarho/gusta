@@ -2786,10 +2786,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-t929-1cdf8a67",
-      "head": "da714ddade237e25acd7010dea5b93ad44b62c04",
+      "head": "32c1db8412590285b8063128f31c5624c29c24c5",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T01:14:57.478Z",
+      "status": "working",
+      "at": "2026-12-31T01:15:57.090Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
@@ -2847,7 +2847,7 @@
       "pid": 1879074
     },
     "phase": "failed",
-    "signal": "2026-12-31T01:14:55.579Z",
+    "signal": "2026-12-31T01:15:57.090Z",
     "cohort": [
       {
         "id": "e66e8ab1dbb21b661ddc13ef",
