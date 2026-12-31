@@ -65,6 +65,7 @@ gusta-kind: sessions
 | 50f9658e | 2026-12-31T02:42Z | omakase-core omakase-host omakase-web | T936 T937 T938 T939 T940 T941 T942 T943 T944 T945 T946 T947 T948 T949 | T936 T937 T938 T939 T941 | T936:src/omakase.mjs,src/vibe.mjs,test/omakase.test.mjs T937:src/omakase-talk.mjs,src/yammy-planner.mjs,src/agent-adapter.mjs,src/omakase.mjs,test/omakase-talk.test.mjs T938:src/yammy-planner.mjs,src/yammy-run.mjs,src/omakase.mjs,test/yammy-planner.test.mjs,test/yammy-run.test.mjs T939:src/yammy-run.mjs,src/choices.mjs,src/vibe-ab.mjs,src/tui-coordinator.mjs,test/omakase-choices.test.mjs T940:skills/gusta-sketch/SKILL.md,skills/gusta-sketch/references/omakase.md,skills/gusta-lobby/SKILL.md,README.md,docs/design-notes.md T941:src/web-contract.json,src/web-contract.mjs,web/src/api/omakase.ts,web/src/api/__fixtures__/server.json,test/web-contract-omakase.test.mjs T942:src/web-omakase.mjs,src/web-projects.mjs,src/web-server.mjs,src/new-project.mjs,test/web-omakase.test.mjs T943:src/web-omakase.mjs,src/web-yammy.mjs,src/web-rooms.mjs,src/host-yammy.mjs,test/web-omakase-loop.test.mjs T944:src/publish-live-requests.mjs,src/publish-live.mjs,src/web-omakase.mjs,test/omakase-publish.test.mjs T945:src/web-omakase.mjs,src/web-rooms.mjs,src/web-notices.mjs,test/web-omakase-owner.test.mjs T946:web/src/features/omakase/OmakaseStart.tsx,web/src/features/omakase/start.spec.tsx,web/src/App.tsx,web/src/i18n/strings.ts,web/src/theme.css T947:web/src/screens/Home.tsx,web/src/App.tsx,web/src/features/omakase/OmakaseLine.tsx,web/src/i18n/strings.ts,web/src/theme.css T948:web/src/features/omakase/Stage.tsx,web/src/features/omakase/stage.spec.tsx,web/src/chat/Chat.tsx,web/src/i18n/strings.ts,web/src/theme.css T949:web/src/features/omakase/OmakaseRequest.tsx,web/src/features/omakase/request.spec.tsx,web/src/screens/Room.tsx,web/src/i18n/strings.ts,web/src/theme.css |
 
 ## log
+- 261231 ideation running-work-by-name converted: ARCH-8 WEB-28 WEB-68, T950-T955
 - 261231 ideation yammy-omakase converted: ARCH-59, WEB-68..70, T936..T949
 - 261231 ended the reservation of repair2 at 2026-12-31T02:27Z
 - 261231 sketch running-work-by-name start
@@ -84,4 +85,3 @@ gusta-kind: sessions
 - 261231 T933 done
 - 261231 ended the reservation of listread at 2026-12-31T01:15Z
 - 261231 ended the reservation of t929 at 2026-12-31T01:14Z
-- 261231 T932 done
