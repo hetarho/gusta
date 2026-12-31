@@ -75,6 +75,7 @@ gusta-kind: sessions
 | T930 | t929 | gusta-session-start-t929-1cdf8a67 | dbf463cebb64 | 2026-12-31T00:58Z |
 
 ## log
+- 261231 sketch conversation-list-read: branch with measurements ready
 - 261231 T930 done
 - 261231 T930 done
 - 261231 ended the reservation of t929 at 2026-12-31T00:55Z
@@ -94,4 +95,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot WEB start
 - 261231 T925 done
 - 261231 ended the reservation of backkey at 2026-12-31T00:25Z
-- 261231 T924 done
