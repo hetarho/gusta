@@ -8,7 +8,6 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | fb183c37 | srv2304254 | autopilot | 2026-12-31T10:14Z | 2026-12-31T10:14Z | - | gusta-chat-63dd53c3 | 1293c96b3637 | - |
-| c541bb59 | srv2304254 | autopilot | 2026-12-31T10:20Z | 2026-12-31T10:32Z | - | gusta-chat-prod | 204d26c68fce | - |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -71,7 +70,6 @@ gusta-kind: sessions
 | tag | at | lanes | tasks | working | files |
 |---|---|---|---|---|---|
 | fb183c37 | 2026-12-31T10:14Z | chat-files-message chat-files-rows | T959 T960 T961 T962 | T959 T960 T961 T962 | T959:src/editor-chat.mjs,src/chat.mjs,src/conversations.mjs,src/web-conversations.mjs,test/chat-files-rules.test.mjs T960:web/src/features/attach/file.ts,web/src/app/store.ts,web/src/app/outbox.ts,web/src/api/conversations.ts,web/src/features/attach/file.spec.ts T961:web/src/features/attach/Attachments.tsx,web/src/chat/Composer.tsx,web/src/chat/Messages.tsx,web/src/i18n/strings.ts,web/src/theme.css T962:src/web-rooms.mjs,src/web-lobby.mjs,src/web-handover.mjs,test/web-files-messages.test.mjs |
-| c541bb59 | 2026-12-31T10:20Z | loop-mode | T986 | - | T986:src/vibe-loop.mjs,skills/gusta-start/SKILL.md,skills/gusta/SKILL.md,docs/cli.md,test/loop-work-mode.test.mjs,test/settings.test.mjs |
 
 ## unlanded
 | id | tag | branch | commit | at |
@@ -96,6 +94,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 261231 ended the reservation of c541bb59 at 2026-12-31T10:32Z
 - 261231 T986 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T10:20Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T10:14Z
@@ -115,4 +114,3 @@ gusta-kind: sessions
 - 261231 T987 done
 - 261231 T984 done
 - 261231 T983 done
-- 261231 ended the reservation of c541bb59 at 2026-12-31T09:18Z
