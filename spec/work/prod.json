@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:53:07.611Z",
-  "sourceCommit": "0232a36235f402f2c69b214f7a31e81b715e9af0",
+  "snapshotAt": "2026-12-31T08:58:01.519Z",
+  "sourceCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -24,6 +24,32 @@
       "T980",
       "T985"
     ],
+    "runner": {
+      "id": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T08:53:13.064Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
       "adapter": "builtin",
@@ -73,11 +99,11 @@
   },
   "summary": {
     "total": 9,
-    "completed": 1,
-    "remaining": 8,
-    "running": 2,
-    "review": 0,
-    "blocked": 5,
+    "completed": 3,
+    "remaining": 6,
+    "running": 0,
+    "review": 5,
+    "blocked": 0,
     "unassigned": 1
   },
   "tasks": [
@@ -86,7 +112,7 @@
       "title": "A pass of a planned check counts in every worktree",
       "dep": [],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T974",
@@ -95,7 +121,7 @@
         "T973"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T975",
@@ -104,14 +130,14 @@
         "T974"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T977",
       "title": "`vibe plan-apply` writes decisions, tasks and STATE from data",
       "dep": [],
       "lane": "plan-data",
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T978",
@@ -120,7 +146,7 @@
         "T977"
       ],
       "lane": "plan-data",
-      "status": "doing"
+      "status": "reviewing"
     },
     {
       "id": "T979",
@@ -128,20 +154,6 @@
       "dep": [],
       "lane": "mode",
       "status": "todo"
-    },
-    {
-      "id": "T980",
-      "title": "Lint warns of a decision that names a missing file",
-      "dep": [],
-      "lane": "paths",
-      "status": "blocked"
-    },
-    {
-      "id": "T985",
-      "title": "A free slot of a work group takes new work while a sibling runs",
-      "dep": [],
-      "lane": "slots",
-      "status": "blocked"
     }
   ],
   "attempts": [
@@ -155,27 +167,33 @@
         "T975"
       ],
       "lane": "checks",
-      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+      "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
-        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1"
       ],
-      "status": "blocked",
-      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
+      "verifiedCommit": "a414694d114b09022430da39414b8f2f016a7063",
+      "submittedBase": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+      "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+      "submittedAt": "2026-12-31T08:56:56.063Z",
+      "risk": null,
       "dispatch": {
-        "id": "de767c21-9b0a-48e1-953e-401d02a9ddc4",
-        "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
+        "id": "34b82c28-970b-49be-9582-47764f37f6ed",
+        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:52:58.467Z",
-        "finishedAt": "2026-12-31T08:53:04.720Z",
-        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
-        "summary": null
+        "startedAt": "2026-12-31T08:54:27.812Z",
+        "finishedAt": "2026-12-31T08:55:26.475Z",
+        "error": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요.",
+        "summary": "T975 검사 계획을 완성했습니다. 기존 npm 검사 순서와 329개 테스트 파일을 대조하고, 패키징 입력에서 누락된 native-pack.mjs를 보완했습니다. 태스크 검사 2건과 lint가 통과했습니다. 기존 lint 경고는 남아 있습니다. ARCH-5 연결은 채택 후 기획자가 진행하며, 전체 검사와 빌드는 공동 최종 관문으로 넘겼습니다."
       },
       "steps": [
         {
@@ -201,6 +219,25 @@
               "finishedAt": "2026-12-31T08:30:31.535Z"
             }
           ]
+        },
+        {
+          "taskId": "T975",
+          "commit": "a414694d114b09022430da39414b8f2f016a7063",
+          "at": "2026-12-31T08:56:56.008Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:56:55.563Z",
+              "finishedAt": "2026-12-31T08:56:55.823Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:56:55.563Z",
+          "finishedAt": "2026-12-31T08:56:55.823Z"
         }
       ]
     },
@@ -303,22 +340,33 @@
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1"
       ],
-      "status": "doing",
+      "status": "reviewing",
       "reason": null,
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
+      "verifiedCommit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+      "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+      "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+      "submittedAt": "2026-12-31T08:55:09.262Z",
+      "risk": null,
       "dispatch": {
-        "id": "60e1a0b1-fbf0-4b7f-a6fd-a478c3b5bfb8",
-        "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
-        "role": "worker",
+        "id": "c6b06535-4e14-4bcb-86fe-e502b57294aa",
+        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+        "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
-        "status": "finished",
-        "startedAt": "2026-12-31T08:44:11.034Z",
-        "finishedAt": "2026-12-31T08:46:43.258Z",
-        "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
-        "summary": "T978 수정 요청을 처리했습니다. 기존 수정 사항을 유지하고 지정된 두 검사 명령을 그대로 재실행해 각각 38/38개와 6/6개가 통과했습니다. 추가 코드 변경 없이 태스크 검증 기록을 갱신했습니다. 기존 경고 5건과 검토 후보 21건은 범위 밖이며, 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        "status": "running",
+        "startedAt": "2026-12-31T08:55:33.157Z"
+      },
+      "review": {
+        "id": "3b2bde64-2a0a-40ea-ba0e-519a013fa53e",
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+        "status": "reviewing",
+        "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+        "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+        "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+        "createdAt": "2026-12-31T08:55:31.980Z"
       },
       "reviewHistory": [
         {
@@ -354,6 +402,25 @@
               "finishedAt": "2026-12-31T08:35:50.927Z"
             }
           ]
+        },
+        {
+          "taskId": "T978",
+          "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+          "at": "2026-12-31T08:55:09.214Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:55:08.735Z",
+              "finishedAt": "2026-12-31T08:55:09.021Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:55:08.735Z",
+          "finishedAt": "2026-12-31T08:55:09.021Z"
         }
       ]
     },
@@ -365,28 +432,74 @@
         "T980"
       ],
       "lane": "paths",
-      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+      "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
-        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2"
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
       ],
-      "status": "blocked",
-      "reason": "runner stopped before launch",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-31T08:46:46.870Z",
       "startCommit": "03ca001aefbae866118659ddde263ca3ca5b0d8a",
+      "verifiedCommit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+      "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+      "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+      "submittedAt": "2026-12-31T08:55:38.333Z",
+      "risk": null,
       "dispatch": {
-        "id": "5a7f183b-1335-4fa4-b26d-6605e2af81c2",
-        "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
-        "role": "worker",
+        "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+        "role": "reviewer",
         "slot": 2,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:46:54.525Z",
-        "finishedAt": "2026-12-31T08:48:01.592Z",
-        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
-        "summary": null
-      }
+        "startedAt": "2026-12-31T08:56:48.238Z",
+        "finishedAt": "2026-12-31T08:57:59.332Z",
+        "error": null,
+        "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다."
+      },
+      "review": {
+        "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T980 · src/spec-lint.mjs:373-377",
+            "message": "서로 다른 두 결정이 같은 누락 경로를 참조하면 경고가 두 번 출력되는 것을 격리 검사로 확인했습니다. 경로당 한 번이라는 인수 조건에 맞추려면 경로별로 결정 ID를 모아 경고 하나에 표시할 수 있습니다."
+          }
+        ],
+        "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+        "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+        "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+        "createdAt": "2026-12-31T08:56:47.161Z",
+        "finishedAt": "2026-12-31T08:57:59.258Z"
+      },
+      "steps": [
+        {
+          "taskId": "T980",
+          "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+          "at": "2026-12-31T08:55:38.282Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:55:37.554Z",
+              "finishedAt": "2026-12-31T08:55:37.868Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:55:37.554Z",
+          "finishedAt": "2026-12-31T08:55:37.868Z"
+        }
+      ]
     },
     {
       "id": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
@@ -396,31 +509,48 @@
         "T985"
       ],
       "lane": "slots",
-      "owner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+      "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-3",
       "contributors": [
         "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
-        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1"
+        "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+        "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-3"
       ],
-      "status": "blocked",
-      "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-31T08:48:40.892Z",
       "startCommit": "ae04be456bc13222931ccea2edbf619e1377dddf",
-      "submittedBase": "ae04be456bc13222931ccea2edbf619e1377dddf",
-      "submissionId": "f014c073-d996-4172-8ef3-04e8cf939f0b",
-      "submittedAt": "2026-12-31T08:50:48.888Z",
+      "verifiedCommit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+      "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+      "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
+      "submittedAt": "2026-12-31T08:55:13.101Z",
+      "integratedCommit": "360ed6fb973c952b2da8edbf30594da636837abc",
+      "integratedAt": "2026-12-31T08:56:37.400Z",
       "risk": null,
       "dispatch": {
-        "id": "c259348c-d11a-4857-af56-990a9f272575",
-        "runner": "33fccf26-5e6e-4f18-b0ad-9622491e6f8d",
-        "role": "worker",
-        "slot": 1,
+        "id": "766cefbd-624e-4f28-a44e-d56d74301081",
+        "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+        "role": "reviewer",
+        "slot": 2,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:52:02.964Z",
-        "finishedAt": "2026-12-31T08:52:56.926Z",
-        "error": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요.",
-        "summary": "T985 리뷰 지적을 수정했습니다. 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 수정 전 실패를 재현했고, 수정 후 첫 조회에서 슬롯 2로 소유권이 이전되는 회귀 테스트를 포함해 단위 테스트 7개와 린트가 통과했습니다. 실제 프로세스 실행과 통합 검증은 공동 최종 관문에 인계했습니다."
+        "startedAt": "2026-12-31T08:55:34.816Z",
+        "finishedAt": "2026-12-31T08:56:33.680Z",
+        "error": null,
+        "summary": "T985 커밋 43507039b를 승인합니다. 이전 지적처럼 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 기획 커밋과 범위 변경 감지, 모든 슬롯 사용 중 조회 생략도 확인했습니다. 작업자의 단위 테스트 7건과 lint 통과 기록을 확인했으며, 통합 검증은 조정자 호스트에 맡깁니다."
+      },
+      "review": {
+        "id": "02299aee-50a8-47e5-ac70-ff0efe40f54e",
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T985 커밋 43507039b를 승인합니다. 이전 지적처럼 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 기획 커밋과 범위 변경 감지, 모든 슬롯 사용 중 조회 생략도 확인했습니다. 작업자의 단위 테스트 7건과 lint 통과 기록을 확인했으며, 통합 검증은 조정자 호스트에 맡깁니다.",
+        "findings": [],
+        "commit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+        "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+        "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
+        "createdAt": "2026-12-31T08:55:33.458Z",
+        "finishedAt": "2026-12-31T08:56:33.556Z"
       },
       "reviewHistory": [
         {
@@ -448,13 +578,13 @@
       "steps": [
         {
           "taskId": "T985",
-          "commit": "533991aa1a0d9786a5e49bcf051855825abb8243",
-          "at": "2026-12-31T08:50:48.801Z",
+          "commit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+          "at": "2026-12-31T08:55:12.960Z",
           "verification": [
             {
               "command": "node ./bin/gusta.mjs lint",
-              "startedAt": "2026-12-31T08:50:48.070Z",
-              "finishedAt": "2026-12-31T08:50:48.464Z"
+              "startedAt": "2026-12-31T08:55:12.432Z",
+              "finishedAt": "2026-12-31T08:55:12.658Z"
             }
           ]
         }
@@ -462,8 +592,15 @@
       "verification": [
         {
           "command": "node ./bin/gusta.mjs lint",
-          "startedAt": "2026-12-31T08:50:48.070Z",
-          "finishedAt": "2026-12-31T08:50:48.464Z"
+          "startedAt": "2026-12-31T08:55:12.432Z",
+          "finishedAt": "2026-12-31T08:55:12.658Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T08:56:36.100Z",
+          "finishedAt": "2026-12-31T08:56:36.632Z"
         }
       ]
     }
@@ -3188,6 +3325,1086 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 2206,
+      "at": "2026-12-31T08:53:15.863Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:53:13.064Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2207,
+      "at": "2026-12-31T08:53:16.384Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2208,
+      "at": "2026-12-31T08:53:16.705Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2209,
+      "at": "2026-12-31T08:53:16.952Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2210,
+      "at": "2026-12-31T08:54:22.262Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2211,
+      "at": "2026-12-31T08:54:27.812Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34b82c28-970b-49be-9582-47764f37f6ed",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:54:27.812Z"
+        }
+      }
+    },
+    {
+      "sequence": 2212,
+      "at": "2026-12-31T08:54:27.944Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "34b82c28-970b-49be-9582-47764f37f6ed",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:54:27.812Z"
+        }
+      }
+    },
+    {
+      "sequence": 2213,
+      "at": "2026-12-31T08:54:28.022Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
+        ]
+      }
+    },
+    {
+      "sequence": 2214,
+      "at": "2026-12-31T08:54:30.941Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5305b0d8-f39e-4cd3-9aa0-18213455fff1",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:54:30.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 2215,
+      "at": "2026-12-31T08:54:31.051Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5305b0d8-f39e-4cd3-9aa0-18213455fff1",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:54:30.941Z"
+        }
+      }
+    },
+    {
+      "sequence": 2216,
+      "at": "2026-12-31T08:54:31.117Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-3",
+        "contributors": [
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
+          "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-3"
+        ]
+      }
+    },
+    {
+      "sequence": 2217,
+      "at": "2026-12-31T08:54:31.271Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 2218,
+      "at": "2026-12-31T08:54:59.305Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2219,
+      "at": "2026-12-31T08:54:59.508Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "ARCH: 상위 브랜치의 SSOT가 달라졌습니다. 동기화 후 다시 검증하세요."
+      }
+    },
+    {
+      "sequence": 2220,
+      "at": "2026-12-31T08:55:08.211Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2221,
+      "at": "2026-12-31T08:55:08.529Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2222,
+      "at": "2026-12-31T08:55:09.262Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "reason": null,
+        "steps": [
+          {
+            "taskId": "T977",
+            "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "at": "2026-12-31T08:35:52.832Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:35:50.515Z",
+                "finishedAt": "2026-12-31T08:35:50.927Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T978",
+            "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+            "at": "2026-12-31T08:55:09.214Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:55:08.735Z",
+                "finishedAt": "2026-12-31T08:55:09.021Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+        "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+        "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+        "submittedAt": "2026-12-31T08:55:09.262Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:55:08.735Z",
+            "finishedAt": "2026-12-31T08:55:09.021Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2223,
+      "at": "2026-12-31T08:55:12.233Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2224,
+      "at": "2026-12-31T08:55:13.101Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+        "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
+        "submittedAt": "2026-12-31T08:55:13.101Z",
+        "steps": [
+          {
+            "taskId": "T985",
+            "commit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+            "at": "2026-12-31T08:55:12.960Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:55:12.432Z",
+                "finishedAt": "2026-12-31T08:55:12.658Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:55:12.432Z",
+            "finishedAt": "2026-12-31T08:55:12.658Z"
+          }
+        ],
+        "verifiedCommit": "43507039b326200edec13ed042a121ecbb8cb8b5"
+      }
+    },
+    {
+      "sequence": 2225,
+      "at": "2026-12-31T08:55:25.936Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2226,
+      "at": "2026-12-31T08:55:26.308Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요."
+      }
+    },
+    {
+      "sequence": 2227,
+      "at": "2026-12-31T08:55:26.475Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "34b82c28-970b-49be-9582-47764f37f6ed",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:54:27.812Z",
+          "finishedAt": "2026-12-31T08:55:26.475Z",
+          "error": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요.",
+          "summary": "T975 검사 계획을 완성했습니다. 기존 npm 검사 순서와 329개 테스트 파일을 대조하고, 패키징 입력에서 누락된 native-pack.mjs를 보완했습니다. 태스크 검사 2건과 lint가 통과했습니다. 기존 lint 경고는 남아 있습니다. ARCH-5 연결은 채택 후 기획자가 진행하며, 전체 검사와 빌드는 공동 최종 관문으로 넘겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2228,
+      "at": "2026-12-31T08:55:31.980Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "3b2bde64-2a0a-40ea-ba0e-519a013fa53e",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-1",
+          "status": "reviewing",
+          "commit": "6bcbdaa31a5b580637a8309be53f5a9fb9e919dc",
+          "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+          "submissionId": "35459b30-03e4-4564-94ef-825d25580398",
+          "createdAt": "2026-12-31T08:55:31.980Z"
+        }
+      }
+    },
+    {
+      "sequence": 2229,
+      "at": "2026-12-31T08:55:33.157Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c6b06535-4e14-4bcb-86fe-e502b57294aa",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:55:33.157Z"
+        }
+      }
+    },
+    {
+      "sequence": 2230,
+      "at": "2026-12-31T08:55:33.276Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c6b06535-4e14-4bcb-86fe-e502b57294aa",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:55:33.157Z"
+        }
+      }
+    },
+    {
+      "sequence": 2231,
+      "at": "2026-12-31T08:55:33.458Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "02299aee-50a8-47e5-ac70-ff0efe40f54e",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "reviewing",
+          "commit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+          "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+          "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
+          "createdAt": "2026-12-31T08:55:33.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 2235,
+      "at": "2026-12-31T08:55:34.816Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "766cefbd-624e-4f28-a44e-d56d74301081",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:55:34.816Z"
+        }
+      }
+    },
+    {
+      "sequence": 2236,
+      "at": "2026-12-31T08:55:35.294Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "766cefbd-624e-4f28-a44e-d56d74301081",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:55:34.816Z"
+        }
+      }
+    },
+    {
+      "sequence": 2239,
+      "at": "2026-12-31T08:55:35.974Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2240,
+      "at": "2026-12-31T08:55:36.955Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2241,
+      "at": "2026-12-31T08:55:37.199Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2243,
+      "at": "2026-12-31T08:55:38.333Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+        "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+        "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+        "submittedAt": "2026-12-31T08:55:38.333Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T980",
+            "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+            "at": "2026-12-31T08:55:38.282Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:55:37.554Z",
+                "finishedAt": "2026-12-31T08:55:37.868Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:55:37.554Z",
+            "finishedAt": "2026-12-31T08:55:37.868Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2244,
+      "at": "2026-12-31T08:55:38.448Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "5305b0d8-f39e-4cd3-9aa0-18213455fff1",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:54:30.941Z",
+          "finishedAt": "2026-12-31T08:55:38.448Z",
+          "error": null,
+          "summary": "T980 구현 완료. 린트가 누락된 파일을 결정별·경로별로 한 번씩 경고하며 브리프는 그대로 유지합니다. 영향 테스트 2건과 태스크 검사를 통과했습니다. 프로젝트에서 누락 경로 경고는 없었으며, 기존 경고 5건과 검토 후보 25건은 범위 밖으로 기록했습니다. 빌드와 통합 검증, 전체 테스트는 공동 최종 관문에 인계했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2247,
+      "at": "2026-12-31T08:56:33.557Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "02299aee-50a8-47e5-ac70-ff0efe40f54e",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T985 커밋 43507039b를 승인합니다. 이전 지적처럼 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 기획 커밋과 범위 변경 감지, 모든 슬롯 사용 중 조회 생략도 확인했습니다. 작업자의 단위 테스트 7건과 lint 통과 기록을 확인했으며, 통합 검증은 조정자 호스트에 맡깁니다.",
+          "findings": [],
+          "commit": "43507039b326200edec13ed042a121ecbb8cb8b5",
+          "baseCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+          "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
+          "createdAt": "2026-12-31T08:55:33.458Z",
+          "finishedAt": "2026-12-31T08:56:33.556Z"
+        }
+      }
+    },
+    {
+      "sequence": 2248,
+      "at": "2026-12-31T08:56:33.680Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "766cefbd-624e-4f28-a44e-d56d74301081",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:55:34.816Z",
+          "finishedAt": "2026-12-31T08:56:33.680Z",
+          "error": null,
+          "summary": "T985 커밋 43507039b를 승인합니다. 이전 지적처럼 기존 슬롯이 다른 작업을 실행 중이어도 빈 슬롯이 재개 작업을 인계합니다. 기획 커밋과 범위 변경 감지, 모든 슬롯 사용 중 조회 생략도 확인했습니다. 작업자의 단위 테스트 7건과 lint 통과 기록을 확인했으며, 통합 검증은 조정자 호스트에 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2249,
+      "at": "2026-12-31T08:56:34.140Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2250,
+      "at": "2026-12-31T08:56:36.980Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T08:56:36.100Z",
+            "finishedAt": "2026-12-31T08:56:36.632Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2251,
+      "at": "2026-12-31T08:56:37.400Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "360ed6fb973c952b2da8edbf30594da636837abc",
+        "integratedAt": "2026-12-31T08:56:37.400Z"
+      }
+    },
+    {
+      "sequence": 2252,
+      "at": "2026-12-31T08:56:47.161Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "reviewing",
+          "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+          "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+          "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+          "createdAt": "2026-12-31T08:56:47.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 2253,
+      "at": "2026-12-31T08:56:48.238Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:56:48.238Z"
+        }
+      }
+    },
+    {
+      "sequence": 2254,
+      "at": "2026-12-31T08:56:48.368Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:56:48.238Z"
+        }
+      }
+    },
+    {
+      "sequence": 2255,
+      "at": "2026-12-31T08:56:54.899Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2256,
+      "at": "2026-12-31T08:56:55.343Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2257,
+      "at": "2026-12-31T08:56:56.063Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "at": "2026-12-31T08:56:56.008Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:56:55.563Z",
+                "finishedAt": "2026-12-31T08:56:55.823Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "a414694d114b09022430da39414b8f2f016a7063",
+        "submittedBase": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+        "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+        "submittedAt": "2026-12-31T08:56:56.063Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:56:55.563Z",
+            "finishedAt": "2026-12-31T08:56:55.823Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2263,
+      "at": "2026-12-31T08:57:59.258Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T980 · src/spec-lint.mjs:373-377",
+              "message": "서로 다른 두 결정이 같은 누락 경로를 참조하면 경고가 두 번 출력되는 것을 격리 검사로 확인했습니다. 경로당 한 번이라는 인수 조건에 맞추려면 경로별로 결정 ID를 모아 경고 하나에 표시할 수 있습니다."
+            }
+          ],
+          "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+          "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+          "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+          "createdAt": "2026-12-31T08:56:47.161Z",
+          "finishedAt": "2026-12-31T08:57:59.258Z"
+        }
+      }
+    },
+    {
+      "sequence": 2264,
+      "at": "2026-12-31T08:57:59.332Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:56:48.238Z",
+          "finishedAt": "2026-12-31T08:57:59.332Z",
+          "error": null,
+          "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2265,
+      "at": "2026-12-31T08:57:59.607Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]
