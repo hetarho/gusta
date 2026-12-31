@@ -4,7 +4,7 @@ gusta-parent: VISION
 gusta-first: [1, 2]
 ---
 # EVAL Engineering judgement
-> r2 | Compare the speed and judgement of a conversation and the quality of the work it sets in motion.
+> r3 | Compare the speed and judgement of a conversation and the quality of the work it sets in motion.
 
 ## decisions
 - EVAL-1 [o] The owner can compare ways of assigning work on the same request, including giving it directly to a strong model at high effort. Judge each by the result for the owner and the cost of the next change.
@@ -31,11 +31,13 @@ gusta-first: [1, 2]
   - Propose a workflow change only for a repeatable improvement against its control. Preserve limitations, conflicting results and the option to keep current behavior. Recheck an aid on new cases or model changes before treating its benefit as general.
 - EVAL-6 [o] Evaluation is a maintainer activity on isolated, synthetic projects. Ordinary conversations, implementation checks and CI never start live evaluation runs. A live run has an explicit scope and a limit on calls and time.
   - Respect configured tools, accounts and limits →~ARCH-15. Record the actual model and effort or mark them unknown. Never silently substitute a different combination. Do not publish trial work or identify an external project in a report.
+  - On the owner's explicit request a study may also use copies of public projects, each fixed at one commit and kept outside every working project. Its report names them by their kind alone, and the copies are removed at the end. ← a synthetic project alone does not show how a session finds its way in a large one
   - Evaluation changes no production routing, owner settings, approval rights, project decisions or installed skills. The score of an automatic conversation →~ARCH-52 is distinct from the model it actually runs.
 
 ## flow
 - Comparison: fixed cases → initial response → optional clarification or expert evidence → recommendation → first change → fresh follow-up → independent assessment → comparison with limits
 
 ## chg
+- r3 261231 EVAL-6✎ Synthetic projects only → also copies of public projects on the owner's explicit request.
 - r2 261231 EVAL-4✎ Ambiguous ban on checks → allow the intervention's risk prompts while withholding grading probes and staging the owner's answers and follow-up.
 - r1 261231 EVAL-1+ EVAL-2+ EVAL-3+ EVAL-4+ EVAL-5+ EVAL-6+ Define a comparison of engineering judgement, delegation, speed and later changes.
