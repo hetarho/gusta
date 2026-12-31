@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type ClipboardEvent, type DragEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { AttachButton, FileRow, imageIssueText, Thumbnails } from '../features/attach/Attachments';
 import type { ImageIssue } from '../features/attach/image';
-import { isPhoto, isPhotoMime, isReady, type Attachment } from '../features/attach/file';
+import { isPhoto, isReady, type Attachment } from '../features/attach/file';
 import { t, type Language } from '../i18n/strings';
 import { SendIcon } from './icons';
 
@@ -47,7 +47,7 @@ export function Composer({ lang, draft, disabled, error, edit, send,
     const { clipboardData } = event;
     const files = [...clipboardData.files];
     // An office program copies its text with a picture of it. The text is what is meant.
-    if (!files.length || files.every(({ type }) => isPhotoMime(type)) && clipboardData.getData('text/plain').trim()) return;
+    if (!files.length || files.every(({ type }) => type.startsWith('image/')) && clipboardData.getData('text/plain').trim()) return;
     event.preventDefault();
     addImages(files);
   };

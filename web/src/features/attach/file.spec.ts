@@ -242,7 +242,7 @@ it('leaves a waiting file message in place when an external session tries to wit
   expect(await store.postFrame(f.view, { type: 'withdraw', id: 'text' })).toBe(true);
 });
 
-it.each([['drawing.svg', 'image/svg+xml'], ['drawing.psd', 'image/vnd.adobe.photoshop']])(
+it.each([['drawing.svg', 'image/svg+xml'], ['drawing.psd', 'image/vnd.adobe.photoshop'], ['scan.tiff', 'image/tiff']])(
   'uploads %s as an original and prepares a picked raster photo as before', async (filename, type) => {
   const f = fixture();
   const svg = new File(['source'], filename, { type });

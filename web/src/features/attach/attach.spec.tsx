@@ -211,6 +211,27 @@ const label = `[File ${filename} · /files/${fileId}/${filename}]`;
 const listPath = '/api/rooms/sample/files';
 const limits = { count: 2, bytes: 4096 };
 
+it('lets copied text through with an SVG representation and uploads an SVG pasted alone', async () => {
+  const svg = file('diagram.svg', 24, 'image/svg+xml');
+  const upload = vi.fn(async (_path: string, _file: Blob) => ({
+    id: fileId, name: svg.name, label: `[File ${svg.name} · /files/${fileId}/${svg.name}]`, bytes: svg.size,
+  }));
+  app = await mount({ upload, answers: { [listPath]: { files: [], limits } } });
+  mounted = true;
+  await app.open();
+
+  try {
+    expect(await paste([svg], 'Copied text')).toBe(false);
+    expect(upload).not.toHaveBeenCalled();
+    expect(await paste([svg])).toBe(true);
+    expect(upload).toHaveBeenCalledOnce();
+    expect(upload.mock.calls[0][1]).toBe(svg);
+    expect(app.host.querySelector('.composer .file-row-name')?.textContent).toBe(svg.name);
+  } finally {
+    if (app.button('Remove diagram.svg')) await app.click('Remove diagram.svg');
+  }
+});
+
 it('opens the unrestricted picker and renders progress for a pasted file and a dropped file', async () => {
   let settle!: () => void;
   const upload = vi.fn(async (_path: string, _file: Blob, { progress }: { progress: (share: number) => void }) => {
