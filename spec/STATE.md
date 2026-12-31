@@ -73,7 +73,6 @@ gusta-registered: true
 | T953 | A link in an answer shows a conversation of the room | WEB | - | todo |
 | T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | todo |
 | T955 | The client reads the running work of a room | WEB | T951 | todo |
-| T956 | The store of attached files with its limits and its removal | ARCH | - | todo |
 | T957 | `gusta vibe files`, and the removal runs with prune | ARCH | T956 T939 | todo |
 | T958 | The server takes a file as a stream | WEB ARCH | T957 T945 T952 | todo |
 | T959 | The session gets the rules of attached files beside the message | WEB ARCH | T958 | todo |
