@@ -68,7 +68,6 @@ gusta-registered: true
 | T947 | The purple room on home and its line | WEB | T946 | todo |
 | T948 | The stage of the discussion | WEB | T947 | todo |
 | T949 | The request to the owner and what the orchestrator decided | WEB | T948 | todo |
-| T952 | The coordinator is told the titles of work that runs elsewhere | ARCH WEB | T951 | doing@261231.worktitl |
 | T953 | A link in an answer shows a conversation of the room | WEB | - | todo |
 | T954 | A line above Yammy now shows the work of other conversations | WEB | T953 T955 | todo |
 | T955 | The client reads the running work of a room | WEB | T951 | todo |
@@ -95,6 +94,7 @@ gusta-registered: true
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 
 ## next
+- gusta-implement-task T953
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
 - gusta-implement-task T754 (delegated sessions by difficulty by default: T754 first, then T755, T756 last)
@@ -155,5 +155,4 @@ gusta-registered: true
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)
 - gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)
-- gusta-implement-task T952
 - gusta-implement-task T936 T941
