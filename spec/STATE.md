@@ -38,7 +38,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
 | EVAL | 2 | 2 | - | 0 |
-| ARCH | 109 | 109 | - | 0 |
+| ARCH | 110 | 110 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -64,9 +64,11 @@ gusta-registered: true
 | T973 | A pass of a planned check counts in every worktree | ARCH | - | todo |
 | T974 | A planned Node.js test check reuses the pass of each test file | ARCH | T973 | todo |
 | T975 | This project declares its full check as parts | ARCH | T974 | todo |
-| T976 | The integration steps answer with what they changed | ARCH | - | todo |
 | T977 | `vibe plan-apply` writes decisions, tasks and STATE from data | ARCH | - | todo |
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
+| T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
+| T980 | A decision that names a missing file is marked | ARCH | - | todo |
+| T985 | A free slot of a work group takes new work while a sibling runs | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -83,6 +85,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
+| prod | 3 | 6 | 1 | 5 | 3 | 0 | 0 | 2026-12-31T08:28:23.893Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957

@@ -836,13 +836,48 @@ function receipt(context, step, result) {
     ...(step === 'ready' ? pick(result, ['sessionBranch']) : {}), ...(step === 'accept' ? { nextAction: acceptedNext(context, result.value.gate) } : {}) }
 }
 
+// Only the CLI asks for this projection. Keep the detailed closing and repair reports intact.
+export function integrationAnswer({ step, full }, result, state = result.state) {
+  if (step === 'status' && !full && state) {
+    const { participants, gate, history } = state
+    const active = Object.entries(participants).filter(([, entry]) => ['working', 'ready'].includes(entry.status))
+    const last = history.find((entry) => entry.phase === 'landed')
+    const attention = result.attention?.map((item) => pick(item, ['kind', 'token', 'phase', 'pr', 'branch', 'commands']))
+    return { ...result, attention, state: {
+      schemaVersion: state.schemaVersion,
+      participants: Object.fromEntries(active.map(([id, entry]) => [id, pick(entry, ['id', 'tag', 'host', 'branch', 'head', 'status', 'at'])])),
+      otherParticipants: Object.keys(participants).length - active.length,
+      gate: gate ? { ...pick(gate, ['token', 'phase', 'owner', 'land', 'candidate', 'deadline']), sessions: gate.cohort.length } : null,
+      lastLanding: last ? pick(last, ['token', 'phase', 'land', 'candidate', 'landed', 'merged', 'pr', 'at', 'held', 'published']) : null,
+      otherGates: history.length - (last ? 1 : 0),
+    } }
+  }
+  if (!['note', 'ready', 'merge', 'close', 'withdraw'].includes(step)) return result
+  const { state: record = state, gate, checks, ...answer } = result
+  const current = gate ?? record?.gate
+  answer.phase = result.phase ?? current?.phase ?? null
+  answer.nextAction = result.nextAction ?? (result.ok ? null : 'vibe integration status')
+  if (current) answer.gate = pick(current, ['token', 'phase', 'candidate'])
+  if (checks) answer.checks = checks.map((entry) => pick(entry, ['id', 'status', 'stage', 'owner']))
+  if (step === 'note' && result.value?.commit) answer.value = pick(result.value, ['commit', 'text'])
+  return answer
+}
+
 export async function vibeIntegration(options = {}, injected = {}) {
   const machine = (options.verify ?? []).flatMap((command) => machinePaths(command, { exists: existsSync }))
   if (machine.length) throw new SkillPackageError('--verify 명령에 이 기기에만 있는 경로가 있습니다. 공유 통합 후보는 다른 기기·worktree에서 검사하므로 저장소 기준 상대 경로나 PATH의 설치된 명령(예: gusta lint)으로 바꾸세요.', machine)
   const context = await vibeSession(options), store = await openIntegration(context, injected.store)
+  // Use the transaction snapshot when available. A refusal or a merge may only
+  // have the last locally seen gate. Never fetch again just to print a receipt.
+  const answer = async (result, state = result.state) => {
+    if (!injected.answer) return result
+    if (!state && !result.phase && !result.gate && options.step !== 'status') state = (await store.read({ fetch: false })).state
+    return injected.answer(options, result, state)
+  }
+  const sessionReceipt = (result) => answer(receipt(context, options.step, result), result.state)
   if (options.step === 'status') {
     const seen = await store.read(), attention = seen.ok ? integrationAttention(seen.state) : []
-    return { schemaVersion: 1, ...(attention.length ? { attention } : {}), ...seen }
+    return answer({ schemaVersion: 1, ...(attention.length ? { attention } : {}), ...seen })
   }
   // The gate as its owner must act on it: the open checks, what other sessions proposed, the commands,
   // and an accept file to fill in (--write <path>, else under the Git runtime — never in the tree).
@@ -884,14 +919,14 @@ export async function vibeIntegration(options = {}, injected = {}) {
     if (next.phase === 'failed') return { schemaVersion: 1, ok: false, reason: 'integration-failed', approval, gate: next, nextAction: failedNext(next) }
     return { ...await waitingAgent(context, next), approval }
   }
-  if (options.step === 'close') return receipt(context, 'close', await store.end({ tag: options.tag, reason: options.reason ?? 'session-closed' }))
+  if (options.step === 'close') return sessionReceipt(await store.end({ tag: options.tag, reason: options.reason ?? 'session-closed' }))
   if (options.step === 'withdraw') {
     if (!options.participant && !options.tag) throw new SkillPackageError('vibe integration withdraw --participant <id> (vibe integration status의 id) 또는 이 checkout 세션의 --tag <tag>')
-    return receipt(context, 'withdraw', await store.withdraw({ participant: options.participant, tag: options.tag, ...(options.reason ? { reason: options.reason } : {}) }))
+    return sessionReceipt(await store.withdraw({ participant: options.participant, tag: options.tag, ...(options.reason ? { reason: options.reason } : {}) }))
   }
   if (options.step === 'ready') {
     const value = options.file ? JSON.parse(await readFile(path.resolve(options.file), 'utf8')) : options.agentChecks
-    return receipt(context, 'ready', await store.ready({ tag: options.tag, ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }))
+    return sessionReceipt(await store.ready({ tag: options.tag, ...(value === undefined ? {} : { agentChecks: validateAgentAcceptance(Array.isArray(value) ? value : value.checks) }), ...(options.verify === undefined ? {} : { verificationCommands: options.verify }) }))
   }
   if (options.step === 'abandon') {
     if (!options.token) throw new SkillPackageError('vibe integration abandon --token <token> (vibe integration status의 gate.token) [--reason <text>]')
@@ -912,12 +947,12 @@ export async function vibeIntegration(options = {}, injected = {}) {
     return receipt(context, 'accept', await store.accept({ ...observed, checks }))
   }
   // The text of one waiting release entry, handed before finish (ARCH-37). Without --task: what the candidate holds.
-  if (options.step === 'note' && options.enter) return { schemaVersion: 1, ...await enterHere(context, store, injected.store) }
+  if (options.step === 'note' && options.enter) return answer({ schemaVersion: 1, ...await enterHere(context, store, injected.store) })
   if (options.step === 'note') {
     const handed = await handEntry(context, store, { task: options.task, text: options.text, commit: options.commit }, injected.store)
-    return options.task === undefined && options.commit === undefined ? { schemaVersion: 1, ...handed } : receipt(context, 'note', handed)
+    return options.task === undefined && options.commit === undefined ? answer({ schemaVersion: 1, ...handed }) : sessionReceipt(handed)
   }
-  if (options.step === 'merge') return mergeIntegration(options, injected)
+  if (options.step === 'merge') return answer(await mergeIntegration(options, injected))
   if (options.step === 'finish' || options.step === 'repair') return finalizeIntegration({ ...options, ...(options.now ? { closeNow: true } : {}), ...(options.step === 'repair' ? { repair: true } : {}) }, injected)
   throw new SkillPackageError('vibe integration status|pending|ready|merge|finish|close --tag <tag>, note --task <T###>|--commit <sha> --text <line>, note --enter, withdraw --participant <id>, repair|abandon|approve --token <token>, propose --tag <tag> --file <JSON>, 또는 accept --file <JSON>')
 }
