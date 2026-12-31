@@ -36,7 +36,7 @@ A kit for product engineers who curate: AI makes the options, you choose.
   gusta check [--target <path>] [--agent <name>]
   gusta agent-block [--target <path>] [--check] [--remove] [--json]
                                  CLAUDE.md/AGENTS.md의 gusta 관리 블록을 마커 사이에만 적용 (SETTINGS agent-block이 true일 때만 씀)
-  gusta agents [--target <path>] [--json]
+  gusta agents [--target <path>] [--work-mode auto|speed|economy] [--json]
                                  설치된 AI 도구별 로그인·모델·에포트와 조합별 능력 점수·비용 순서, SETTINGS agents 허용 여부,
                                  gusta를 여는 대화에 맞는 모델 특성(속도·균형·성능)과 권한 모드 (모델 호출 없음)
   gusta agents brief [--json]    일을 맡기기 전에 읽는 요약: agents 정책, 계정별 사용량·리셋 시각, 모델별 강점 (모델 호출 없음)
@@ -95,7 +95,8 @@ Plan with /gusta, compare improvements with /gusta-yammy. In Codex use $gusta an
   gusta run [--model <id>] [--dry-run] [-- <request>]
                                           Start a session (${COORDINATORS.join(', ')})
   gusta config [list|get|set|unset|path] [--global | --target <path>] [--json]
-  gusta agents [--json]                   Check installed tools and available models
+  gusta agents [--work-mode auto|speed|economy] [--json]
+                                          Check installed tools, available models and the worker mode
   gusta agents brief [--json]             Read before assigning work: agents policy, usage, reset times and model strengths
   gusta agents strengths [--json]         Show each model's strengths, weaknesses, suitable work and sources
   gusta agents policy [--set <text> [--tools <list>] [--switch <n|->] [--exclude-account <tool>/<label>]] [--global] [--json]
@@ -157,6 +158,11 @@ function parseOptions(args, command) {
       const option = argument.split('=')[0]
       const { value, consumed } = takeValue(args, index, option)
       options[option.slice(2)] = value
+      index += consumed
+    }
+    else if (command === 'agents' && /^--work-mode(=|$)/.test(argument)) {
+      const { value, consumed } = takeValue(args, index, '--work-mode')
+      options.workMode = value
       index += consumed
     }
     else if (command === 'run' && /^--model(=|$)/.test(argument)) {
@@ -344,10 +350,15 @@ async function main(check) {
 
   if (command === 'agents') {
     const { accountLines, agentCatalog, projectSignInLine, SIGNED_OUT_FOR_PROJECTS } = await import('../src/agent-catalog.mjs')
-    const result = { ...await agentCatalog(options), coordinators: COORDINATORS }
+    const { readSettings } = await import('../src/settings.mjs')
+    const { catalogPolicyFromSettings, workModeFromSettings } = await import('../src/agent-policy.mjs')
+    const { settings } = await readSettings(options)
+    const workMode = workModeFromSettings(settings, options.workMode)
+    const result = { ...await agentCatalog(options, catalogPolicyFromSettings(settings)), coordinators: COORDINATORS, workMode }
     if (options.json) printJSON(result)
     else {
       process.stdout.write(`터미널 조정자 선택 (orchestrator): ${result.coordinators.join(', ')}\n`)
+      process.stdout.write(`work-mode: ${workMode}\n`)
       process.stdout.write(`SETTINGS agents: ${result.policy.text}\n해석 (${result.policy.source}): ${result.agents.join(',')}\n`)
       if (result.policy.warning) process.stdout.write(`경고: ${result.policy.warning}\n`)
       for (const tool of result.tools) {

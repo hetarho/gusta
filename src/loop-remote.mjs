@@ -19,9 +19,9 @@ const reason = (error) => String(error.stderr || error.message).trim().slice(-40
 const commitOf = async (root, name) => (await git(root, ['rev-parse', '--verify', '--quiet', `${name}^{commit}`], [1]))?.trim() || null
 const same = (first, second = {}) => Object.keys(first).length === Object.keys(second).length && Object.entries(first).every(([ref, sha]) => second[ref] === sha)
 
-// The preference and the kind of work of a run and the tasks it had open, which tell a later run of the tag that it goes
+// The mode, preference and kind of work of a run and the tasks it had open, which tell a later run of the tag that it goes
 // on with them.
-const leftChoices = (run) => run.prefer || run.kind ? { ...(run.prefer ? { prefer: run.prefer } : {}), ...(run.kind ? { kind: run.kind } : {}), openTasks: run.openTasks ?? [] } : {}
+const leftChoices = (run) => run.workMode || run.prefer || run.kind ? { ...(run.workMode ? { workMode: run.workMode } : {}), ...(run.prefer ? { prefer: run.prefer } : {}), ...(run.kind ? { kind: run.kind } : {}), openTasks: run.openTasks ?? [] } : {}
 
 // The part of a loop's state (loop.json) every device shares: where its work branch is, and the ladder —
 // the task that goes first, how it is being recovered and from which snapshot, the routes that stalled on
