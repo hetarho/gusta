@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T09:40:43.048Z",
-  "sourceCommit": "77f9b9fcd236426152bd25133264d5e180d5b61c",
+  "snapshotAt": "2026-12-31T09:42:12.503Z",
+  "sourceCommit": "b68c27ab09c19c6b92dd1aea4af299233738434e",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -26,7 +26,7 @@
       "T986"
     ],
     "lastRun": {
-      "id": "a79472d0-1afe-473c-b8fb-cf6d37aefbd0",
+      "id": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
       "adapter": "builtin",
       "providers": {
         "worker": {
@@ -47,13 +47,18 @@
           "version": "codex-cli 0.180.0"
         }
       ],
-      "startedAt": "2026-12-31T09:39:39.290Z",
-      "stoppedAt": "2026-12-31T09:40:42.020Z",
+      "startedAt": "2026-12-31T09:40:50.595Z",
+      "stoppedAt": "2026-12-31T09:42:11.669Z",
       "dispatched": 1,
       "outcome": "interrupted",
       "failures": [
         {
           "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
           "role": "worker",
           "error": "adapter exited 1: codex 실행 실패 (interrupted)"
         }
@@ -68,8 +73,8 @@
     "remaining": 4,
     "running": 0,
     "review": 0,
-    "blocked": 2,
-    "unassigned": 2
+    "blocked": 3,
+    "unassigned": 1
   },
   "tasks": [
     {
@@ -93,7 +98,7 @@
       "title": "A work mode moves the start of delegated sessions",
       "dep": [],
       "lane": "mode",
-      "status": "todo"
+      "status": "blocked"
     },
     {
       "id": "T986",
@@ -511,7 +516,7 @@
         "T978"
       ],
       "lane": "plan-data",
-      "owner": "a79472d0-1afe-473c-b8fb-cf6d37aefbd0/worker-1",
+      "owner": "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1",
       "contributors": [
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
         "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
@@ -519,10 +524,11 @@
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
         "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
         "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
-        "a79472d0-1afe-473c-b8fb-cf6d37aefbd0/worker-1"
+        "a79472d0-1afe-473c-b8fb-cf6d37aefbd0/worker-1",
+        "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1"
       ],
       "status": "blocked",
-      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
       "createdAt": "2026-12-31T08:28:31.901Z",
       "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
       "submittedBase": "81eeaf8000137b28062a4f803f57270fde27a6b6",
@@ -945,6 +951,36 @@
           "finishedAt": "2026-12-31T08:56:36.632Z"
         }
       ]
+    },
+    {
+      "id": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "group": "prod",
+      "taskId": "T979",
+      "tasks": [
+        "T979"
+      ],
+      "lane": "mode",
+      "owner": "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2",
+      "contributors": [
+        "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "createdAt": "2026-12-31T09:40:56.434Z",
+      "startCommit": "b68c27ab09c19c6b92dd1aea4af299233738434e",
+      "dispatch": {
+        "id": "911bb9f2-ff15-4584-8f3a-5dd0413d8309",
+        "runner": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+        "role": "worker",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-31T09:41:04.728Z",
+        "finishedAt": "2026-12-31T09:42:09.599Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
+      }
     }
   ],
   "history": [
@@ -12083,6 +12119,279 @@
           "failures": [
             {
               "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2569,
+      "at": "2026-12-31T09:40:48.712Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2570,
+      "at": "2026-12-31T09:40:53.547Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:40:50.595Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2571,
+      "at": "2026-12-31T09:40:54.581Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1",
+          "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2",
+          "8d316ff7-db7e-46b8-878e-a390e8ac6338/worker-1",
+          "1978da9a-de3e-48e3-a94a-e6412ea19148/worker-1",
+          "a79472d0-1afe-473c-b8fb-cf6d37aefbd0/worker-1",
+          "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2572,
+      "at": "2026-12-31T09:40:54.961Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 2573,
+      "at": "2026-12-31T09:40:56.434Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+        "group": "prod",
+        "taskId": "T979",
+        "tasks": [
+          "T979"
+        ],
+        "lane": "mode",
+        "owner": "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2",
+        "contributors": [
+          "040c44f0-23cf-48df-af7c-4d06541ad7b8/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T09:40:56.434Z",
+        "startCommit": "b68c27ab09c19c6b92dd1aea4af299233738434e"
+      }
+    },
+    {
+      "sequence": 2574,
+      "at": "2026-12-31T09:40:58.541Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2575,
+      "at": "2026-12-31T09:41:04.728Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "911bb9f2-ff15-4584-8f3a-5dd0413d8309",
+          "runner": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T09:41:04.728Z"
+        }
+      }
+    },
+    {
+      "sequence": 2576,
+      "at": "2026-12-31T09:41:04.925Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "911bb9f2-ff15-4584-8f3a-5dd0413d8309",
+          "runner": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T09:41:04.728Z"
+        }
+      }
+    },
+    {
+      "sequence": 2577,
+      "at": "2026-12-31T09:42:09.511Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 2578,
+      "at": "2026-12-31T09:42:09.599Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
+      "taskId": "T979",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "911bb9f2-ff15-4584-8f3a-5dd0413d8309",
+          "runner": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T09:41:04.728Z",
+          "finishedAt": "2026-12-31T09:42:09.599Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2579,
+      "at": "2026-12-31T09:42:11.669Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "040c44f0-23cf-48df-af7c-4d06541ad7b8",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T09:40:50.595Z",
+          "stoppedAt": "2026-12-31T09:42:11.669Z",
+          "dispatched": 1,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "5bf2ce07-4a2e-4db0-8b46-d8b0efd10e8c",
               "role": "worker",
               "error": "adapter exited 1: codex 실행 실패 (interrupted)"
             }
