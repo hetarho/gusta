@@ -32,8 +32,6 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| journal-partial-read | open@261231 |
-| conversation-list-read | open@261231 |
 | journal-start-read | open@261231 |
 
 ## ssot
@@ -66,6 +64,8 @@ gusta-registered: true
 | T927 | Place the first Yammy proposal in the starting tab on the server | WEB ARCH | - | todo |
 | T928 | Show Yammy in place of the empty chat on the starting device | WEB ARCH | T927 | todo |
 | T929 | Session integration commands answer with a short receipt | ARCH | - | todo |
+| T931 | The server reads and parses only the asked part of its event log | ARCH | - | todo |
+| T932 | A conversation list does not read an unchanged conversation again | ARCH | T924 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -143,3 +143,5 @@ gusta-registered: true
 - gusta-implement-task T913 (Yammy makes proposals one after another: T913 to T916 in order, T917 after T914)
 - gusta-implement-task T919 (a sketch is always seen and linked: T919 first, then T920 and T921; T922 is independent)
 - gusta-implement-task T927
+- gusta-implement-task T931
+- gusta-implement-task T932 (after T924)
