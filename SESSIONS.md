@@ -8,7 +8,6 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | t929 | srv2304254 | autopilot | 2026-12-31T00:56Z | 2026-12-31T00:59Z | - | gusta-session-start-t929-1cdf8a67 | 8d53aae499eb | b6e6fd6ecc3516aba6a5b308 |
-| jread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:11Z | - | gusta-session-start-jread-9996e7f9 | 0575a2eac6cc | fc560216b90f5ee015e405c2 |
 | listread | srv2304254 | autopilot | 2026-12-31T01:09Z | 2026-12-31T01:09Z | T932 | gusta-session-start-listread-86d56372 | 29c5481f173f | aacd3e08eb49d7d145bb2444 |
 
 ## inbox
@@ -63,7 +62,6 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | t929 | 2026-12-31T00:56Z | - | T930 |
-| jread | 2026-12-31T01:09Z | - | T931 |
 | listread | 2026-12-31T01:09Z | - | T932 |
 
 ## unlanded
@@ -80,6 +78,7 @@ gusta-kind: sessions
 | T931 | jread | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | 2026-12-31T01:10Z |
 
 ## log
+- 261231 ended the reservation of jread at 2026-12-31T01:11Z
 - 261231 T931 done
 - 261231 ideation conversation-list-read converted: T932
 - 261231 ideation journal-partial-read converted
@@ -99,4 +98,3 @@ gusta-kind: sessions
 - 261231 T926 done
 - 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
 - 261231 gusta-create-task WEB start
-- 261231 gusta-update-ssot WEB r114 WEB-28✎ WEB-39✎ WEB-64✎ manual Yammy tab placement
