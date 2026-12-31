@@ -3261,10 +3261,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-exthold-adb0dbf4",
-      "head": "a28409018410a96641adf23c3c405d481d82beae",
+      "head": "44e48fdd19423e43363b6aa127b8ba790f7faf9d",
       "land": "develop",
-      "status": "withdrawn",
-      "at": "2026-12-31T17:57:25.041Z",
+      "status": "working",
+      "at": "2026-12-31T17:58:45.268Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-ended"
