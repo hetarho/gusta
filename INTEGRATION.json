@@ -3094,10 +3094,11 @@
       "branch": "gusta-session-start-oval-08c05ab8",
       "head": "3ee607e05bbacb72aff2e57daab3a0d7fa6140c8",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T08:43:33.540Z",
+      "status": "paused",
+      "at": "2026-12-31T08:43:41.672Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "held-wait"
     }
   },
   "gate": null,
