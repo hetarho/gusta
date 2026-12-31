@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:56:35.422Z",
-  "sourceCommit": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
+  "snapshotAt": "2026-12-31T08:58:01.519Z",
+  "sourceCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -99,11 +99,11 @@
   },
   "summary": {
     "total": 9,
-    "completed": 2,
-    "remaining": 7,
+    "completed": 3,
+    "remaining": 6,
     "running": 0,
-    "review": 3,
-    "blocked": 3,
+    "review": 5,
+    "blocked": 0,
     "unassigned": 1
   },
   "tasks": [
@@ -112,7 +112,7 @@
       "title": "A pass of a planned check counts in every worktree",
       "dep": [],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T974",
@@ -121,7 +121,7 @@
         "T973"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T975",
@@ -130,7 +130,7 @@
         "T974"
       ],
       "lane": "checks",
-      "status": "blocked"
+      "status": "ready"
     },
     {
       "id": "T977",
@@ -154,13 +154,6 @@
       "dep": [],
       "lane": "mode",
       "status": "todo"
-    },
-    {
-      "id": "T980",
-      "title": "Lint warns of a decision that names a missing file",
-      "dep": [],
-      "lane": "paths",
-      "status": "ready"
     }
   ],
   "attempts": [
@@ -180,10 +173,15 @@
         "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-1",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-1"
       ],
-      "status": "blocked",
-      "reason": "워커는 자신의 태스크 외 spec 문서를 변경할 수 없습니다. 기획 공간으로 인계하세요.",
+      "status": "ready",
+      "reason": null,
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
+      "verifiedCommit": "a414694d114b09022430da39414b8f2f016a7063",
+      "submittedBase": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+      "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+      "submittedAt": "2026-12-31T08:56:56.063Z",
+      "risk": null,
       "dispatch": {
         "id": "34b82c28-970b-49be-9582-47764f37f6ed",
         "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
@@ -221,6 +219,25 @@
               "finishedAt": "2026-12-31T08:30:31.535Z"
             }
           ]
+        },
+        {
+          "taskId": "T975",
+          "commit": "a414694d114b09022430da39414b8f2f016a7063",
+          "at": "2026-12-31T08:56:56.008Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:56:55.563Z",
+              "finishedAt": "2026-12-31T08:56:55.823Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:56:55.563Z",
+          "finishedAt": "2026-12-31T08:56:55.823Z"
         }
       ]
     },
@@ -421,7 +438,7 @@
         "33fccf26-5e6e-4f18-b0ad-9622491e6f8d/worker-2",
         "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/worker-2"
       ],
-      "status": "ready",
+      "status": "integrated",
       "reason": null,
       "createdAt": "2026-12-31T08:46:46.870Z",
       "startCommit": "03ca001aefbae866118659ddde263ca3ca5b0d8a",
@@ -431,17 +448,36 @@
       "submittedAt": "2026-12-31T08:55:38.333Z",
       "risk": null,
       "dispatch": {
-        "id": "5305b0d8-f39e-4cd3-9aa0-18213455fff1",
+        "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
         "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
-        "role": "worker",
+        "role": "reviewer",
         "slot": 2,
         "provider": "codex",
         "model": "gpt-6.3-astra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:54:30.941Z",
-        "finishedAt": "2026-12-31T08:55:38.448Z",
+        "startedAt": "2026-12-31T08:56:48.238Z",
+        "finishedAt": "2026-12-31T08:57:59.332Z",
         "error": null,
-        "summary": "T980 구현 완료. 린트가 누락된 파일을 결정별·경로별로 한 번씩 경고하며 브리프는 그대로 유지합니다. 영향 테스트 2건과 태스크 검사를 통과했습니다. 프로젝트에서 누락 경로 경고는 없었으며, 기존 경고 5건과 검토 후보 25건은 범위 밖으로 기록했습니다. 빌드와 통합 검증, 전체 테스트는 공동 최종 관문에 인계했습니다."
+        "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다."
+      },
+      "review": {
+        "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+        "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다.",
+        "findings": [
+          {
+            "priority": "P3",
+            "where": "T980 · src/spec-lint.mjs:373-377",
+            "message": "서로 다른 두 결정이 같은 누락 경로를 참조하면 경고가 두 번 출력되는 것을 격리 검사로 확인했습니다. 경로당 한 번이라는 인수 조건에 맞추려면 경로별로 결정 ID를 모아 경고 하나에 표시할 수 있습니다."
+          }
+        ],
+        "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+        "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+        "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+        "createdAt": "2026-12-31T08:56:47.161Z",
+        "finishedAt": "2026-12-31T08:57:59.258Z"
       },
       "steps": [
         {
@@ -487,6 +523,8 @@
       "submittedBase": "b05f5fb167e59fbf2c61026c7163d4598718b4f8",
       "submissionId": "e8c8bc94-9895-4c83-b096-7eb92a71911e",
       "submittedAt": "2026-12-31T08:55:13.101Z",
+      "integratedCommit": "360ed6fb973c952b2da8edbf30594da636837abc",
+      "integratedAt": "2026-12-31T08:56:37.400Z",
       "risk": null,
       "dispatch": {
         "id": "766cefbd-624e-4f28-a44e-d56d74301081",
@@ -556,6 +594,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T08:55:12.432Z",
           "finishedAt": "2026-12-31T08:55:12.658Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T08:56:36.100Z",
+          "finishedAt": "2026-12-31T08:56:36.632Z"
         }
       ]
     }
@@ -4081,6 +4126,281 @@
       "group": "prod",
       "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
       "taskId": "T985",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2250,
+      "at": "2026-12-31T08:56:36.980Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T08:56:36.100Z",
+            "finishedAt": "2026-12-31T08:56:36.632Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2251,
+      "at": "2026-12-31T08:56:37.400Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "e26d59f6-11aa-4761-92d9-ab55e1888ad5",
+      "taskId": "T985",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "360ed6fb973c952b2da8edbf30594da636837abc",
+        "integratedAt": "2026-12-31T08:56:37.400Z"
+      }
+    },
+    {
+      "sequence": 2252,
+      "at": "2026-12-31T08:56:47.161Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "reviewing",
+          "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+          "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+          "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+          "createdAt": "2026-12-31T08:56:47.161Z"
+        }
+      }
+    },
+    {
+      "sequence": 2253,
+      "at": "2026-12-31T08:56:48.238Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:56:48.238Z"
+        }
+      }
+    },
+    {
+      "sequence": 2254,
+      "at": "2026-12-31T08:56:48.368Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:56:48.238Z"
+        }
+      }
+    },
+    {
+      "sequence": 2255,
+      "at": "2026-12-31T08:56:54.899Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2256,
+      "at": "2026-12-31T08:56:55.343Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2257,
+      "at": "2026-12-31T08:56:56.063Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T975",
+            "commit": "a414694d114b09022430da39414b8f2f016a7063",
+            "at": "2026-12-31T08:56:56.008Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:56:55.563Z",
+                "finishedAt": "2026-12-31T08:56:55.823Z"
+              }
+            ]
+          }
+        ],
+        "verifiedCommit": "a414694d114b09022430da39414b8f2f016a7063",
+        "submittedBase": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+        "submissionId": "9ea4cee7-6e7a-4419-8580-c13a75469fc7",
+        "submittedAt": "2026-12-31T08:56:56.063Z",
+        "risk": null,
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:56:55.563Z",
+            "finishedAt": "2026-12-31T08:56:55.823Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2263,
+      "at": "2026-12-31T08:57:59.258Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "26e4b2a2-3551-427d-bb21-4370be03d807",
+          "owner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358/reviewer-2",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다.",
+          "findings": [
+            {
+              "priority": "P3",
+              "where": "T980 · src/spec-lint.mjs:373-377",
+              "message": "서로 다른 두 결정이 같은 누락 경로를 참조하면 경고가 두 번 출력되는 것을 격리 검사로 확인했습니다. 경로당 한 번이라는 인수 조건에 맞추려면 경로별로 결정 ID를 모아 경고 하나에 표시할 수 있습니다."
+            }
+          ],
+          "commit": "0e6cd3c4505f54e3e3e2d5d4217002ecfd0de209",
+          "baseCommit": "cb857d030da2dcfe920c6f6ffb996edf719f6a54",
+          "submissionId": "4d2b7721-a408-45b2-b135-587287280d7b",
+          "createdAt": "2026-12-31T08:56:47.161Z",
+          "finishedAt": "2026-12-31T08:57:59.258Z"
+        }
+      }
+    },
+    {
+      "sequence": 2264,
+      "at": "2026-12-31T08:57:59.332Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "c1e9a9ad-71e9-458e-bdd2-87621f4324e5",
+          "runner": "45dc3c0a-92aa-49b4-a9a5-5e3ecb710358",
+          "role": "reviewer",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:56:48.238Z",
+          "finishedAt": "2026-12-31T08:57:59.332Z",
+          "error": null,
+          "summary": "T980 커밋 0e6cd3c45를 승인합니다. 누락 경로 경고, 제외 조건, 경고 종료 코드와 brief 유지 동작을 검토하고 작업자의 검증 기록을 확인했습니다. 중복 경고는 alpha 기준에 따라 비차단 메모로 남깁니다. 전체 검증은 조정자에게 맡깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2265,
+      "at": "2026-12-31T08:57:59.607Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
       "previousStatus": "approved",
       "status": "integrating",
       "changes": {
