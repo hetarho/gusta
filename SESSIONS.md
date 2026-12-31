@@ -75,6 +75,7 @@ gusta-kind: sessions
 | T930 | t929 | gusta-session-start-t929-1cdf8a67 | dbf463cebb64 | 2026-12-31T00:58Z |
 
 ## log
+- 261231 ideation conversation-list-read converted: T932
 - 261231 ideation journal-partial-read converted
 - 261231 sketch conversation-list-read: branch with measurements ready
 - 261231 T930 done
@@ -94,4 +95,3 @@ gusta-kind: sessions
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r114 WEB-28✎ WEB-39✎ WEB-64✎ manual Yammy tab placement
 - 261231 gusta-update-ssot WEB start
-- 261231 T925 done
