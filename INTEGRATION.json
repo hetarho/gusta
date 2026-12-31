@@ -3078,10 +3078,11 @@
       "branch": "gusta-chat-63dd53c3",
       "head": "cb17060d81042001dd8616271439ce9550ba6ef7",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T11:00:05.958Z",
+      "status": "paused",
+      "at": "2026-12-31T11:00:07.858Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "f105438c03b0a29ad53f27e8": {
       "id": "f105438c03b0a29ad53f27e8",
@@ -3101,7 +3102,65 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "8ca75bf5-ad1e-4458-a13d-593db53f2073",
+    "owner": "fb183c37",
+    "ownerId": "311d18dcfbb623f010e2104d",
+    "via": "merge",
+    "land": "develop",
+    "base": "799f29cf9679a7852f1d8422bfa240ea80c07073",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "cb17060d81042001dd8616271439ce9550ba6ef7"
+    },
+    "at": "2026-12-31T11:00:07.858Z",
+    "deadline": "2026-12-31T11:59:59.424Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1757954
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T11:00:07.858Z",
+    "cohort": [
+      {
+        "id": "cea42d94a9b3a436a6dcdc51",
+        "tag": "chat-c03631eb",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-c03631eb",
+        "head": "0009a0ce851c210eae017a62776723625fe7aa4f",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "311d18dcfbb623f010e2104d",
+        "tag": "fb183c37",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-63dd53c3",
+        "head": "cb17060d81042001dd8616271439ce9550ba6ef7",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "f105438c03b0a29ad53f27e8",
+        "tag": "oval",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-oval-08c05ab8",
+        "head": "113fdc260599c04c5d8a2271c9083f1abaf64dad",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "9692fd5a-fba4-44b9-865e-b0b0088d98c0",
