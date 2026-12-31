@@ -37,7 +37,7 @@ gusta-registered: true
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 2 | 2 | - | 0 |
-| ARCH | 106 | 106 | - | 0 |
+| ARCH | 107 | 107 | - | 0 |
 | WEB | 117 | 117 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -80,6 +80,10 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
+| T963 | A short install guide in both languages, and a check of the links between guides | ARCH | - | todo |
+| T964 | A short workflow guide in both languages, with the long text kept as a reference | ARCH | T963 | todo |
+| T965 | The Yammy guide in both languages | ARCH | T964 | todo |
+| T966 | The README opens with the moment of choosing, and the site follows its links | ARCH SITE | T965 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -157,3 +161,4 @@ gusta-registered: true
 - gusta-implement-task T934 (after T931)
 - gusta-implement-task T936 (Yammy Omakase: T936 after T935, T941 at once; lanes omakase-core T936 T937 T938 T939, omakase-host T942 T943 T944 T945 after core and T941, omakase-web T946 T947 T948 T949 after T941; T940 after T939)
 - gusta-implement-task T956 (files in the chat: T956 at once; T957 after T939, T958 after T957, T945 and T952, then T959 and T962; T960 after T958, T961 last)
+- gusta-implement-task T963 (guides in English and the new README: T963, T964, T965, T966 in this order)

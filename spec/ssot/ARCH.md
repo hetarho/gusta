@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r106 | Development and verification rules for the GUSTA kit.
+> r107 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -23,6 +23,11 @@ gusta-first: [1, 3, 5]
     - A lock that differs for another version or other files has no merge rule of its own. ← the installed files differ then too, and only a new install makes both agree
   - `native/` accelerates reads while preserving JavaScript results. The CLI must work without a Rust toolchain.
   - `vscode/` packages the editor client separately. Keep `site/` consistent with the README.
+  - A guide in `docs/` for readers is English in `<name>.md` and Korean in `<name>.ko.md` with the same content, as the README is. ← product engineers anywhere read the English one first
+    - The English README and the English pages of `site/` link the English guide, and the Korean ones the Korean guide.
+    - Where a guide exists in the other language only, the link names that language beside it.
+    - A guide that is not translated yet keeps its file name. A guide that holds both languages in one file stays until it is split.
+    - A heading that published pages link to keeps its place, or a short section there leads to the new one.
   - `web/` is the server's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
   - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
@@ -1008,6 +1013,7 @@ gusta-first: [1, 3, 5]
   - `gusta vibe files` adds, lists and removes them without a screen →=ARCH-43.
 
 ## chg
+- r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
 - r106 261231 ARCH-60+ A conversation took photos only → files are kept outside the worktrees, within limits, and remove themselves.
 - r105 261231 ARCH-8✎ Only a work group recorded the conversation that started it, and a loop told its phase to the turn alone → every run records its conversation, and a loop its task and phase.
 - r104 261231 ARCH-4✎ ARCH-31✎ ARCH-38✎ ARCH-43✎ ARCH-51✎ ARCH-59+ A planning agent decided nothing for good → in a project left whole to agents an orchestrator chosen from up to three tools decides up to the first deployment.
