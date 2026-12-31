@@ -3280,14 +3280,61 @@
       "branch": "gusta-session-start-omkworth-0e16724e",
       "head": "a93cb43ba9bc6c003fbc6b7a18d56b6760028c47",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T22:13:36.963Z",
+      "status": "paused",
+      "at": "2026-12-31T22:13:38.597Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "1a254142-5732-49fa-bea6-546bf44261ab",
+    "owner": "omkworth",
+    "ownerId": "6a223c658f2739112b4f836b",
+    "via": "merge",
+    "land": "develop",
+    "base": "2e309c496de2d97c3455c3ea260d2c0af88214e2",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "a93cb43ba9bc6c003fbc6b7a18d56b6760028c47"
+    },
+    "at": "2026-12-31T22:13:38.597Z",
+    "deadline": "2026-12-31T23:13:33.475Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1159779
+    },
+    "phase": "preparing",
+    "signal": "2026-12-31T22:13:38.597Z",
+    "cohort": [
+      {
+        "id": "5e7ba77539c986d5549638a9",
+        "tag": "exthold",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-exthold-adb0dbf4",
+        "head": "8901e0c09ba810aa1a6ee4a036ceadbb3ec2c24f",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "6a223c658f2739112b4f836b",
+        "tag": "omkworth",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omkworth-0e16724e",
+        "head": "a93cb43ba9bc6c003fbc6b7a18d56b6760028c47",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "0f58c141-b045-4feb-876a-4ff0606309bb",
