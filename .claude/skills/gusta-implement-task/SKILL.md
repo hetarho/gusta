@@ -42,6 +42,7 @@ brief의 stale-base·history가 델타다. 무관하면 base만 갱신한다. �
 - production 전(미정 포함)에는 새 E2E 스펙을 요구받아도 쓰지 않는다.
 - 검사 전에 `git diff $GUSTA_DIFF_BASE`를 한 번 훑어 3절 위반·읽히지 않는 설정/export·틀린 주석·반복을 고친다.
 - 결정론적 검사는 기존 증거를 재사용하고 실제 불변식 공백만 작은 fixture로 보완한다. 테스트 분류는 스크립트 이름이 아니라 격리 범위·의존성으로 한다.
+- 버그 수리는 증상이 아니라 원인부터 고친다. 고치는 코드의 작은 결정론적 검사를 태스크 검사로 돌려 수정 전 작업 공간에서 실패를 보이고 수정 뒤 통과를 확인한다. `outcome:`에 그 검사와 수정 전 실패·수정 후 통과를 적고, 테스트와 수리는 한 커밋이어도 된다. 실패 명령·커밋·테스트가 이미 적힌 수리 태스크는 먼저 다시 돌리지 않는다. E2E·실제 서비스·큰 fixture가 필요하면 그 검사를 만들지 않고 확인 방법을 `outcome:`에 적는다.
 - agent AC는 완료기준이 이름으로 요구할 때만 computer use로 관찰해 [기록 형식](../gusta-start/references/agent-checks.md)대로 남긴다. 도구가 없거나 owner가 unit이 아니거나 stage가 integration이면 not-run·이유·owner로 인계한다. pass를 꾸미거나 E2E로 대신하지 않는다.
 - acceptance가 done 전 전체 스위트 성공·관찰 pass를 요구하면 통과로 체크하지 않고 그 스위트도 돌리지 않는다.
   - 맡김 단위 세션: gusta-create-task로 그 기준을 최종 관문 인계로 고쳐 쓰고 `vibe inbox add --kind decided`로 남긴다. 옵션은 `--about`·`--why`·`--result`·`--detail`이다. 주차하지 않는다.

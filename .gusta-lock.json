@@ -132,7 +132,7 @@
       "sha256": "b9643a423070b66e4bf4f0e313ce9179d4d9a84e15925dddc9aab496aa0dde51"
     },
     ".agents/gusta/gusta-implement-task/SKILL.md": {
-      "sha256": "f1c5a5e033e43c364801ed3a5df99111c87ee5e73ec3da876e034bf4a312bae1"
+      "sha256": "8c1e6fd7a79c70f0763a42313c6efbe71895e410bbaa5cd87d3a3707872596fa"
     },
     ".agents/gusta/gusta-improve/agents/openai.yaml": {
       "sha256": "bd3c9a8b432c5a96dcd95da5ce334a67b458f38a0f733b59c29450a6d82741d1"
@@ -432,7 +432,7 @@
       "sha256": "b9643a423070b66e4bf4f0e313ce9179d4d9a84e15925dddc9aab496aa0dde51"
     },
     ".claude/skills/gusta-implement-task/SKILL.md": {
-      "sha256": "c6f8fbb6b0d56b3073d204c671c279f9b8879e23961a57aa596b74fa547b8273"
+      "sha256": "29e3e9220d9ae064deda7510a3d7478340a998e699247166e6622e1ff7d5b8f5"
     },
     ".claude/skills/gusta-improve/SKILL.md": {
       "sha256": "04feb8be1eb7fd359753a64bf0fafec060eaaae789ff4d6549bd417a0e5e9f07"

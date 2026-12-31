@@ -55,7 +55,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T894 | A bug is shown failing before its repair | ARCH | - | todo |
+| T894 | A bug is shown failing before its repair | ARCH | - | doing@261231.repair2 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
