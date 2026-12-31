@@ -2,7 +2,7 @@
 import { lstat, open, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
-import { FILE_LIMITS, filesIn, labelOf, listFiles } from './chat-files.mjs'
+import { FILE_LIMITS, filesIn, listFiles } from './chat-files.mjs'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { callLocal } from './web-cli.mjs'
@@ -15,6 +15,7 @@ const refuse = (statusCode, message, data) => { throw Object.assign(new Error(me
 async function copyAttachments(text, folder, place, files, attached, copies) {
   if (attached.length > FILE_LIMITS.count) throw new Error(`A message can have at most ${FILE_LIMITS.count} files.`)
   const records = new Map((await listFiles({ folder })).map(file => [file.id, file]))
+  const labels = []
   for (const file of attached) {
     const record = records.get(file.id)
     const info = record && !record.removedAt && record.path === file.path && await lstat(record.path).catch(error => {
@@ -28,9 +29,10 @@ async function copyAttachments(text, folder, place, files, attached, copies) {
     try {
       const copy = await files.write(place, { name: record.name, stream: handle.createReadStream({ autoClose: false }) })
       copies.push(copy.id)
-      text = text.replaceAll(labelOf(file), () => copy.label)
+      labels.push(copy.label)
     } finally { await handle.close() }
   }
+  text = [text.trimEnd(), ...labels].filter(Boolean).join('\n')
   if (text.trim().length > MESSAGE_LIMIT) throw new Error(`The request with the copied file labels is longer than ${MESSAGE_LIMIT} characters.`)
   // On a full store a later write can evict an earlier draft.
   const live = new Set((await files.list(place)).files.filter(file => !file.removed).map(file => file.id))
@@ -54,12 +56,18 @@ export function routes({ env, services }) {
         refuse(404, `Unknown project: ${line(wanted)}. ${names.length ? 'Known projects: ' + names.join(', ') : 'No project is added yet'}.`)
       }
       const folder = path.resolve(webStateDir(env), 'lobby', 'files'), place = `room:${project.id}`
-      const attached = filesIn(text).filter(file => path.dirname(path.dirname(file.path)) === folder)
+      const attached = new Map(), words = []
+      // The lobby can hand over several messages together, with more owner text after a file.
+      for (const row of text.split('\n')) {
+        const [file] = filesIn(row, { folder })
+        if (file) attached.set(file.id, file)
+        else words.push(row)
+      }
       const copies = []
       let request = text, accepted = false
       try {
-        if (attached.length) {
-          try { request = await copyAttachments(text, folder, place, service('files'), attached, copies) }
+        if (attached.size) {
+          try { request = await copyAttachments(words.join('\n'), folder, place, service('files'), [...attached.values()], copies) }
           catch (error) { refuse(409, `Not handed over. ${line(error.message)}`) }
         }
         // The conversation used last takes it unless it works or waits for an answer. `first`: the room had none.

@@ -11,7 +11,7 @@ import { minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { filesIn, useFiles } from './chat-files.mjs'
 import { framed, guardText } from './chat.mjs'
 import { openConversation, OWNER, PLANNER, SERVER } from './conversations.mjs'
-import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { asSent, editorChat, fileCountRefusal, waitingFrame } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { CONTRACT, PROJECT_ENV, projectId, topicAddress, webStateDir } from './web-contract.mjs'
 import { askedCard } from './web-defaults.mjs'
@@ -1525,8 +1525,9 @@ export function create(context) {
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
-        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, { author, message },
-          () => renewFiles(room, talk, text, false))
+        const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, {
+          author, message, onAccepted: () => renewFiles(room, talk, text, false),
+        })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })
       if (answer) return answer
@@ -1597,6 +1598,10 @@ export function create(context) {
     const { conversation, replaceEmpty, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.has(frame.type)) throw refuse(400, 'The room does not take this frame.')
     if (Object.hasOwn(frame, 'author')) throw refuse(400, 'A frame cannot name the author of a message.')
+    if (frame.type === 'send') {
+      const reason = fileCountRefusal(frame.text)
+      if (reason) throw refuse(400, reason)
+    }
     const { yammy } = context.services
     // `/gusta-yammy` does what Yammy now does (WEB-28), in a conversation of its own: nothing goes into this one.
     if (frame.type === 'send' && yammy?.starts(frame.text)) {
@@ -1638,14 +1643,15 @@ export function create(context) {
       claimed = true
     }
     const used = () => { if (writes) conversations.used(room.place, talk.id, at) }
-    const accepted = () => {
-      used()
-      renewFiles(room, talk, frame.text, !external)
-    }
+    const onAccepted = () => renewFiles(room, talk, frame.text, !external)
     const keepFrame = async () => {
+      if (frame.type === 'send' && typeof frame.text === 'string' && keeps(talk)) {
+        try { guardText(frame.text, await agentGuard(await foldersOf(room.project, talk.id), env)) }
+        catch (error) { throw refuse(409, oneLine(error), view(room, talk)) }
+      }
       const secured = !claimed && keeps(talk) && kept.secure(talk.key, frame)
       if (secured) await claim(secured)
-      return keep(room, talk, frame, photos, accepted)
+      return keep(room, talk, frame, photos, () => { used(); onAccepted() })
     }
     // No engine has it yet, and a held room opens none.
     if (frame.type === 'withdraw' && !talk.session?.waiting.has(frame.id) && kept.find(talk.key, frame.id)) {
@@ -1708,13 +1714,10 @@ export function create(context) {
     // The engine that opened for it can have begun the turn of what waited longer, and would refuse a command into it.
     if (again && turning(talk)) return HELD
     // A working conversation answers at once: the engine keeps the message waiting or starts its turn (ARCH-13).
-    if (frame.type === 'send') {
-      const working = busy(talk)
-      const { ok, ...now } = await deliver(room, talk, session, frame, own, accepted)
-      if (!ok) {
-        if (working) return view(room, talk)
-        throw refuse(409, now.status || 'The room did not take the message.', now)
-      }
+    if (frame.type === 'send') own = { ...own, onAccepted }
+    if (frame.type === 'send' && !busy(talk)) {
+      const { ok, ...now } = await deliver(room, talk, session, frame, own, used)
+      if (!ok) throw refuse(409, now.status || 'The room did not take the message.', now)
       return now
     }
     if (talk.turn && ['interrupt', 'stopRun'].includes(frame.type)) talk.interrupted = true
@@ -1861,10 +1864,9 @@ export function create(context) {
           claimed = true
           if (!free()) return { ok: false, ...view(room, talk) }
         }
-        if (ready()) return deliver(room, talk, session, { type: 'send', text }, own, () => {
-          if (!fromServer) conversations.used(room.place, talk.id, at)
-          renewFiles(room, talk, text, !fromServer)
-        })
+        if (ready()) return deliver(room, talk, session, { type: 'send', text }, {
+          ...own, onAccepted: () => renewFiles(room, talk, text, !fromServer),
+        }, fromServer ? undefined : () => conversations.used(room.place, talk.id, at))
         checked = await checkAgain(room, talk)
       }
     }),

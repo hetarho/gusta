@@ -12,7 +12,8 @@ import { skillBody } from './agent-adapter.mjs'
 import { filesIn, useFiles } from './chat-files.mjs'
 import { readSetup } from './chat-setup.mjs'
 import { ownSetting } from './own-model.mjs'
-import { asSent, editorChat, waitingFrame } from './editor-chat.mjs'
+import { asSent, editorChat, fileCountRefusal, waitingFrame } from './editor-chat.mjs'
+import { guardText } from './chat.mjs'
 import { ENV, envNames, underBothNames } from './env-names.mjs'
 import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { waitsForTools } from './web-owner-view.mjs'
@@ -25,6 +26,7 @@ import { conversationTools, runnableLabels, scoreConversation, toolOrder } from 
 import { readRanking } from './route-score.mjs'
 import { accountKey, earliestReset, latestLimits, limitBlocks, limitHolds, limitsRuntime, limitTimes, readLimits, routingLimits } from './provider-limits.mjs'
 import { readSettings } from './settings.mjs'
+import { agentGuard } from './secret-guard.mjs'
 import { shareUsage } from './usage-read.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 
@@ -253,11 +255,6 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       if (held.first(talk.id)) setImmediate(() => giveHeld(talk.id))
     }
     const id = journal.append(STREAM, 'frame', frame, talk.id)
-    if (frame.type === 'start' || (frame.type === 'waiting' || frame.type === 'passed') && frame.text !== undefined) {
-      const taken = talk.taken
-      talk.taken = null
-      taken?.()
-    }
     // A `ready` empties the client's waiting list, and what waits outside the engine stays in it.
     if (frame.type === 'ready') showKept(talk.id)
     // A turn the server starts for itself is not the owner's, whatever their message is doing (WEB-22).
@@ -438,10 +435,8 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
     throw error
   })
   function forward(talk, frame) {
-    // The web engine acknowledges intake during receive. Subsequent frames can deliver older waiting messages.
-    if (frame.type === 'send') talk.taken = () => renewFiles(talk, frame.text)
-    try { return work(talk, talk.engine.receive(frame)) }
-    finally { talk.taken = null }
+    const own = frame.type === 'send' ? { onAccepted: () => renewFiles(talk, frame.text) } : undefined
+    return work(talk, talk.engine.receive(frame, own))
   }
   function work(talk, working) {
     const done = working.catch(error => emit(talk, { type: 'fatal', text: error.message.slice(0, 1000) }))
@@ -450,11 +445,15 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   }
   // Keeps a message or its image for the next server when a restart is near and no engine is open: one that opens could
   // outlast this server. Returns whether it did.
-  function keep(talk, frame) {
+  async function keep(talk, frame) {
     if (talk.engine || disposed || !paused()) return false
     if (frame.type === 'attach') kept.attach(talk.id, frame)
     else {
-      const entry = frame.type === 'send' && kept.take(talk.id, frame)
+      if (frame.type !== 'send' || typeof frame.text !== 'string') return false
+      try { guardText(frame.text, await agentGuard([root], cleaned)) }
+      catch (error) { refuse(409, error.message) }
+      if (talk.engine || disposed || !paused()) return false
+      const entry = kept.take(talk.id, frame)
       if (!entry) return false
       journal.append(STREAM, 'frame', waitingFrame(entry), talk.id)
       renewFiles(talk, entry.text)
@@ -494,6 +493,10 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
   async function take(body, again = false) {
     const { conversation, ...frame } = body ?? {}
     if (!CLIENT_FRAMES.includes(frame.type)) refuse(400, 'The lobby does not take this frame.')
+    if (frame.type === 'send') {
+      const reason = fileCountRefusal(frame.text)
+      if (reason) refuse(400, reason)
+    }
     // The root folder is not a project: it has no settings file of its own.
     if (frame.type === 'saveSetup' && frame.global !== true) refuse(400, 'The lobby saves settings for all projects only.')
     const message = frame.type === 'send', way = { id: null }
@@ -517,11 +520,11 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
       }
       // The engine would drop it without a word: the proposal ended with a turn or with the server that had it.
       if (again && frame.type === 'decision' && talk.approval !== frame.id) refuse(409, proposalGone())
-      if (keep(talk, frame)) return
+      if (await keep(talk, frame)) return
       // The move can begin while the engine opens.
       if (message || frame.type === 'attach') {
         await Promise.race([ready(talk), services.owner?.pausing?.() ?? ready(talk)])
-        if (keep(talk, frame)) return
+        if (await keep(talk, frame)) return
       }
       await ready(talk)
     } finally { arriving.delete(way) }
@@ -590,10 +593,9 @@ export function create({ env, root, journal, services, clock = Date.now, deps = 
         return await new Promise(resolve => {
           talk.began = () => {
             talk.ends = ended
-            renewFiles(talk)
             resolve(true)
           }
-          work(talk, talk.engine.receive({ type: 'send', text })).then(() => resolve(false))
+          work(talk, talk.engine.receive({ type: 'send', text }, { onAccepted: () => renewFiles(talk) })).then(() => resolve(false))
         })
       } finally { talk.began = null }
     },

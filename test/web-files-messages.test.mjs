@@ -5,8 +5,10 @@ import path from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
-import { FILE_LIMITS, filesIn, listFiles, useFiles } from '../src/chat-files.mjs'
+import { FILE_LIMITS, filesIn, labelOf, listFiles, useFiles } from '../src/chat-files.mjs'
 import { openConversation } from '../src/conversations.mjs'
+import { editorChat } from '../src/editor-chat.mjs'
+import { planPrompt } from '../src/omakase-talk.mjs'
 import { webStateDir } from '../src/web-contract.mjs'
 import { createConversations } from '../src/web-conversations.mjs'
 import { create as createFiles, projectFilesFolder } from '../src/web-files.mjs'
@@ -55,10 +57,11 @@ async function setup(t) {
       workspaces: { hasStart: async () => true, findWorkspace: async () => null, sweepWorkspaces: async () => [] },
       editorChat: async ({ emit }) => {
         let running = false
-        return { dispose() {}, async receive(frame) {
+        return { dispose() {}, async receive(frame, { onAccepted } = {}) {
           received.push(frame)
           if (frame.type !== 'send') return
           if (frame.text.startsWith('Refuse ')) return emit({ type: 'notice', text: 'Message refused.' })
+          onAccepted?.()
           if (running) return emit({ type: 'waiting', id: 'wait-' + received.length, text: frame.text })
           emit({ type: 'start', text: frame.text, speaker: frame.text.startsWith('/') ? null : provider })
           running = !frame.text.startsWith('/')
@@ -134,13 +137,13 @@ test('a hand-over copies each lobby file once through the project writer and sen
     files: { asProjectUser: () => { switched++; return [process.execPath, writer, '--write'] } },
   } })
   const { handler } = routes(context).find(({ method }) => method === 'POST')
-  const result = await handler({ body: { project: 'sample', text: `Please read\n${file.label}\n${file.label}` } })
+  const result = await handler({ body: { project: 'sample', text: `Please read\n${file.label}\n${file.label}\nMore detail follows.` } })
   assert.equal(switched, 1)
   const [{ text }] = received
   const [copied] = filesIn(text, { folder: roomFolder })
   assert.ok(copied)
   assert.notEqual(copied.id, file.id)
-  assert.equal(text, `Please read\n[File ${copied.name} · ${copied.path}]\n[File ${copied.name} · ${copied.path}]`)
+  assert.equal(text, `Please read\nMore detail follows.\n${labelOf(copied)}`)
   assert.equal(await readFile(copied.path, 'utf8'), 'attached contents')
   assert.equal((await stat(copied.path)).mode & 0o777, 0o600)
   await services.rooms.dispose()
@@ -161,4 +164,66 @@ test('a hand-over rolls back earlier copies if a later file exceeds the protecte
   const records = await listFiles({ folder: roomFolder })
   assert.deepEqual(records.filter(file => !file.removedAt).map(file => file.id), [filler.id])
   assert.ok(records.some(file => file.name === 'first.txt' && file.removedAt))
+})
+
+for (const channel of ['room', 'lobby']) {
+  const stream = channel === 'room' ? place : 'lobby'
+  const create = channel === 'room' ? createRooms : createLobby
+  const send = (service, frame) => channel === 'room' ? service.receive('sample', frame) : service.receive(frame)
+  test(`a real ${channel} engine's secret refusal leaves the draft and earlier expiry unchanged`, { timeout: 5000 }, async t => {
+    const { context, services, start, upload, advance, roomFolder, lobbyFolder } = await setup(t)
+    context.deps.editorChat = options => editorChat({ ...options, instructions: 'Answer the message.' })
+    const service = start(create), folder = channel === 'room' ? roomFolder : lobbyFolder
+    const prior = await upload(stream, 'prior.txt'), draft = await upload(stream, 'draft.txt')
+    const { id } = await services.conversations.create(stream)
+    const priorUse = advance()
+    await useFiles({ folder, conversation: id, ids: [prior.id], now: () => priorUse })
+    advance()
+    let unsubscribe
+    const answered = new Promise(resolve => {
+      unsubscribe = context.journal.subscribe(event => {
+        if (event.conversation === id && event.data?.type === 'answer') resolve(event.data)
+      })
+    })
+    try {
+      await send(service, { ...message(`-----BEGIN TEST PRIVATE KEY-----\n${draft.label}`), conversation: id })
+      const answer = await answered
+      assert.equal(answer.error, true)
+      assert.match(answer.text, /비밀 값/)
+    } finally { unsubscribe() }
+    await service.dispose()
+    const records = new Map((await listFiles({ folder })).map(file => [file.id, file]))
+    assert.equal(records.get(prior.id).usedAt, time(priorUse))
+    assert.equal(records.get(draft.id).conversation, null)
+    assert.equal(records.get(draft.id).usedAt, records.get(draft.id).at)
+  })
+
+  test(`the ${channel} refuses an eleventh file both before opening and while pausing`, async t => {
+    const { services, received, start, upload, roomFolder, lobbyFolder } = await setup(t)
+    const folder = channel === 'room' ? roomFolder : lobbyFolder, service = start(create)
+    const draft = await upload(stream, 'draft.txt')
+    const labels = Array.from({ length: FILE_LIMITS.count }, (_, index) => labelOf({
+      name: 'note.txt', path: path.join(folder, `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`, 'note.txt'),
+    }))
+    const frame = message([...labels, draft.label].join('\n'))
+    const error = { statusCode: 400, message: `A message can have at most ${FILE_LIMITS.count} files.` }
+    await assert.rejects(send(service, frame), error)
+    services.owner = { paused: () => true }
+    await assert.rejects(send(service, frame), error)
+    assert.deepEqual(received, [])
+    assert.equal((await listFiles({ folder }))[0].conversation, null)
+  })
+}
+
+test('unread omakase advice with attachments carries one copy of the rules in the orchestrator prompt', () => {
+  const file = labelOf({ name: 'notes.zip', path: path.resolve('00000000-0000-4000-8000-000000000001', 'notes.zip') })
+  const advice = [{ text: `First note\n${file}`, readAt: null }, { text: `Second note\n${file}`, readAt: null }]
+  const record = { advice, participants: [{ id: 'p1' }, { id: 'p2' }], orchestrator: 'p1', messages: [], features: [], reviews: [], cycle: 1 }
+  const facts = { record, me: 'p1', principles: [], language: 'en', at: 0 }
+  const prompt = planPrompt(facts)
+  assert.ok(prompt.includes(JSON.stringify(advice[0].text)))
+  assert.equal(prompt.match(/Attachment rules\./g)?.length, 1)
+  assert.ok(prompt.includes(`${FILE_LIMITS.unpacked} bytes`))
+  assert.doesNotMatch(planPrompt({ ...facts, me: 'p2' }), /Attachment rules\.|First note/)
+  assert.doesNotMatch(JSON.stringify(record.advice), /Attachment rules\./)
 })
