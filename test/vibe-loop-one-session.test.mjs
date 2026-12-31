@@ -23,17 +23,17 @@ test('request instructions fit the previous budget without loading a planning sk
 })
 
 // Real checkout and task lifecycle, deterministic adapter, no model, remote or integration branch.
-async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
+async function runRequest(t, { count = 1, handoff, broken = false, local = false } = {}) {
   const { root, temporary } = await fixture(t, [])
   const requestFile = path.join(temporary, 'request.txt'), file = path.join(temporary, 'plan.json')
   const tasks = Array.from({ length: count }, (_, i) => ({ key: 'item-' + i, title: 'Item ' + i, decisions: ['ARCH-1'],
     goal: 'Write an item.', acceptance: ['Check the item.'], ...(i ? { dep: ['item-0'] } : {}) }))
   await writeFile(requestFile, 'Write items.')
   await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks }))
-  await writeFile(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n- land: trunk\n- plan: plans\n- push: false\n')
+  await writeFile(path.join(root, 'spec/SETTINGS.md'), `# SETTINGS\n- land: trunk\n- plan: ${local ? '-' : 'plans'}\n- push: false\n`)
   const base = await commit(root, 'settings')
-  await git(root, 'branch', 'plans')
-  const publish = () => git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
+  if (!local) await git(root, 'branch', 'plans')
+  const publish = () => !local && git(root, 'update-ref', 'refs/heads/plans', 'HEAD', base)
   await git(root, 'switch', '-c', 'implementation')
   const events = [], tag = 'test', check = { command: 'node --test item.test.mjs', ok: false }
   const partial = ['continue', 'partial-cut'].includes(handoff)
@@ -50,6 +50,19 @@ async function runRequest(t, { count = 1, handoff, broken = false } = {}) {
     }
     let id = job.brief?.taskId
     if (job.recovery?.reason === 'request') {
+      if (['empty', 'sync'].includes(handoff) && !events.length) {
+        if (handoff === 'sync') {
+          // A fast-forward to a plan written in a different checkout.
+          const other = path.join(temporary, 'other')
+          await git(root, 'worktree', 'add', other, 'plans')
+          await vibePlanApply({ targetRoot: other, tag: 'other', file, commit: true })
+          await git(root, 'reset', '--keep', 'plans')
+          await writeFile(file, JSON.stringify({ schemaVersion: 1, tasks: [{ ...tasks[0], key: 'item-1', title: 'Item 1' }] }))
+        }
+        events.push('continue planning')
+        return { exitCode: 0, result: { ...done('planning', '-').result, outcome: 'continue' } }
+      }
+      if (events[0] === 'continue planning') assert.match(recoveryText(job.recovery), /plan-apply/)
       if (job.recovery.from) {
         events.push('publish')
         assert.equal(job.recovery.from, base)
@@ -126,20 +139,33 @@ for (const [count, handoff] of [[2, 'todo'], [1, 'todo'], [1, 'cut'], [2, 'cut']
   })
 }
 
-test('continuing a published doing task keeps its first check and both implementation commits in review', async t => {
-  const { result, events, base, reviewed, check } = await runRequest(t, { handoff: 'continue' })
-  assert.deepEqual(events.slice(0, 3), ['request', ['implement', 'T001'], ['compare', base, [check]]])
-  assert.equal(result.dispatches.length, 2)
-  for (const { head } of result.dispatches) assert.ok(reviewed.has(head), head)
-  assert.equal(result.objectiveComplete, true)
-})
+for (const [handoff, own] of [['empty', 'T001'], ['sync', 'T002']]) {
+  test('unfinished planning resumes without adopting other tasks after ' + handoff, async t => {
+    const { result, events } = await runRequest(t, { handoff })
+    assert.deepEqual(events.slice(0, 2), ['continue planning', 'request'])
+    assert.deepEqual(result.scope, [own])
+    assert.deepEqual(result.finished, [own])
+    assert.equal(result.objectiveComplete, true)
+  })
+}
 
-test('a cut during implementation keeps the failed first check and holds the later close', async t => {
-  const { result, events, base, check } = await runRequest(t, { handoff: 'partial-cut', broken: true })
-  assert.deepEqual(events, ['request', ['implement', 'T001'], ['compare', base, [check]]])
-  assert.equal(result.dispatches[1].checkGate.held, true)
-  assert.deepEqual(result.finished, [])
-})
+for (const local of [false, true]) {
+  const mode = local ? 'local' : 'published'
+  test(mode + ' continuation keeps its first check and both implementation commits in review', async t => {
+    const { result, events, base, reviewed, check } = await runRequest(t, { local, handoff: 'continue' })
+    assert.deepEqual(events.slice(0, 3), ['request', ['implement', 'T001'], ['compare', base, [check]]])
+    assert.equal(result.dispatches.length, 2)
+    for (const { head } of result.dispatches) assert.ok(reviewed.has(head), head)
+    assert.equal(result.objectiveComplete, true)
+  })
+
+  test(mode + ' cut during implementation keeps the failed first check and holds the later close', async t => {
+    const { result, events, base, check } = await runRequest(t, { local, handoff: 'partial-cut', broken: true })
+    assert.deepEqual(events, ['request', ['implement', 'T001'], ['compare', base, [check]]])
+    assert.equal(result.dispatches[1].checkGate.held, true)
+    assert.deepEqual(result.finished, [])
+  })
+}
 
 test('a cut before publication resumes the original plan before implementation', async t => {
   const { result, events } = await runRequest(t, { handoff: 'unpublished' })
