@@ -80,11 +80,21 @@ export async function readRegistered(inspection, injected) {
   return (await sessionActivity(context, { active: await coordActive(context, injected), unlanded: [] }, { fetched: false })).others
 }
 
-// The sessions at work, from the project's records. It runs as the project user when there is one.
-export async function readSessions(root) {
-  const [{ inspectWorkspace }, { runtimeRoot }, { runningScouts }] = await Promise.all([
-    import('./workspace.mjs'), import('./work-runtime.mjs'), import('./work-scout.mjs')])
-  const inspection = await inspectWorkspace({ targetRoot: root })
+const inspect = async root => (await import('./workspace.mjs')).inspectWorkspace({ targetRoot: root })
+
+// All that Progress reads of a project. It runs as the project user when there is one, in one process: the reads
+// share its start and one inspection of the checkout. The first that fails refuses the whole.
+export async function readProject(root) {
+  // Not awaited here: each read loads its modules meanwhile.
+  const inspection = inspect(root)
+  const [sessions, proposals, lanes] = await Promise.all([readSessions, readProposals, readLanes].map(read => read(root, inspection)))
+  return { sessions, proposals, lanes }
+}
+
+// The sessions at work, from the project's records.
+export async function readSessions(root, known) {
+  const [{ runtimeRoot }, { runningScouts }, inspection] = await Promise.all([
+    import('./work-runtime.mjs'), import('./work-scout.mjs'), known ?? inspect(root)])
   // Without Git there is no record of a session.
   if (!inspection.git) return runningSessions({})
   const runtime = runtimeRoot(inspection)
@@ -92,18 +102,18 @@ export async function readSessions(root) {
   return runningSessions({ others, loops, workers, scouts, now: new Date().toISOString() })
 }
 
-// The proposals without a choice, as this clone knows them without its remote. It runs as the project user when there is one.
-export async function readProposals(root) {
-  const { choices } = await import('./choices.mjs')
-  return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true })).groups)
+// The proposals without a choice, as this clone knows them without its remote.
+export async function readProposals(root, known) {
+  const [{ choices }, inspection] = await Promise.all([import('./choices.mjs'), known])
+  return openProposals((await choices({ targetRoot: root, action: 'list', localOnly: true, inspection })).groups)
 }
 
 // The tasks no session holds and the reservations, as `vibe status --section progress` reads them (ARCH-43), without
-// the remote. It runs as the project user when there is one.
-export async function readLanes(root) {
-  const { vibeStatus } = await import('./vibe.mjs')
+// the remote.
+export async function readLanes(root, known) {
+  const [{ vibeStatus }, inspection] = await Promise.all([import('./vibe.mjs'), known])
   // A project without spec/STATE.md gets no reading: its counts are unknown, not 0.
-  const { remaining = null, free = null, ready = null, lanes = [], reservations = [] } = await vibeStatus({ targetRoot: root, section: 'progress' })
+  const { remaining = null, free = null, ready = null, lanes = [], reservations = [] } = await vibeStatus({ targetRoot: root, section: 'progress', inspection })
   return { remaining, free, ready, lanes, reservations }
 }
 
@@ -165,13 +175,12 @@ export function create({ env, journal, services, clock = Date.now, deps = {} }) 
 
   async function project(root) {
     const users = await access()
-    return Promise.all(Object.entries({ readSessions, readProposals, readLanes }).map(([name, own]) =>
-      users ? users.invoke('./web-progress.mjs', name, root) : (deps[name] ?? own)(root)))
+    return users ? users.invoke('./web-progress.mjs', 'readProject', root) : (deps.readProject ?? readProject)(root)
   }
 
   async function read({ id, root }) {
     const at = new Date(clock()).toISOString()
-    const [rows, proposals, { reservations, ...tasks }] = await project(root)
+    const { sessions: rows, proposals, lanes: { reservations, ...tasks } } = await project(root)
     const sessions = reservedSessions(rows, reservations)
     // A sketch, a comparison and a branch's working screen stand in the exhibits read (WEB-53).
     return { at, ...tasks, proposals: proposals.filter(({ kind }) => kind === 'yammy'), running: { count: sessions.length, sessions } }

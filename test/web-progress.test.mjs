@@ -12,7 +12,7 @@ import { COORD_BRANCH, openCoord } from '../src/coord-branch.mjs'
 import { EMPTY_SESSIONS } from '../src/coord-doc.mjs'
 import { openProposals } from '../src/exhibits.mjs'
 import { CONTRACT } from '../src/web-contract.mjs'
-import { create, PROGRESS, readLanes, readProposals, readRegistered, readSessions, reservedSessions, routes, runningSessions } from '../src/web-progress.mjs'
+import { create, PROGRESS, readLanes, readProject, readProposals, readRegistered, readSessions, reservedSessions, routes, runningSessions } from '../src/web-progress.mjs'
 import { routes as roomRoutes } from '../src/web-rooms.mjs'
 import { SESSION_ACTIVE_HEADER } from '../src/state-doc.mjs'
 import { archiveTask, fixture, git } from './helpers/vibe-fixture.mjs'
@@ -36,7 +36,7 @@ function setup({ readSessions, proposals = [], previews = [], projectAccess = as
       previews: { standing: id => previews.filter(({ project }) => project === id) },
       inbox: untouched('inbox'), conversations: untouched('conversations'), rights: untouched('rights'), rooms: untouched('rooms'),
     },
-    deps: { projectAccess, readSessions: async root => { calls.push(root); return readSessions ? readSessions() : [] }, readProposals: async () => proposals, readLanes: async () => NO_TASKS },
+    deps: { projectAccess, readProject: async root => { calls.push(root); return { sessions: readSessions ? await readSessions() : [], proposals, lanes: NO_TASKS } } },
   }
   const service = create(context), [route, ...others] = routes(context, service)
   assert.deepEqual(others, [])
@@ -66,9 +66,10 @@ test('the route answers the Yammy candidates and the sessions, and nothing of br
 
 test('the project is read as the second user when there is one', async () => {
   const invoked = []
-  const { get, calls } = setup({ projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return [] } }) })
+  const { get, calls } = setup({ projectAccess: async () => ({ invoke: async (...args) => { invoked.push(args); return { sessions: [], proposals: [], lanes: NO_TASKS } } }) })
   await get('a')
-  assert.deepEqual([invoked, calls], [['readSessions', 'readProposals', 'readLanes'].map(name => ['./web-progress.mjs', name, '/srv/a']), []])
+  // Each call starts a process: one read of Progress is one call.
+  assert.deepEqual([invoked, calls], [[['./web-progress.mjs', 'readProject', '/srv/a']], []])
 })
 
 test('requests share a read, and its result is kept until it is old or the room changed', async () => {
@@ -304,6 +305,16 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   const reserved = await create(context).progress('a')
   assert.deepEqual(reserved.running.sessions.map(({ tag, reserved, finished }) => [tag, reserved, finished]), [['night', 1, 0]])
   assert.deepEqual((await print()).reservations, [{ tag: 'night', reserved: 1, finished: 0 }])
+  // Read together, the three say what each says alone.
+  await mkdir(path.join(root, 'spec/ideation/first'), { recursive: true })
+  await writeFile(path.join(root, 'spec/ideation/first.md'), '# First\n> st:open@260101 | stage:1 | First idea\n\n## explored\n- [?] One way\n')
+  await writeFile(path.join(root, 'spec/ideation/first/one.html'), '<h1>one</h1>')
+  await git(root, 'add', '-A')
+  await git(root, 'commit', '-qm', 'sketch')
+  const unchanged = await snapshot(root), together = await readProject(root)
+  assert.deepEqual(await snapshot(root), unchanged)
+  assert.deepEqual(together, { sessions: await readSessions(root), proposals: await readProposals(root), lanes: await readLanes(root) })
+  assert.deepEqual([together.sessions.length, together.proposals.length, together.lanes.reservations.length], [1, 1, 1])
   await vibeClaim({ targetRoot: root, tag: 'night', release: true })
   const released = await create(context).progress('a')
   assert.deepEqual([reserved, released].map(({ running }) => running.sessions.map(({ kind, tag }) => [kind, tag])), [[['session', 'night']], [['session', 'night']]])
@@ -325,11 +336,23 @@ test('the answer carries the tasks and lanes that `vibe status --section progres
   assert.deepEqual(shared(await print()), shared(taken))
 })
 
+test('one read that fails refuses the whole answer with its reason', async t => {
+  const { root } = await fixture(t, 1)
+  // Only the read of the sessions opens the records of the loops.
+  await mkdir(path.join(root, '.git/gusta/v1'), { recursive: true })
+  await writeFile(path.join(root, '.git/gusta/v1/loops'), '')
+  const reason = await readSessions(root).then(() => assert.fail('the sessions were read'), ({ message }) => message.split('\n')[0])
+  await Promise.all([readProposals(root), readLanes(root)])
+  const context = { env: {}, journal: { subscribe: () => () => {} }, services: { projects: { find: async id => ({ id, root }) } }, deps: { projectAccess: async () => null } }
+  await assert.rejects(create(context).progress('a'), { statusCode: 424, data: { reason: 'failed' }, message: `The progress could not be read: ${reason}` })
+})
+
 test('a project without Git or without spec/ answers no session, no proposal and no task', async t => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'gusta-progress-'))
   t.after(() => rm(root, { recursive: true, force: true }))
   for (const step of [() => {}, () => git(root, 'init', '-q')]) {
     await step()
     assert.deepEqual([await readSessions(root), await readProposals(root), await readLanes(root)], [[], [], { ...NO_TASKS, reservations: [] }])
+    assert.deepEqual(await readProject(root), { sessions: [], proposals: [], lanes: { ...NO_TASKS, reservations: [] } })
   }
 })

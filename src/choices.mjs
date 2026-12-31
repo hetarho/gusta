@@ -21,8 +21,8 @@ const reviewFile = (ctx, group) => path.join(ctx.runtime, 'choices', group.revis
 const valid = (options, ids, kind) => Array.isArray(ids) && ids.length <= (kind === 'showcase' ? 1 : 64) &&
   ids.length === new Set(ids).size && ids.every(id => options.some(option => option.id === id))
 
-async function context(targetRoot, language) {
-  const inspection = await inspectWorkspace({ targetRoot })
+async function context(targetRoot, language, known) {
+  const inspection = known ?? await inspectWorkspace({ targetRoot })
   if (!inspection.git?.head) return null
   const ctx = await vibeSession({ inspection })
   const shared = Boolean(ctx.remote && ctx.branches.sessionPush)
@@ -442,8 +442,8 @@ export async function settleByRecord({ targetRoot, slug, judge, env } = {}) {
   })
 }
 
-export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal, env } = {}) {
-  const ctx = await context(targetRoot, language)
+export async function choices({ targetRoot, action = 'list', id, revision, selected, why, language = 'en', localOnly = false, archived = false, signal, env, inspection } = {}) {
+  const ctx = await context(targetRoot, language, inspection)
   if (!ctx && action === 'list') return { groups: [], warnings: [] }
   if (!ctx) fail(translator(language)('Open a Git project with a commit first.', '커밋이 있는 Git 프로젝트를 먼저 여세요.'))
   if (action === 'preview' || action === 'stop') {

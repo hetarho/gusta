@@ -746,7 +746,7 @@ export async function vibeStatus(options = {}, injected = {}) {
   // A dry run has just read this checkout, its STATE and settings to plan
   // the same preview. Never carry this snapshot into a real loop.
   const preview = options.dryRun ? injected.previewSession : null
-  const workspace = preview?.workspace ?? await inspectWorkspace(options)
+  const workspace = preview?.workspace ?? options.inspection ?? await inspectWorkspace(options)
   const root = workspace.git?.root ?? workspace.targetRoot
   const text = preview ? preview.state : await readOptional(path.join(root, 'spec/STATE.md'))
   if (text === null) return { schemaVersion: 1, route: 'architecture', reason: 'spec/STATE.md가 없습니다.', git: Boolean(workspace.git) }
