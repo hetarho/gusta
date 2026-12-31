@@ -3145,8 +3145,8 @@
       "host": "srv2304254",
       "pid": 3606435
     },
-    "phase": "checking",
-    "signal": "2026-12-31T11:57:50.426Z",
+    "phase": "failed",
+    "signal": "2026-12-31T11:58:38.487Z",
     "cohort": [
       {
         "id": "311d18dcfbb623f010e2104d",
@@ -3161,14 +3161,139 @@
       }
     ],
     "candidate": "1699cb9b65badb1cac62638a53532eeaf2f925b5",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": true,
+        "stale": false,
+        "ms": 43019,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "08aacdf87ed99dc8ae89dcfb88efc11b1afe09fe",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "1699cb9b65badb1cac62638a53532eeaf2f925b5",
+        "tree": "70951dee858545e0f599d9cde8115fd770231062",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-b7b4c86c-443b-4981-aaa3-34589eabfc3a.log",
+        "tail": [
+          "",
+          "test at test/yammy-planner.test.mjs:1:1",
+          "✖ test/yammy-planner.test.mjs",
+          "  'Promise resolution is still pending but the event loop has already resolved'",
+          "",
+          "test at test/yammy-run.test.mjs:1:1",
+          "✖ test/yammy-run.test.mjs",
+          "  'Promise resolution is still pending but the event loop has already resolved'"
+        ],
+        "failedTests": [
+          "✖ test/chat-progress.test.mjs (6911.317174ms)",
+          "✖ test/check-timeout-rerun.test.mjs (4653.94451ms)",
+          "✖ test/choices.test.mjs (3838.426792ms)",
+          "✖ test/cli-reliability.test.mjs (1855.233612ms)",
+          "✖ test/config-cli.test.mjs (1528.697589ms)",
+          "✖ test/conversations.test.mjs (1337.780643ms)",
+          "✖ test/coord-branch.test.mjs (1328.798803ms)",
+          "✖ test/coord-doc.test.mjs",
+          "✖ test/coordinator-effort.test.mjs",
+          "✖ test/document-index.test.mjs",
+          "✖ test/document-reads.test.mjs",
+          "✖ test/e2e-policy-preflight.test.mjs",
+          "✖ test/e2e-policy.test.mjs",
+          "✖ test/editor-chat-throttle.test.mjs",
+          "✖ test/editor-chat.test.mjs",
+          "✖ test/engineering-eval-cases.test.mjs",
+          "✖ test/engineering-eval-coordinator.test.mjs",
+          "✖ test/engineering-eval-pilot.test.mjs",
+          "✖ test/engineering-eval-plan.test.mjs",
+          "✖ test/engineering-eval-report.test.mjs"
+        ],
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": true,
+          "escalated": true
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "1699cb9b65badb1cac62638a53532eeaf2f925b5",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": true,
+            "stale": false,
+            "ms": 43019,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "08aacdf87ed99dc8ae89dcfb88efc11b1afe09fe",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "1699cb9b65badb1cac62638a53532eeaf2f925b5",
+            "tree": "70951dee858545e0f599d9cde8115fd770231062",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-b7b4c86c-443b-4981-aaa3-34589eabfc3a.log",
+            "tail": [
+              "",
+              "test at test/yammy-planner.test.mjs:1:1",
+              "✖ test/yammy-planner.test.mjs",
+              "  'Promise resolution is still pending but the event loop has already resolved'",
+              "",
+              "test at test/yammy-run.test.mjs:1:1",
+              "✖ test/yammy-run.test.mjs",
+              "  'Promise resolution is still pending but the event loop has already resolved'"
+            ],
+            "failedTests": [
+              "✖ test/chat-progress.test.mjs (6911.317174ms)",
+              "✖ test/check-timeout-rerun.test.mjs (4653.94451ms)",
+              "✖ test/choices.test.mjs (3838.426792ms)",
+              "✖ test/cli-reliability.test.mjs (1855.233612ms)",
+              "✖ test/config-cli.test.mjs (1528.697589ms)",
+              "✖ test/conversations.test.mjs (1337.780643ms)",
+              "✖ test/coord-branch.test.mjs (1328.798803ms)",
+              "✖ test/coord-doc.test.mjs",
+              "✖ test/coordinator-effort.test.mjs",
+              "✖ test/document-index.test.mjs",
+              "✖ test/document-reads.test.mjs",
+              "✖ test/e2e-policy-preflight.test.mjs",
+              "✖ test/e2e-policy.test.mjs",
+              "✖ test/editor-chat-throttle.test.mjs",
+              "✖ test/editor-chat.test.mjs",
+              "✖ test/engineering-eval-cases.test.mjs",
+              "✖ test/engineering-eval-coordinator.test.mjs",
+              "✖ test/engineering-eval-pilot.test.mjs",
+              "✖ test/engineering-eval-plan.test.mjs",
+              "✖ test/engineering-eval-report.test.mjs"
+            ],
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": true,
+              "escalated": true
+            }
+          }
+        ],
+        "at": "2026-12-31T11:58:38.487Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-500976a0-2f7c-4a51-81ba-92b9b7d80439",
     "branch": "integration/500976a0-2f7c-4a51-81ba-92b9b7d80439",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
