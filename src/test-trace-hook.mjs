@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import promises from 'node:fs/promises'
 import children from 'node:child_process'
 import threads from 'node:worker_threads'
-import Module, { syncBuiltinESMExports } from 'node:module'
+import Module, { createRequire, syncBuiltinESMExports } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -51,13 +51,30 @@ function record(root, index, primary) {
     } catch { complete = false }
   }
   observe(process.argv[1], 'content')
+  const extensions = createRequire(import.meta.url).extensions
+  function observeRequire(specifier, parentURL, url) {
+    if (!url.startsWith('file:') || !local(new URL(url))) return
+    if (!path.isAbsolute(specifier) && !specifier.startsWith('.')) { complete = false; return }
+    const base = path.resolve(path.dirname(fileURLToPath(parentURL)), specifier)
+    const target = fileURLToPath(url)
+    if (base === target) return
+    // Node tries the literal path before extensions, in registration order.
+    observe(base, 'existence')
+    for (const extension of Object.keys(extensions)) {
+      if (base + extension === target) return
+      observe(base + extension, 'existence')
+    }
+    // Directory entry points and redirected paths need more than extension probes.
+    complete = false
+  }
   Module.registerHooks?.({
     load(url, context, next) {
       if (url.startsWith('file:')) observe(new URL(url), 'content')
       return next(url, context)
     },
     resolve(specifier, context, next) {
-      try { return next(specifier, context) } catch (error) {
+      let resolved
+      try { resolved = next(specifier, context) } catch (error) {
         // CommonJS can probe extensions and directory entries beyond the literal path.
         if (error.code === 'MODULE_NOT_FOUND') complete = false
         else if (specifier.startsWith('.') || specifier.startsWith('/') || specifier.startsWith('file:')) {
@@ -65,6 +82,10 @@ function record(root, index, primary) {
         } else complete = false
         throw error
       }
+      if (Array.from(context.conditions).includes('require')) {
+        try { observeRequire(specifier, context.parentURL, resolved.url) } catch { complete = false }
+      }
+      return resolved
     },
   })
   function wrap(api, name, before) {

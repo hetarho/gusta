@@ -168,3 +168,26 @@ test('a missing CommonJS extension candidate cannot supply a pass', traced, asyn
   await put('optional-plugin.js', 'module.exports = 1')
   counts(await run(), 1, 1)
 })
+
+test('a higher priority CommonJS file invalidates a JSON lookup', traced, async t => {
+  const { run, put } = await project(t, {
+    'reader.test.mjs': "import {createRequire} from 'node:module'; createRequire(import.meta.url)('./package')",
+    'package.json': '{}',
+  })
+  counts(await run(), 1, 1)
+  counts(await run(), 1, 0)
+  await put('package.js', 'module.exports = 1')
+  counts(await run(), 1, 1)
+})
+
+test('an untraceable test failure preserves a traceable sibling', traced, async t => {
+  const { run } = await project(t, {
+    'pass.test.mjs': '',
+    'fail.test.mjs': "import {spawnSync} from 'node:child_process'; spawnSync('git', ['--version']); process.exitCode = 1",
+  })
+  for (const ran of [2, 1]) {
+    const result = await run()
+    assert.equal(result.ok, false)
+    assert.deepEqual(result.testFiles, { total: 2, ran, reused: 2 - ran, untraceable: 1 })
+  }
+})

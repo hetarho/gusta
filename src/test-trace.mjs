@@ -7,7 +7,7 @@ import { git } from './workspace.mjs'
 
 const hook = new URL('./test-trace-hook.mjs', import.meta.url).href
 const limit = 5000
-const cacheVersion = 3
+const cacheVersion = 4
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 async function testFiles(root, specs) {
@@ -94,10 +94,12 @@ async function collect(root, directory, records, file, inspect) {
   try {
     const parts = await Promise.all(records.map(async name => JSON.parse(await readFile(path.join(directory, name), 'utf8'))))
     const main = parts.filter(part => part.primary === true)
-    if (main.length !== 1 || parts.some(part => part.complete !== true || !Number.isInteger(part.code)
+    if (main.length !== 1 || !Number.isInteger(main[0].code)) return null
+    const failed = main[0].code !== 0
+    if (parts.some(part => part.complete !== true || !Number.isInteger(part.code)
       || !Array.isArray(part.reads) || !Number.isInteger(part.launched))
-      || parts.reduce((sum, part) => sum + part.launched, 1) !== parts.length) return null
-    if (main[0].code !== 0) return { failed: true }
+      || parts.reduce((sum, part) => sum + part.launched, 1) !== parts.length) return { failed, incomplete: true }
+    if (failed) return { failed }
     const reads = new Map()
     for (const part of parts) for (const { filename, kind, stamp } of part.reads) {
       const relative = path.relative(root, filename)
@@ -165,7 +167,7 @@ export async function prepareTestTrace({ root, runtime, check, identity, noCache
         const keep = result.stable && (result.ok || collected.some(record => record?.failed))
         for (const [index, file] of selected.entries()) {
           const record = collected[index]
-          if (!record) counts.untraceable++
+          if (!record || record.incomplete) counts.untraceable++
           proofs.delete(file)
           const pass = record?.reads && keep ? { commit, reads: record.reads } : null
           if (pass) proofs.set(file, pass)
