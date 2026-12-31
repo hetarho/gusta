@@ -168,6 +168,25 @@ test('waiting files carry one rule paragraph to the newly selected tool with the
   assert.equal(journal.since(0, [place]).findLast(({ data }) => data.type === 'start').data.text, joined)
 })
 
+test('a text-only hand-over is acknowledged by the room start frame', async t => {
+  const { context, services, start } = await setup(t)
+  context.deps.editorChat = async ({ emit }) => ({
+    dispose() {},
+    async receive({ type, text }) {
+      if (type !== 'send') return
+      emit({ type: 'start', text })
+      emit({ type: 'answer', text: `Finished: ${text}`, error: false })
+    },
+  })
+  services.rooms = start(createRooms)
+  const { id } = await services.conversations.create(place)
+  const { handler } = routes(context).find(({ method }) => method === 'POST')
+  const result = await handler({ body: { project: 'sample', text: 'run' } })
+  assert.deepEqual([result.conversation, result.opened], [id, false])
+  const sent = context.journal.since(0, [place]).filter(({ kind }) => kind === 'frame')
+  assert.deepEqual(sent.map(({ data }) => [data.type, data.text]), [['start', 'run'], ['answer', 'Finished: run']])
+})
+
 test('a hand-over copies each lobby file once through the project writer and sends its new label', async t => {
   const { context, services, received, start, upload, roomFolder } = await setup(t)
   const file = await upload('lobby', 'reading.txt', 'attached contents')

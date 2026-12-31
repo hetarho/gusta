@@ -1548,7 +1548,7 @@ export function create(context) {
 
   // Whether the engine took the message: it opens a turn with `start`, keeps it with `waiting` or hands it
   // to the working session with `passed`, or returns without any of them.
-  // Hand-overs wait for checked input so a visual start cannot acknowledge a refused request.
+  // Hand-overs with copied files wait for checked input and binding before acknowledging delivery.
   async function deliver(room, talk, session, frame, own, accepted, confirm = false) {
     session.notice = null
     let accept
@@ -1896,7 +1896,7 @@ export function create(context) {
         }
         if (ready()) return deliver(room, talk, session, { type: 'send', text }, {
           ...own, onAccepted: () => renewFiles(room, talk, text, !fromServer, attachments),
-        }, fromServer ? undefined : () => conversations.used(room.place, talk.id, at), handover && !command)
+        }, fromServer ? undefined : () => conversations.used(room.place, talk.id, at), handover && Boolean(attachments))
         checked = await checkAgain(room, talk)
       }
     }),
