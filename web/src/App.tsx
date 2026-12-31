@@ -423,6 +423,7 @@ export function App({ store, speech, calls }: {
                       <RoomMenu lang={lang}
                         settings={{ project: room.id, online: state.connection === 'online', actions: store.settingActions,
                           openSetting: (key) => openRoomSetting(view, chatView, key) }}
+                        omakase={omakase ? undefined : store.omakase}
                         learned={{ list: state.learned[room.id], actions: store.defaultActions }}
                         inbox={{ project: room.id, connection: state.connection, actions: store.inboxActions, roomState: room.state,
                           counts: state.inboxCounts[room.id],
@@ -470,15 +471,16 @@ export function App({ store, speech, calls }: {
                       progress={store.progress} picks={recordPicks(view, view.id)}
                       exhibitPicks={exhibitPicks(view, chatView, view.id)} exhibitMemory={exhibitMemory} online={state.connection === 'online'}
                       statusTab={store.statusTab} keepStatusTab={store.keepStatusTab}
-                      chat={(link) => <>
+                      omakase={{ room: omakase, source: store.omakase, calls: omakaseCalls, external: isExternal, dev: state.dev, home: back }}
+                      chat={(link, parts) => <>
                         {tabLine(view)}
                         <ConversationPanel state={state} stream={view.stream} reading={reading}>
                           {/* The one line of an omakase room is that of its work, also in the conversation of a proposal: no band of a run (WEB-28). */}
-                          <Chat store={store} state={state} view={chatView} room={omakase && chatRoom ? { ...chatRoom, yammy: null } : chatRoom} speech={speech} secure={secure} link={link}
+                          <Chat store={store} state={state} view={chatView} room={omakase && chatRoom ? { ...chatRoom, yammy: null } : chatRoom} speech={speech} secure={secure} link={link} parts={parts}
                             model={room && modelControl(view.stream)} reduceMotion={Boolean(reduceMotion)}
                             yammy={room && (omakase
                               ? <OmakaseLine key={room.id} lang={lang} project={room.id} omakase={omakase} calls={omakaseCalls}
-                                online={state.connection === 'online'} dev={state.dev} />
+                                online={state.connection === 'online'} dev={state.dev}>{parts.decisions}</OmakaseLine>
                               : <YammyStart lang={lang} run={yammyRun} held={heldReason} dev={state.dev}
                                 open={() => openYammy(view, chatView)} />)}
                             yammyBand={room && !omakase ? {

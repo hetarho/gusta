@@ -1231,6 +1231,14 @@
   .view-group + .view-group { @apply mt-4; }
   /* Sketch and Showcase exhibit one option (WEB-53): the frame takes the room that is left and has the light, and what stands around it is
      quieter. The band around the frame is where a finger swipes, as the frame is a page of its own. */
+  /* The request at the end of an omakase project's work (WEB-70), with the edge of its colour. */
+  .chat-card.omakase-request { border-color: var(--tone-yammy); }
+  .chat-actions .omakase-address { @apply flex-1 justify-between py-2; }
+  .omakase-address > span { @apply min-w-0; overflow-wrap: anywhere; }
+  .omakase-address small { @apply block type-secondary font-normal; color: var(--tone-quiet); }
+  .omakase-decided { @apply inline-flex basis-full items-center gap-1 text-left type-secondary font-semibold text-accent; }
+  .omakase-decisions { @apply m-0 list-none divide-y divide-edge p-0; overflow-wrap: anywhere; }
+  .omakase-decisions > li { @apply space-y-1 py-3; }
   /* The discussion of an omakase project (WEB-69), on the same wall. One light, of the Yammy colour, falls on the one who speaks, and the
      others and what lies around are dimmer. Behind words the light is never brighter than the lit fill of the Yammy colour. */
   .chat-scroll.staged { @apply flex flex-col; }

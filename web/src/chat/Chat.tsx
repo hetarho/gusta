@@ -15,7 +15,8 @@ import { splitKey } from '../api/conversations';
 import { runIn, stepText, timeLeft } from '../features/yammy/message';
 import { useMinute } from '../features/yammy/YammyStart';
 import { readOmakaseRoom } from '../api/omakase';
-import { Stage, useOmakaseRecord } from '../features/omakase/Stage';
+import type { OmakaseParts } from '../features/omakase/OmakaseRequest';
+import { Stage } from '../features/omakase/Stage';
 import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
@@ -56,7 +57,7 @@ function newestPlace(list: HTMLElement, toEnd: boolean) {
   return answer.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - above;
 }
 
-export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, yammyBand, model, link }: {
+export function Chat({ store, state, view, room, speech, secure, reduceMotion, children, yammy, yammyBand, model, link, parts }: {
   store: ReturnType<typeof createStore>; state: State;
   view: View; room?: Room; speech?: Speech; secure: boolean; reduceMotion: boolean; children?: ReactNode; yammy?: ReactNode;
   /** Actions of the Yammy band in the working proposal's conversation (WEB-28). */
@@ -65,6 +66,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   model?: ReactNode;
   /** What pressing a link in a message does (WEB-64). */
   link?: ChipActions['link'];
+  /** What a room shows of its omakase project: the record of its stage and the request to the owner (WEB-69, WEB-70). */
+  parts?: OmakaseParts;
 }) {
   const { lang } = state;
   // An external session changes no setting and answers no rights request (WEB-32).
@@ -97,8 +100,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   // first cycle is settled, and above them afterwards.
   const omakase = readOmakaseRoom(room?.omakase);
   const discussed = Boolean(omakase && view.id && omakase.conversation === splitKey(view.stream).id);
-  const discussion = useOmakaseRecord(store.omakase, discussed ? view.id : undefined, state.connection === 'online');
-  const staged = Boolean(discussed && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
+  const discussion = discussed ? parts?.held : undefined;
+  const staged = Boolean(discussion && omakase && discussion.state !== 'none' && (discussion.record?.cycle ?? 1) === 1
     && (['discussing', 'planning'].includes(omakase.step) || (['resting', 'waiting'].includes(omakase.step) && !omakase.named)));
   // The stage is read from its top, so nothing goes to the end by itself while it stands.
   const onStage = useRef(staged);
@@ -294,7 +297,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const last = conversation.messages.at(-1);
   const asks = Boolean((!held && last?.choices?.length && !conversation.partial && !outbox?.length) || conversation.approval
     || (Array.isArray(conversation.questions) && conversation.questions.length)
-    || (!external && [...requests, ...publishRequests].some(({ state }) => state === 'waiting')));
+    || parts?.request?.waits || (!external && [...requests, ...publishRequests].some(({ state }) => state === 'waiting')));
   const boxError = pressError('interrupt', 'stopError') ?? sendError;
   const status = (
     <>
@@ -316,7 +319,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   );
   const nothingYet = (!history || history.page === 'ready') && !conversation.messages.length && !conversation.partial && !conversation.active
     && !conversation.waiting?.length && !outbox?.length && !conversation.approval && !conversation.questions && !conversation.error
-    && !locked && !staged && !kitHeld && !requests.length && !publishRequests.length;
+    && !locked && !staged && !kitHeld && !requests.length && !publishRequests.length && !parts?.request;
   return (
     <ToastPlace.Provider value={toastPlaces}>
       {viewOnly(<>
@@ -334,7 +337,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         {view.id && rights && <AlwaysAllowed lang={lang} project={view.id} kinds={rights.always}
           marked={!external && rights.external}
           online={state.connection === 'online'} withdraw={store.withdrawRights} />}
-        {discussed && <Stage key={project} lang={lang} held={discussion} whole={staged} opened={() => { follow.current = false; }} />}
+        {discussion && <Stage key={project} lang={lang} held={discussion} whole={staged} opened={() => { follow.current = false; }} />}
         {!staged && unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {!staged && unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
         {!staged && above === 'failed' && (
@@ -389,6 +392,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         )}
         <PublishCards {...publishCard} requests={publishRequests} presses={publishes?.presses ?? {}}
           answer={external ? undefined : (request, answer) => store.answerPublish(view.id!, request, answer)} />
+        {parts?.request?.card}
       </div>
       </>)}
       <div className="toasts" ref={setToastTop} />

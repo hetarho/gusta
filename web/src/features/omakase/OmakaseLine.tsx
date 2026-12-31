@@ -1,5 +1,5 @@
 // The line of the omakase work above a room's input box: its step, the time left and what the owner can do (WEB-68).
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
 import { omakaseAnswerPath, type OmakaseAnswer, type OmakaseRoom } from '../../api/omakase';
@@ -23,13 +23,16 @@ function periodLeft(lang: Language, deadline: string, now: number) {
   return fill(t(lang, 'yammyTimeLeft'), { time });
 }
 
-function reasonOf(error: unknown) {
+/** The server's own words for a refused request, '' without any. */
+export function reasonOf(error: unknown) {
   const reason = error instanceof HttpError && (error.data as { error?: unknown } | null | undefined)?.error;
   return typeof reason === 'string' ? reason.trim() : '';
 }
 
-export function OmakaseLine({ lang, project, omakase, online, dev, calls }: {
+export function OmakaseLine({ lang, project, omakase, online, dev, calls, children }: {
   lang: Language; project: string; omakase: OmakaseRoom; online: boolean; dev: boolean; calls: Pick<OmakaseCalls, 'post'>;
+  /** What stands under the step, on a line of its own. */
+  children?: ReactNode;
 }) {
   const { step, deadline, waitUntil } = omakase;
   const asking = step === 'asking', resting = step === 'resting';
@@ -84,6 +87,7 @@ export function OmakaseLine({ lang, project, omakase, online, dev, calls }: {
           <button type="button" disabled={disabled} aria-haspopup="dialog" onClick={() => setTaking(true)}>{t(lang, 'omakaseTake')}</button>
         </div>
       )}
+      {children}
       {taking && createPortal(
         <ConfirmSheet lang={lang} title={t(lang, 'omakaseTake')} question={t(lang, 'omakaseTakeQuestion')} action={t(lang, 'omakaseTake')}
           online={online && !dev} confirm={() => send('take')} close={() => setTaking(false)} />, document.body)}

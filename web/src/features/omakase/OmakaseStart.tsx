@@ -35,7 +35,7 @@ const REFUSALS = {
 } as const satisfies Record<string, Key>;
 
 /** Why it cannot start, with the next step. */
-function refusalText(lang: Language, { reason, working }: OmakaseRefused) {
+export function refusalText(lang: Language, { reason, working }: OmakaseRefused) {
   if (reason !== 'working') return t(lang, REFUSALS[reason]);
   return working ? fill(t(lang, 'omakaseRefusedWorking'), { name: working }) : t(lang, 'omakaseRefusedUnnamed');
 }
@@ -43,7 +43,23 @@ function refusalText(lang: Language, { reason, working }: OmakaseRefused) {
 /** The same press can go through at once after these. The others stand until something else has changed. */
 const canPressAgain = ({ reason }: OmakaseRefused) => reason === 'value' || reason === 'failed';
 
-const dayLabel = (lang: Language, hours: number) => fill(t(lang, hours === 24 ? 'omakaseDay' : 'omakaseDays'), { n: hours / 24 });
+export const dayLabel = (lang: Language, hours: number) => fill(t(lang, hours === 24 ? 'omakaseDay' : 'omakaseDays'), { n: hours / 24 });
+
+/** The longest period, as a row of buttons. */
+export function Period({ lang, choices, value, pick, disabled }: {
+  lang: Language; choices: readonly number[]; value: number; pick: (hours: number) => void; disabled: boolean;
+}) {
+  return (
+    <fieldset disabled={disabled}>
+      <legend>{t(lang, 'omakasePeriod')}</legend>
+      <div className="chat-actions setting-choices">
+        {choices.map((option) => (
+          <button key={option} type="button" aria-pressed={option === value} onClick={() => pick(option)}>{dayLabel(lang, option)}</button>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
 
 function Agents({ lang, agents }: { lang: Language; agents: OmakaseAgent[] }) {
   return (
@@ -166,16 +182,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
         <p className="type-secondary text-muted">{t(lang, 'omakaseDescription')}</p>
         {sheet && <Agents lang={lang} agents={sheet.agents} />}
         {!sheet && reading === 'reading' && <p role="status">{t(lang, 'checkingTools')}</p>}
-        <fieldset disabled={starting}>
-          <legend>{t(lang, 'omakasePeriod')}</legend>
-          <div className="chat-actions setting-choices">
-            {choices.map((option) => (
-              <button key={option} type="button" aria-pressed={option === period} onClick={() => setHours(option)}>
-                {dayLabel(lang, option)}
-              </button>
-            ))}
-          </div>
-        </fieldset>
+        <Period lang={lang} choices={choices} value={period} pick={setHours} disabled={starting} />
         <label>
           {t(lang, 'omakaseDirection')}
           <textarea rows={3} maxLength={OMAKASE_TEXT_LENGTH} placeholder={t(lang, 'omakaseDirectionPlaceholder')} value={direction}
