@@ -1,6 +1,7 @@
 // A project session's requests to publish what its project hosts (WEB-48): what it asked, what the owner pressed and
-// how it ended. A request publishes nothing. Only `answer`, which a trusted device reaches, hands its commit to the engine
-// of src/publish-live.mjs. The commands are the session's text: they are stored and shown here and never run.
+// how it ended. A request publishes nothing by itself. Its commit goes to the engine of src/publish-live.mjs by `answer`, which
+// a trusted device reaches, or by the consent that the server keeps from the press that started an omakase project. The
+// commands are the session's text: they are stored and shown here and never run.
 import { randomBytes } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
@@ -56,9 +57,11 @@ export function liveRequestMessage({ id, commit, state, reason }) {
 /**
  * The engine gives: `unavailable`, the reason why this server hosts nothing, or null. `release(project)`, the commit to ask
  * for with its subject and count. `publishing(project)`, the reason why no publishing can start now, or null. `publish`, its
- * own. `mask(project, text)` and `neededEmpty(project)`, which do not throw.
+ * own. `mask(project, text)` and `neededEmpty(project)`, which do not throw. `consent(project, commit)`: null where the owner's
+ * press is needed, `{ refusal }` for a request that is refused, or `{ stands(), follows(result) }` for one that is carried out
+ * now. `stands` tells without a wait whether the consent still covers it, and `follows` gets the promise of its end.
  */
-export function createLiveRequests({ store, services, journal, clock, unavailable, release, publishing, publish, mask, neededEmpty = () => 0, deps: { fs = nodeFs, random = randomBytes } = {} }) {
+export function createLiveRequests({ store, services, journal, clock, unavailable, release, publishing, publish, mask, neededEmpty = () => 0, consent = async () => null, deps: { fs = nodeFs, random = randomBytes } = {} }) {
   // In the project's folder of the store, so it goes with the project.
   const fileOf = project => path.join(store.folder(project), 'requests.json')
   let disposed = false
@@ -160,6 +163,19 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
     throw refuse(409, reason)
   }
 
+  // Hands the commit of a stored request to the engine, and answers the request once its build begins or it has ended: a
+  // build can take longer than a phone keeps a request open. `over` gets the engine's result.
+  function carryOut(project, { id, commit, commands }, over, follows) {
+    return new Promise((resolve, reject) => {
+      const now = () => resolve(shown(find(project, id)))
+      const result = publish(project, { commit, pinned: true, commands: commands ?? undefined, onStep: now })
+      follows?.(result)
+      // The next server ends one that this server's stop cut.
+      result.then(ended => { if (!disposed) over(ended); now() })
+        .catch(error => { if (!error.statusCode) warn('The end of a publish request was not stored', error); reject(error) })
+    })
+  }
+
   return {
     // Oldest first.
     list: project => read(project).sort((a, b) => a.at.localeCompare(b.at)).map(shown),
@@ -176,16 +192,22 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
       const before = store.read(project)
       if (!given && !(isCommand(before.build) && isCommand(before.serve))) throw refuse(409, `The project has no build and serve command yet. ${GIVE_BOTH}`)
       const found = await release(project)
-      const place = await standing(project, conversation)
+      const place = await standing(project, conversation), covered = await consent(project, found.commit)
+      if (covered?.refusal) throw refuse(409, covered.refusal)
+      const running = covered && publishing(project)
+      if (running) throw refuse(409, running)
       // Nothing waits from here until the request is stored.
       const kept = store.read(project), older = waiting(project)
       // A publishing that runs can still change the kept ones.
       const differ = given && (publishing(project) || build !== kept.build || serve !== kept.serve)
       if (older) end(project, older, 'overtaken', REPLACED)
-      return shown(show(project, {
+      // One under the consent never waits, so it asks nobody.
+      const now = Boolean(covered?.stands())
+      const request = show(project, {
         id: random(8).toString('hex'), project, conversation: place, ...found, commands: differ ? { build, serve } : null,
-        at: new Date(clock()).toISOString(), state: 'waiting', reason: null, told: false,
-      }))
+        at: new Date(clock()).toISOString(), state: now ? 'publishing' : 'waiting', reason: null, told: false,
+      })
+      return now ? carryOut(project, request, ({ ok, reason }) => end(project, find(project, request.id), ok ? 'published' : 'failed', reason), covered.follows) : shown(request)
     },
 
     /** @returns {Promise<LiveRequest>} */
@@ -196,16 +218,7 @@ export function createLiveRequests({ store, services, journal, clock, unavailabl
       if (answer === 'not-now') return shown(end(project, request, 'not-now'))
       const running = publishing(project)
       if (running) throw refuse(409, running)
-      show(project, { ...request, state: 'publishing' })
-      const { commit, commands } = request
-      // A build can take longer than a phone keeps a request open.
-      return new Promise((resolve, reject) => {
-        const now = () => resolve(shown(find(project, id)))
-        publish(project, { commit, pinned: true, commands: commands ?? undefined, onStep: now })
-          // The next server ends one that this server's stop cut.
-          .then(result => { if (!disposed) settle(project, id, result); now() })
-          .catch(error => { if (!error.statusCode) warn('The end of a publish request was not stored', error); reject(error) })
-      })
+      return carryOut(project, show(project, { ...request, state: 'publishing' }), result => settle(project, id, result))
     },
 
     /** A publishing that began in Live has started its build or its version, so this request is over if it still waits. */

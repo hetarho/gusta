@@ -3,6 +3,8 @@
 // projects are omakase projects and what the owner's press allowed: a project session must not be able to write that.
 // One loop for each project then leads it from step to step. The core carries out what the participants write themselves, and
 // src/web-yammy.mjs each proposal. The record says what is due, so a restart goes on from there.
+// The owner's press covers one publishing of what was reviewed (WEB-48). `consent` alone says whether a request falls under
+// it, from what the server keeps: the record can only narrow it, because the project's sessions can write that file.
 import { createHash, randomInt } from 'node:crypto'
 import nodeFs from 'node:fs'
 import path from 'node:path'
@@ -12,7 +14,7 @@ import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { changeOmakase, chooseParticipants, IDEAS, isOmakase, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, readOmakase, tally } from './omakase.mjs'
+import { changeOmakase, chooseParticipants, IDEAS, isOmakase, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
 import { toolLabel } from './providers.mjs'
@@ -111,15 +113,20 @@ export async function create(context) {
   const { env, journal, services, deps = {}, clock = Date.now } = context
   const fs = deps.fs ?? nodeFs, file = path.join(webStateDir(env), 'omakase-consents.json')
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
-  // Project id → { conversation, consent }. `consent`: { cycle, at } while the owner's press still covers a publishing.
+  // Project id → { conversation, consent, reviewed, published }. `consent`: { cycle, at } while the owner's press still covers
+  // a publishing. `reviewed`: { cycle, commit }, the tip of the release branch at the review that the loop itself started and
+  // that found nothing blocking. `published`: the same of the publishing that used the consent up.
   let kept = load()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
   // The start under way.
   let starting = null
-  // Project id → the loop that leads it: { project, runtime, session, told, written, gone, over, wake }. `session`: aborts the
+  // Project id → the loop that leads it: { project, runtime, session, told, written, refusal, gone, over, wake }. `refusal`: why
+  // the last request to publish was refused. `session`: aborts the
   // sessions of the core. `told`: what the devices were told last. `written`: the turns that stand in the first conversation.
   const works = new Map()
+  // Project id → the publishing under the consent that runs, until its end is in the record.
+  const publishings = new Map()
   let disposed = false
 
   // A missing or damaged file gives no consent.
@@ -270,20 +277,69 @@ export async function create(context) {
     }
   }
 
+  // ---- The one publishing
+
+  const keep = (id, fields) => save(new Map(kept).set(id, { ...kept.get(id), ...fields }))
+  // Once the consent is used up on the server, and never before that, the record hears of the publishing.
+  async function published(work, { cycle, commit }) {
+    const { id } = work.project
+    if (kept.get(id)?.consent) keep(id, { consent: null, reviewed: null, published: { cycle, commit } })
+    await change(work, 'publish', { ok: true, commit })
+  }
+  // Whether the reviewed commit is still the tip of the release branch.
+  const unmoved = async (id, cycle) => {
+    const { reviewed } = kept.get(id)
+    return reviewed?.cycle === cycle && (await services.live.release(id)).commit === reviewed.commit
+  }
+  // The review looks again at what the release branch is now.
+  async function moved(work) {
+    keep(work.project.id, { reviewed: null })
+    await change(work, 'moved')
+  }
+  // Whether a release proposal may begin. Otherwise the record has changed: a publishing that a restart cut had its end, or
+  // the branch is not what was reviewed.
+  async function readyToPublish(work, { cycle }) {
+    const { id } = work.project
+    if (!services.live) return true
+    await publishings.get(id)
+    const { reviewed, published: done } = kept.get(id)
+    const out = done?.cycle === cycle ? done : reviewed?.cycle === cycle && services.live.publishedCommit(id) === reviewed.commit ? reviewed : null
+    if (out) await published(work, out)
+    // One that works still lands the repair of a failed publishing.
+    else if (!services.yammy.now(id) && !await unmoved(id, cycle)) await moved(work)
+    else return true
+    return false
+  }
+  // The end of a release proposal that asked for no publishing, or for none that was carried out.
+  async function unpublished(work, before, t) {
+    const { id } = work.project, now = await read(work.project)
+    // A failed publishing is counted already.
+    if (now.state !== 'publishing' || now.publishFailures !== before.publishFailures) return
+    if (services.live && !await unmoved(id, now.cycle)) return moved(work)
+    await change(work, 'publish', { ok: false, reason: work.refusal ?? t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
+  }
+
   // One step. Answers how long the next one waits in ms, or END.
   async function step(work) {
     const { id } = work.project, record = await look(work), at = clock(), due = nextOmakase(record, at)
     // The owner stopped it, was asked or has the project.
     if (over(work) || due.step === 'none' && due.state !== 'asking') return END
+    // The work has ended, and with it what the press allowed.
+    if (due.state === 'asking' && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
     await writeDown(work, record).catch(error => process.emitWarning(`What the agents of an omakase project wrote is not in its conversation: ${oneLine(error)}`))
     if (due.step === 'none') return END
     if (due.step === 'wait') return Date.parse(due.until) - at
     if (paused()) return OMAKASE_LOOP.waitMs
     if (isHeld(await services.rooms.kit(id))) return OMAKASE_LOOP.heldMs
     if (over(work)) return END
-    const name = proposalDue(record, at), wait = name ? await build(work, record, name) : await talk(work, record)
+    const name = proposalDue(record, at), reviews = due.step === 'final-review' && services.live
+    // Before the review, by the server itself: what a session records of its review is compared with it.
+    const tip = reviews ? (await services.live.release(id)).commit : null
+    if (reviews && kept.get(id)?.reviewed) keep(id, { reviewed: null })
+    const wait = name ? await build(work, record, name) : await talk(work, record)
     if (wait !== undefined) return wait
     const now = await look(work)
+    if (tip && !over(work) && now.state === 'publishing' && reviewsOf(now, 'final').every(({ commit }) => commit === tip)) keep(id, { reviewed: { cycle: now.cycle, commit: tip } })
     if (!over(work) && now.changedAt === record.changedAt && now.state === record.state) throw new Error(`The step ${due.step} changed nothing.`)
     return 0
   }
@@ -316,6 +372,8 @@ export async function create(context) {
   async function build(work, record, name) {
     const t = translator(await readUiLanguage()), provider = record.participants.find(({ id }) => id === record.orchestrator).tool
     let run
+    work.refusal = null
+    if (name === 'release' && !await readyToPublish(work, record)) return undefined
     try {
       run = await Promise.race([work.over, services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, t), provider, changed: () => lookNow(work) })])
     } catch (error) {
@@ -326,6 +384,8 @@ export async function create(context) {
       await change(work, 'wait', { until: await call(limitsEnd, './omakase.mjs', work.runtime ??= await runtimeOf(work.project.root), clock()) })
       return undefined
     }
+    // It can be over while what it asked for is still being built.
+    if (name === 'release') await Promise.race([work.over, publishings.get(work.project.id)])
     if (over(work) || !run) return END
     // The loop of the proposal gave up.
     if (run.state === 'working') throw new Error('The proposal does not go on.')
@@ -335,7 +395,7 @@ export async function create(context) {
       await look(work)
       return END
     }
-    if (name === 'release' && run.state === 'complete') await change(work, 'publish', { ok: false, reason: t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
+    if (name === 'release' && run.state === 'complete') await unpublished(work, record, t)
     return undefined
   }
 
@@ -374,7 +434,7 @@ export async function create(context) {
   // Leads the project until the owner is asked or it rests. One loop for each project, and none where no proposal is served.
   function lead(project) {
     if (disposed || works.has(project.id) || !services.yammy) return
-    const work = { project, runtime: null, session: null, told: null, written: new Set(), gone: false, wake: null }
+    const work = { project, runtime: null, session: null, told: null, written: new Set(), refusal: null, gone: false, wake: null }
     work.over = new Promise(resolve => { work.end = resolve })
     works.set(project.id, work)
     work.done = loop(work).catch(error => process.emitWarning(`An omakase project does not go on: ${oneLine(error)}`))
@@ -422,6 +482,38 @@ export async function create(context) {
     speaks(id, conversation) {
       const room = this.now(id)
       return Boolean(room) && room.state !== 'asking' && (conversation === room.conversation || services.conversations.marked(`room:${id}`, conversation))
+    },
+    // What the press of the owner allows for a request of the project to publish `commit` (WEB-48), as `consent` of
+    // src/publish-live-requests.mjs. null: it waits for the owner as a card. The project's own loop has to lead it, in the step
+    // `publishing`, after the review that the loop started.
+    async consent(id, commit) {
+      const work = works.get(id), { live } = services
+      const covers = () => {
+        const { consent, reviewed } = kept.get(id) ?? {}
+        return works.get(id) === work && !over(work) && Boolean(consent) && reviewed?.cycle === consent.cycle && live.publishedCommit(id) !== reviewed.commit
+      }
+      if (!work || !covers()) return null
+      const record = await read(work.project), { cycle } = kept.get(id)?.consent ?? {}
+      if (record?.state !== 'publishing' || record.cycle !== cycle || !covers()) return null
+      const refuse = refusal => ({ refusal: work.refusal = refusal })
+      if (commit !== kept.get(id).reviewed.commit) return refuse('The release branch has moved since the review. Nothing is published now: the review looks at the branch again once this proposal is complete, and a new one then asks for the publishing.')
+      const needed = live.neededNames(id)
+      if (needed.length) return refuse(`The product needs environment values that nobody enters: ${needed.join(', ')}. Change the product until it needs none, land that, and empty the list with: gusta web live values --set '[]'`)
+      if (!connected()) return refuse('No preview domain is connected, so the product has no address.')
+      return {
+        stands: () => covers() && kept.get(id).reviewed.commit === commit,
+        follows(result) {
+          const done = result.then(async ({ ok, reason }) => {
+            // The next server finds the published commit. A removed project has nothing left to note.
+            if (disposed || !kept.has(id)) return
+            if (ok) await published(work, { cycle, commit })
+            else await change(work, 'publish', { ok: false, reason: oneLine(new Error(reason)) })
+            await look(work)
+          }).catch(error => process.emitWarning(`The end of a publishing is not in the omakase record: ${oneLine(error)}`))
+            .finally(() => { if (publishings.get(id) === done) publishings.delete(id) })
+          publishings.set(id, done)
+        },
+      }
     },
     // Goes on with the projects that the last server left.
     async resume() {
