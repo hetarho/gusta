@@ -85,6 +85,7 @@ gusta-kind: sessions
 | T966 | guides01 | gusta-session-start-guides01-37eebeb9 | b745b5322533 | 2026-12-31T03:43Z |
 
 ## log
+- 261231 fix docs: install guide intro, tool forms and links; ab-mode tokens row
 - 261231 ended the reservation of guides01 at 2026-12-31T03:44Z
 - 261231 T966 done
 - 261231 T965 done
@@ -104,4 +105,3 @@ gusta-kind: sessions
 - 261231 running-work-by-name: WEB-68 taken by omakase, this plan is WEB-71 (T950-T955)
 - 261231 ideation running-work-by-name converted: ARCH-8 WEB-28 WEB-68, T950-T955
 - 261231 ideation yammy-omakase converted: ARCH-59, WEB-68..70, T936..T949
-- 261231 ended the reservation of repair2 at 2026-12-31T02:27Z
