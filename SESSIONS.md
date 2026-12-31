@@ -84,8 +84,12 @@ gusta-kind: sessions
 | T983 | oval | gusta-session-start-oval-08c05ab8 | 862e03e0c960 | 2026-12-31T09:22Z |
 | T984 | oval | gusta-session-start-oval-08c05ab8 | da4181b58a7c | 2026-12-31T09:28Z |
 | T987 | oval | gusta-session-start-oval-08c05ab8 | 3e0ae324b86d | 2026-12-31T09:31Z |
+| T973 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
+| T974 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
+| T975 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
 
 ## log
+- 261231 T973 T974 T975 integrated
 - 261231 ended the reservation of oval at 2026-12-31T09:32Z
 - 261231 T987 done
 - 261231 T984 done
@@ -105,4 +109,3 @@ gusta-kind: sessions
 - 261231 create-task WEB-48 ARCH-32: T982 T983 T984
 - 261231 ideation live-open-values converted
 - 261231 T976 integrated
-- 261231 sketch live-open-values start
