@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-handover-report
-> st:open@261231 | stage:3 | At the handover of an omakase project the owner reads what was made, why, its value, its appeal and who will use it
+> st:converted@261231 | stage:3 | At the handover of an omakase project the owner reads what was made, why, its value, its appeal and who will use it
 
 ## vision
 The card at the end of an omakase project →~WEB-70 lists features but does not explain the product. The owner judges a product they did not ask for, so they need its case first.
@@ -23,8 +23,8 @@ The card at the end of an omakase project →~WEB-70 lists features but does not
 - -
 
 ## domains
-- [o] WEB: at WEB-70 the card carries the report beside the facts
-- [o] ARCH: at ARCH-59 the orchestrator writes the report at the end of the work
+- [o] WEB: the discussion stage presents the report, with the facts and the owner's answers at hand →WEB-69 →WEB-70 →WEB
+- [o] ARCH: the orchestrator writes the report at the end of the work →ARCH-59 →ARCH
 
 ## open
-- Which wireframe is built? → b-stage-talk, chosen by the owner
+- -
