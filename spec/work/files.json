@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:42:27.122Z",
-  "sourceCommit": "c8af315b6ca6b4a6a28b28f6ee8bc084cdaf9869",
+  "snapshotAt": "2026-12-31T08:48:00.051Z",
+  "sourceCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -22,6 +22,32 @@
       "T962",
       "T981"
     ],
+    "runner": {
+      "id": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+      "adapter": "builtin",
+      "providers": {
+        "worker": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        },
+        "reviewer": {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      },
+      "workers": [
+        {
+          "provider": "codex",
+          "model": null,
+          "version": "codex-cli 0.180.0"
+        }
+      ],
+      "startedAt": "2026-12-31T08:43:13.304Z",
+      "autopilot": true,
+      "decisionWaitMs": 900000
+    },
     "lastRun": {
       "id": "c459aac7-cd80-4249-8f58-c1d15290888f",
       "adapter": "builtin",
@@ -61,24 +87,14 @@
   },
   "summary": {
     "total": 7,
-    "completed": 0,
-    "remaining": 7,
+    "completed": 1,
+    "remaining": 6,
     "running": 0,
     "review": 0,
-    "blocked": 1,
+    "blocked": 0,
     "unassigned": 6
   },
   "tasks": [
-    {
-      "id": "T957",
-      "title": "The removal of attached files runs with prune",
-      "dep": [
-        "T956",
-        "T939"
-      ],
-      "lane": "chat-files-core",
-      "status": "blocked"
-    },
     {
       "id": "T958",
       "title": "The server takes a file as a stream",
@@ -145,28 +161,91 @@
         "T957"
       ],
       "lane": "chat-files-core",
-      "owner": "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1",
+      "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1",
       "contributors": [
         "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1",
-        "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1"
+        "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1",
+        "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1"
       ],
-      "status": "blocked",
-      "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요.",
+      "status": "integrated",
+      "reason": null,
       "createdAt": "2026-12-31T08:39:07.400Z",
       "startCommit": "15cefc88bcaa0b91504f3c1b0d028533ab8c60f4",
+      "verifiedCommit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+      "submittedBase": "b0790f545668beb4d7909744caeaa42bca263a53",
+      "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
+      "submittedAt": "2026-12-31T08:47:00.456Z",
+      "risk": null,
       "dispatch": {
-        "id": "04d2a993-c7b2-4816-b476-3be7ed9b498d",
-        "runner": "346772bd-84c7-4147-b1e0-19d8b1306751",
-        "role": "worker",
+        "id": "91fc75db-53bf-4158-bf32-4e3c6fbd0b1a",
+        "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+        "role": "reviewer",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.1-terra",
         "status": "finished",
-        "startedAt": "2026-12-31T08:39:13.631Z",
-        "finishedAt": "2026-12-31T08:41:36.974Z",
-        "error": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다.",
-        "summary": "CLI의 만료 첨부 파일 정리와 집계를 구현했습니다. 영향 범위 검사 8개가 통과했고 lint도 종료 코드 0을 반환했습니다. 시간별 정리는 아직 미완료입니다. 안전한 전송·삭제 직렬화에 필요한 방과 로비의 큐가 선언된 수정 범위 밖에 있어, 시간별 파일 삭제는 비활성화해 두었습니다. 변경 사항과 검증 결과는 T957에 기록했습니다. lint의 기존 경고와 전체 검증 이관 사항도 결과에 남겼습니다."
-      }
+        "startedAt": "2026-12-31T08:47:02.458Z",
+        "finishedAt": "2026-12-31T08:47:56.950Z",
+        "error": null,
+        "summary": "T957의 커밋 8b128e3e를 승인합니다. 만료된 첨부 파일 정리와 실행 중인 대화의 파일 보호를 검토했으며, 워커가 보고한 영향 테스트 통과 근거를 확인했습니다. 최종 전체 검증은 코디네이터 호스트에 남깁니다."
+      },
+      "review": {
+        "id": "1e6eb9ac-be0b-4898-afb7-fb6c095d93da",
+        "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+        "status": "approved",
+        "verdict": "approved",
+        "summary": "T957의 커밋 8b128e3e를 승인합니다. 만료된 첨부 파일 정리와 실행 중인 대화의 파일 보호를 검토했으며, 워커가 보고한 영향 테스트 통과 근거를 확인했습니다. 최종 전체 검증은 코디네이터 호스트에 남깁니다.",
+        "findings": [],
+        "commit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+        "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+        "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
+        "createdAt": "2026-12-31T08:47:01.584Z",
+        "finishedAt": "2026-12-31T08:47:56.702Z"
+      },
+      "reviewHistory": [
+        {
+          "id": "e8bc4ecc-b97f-4bac-bf24-80fbf8361e39",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T957의 커밋 3b4f95e는 만료된 첨부 파일을 정리하지만, 실행 중인 작업의 파일을 보호하지 못하는 경우가 있습니다. 워커의 영향 테스트 통과 근거를 확인했으며 최종 검증은 코디네이터 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-conversations.mjs:307",
+              "message": "T957: 서버가 재시작된 뒤 대화 엔진 없이 계속 실행되는 저장된 run은 메모리의 대화 state가 idle이므로 busy 목록에서 빠집니다. 이때 마지막 메시지로부터 7일이 지난 첨부 파일을 시간별 정리가 삭제해 실행 중인 작업의 데이터를 잃을 수 있습니다. 저장된 활성 run도 busy 목록에 포함하고, 엔진 없이 실행 중인 run의 만료 파일이 보존되는지 검증해 주세요."
+            }
+          ],
+          "commit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+          "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+          "submissionId": "f4fd5c82-9db1-4113-ab72-16ecadd032c8",
+          "createdAt": "2026-12-31T08:44:58.002Z",
+          "finishedAt": "2026-12-31T08:45:36.005Z",
+          "invalidatedAt": "2026-12-31T08:45:37.928Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T957",
+          "commit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+          "at": "2026-12-31T08:47:00.366Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:46:59.707Z",
+              "finishedAt": "2026-12-31T08:47:00.006Z"
+            }
+          ]
+        }
+      ],
+      "verification": [
+        {
+          "command": "node ./bin/gusta.mjs lint",
+          "startedAt": "2026-12-31T08:46:59.707Z",
+          "finishedAt": "2026-12-31T08:47:00.006Z"
+        }
+      ]
     }
   ],
   "history": [
@@ -618,6 +697,659 @@
           "autopilot": true,
           "decisionWaitMs": 900000
         }
+      }
+    },
+    {
+      "sequence": 2108,
+      "at": "2026-12-31T08:43:11.682Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2109,
+      "at": "2026-12-31T08:43:16.140Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": {
+          "id": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:43:13.304Z",
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 2110,
+      "at": "2026-12-31T08:43:16.848Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1",
+        "contributors": [
+          "346772bd-84c7-4147-b1e0-19d8b1306751/worker-1",
+          "c459aac7-cd80-4249-8f58-c1d15290888f/worker-1",
+          "92f80695-1b32-4371-bbc4-ad703dc9eeb5/worker-1"
+        ]
+      }
+    },
+    {
+      "sequence": 2111,
+      "at": "2026-12-31T08:43:22.120Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bf97ead9-cac7-401d-8cbf-a4cc1e4c31d7",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:43:22.120Z"
+        }
+      }
+    },
+    {
+      "sequence": 2112,
+      "at": "2026-12-31T08:43:22.283Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "bf97ead9-cac7-401d-8cbf-a4cc1e4c31d7",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:43:22.120Z"
+        }
+      }
+    },
+    {
+      "sequence": 2123,
+      "at": "2026-12-31T08:44:54.127Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2124,
+      "at": "2026-12-31T08:44:55.097Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2125,
+      "at": "2026-12-31T08:44:55.298Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2126,
+      "at": "2026-12-31T08:44:56.608Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "verifiedCommit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+        "submittedBase": "b0790f545668beb4d7909744caeaa42bca263a53",
+        "submissionId": "f4fd5c82-9db1-4113-ab72-16ecadd032c8",
+        "submittedAt": "2026-12-31T08:44:56.608Z",
+        "risk": null,
+        "steps": [
+          {
+            "taskId": "T957",
+            "commit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+            "at": "2026-12-31T08:44:56.511Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:44:55.703Z",
+                "finishedAt": "2026-12-31T08:44:56.047Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:44:55.703Z",
+            "finishedAt": "2026-12-31T08:44:56.047Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2127,
+      "at": "2026-12-31T08:44:56.760Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "bf97ead9-cac7-401d-8cbf-a4cc1e4c31d7",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:43:22.120Z",
+          "finishedAt": "2026-12-31T08:44:56.760Z",
+          "error": null,
+          "summary": "T957을 완료했습니다. 시간별 정리가 작업 중이거나 메시지가 대기 중인 대화의 파일을 보호하고 로비 파일도 정리합니다. 상태를 읽지 못하면 전송되지 않은 파일만 정리합니다. 태스크 검사에서 10개 테스트와 lint가 통과했습니다. 전체 검증은 공유 최종 관문으로 이관했습니다. 변경 사항은 호스트 러너가 커밋하도록 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2128,
+      "at": "2026-12-31T08:44:58.002Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "e8bc4ecc-b97f-4bac-bf24-80fbf8361e39",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "reviewing",
+          "commit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+          "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+          "submissionId": "f4fd5c82-9db1-4113-ab72-16ecadd032c8",
+          "createdAt": "2026-12-31T08:44:58.002Z"
+        }
+      }
+    },
+    {
+      "sequence": 2129,
+      "at": "2026-12-31T08:44:59.163Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "25ebba54-16c0-4029-892a-b1756f355786",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:44:59.162Z"
+        }
+      }
+    },
+    {
+      "sequence": 2130,
+      "at": "2026-12-31T08:44:59.259Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "25ebba54-16c0-4029-892a-b1756f355786",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:44:59.162Z"
+        }
+      }
+    },
+    {
+      "sequence": 2131,
+      "at": "2026-12-31T08:45:36.005Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "T957의 커밋 3b4f95e는 만료된 첨부 파일을 정리하지만, 실행 중인 작업의 파일을 보호하지 못하는 경우가 있습니다. 워커의 영향 테스트 통과 근거를 확인했으며 최종 검증은 코디네이터 호스트에 남깁니다.",
+        "review": {
+          "id": "e8bc4ecc-b97f-4bac-bf24-80fbf8361e39",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "T957의 커밋 3b4f95e는 만료된 첨부 파일을 정리하지만, 실행 중인 작업의 파일을 보호하지 못하는 경우가 있습니다. 워커의 영향 테스트 통과 근거를 확인했으며 최종 검증은 코디네이터 호스트에 남깁니다.",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "src/web-conversations.mjs:307",
+              "message": "T957: 서버가 재시작된 뒤 대화 엔진 없이 계속 실행되는 저장된 run은 메모리의 대화 state가 idle이므로 busy 목록에서 빠집니다. 이때 마지막 메시지로부터 7일이 지난 첨부 파일을 시간별 정리가 삭제해 실행 중인 작업의 데이터를 잃을 수 있습니다. 저장된 활성 run도 busy 목록에 포함하고, 엔진 없이 실행 중인 run의 만료 파일이 보존되는지 검증해 주세요."
+            }
+          ],
+          "commit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+          "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+          "submissionId": "f4fd5c82-9db1-4113-ab72-16ecadd032c8",
+          "createdAt": "2026-12-31T08:44:58.002Z",
+          "finishedAt": "2026-12-31T08:45:36.005Z"
+        }
+      }
+    },
+    {
+      "sequence": 2132,
+      "at": "2026-12-31T08:45:36.088Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "25ebba54-16c0-4029-892a-b1756f355786",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:44:59.162Z",
+          "finishedAt": "2026-12-31T08:45:36.088Z",
+          "error": null,
+          "summary": "T957의 커밋 3b4f95e는 만료된 첨부 파일을 정리하지만, 실행 중인 작업의 파일을 보호하지 못하는 경우가 있습니다. 워커의 영향 테스트 통과 근거를 확인했으며 최종 검증은 코디네이터 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2133,
+      "at": "2026-12-31T08:45:37.928Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "verifiedCommit": null,
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "e8bc4ecc-b97f-4bac-bf24-80fbf8361e39",
+            "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "T957의 커밋 3b4f95e는 만료된 첨부 파일을 정리하지만, 실행 중인 작업의 파일을 보호하지 못하는 경우가 있습니다. 워커의 영향 테스트 통과 근거를 확인했으며 최종 검증은 코디네이터 호스트에 남깁니다.",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "src/web-conversations.mjs:307",
+                "message": "T957: 서버가 재시작된 뒤 대화 엔진 없이 계속 실행되는 저장된 run은 메모리의 대화 state가 idle이므로 busy 목록에서 빠집니다. 이때 마지막 메시지로부터 7일이 지난 첨부 파일을 시간별 정리가 삭제해 실행 중인 작업의 데이터를 잃을 수 있습니다. 저장된 활성 run도 busy 목록에 포함하고, 엔진 없이 실행 중인 run의 만료 파일이 보존되는지 검증해 주세요."
+              }
+            ],
+            "commit": "3b4f95ecf1542ec49cb20d3ae9710792ab2ccbcf",
+            "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+            "submissionId": "f4fd5c82-9db1-4113-ab72-16ecadd032c8",
+            "createdAt": "2026-12-31T08:44:58.002Z",
+            "finishedAt": "2026-12-31T08:45:36.005Z",
+            "invalidatedAt": "2026-12-31T08:45:37.928Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2134,
+      "at": "2026-12-31T08:45:38.802Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d1b061ca-773b-47bc-917e-0b6c8489bb80",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:45:38.802Z"
+        }
+      }
+    },
+    {
+      "sequence": 2135,
+      "at": "2026-12-31T08:45:38.919Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "d1b061ca-773b-47bc-917e-0b6c8489bb80",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:45:38.802Z"
+        }
+      }
+    },
+    {
+      "sequence": 2144,
+      "at": "2026-12-31T08:46:58.664Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2145,
+      "at": "2026-12-31T08:46:59.128Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2146,
+      "at": "2026-12-31T08:46:59.348Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2147,
+      "at": "2026-12-31T08:47:00.456Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "verifying",
+      "status": "ready",
+      "changes": {
+        "status": "ready",
+        "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
+        "submittedAt": "2026-12-31T08:47:00.456Z",
+        "steps": [
+          {
+            "taskId": "T957",
+            "commit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+            "at": "2026-12-31T08:47:00.366Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:46:59.707Z",
+                "finishedAt": "2026-12-31T08:47:00.006Z"
+              }
+            ]
+          }
+        ],
+        "verification": [
+          {
+            "command": "node ./bin/gusta.mjs lint",
+            "startedAt": "2026-12-31T08:46:59.707Z",
+            "finishedAt": "2026-12-31T08:47:00.006Z"
+          }
+        ],
+        "verifiedCommit": "8b128e3eec67548a452682bd9384abcae4d0fd71"
+      }
+    },
+    {
+      "sequence": 2148,
+      "at": "2026-12-31T08:47:00.546Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "ready",
+      "status": "ready",
+      "changes": {
+        "dispatch": {
+          "id": "d1b061ca-773b-47bc-917e-0b6c8489bb80",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:45:38.802Z",
+          "finishedAt": "2026-12-31T08:47:00.546Z",
+          "error": null,
+          "summary": "재시작 후 엔진 없이 계속 실행되는 저장된 run을 busy 목록에 포함하도록 수정했습니다. 수정 전에는 회귀 검사에서 보호 대상 파일이 삭제됐고, 수정 후에는 보존됐습니다. 영향 범위 테스트 11개와 lint가 통과했으며, 전체 검증은 공유 최종 관문으로 이관했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2149,
+      "at": "2026-12-31T08:47:01.584Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "ready",
+      "status": "reviewing",
+      "changes": {
+        "status": "reviewing",
+        "review": {
+          "id": "1e6eb9ac-be0b-4898-afb7-fb6c095d93da",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "reviewing",
+          "commit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+          "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+          "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
+          "createdAt": "2026-12-31T08:47:01.584Z"
+        }
+      }
+    },
+    {
+      "sequence": 2150,
+      "at": "2026-12-31T08:47:02.458Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "91fc75db-53bf-4158-bf32-4e3c6fbd0b1a",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:47:02.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 2151,
+      "at": "2026-12-31T08:47:02.564Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "reviewing",
+      "changes": {
+        "dispatch": {
+          "id": "91fc75db-53bf-4158-bf32-4e3c6fbd0b1a",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:47:02.458Z"
+        }
+      }
+    },
+    {
+      "sequence": 2155,
+      "at": "2026-12-31T08:47:56.702Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "reviewing",
+      "status": "approved",
+      "changes": {
+        "status": "approved",
+        "review": {
+          "id": "1e6eb9ac-be0b-4898-afb7-fb6c095d93da",
+          "owner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5/reviewer-1",
+          "status": "approved",
+          "verdict": "approved",
+          "summary": "T957의 커밋 8b128e3e를 승인합니다. 만료된 첨부 파일 정리와 실행 중인 대화의 파일 보호를 검토했으며, 워커가 보고한 영향 테스트 통과 근거를 확인했습니다. 최종 전체 검증은 코디네이터 호스트에 남깁니다.",
+          "findings": [],
+          "commit": "8b128e3eec67548a452682bd9384abcae4d0fd71",
+          "baseCommit": "b0790f545668beb4d7909744caeaa42bca263a53",
+          "submissionId": "77802d0f-6741-467a-ad79-117a0aefd6a4",
+          "createdAt": "2026-12-31T08:47:01.584Z",
+          "finishedAt": "2026-12-31T08:47:56.702Z"
+        }
+      }
+    },
+    {
+      "sequence": 2156,
+      "at": "2026-12-31T08:47:56.950Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "approved",
+      "status": "approved",
+      "changes": {
+        "dispatch": {
+          "id": "91fc75db-53bf-4158-bf32-4e3c6fbd0b1a",
+          "runner": "92f80695-1b32-4371-bbc4-ad703dc9eeb5",
+          "role": "reviewer",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.1-terra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:47:02.458Z",
+          "finishedAt": "2026-12-31T08:47:56.950Z",
+          "error": null,
+          "summary": "T957의 커밋 8b128e3e를 승인합니다. 만료된 첨부 파일 정리와 실행 중인 대화의 파일 보호를 검토했으며, 워커가 보고한 영향 테스트 통과 근거를 확인했습니다. 최종 전체 검증은 코디네이터 호스트에 남깁니다."
+        }
+      }
+    },
+    {
+      "sequence": 2157,
+      "at": "2026-12-31T08:47:57.656Z",
+      "type": "attempt",
+      "group": "files",
+      "attemptId": "923ecddc-70d0-444e-b0a4-287b93620bdf",
+      "taskId": "T957",
+      "previousStatus": "approved",
+      "status": "integrating",
+      "changes": {
+        "status": "integrating"
       }
     }
   ]

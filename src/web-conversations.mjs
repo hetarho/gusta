@@ -44,6 +44,7 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   const places = new Map()
   // Place → conversation id → what the journal and the callers say about it. None of it is stored.
   const known = new Map()
+  const waitingSources = new Map()
   // Place → [{ from, id }]: from which event on the events without a conversation belong to which one.
   // `id` is undefined while a new conversation has not named itself, and null when nothing tells it any more.
   const ranges = new Map()
@@ -297,6 +298,21 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
   const unsubscribe = journal.subscribe(onEvent)
 
   return {
+    waitingSource: (name, keys) => waitingSources.set(name, keys),
+    async busy(place) {
+      const room = place.startsWith(ROOM), source = waitingSources.get(room ? 'rooms' : 'lobby')
+      if (!source) throw new Error('Waiting messages are unavailable')
+      const prefix = room ? `${place.slice(ROOM.length)}/` : ''
+      const waiting = source().filter(key => key.startsWith(prefix)).map(key => key.slice(prefix.length))
+      const runs = []
+      if (room) {
+        const saved = await storeOf(place)
+        const { conversations } = await this.list(place, { limit: Infinity })
+        for (const { id } of conversations) if (await saved.runs(id)) runs.push(id)
+      }
+      const active = [...known.get(place)?.values() ?? []].filter(entry => !['idle', 'stopped'].includes(entry.state) || entry.waiting.size).map(entry => entry.id)
+      return [...new Set([...waiting, ...active, ...runs])]
+    },
     async list(place, { limit = PAGE.default, before, open = false, closed = false } = {}) {
       const saved = await storeOf(place)
       const { conversations } = await saved.list({ limit: Infinity })

@@ -105,6 +105,7 @@ export function create(context) {
   const paused = () => Boolean(context.services.owner?.paused?.())
   // What waited when the server stopped, by the `key` of a conversation, until an engine has delivered it.
   const kept = keptMessages({ env, name: 'rooms', fs })
+  conversations.waitingSource?.('rooms', () => kept.keys())
   // Project id → its conversations whose option buttons waited for the owner when the server stopped (WEB-39), until the
   // room is made and its conversations hold that themselves. A kept message is the answer already.
   const asking = new Map()

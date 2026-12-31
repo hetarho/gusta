@@ -26,6 +26,7 @@ import { runRemote } from './session-publish.mjs'
 import { maintainClone, pruneRecords } from './prune-records.mjs'
 import { publishedTips } from './vibe-ab-remote.mjs'
 import { pruneServed } from './branch-serve.mjs'
+import { sweepFiles } from './chat-files.mjs'
 
 // prune-branches (spec/SETTINGS.md): once work ends, the CLI deletes what it created and nothing
 // still needs — worktrees, branches, checkpoint refs and wip/* snapshots. Anything holding commits
@@ -346,10 +347,11 @@ export const gateHolds = (gate, tree, now = Date.now()) => Boolean(gate && !gate
 // What one removal took and left, in one line: counts by kind, the space freed, and what stays for work not landed.
 // Served branches and run records are named once some went, and `stopped` once a served branch was. With `removed` null
 // (prune-branches: false) no kind is named, and what stays is once something does.
-export const pruneSummary = ({ removed, stopped = 0, records = 0, freedBytes, keptUnlanded = 0 }) => '정리: ' + [
+export const pruneSummary = ({ removed, stopped = 0, records = 0, files = 0, freedBytes, keptUnlanded = 0 }) => '정리: ' + [
   ...(removed ? KINDS.map(({ kind }) => `${LABELS[kind]} ${removed[kind] ?? 0}`) : []),
   ...(removed?.showcase ? [`${LABELS.showcase} ${removed.showcase}`] : []),
   ...(stopped ? [`멈춘 쇼케이스 ${stopped}`] : []), ...(records ? [`실행 기록 ${records}`] : []),
+  ...(files ? [`첨부 파일 ${files}`] : []),
   `${sized(freedBytes)} 확보`, ...(removed || keptUnlanded ? [`반영 전이라 보존 ${keptUnlanded}`] : []),
 ].join(' · ')
 
@@ -813,6 +815,7 @@ export async function vibePrune(options = {}) {
   const context = await vibeSession(options)
   if (options.comparisons) return sweepComparisons(context, options)
   const records = () => recordFacts(context).then((facts) => pruneRecords({ runtime: context.runtime, now: options.now, ...facts })).catch(() => ({ removed: 0, freedBytes: 0, keptUnlanded: 0 }))
+  const files = await sweepFiles({ folder: path.join(context.runtime, 'files'), busy: options.busyConversations, now: options.now }).catch(() => ({ removed: 0, freedBytes: 0 }))
   const maintain = (removed) => maintainClone({ root: context.root, removed, git: options.git ?? git }).catch(() => false)
   const unlanded = (kept) => kept.filter((entry) => entry.unlanded).length
   const prunes = await readSetting({ root: context.root }, 'prune-branches')
@@ -822,10 +825,10 @@ export async function vibePrune(options = {}) {
   const stopped = served.stopped.length, stops = stopped ? { stopped: served.stopped } : {}
   if (!prunes) {
     const gone = await records()
-    const counts = { records: gone.removed + served.records, freedBytes: gone.freedBytes }, keptUnlanded = unlanded(served.kept)
+    const counts = { records: gone.removed + served.records, ...(files.removed ? { files: files.removed } : {}), freedBytes: gone.freedBytes + files.freedBytes }, keptUnlanded = unlanded(served.kept)
     await maintain(counts.records > 0)
     // The worktrees that this setting keeps are in the answer, and alone they are no reason for a line.
-    const line = counts.records || stopped || keptUnlanded ? { summary: pruneSummary({ removed: null, stopped, ...counts, keptUnlanded }), ...counts } : {}
+    const line = counts.records || counts.files || stopped || keptUnlanded ? { summary: pruneSummary({ removed: null, stopped, ...counts, keptUnlanded }), ...counts } : {}
     const kept = served.kept.length ? { keptUnlanded, kept: served.kept.slice(0, 20), keptCount: served.kept.length } : {}
     return { schemaVersion: 1, ok: true, skipped: 'prune-branches: false', ...line, ...stops, ...kept }
   }
@@ -847,7 +850,7 @@ export async function vibePrune(options = {}) {
   const kept = [...served.kept, ...wip.kept, ...work.kept, ...reservations.kept, ...sessions.kept, ...copies.kept, ...sketches.kept]
   const pruned = [...served.pruned, ...wip.pruned, ...work.pruned, ...reservations.pruned, ...sessions.pruned, ...copies.pruned, ...sketches.pruned, ...comparisons.pruned]
   const removed = { ...sessions.removed, ...(served.pruned.length ? { showcase: served.pruned.length } : {}) }
-  const counts = { removed, records: gone.removed + served.records, freedBytes: served.freedBytes + sessions.freedBytes + gone.freedBytes, keptUnlanded: unlanded(kept) + gone.keptUnlanded }
+  const counts = { removed, records: gone.removed + served.records, ...(files.removed ? { files: files.removed } : {}), freedBytes: served.freedBytes + sessions.freedBytes + gone.freedBytes + files.freedBytes, keptUnlanded: unlanded(kept) + gone.keptUnlanded }
   await maintain(pruned.length > 0 || counts.records > 0)
   return { schemaVersion: 1, ok: true, summary: pruneSummary({ ...counts, stopped }), ...counts, ...stops, pruned, cleaned: work.cleaned, closed: work.closed, kept: kept.slice(0, 20), keptCount: kept.length }
 }
