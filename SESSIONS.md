@@ -79,6 +79,7 @@ gusta-kind: sessions
 | T934 | jstart | gusta-session-start-jstart-86a2ee07 | 0736aba7677b | 2026-12-31T01:29Z |
 
 ## log
+- 261231 sketch progress-one-process: stage 1, branch and measurement ready
 - 261231 ended the reservation of jstart at 2026-12-31T01:30Z
 - 261231 T934 done
 - 261231 ideation journal-start-read converted
@@ -98,4 +99,3 @@ gusta-kind: sessions
 - 261231 T929 done
 - 261231 ended the reservation of ymplace at 2026-12-31T00:53Z
 - 261231 T928 done
-- 261231 gusta-create-task T929 (adopted Yammy proposal)
