@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r107 | Development and verification rules for the GUSTA kit.
+> r108 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -31,6 +31,8 @@ gusta-first: [1, 3, 5]
   - `web/` is the server's web client: a separate package with its own dependencies and build. The npm package ships its built files, so installing the CLI needs no build tool.
 - ARCH-3 [o] Update the spec before changing behavior. Keep project-specific data out of reusable kit files and anonymize external measurements.
   - Write spec documents in English and skill instructions in Korean. Follow the skill contracts in CLAUDE.md.
+    - Exception: what a person reads of the two public skills, `gusta` and `gusta-yammy`, in the lists and menus of an agent tool is English: `description`, `argument-hint` and `short_description`. Their instructions and the internal skills stay Korean. ← people anywhere meet these lines before anything else
+    - The `description` of `gusta` decides when an agent calls the skill. A change of its words or of their order is measured before it ships: change requests and questions with `auto-call` on, and change requests with it off.
   - Separate policy from I/O and inject external dependencies at module boundaries.
 - ARCH-4 [o] Use Git to isolate implementation and Yammy candidates on child branches.
   - Keep task state in the checkout and session coordination on the configured coordination branch through the CLI.
@@ -1013,6 +1015,7 @@ gusta-first: [1, 3, 5]
   - `gusta vibe files` adds, lists and removes them without a screen →=ARCH-43.
 
 ## chg
+- r108 261231 ARCH-3✎ Every line of a skill was Korean → the lines a person reads of the two public skills are English, and a change of the entry description is measured first.
 - r107 261231 ARCH-2✎ Guides had no language rule and most were Korean only → a guide is English in `<name>.md` and Korean in `<name>.ko.md`, and a link into another language says so.
 - r106 261231 ARCH-60+ A conversation took photos only → files are kept outside the worktrees, within limits, and remove themselves.
 - r105 261231 ARCH-8✎ Only a work group recorded the conversation that started it, and a loop told its phase to the turn alone → every run records its conversation, and a loop its task and phase.
