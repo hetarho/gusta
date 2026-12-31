@@ -67,7 +67,8 @@ gusta-registered: true
 | T977 | `vibe plan-apply` writes decisions, tasks and STATE from data | ARCH | - | todo |
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
-| T980 | A decision that names a missing file is marked | ARCH | - | todo |
+| T980 | Lint warns of a decision that names a missing file | ARCH | - | todo |
+| T985 | A free slot of a work group takes new work while a sibling runs | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -84,7 +85,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 3 | 6 | 1 | 5 | 3 | 0 | 0 | 2026-12-31T08:28:23.893Z | [history](work/prod.json) |
+| prod | 3 | 9 | 1 | 8 | 5 | 0 | 1 | 2026-12-31T08:48:10.084Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957

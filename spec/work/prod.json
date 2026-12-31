@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T08:28:23.893Z",
-  "sourceCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
+  "snapshotAt": "2026-12-31T08:48:10.084Z",
+  "sourceCommit": "130ad5a66b33beef71a44cd422c6d87e0b12a8c8",
   "group": {
     "id": "prod",
     "branch": "gusta-chat-prod",
@@ -19,9 +19,12 @@
       "T975",
       "T976",
       "T977",
-      "T978"
+      "T978",
+      "T979",
+      "T980",
+      "T985"
     ],
-    "runner": {
+    "lastRun": {
       "id": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
       "adapter": "builtin",
       "providers": {
@@ -44,17 +47,47 @@
         }
       ],
       "startedAt": "2026-12-31T08:24:37.292Z",
+      "stoppedAt": "2026-12-31T08:48:06.853Z",
+      "dispatched": 9,
+      "outcome": "interrupted",
+      "failures": [
+        {
+          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+          "role": "worker",
+          "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+        },
+        {
+          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+          "role": "worker",
+          "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+        },
+        {
+          "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+          "role": "worker",
+          "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+        },
+        {
+          "attempt": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+          "role": "worker",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
   },
   "summary": {
-    "total": 6,
+    "total": 9,
     "completed": 1,
-    "remaining": 5,
-    "running": 3,
+    "remaining": 8,
+    "running": 5,
     "review": 0,
-    "blocked": 0,
+    "blocked": 1,
     "unassigned": 2
   },
   "tasks": [
@@ -88,7 +121,7 @@
       "title": "`vibe plan-apply` writes decisions, tasks and STATE from data",
       "dep": [],
       "lane": "plan-data",
-      "status": "todo"
+      "status": "doing"
     },
     {
       "id": "T978",
@@ -97,6 +130,27 @@
         "T977"
       ],
       "lane": "plan-data",
+      "status": "doing"
+    },
+    {
+      "id": "T979",
+      "title": "A work mode moves the start of delegated sessions",
+      "dep": [],
+      "lane": "mode",
+      "status": "todo"
+    },
+    {
+      "id": "T980",
+      "title": "A decision that names a missing file is marked",
+      "dep": [],
+      "lane": "paths",
+      "status": "blocked"
+    },
+    {
+      "id": "T985",
+      "title": "A free slot of a work group takes new work while a sibling runs",
+      "dep": [],
+      "lane": "slots",
       "status": "todo"
     }
   ],
@@ -104,7 +158,7 @@
     {
       "id": "90da57a0-3f89-49d1-9923-a040527c26df",
       "group": "prod",
-      "taskId": "T974",
+      "taskId": "T975",
       "tasks": [
         "T973",
         "T974",
@@ -120,14 +174,17 @@
       "createdAt": "2026-12-31T08:24:40.639Z",
       "startCommit": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
       "dispatch": {
-        "id": "e7a5502f-d12f-4fde-ac7d-1e3c15c6d48f",
+        "id": "489fde32-82db-4d29-8ff8-92ee8b11ea2a",
         "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
         "role": "worker",
         "slot": 1,
         "provider": "codex",
         "model": "gpt-6.3-astra",
-        "status": "running",
-        "startedAt": "2026-12-31T08:26:38.828Z"
+        "status": "finished",
+        "startedAt": "2026-12-31T08:30:33.289Z",
+        "finishedAt": "2026-12-31T08:32:21.978Z",
+        "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다.",
+        "summary": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
       },
       "steps": [
         {
@@ -139,6 +196,18 @@
               "command": "node ./bin/gusta.mjs lint",
               "startedAt": "2026-12-31T08:26:37.474Z",
               "finishedAt": "2026-12-31T08:26:37.688Z"
+            }
+          ]
+        },
+        {
+          "taskId": "T974",
+          "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+          "at": "2026-12-31T08:30:32.181Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:30:31.282Z",
+              "finishedAt": "2026-12-31T08:30:31.535Z"
             }
           ]
         }
@@ -164,6 +233,9 @@
       "submittedBase": "a1d5de7ef8a31c823aeab8019f5240901f88dee1",
       "submissionId": "e2d8b88a-01f1-4417-892a-232491e3c2ac",
       "submittedAt": "2026-12-31T08:27:17.589Z",
+      "integratedCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
+      "integratedAt": "2026-12-31T08:28:25.958Z",
+      "cleanedAt": "2026-12-31T08:48:05.662Z",
       "risk": null,
       "dispatch": {
         "id": "d2598c66-0a08-447a-9dff-f26b177615c3",
@@ -217,7 +289,112 @@
           "startedAt": "2026-12-31T08:27:16.883Z",
           "finishedAt": "2026-12-31T08:27:17.084Z"
         }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T08:28:24.613Z",
+          "finishedAt": "2026-12-31T08:28:25.148Z"
+        }
       ]
+    },
+    {
+      "id": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "group": "prod",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "lane": "plan-data",
+      "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+      "contributors": [
+        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1"
+      ],
+      "status": "doing",
+      "reason": null,
+      "createdAt": "2026-12-31T08:28:31.901Z",
+      "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
+      "dispatch": {
+        "id": "60e1a0b1-fbf0-4b7f-a6fd-a478c3b5bfb8",
+        "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+        "role": "worker",
+        "slot": 1,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-31T08:44:11.034Z",
+        "finishedAt": "2026-12-31T08:46:43.258Z",
+        "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+        "summary": "T978 수정 요청을 처리했습니다. 기존 수정 사항을 유지하고 지정된 두 검사 명령을 그대로 재실행해 각각 38/38개와 6/6개가 통과했습니다. 추가 코드 변경 없이 태스크 검증 기록을 갱신했습니다. 기존 경고 5건과 검토 후보 21건은 범위 밖이며, 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+      },
+      "reviewHistory": [
+        {
+          "id": "b4938530-164a-48db-9455-e471f17940a3",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다). These failures are absent on a87a23d0a7e8b19f81bdf2658870e5e472722275, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "604b3d62868d13bd2d903dcc90a0ccbd9f5a6f1e",
+          "baseCommit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+          "createdAt": "2026-12-31T08:44:04.672Z",
+          "finishedAt": "2026-12-31T08:44:04.672Z",
+          "invalidatedAt": "2026-12-31T08:44:09.664Z",
+          "invalidationReason": "correction assigned"
+        }
+      ],
+      "steps": [
+        {
+          "taskId": "T977",
+          "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+          "at": "2026-12-31T08:35:52.832Z",
+          "verification": [
+            {
+              "command": "node ./bin/gusta.mjs lint",
+              "startedAt": "2026-12-31T08:35:50.515Z",
+              "finishedAt": "2026-12-31T08:35:50.927Z"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "group": "prod",
+      "taskId": "T980",
+      "tasks": [
+        "T980"
+      ],
+      "lane": "paths",
+      "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+      "contributors": [
+        "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2"
+      ],
+      "status": "blocked",
+      "reason": "adapter exited 1: codex 실행 실패 (interrupted)",
+      "createdAt": "2026-12-31T08:46:46.870Z",
+      "startCommit": "03ca001aefbae866118659ddde263ca3ca5b0d8a",
+      "dispatch": {
+        "id": "5a7f183b-1335-4fa4-b26d-6605e2af81c2",
+        "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+        "role": "worker",
+        "slot": 2,
+        "provider": "codex",
+        "model": "gpt-6.3-astra",
+        "status": "finished",
+        "startedAt": "2026-12-31T08:46:54.525Z",
+        "finishedAt": "2026-12-31T08:48:01.592Z",
+        "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+        "summary": null
+      }
     }
   ],
   "history": [
@@ -894,6 +1071,1184 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 2067,
+      "at": "2026-12-31T08:28:25.450Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "0b700ad3-e21a-49a5-b125-dd5f89b0f748",
+      "taskId": "T976",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T08:28:24.613Z",
+            "finishedAt": "2026-12-31T08:28:25.148Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2068,
+      "at": "2026-12-31T08:28:25.958Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "0b700ad3-e21a-49a5-b125-dd5f89b0f748",
+      "taskId": "T976",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc",
+        "integratedAt": "2026-12-31T08:28:25.958Z"
+      }
+    },
+    {
+      "sequence": 2069,
+      "at": "2026-12-31T08:28:31.901Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+        "group": "prod",
+        "taskId": "T977",
+        "tasks": [
+          "T977",
+          "T978"
+        ],
+        "lane": "plan-data",
+        "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:28:31.901Z",
+        "startCommit": "2a95cfc08da50e13717beff9ec7d59cd10517afc"
+      }
+    },
+    {
+      "sequence": 2070,
+      "at": "2026-12-31T08:28:33.119Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2071,
+      "at": "2026-12-31T08:28:35.843Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f6600878-9960-40c9-b80d-c0d0ca99e26b",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:28:35.843Z"
+        }
+      }
+    },
+    {
+      "sequence": 2072,
+      "at": "2026-12-31T08:28:36.079Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f6600878-9960-40c9-b80d-c0d0ca99e26b",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:28:35.843Z"
+        }
+      }
+    },
+    {
+      "sequence": 2073,
+      "at": "2026-12-31T08:30:30.288Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T974",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2074,
+      "at": "2026-12-31T08:30:30.766Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T974",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2075,
+      "at": "2026-12-31T08:30:31.005Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T974",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2076,
+      "at": "2026-12-31T08:30:32.216Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T975",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T973",
+            "commit": "71f3666b3ed22b245b55c6f33c13cffff453f13f",
+            "at": "2026-12-31T08:26:37.922Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:26:37.474Z",
+                "finishedAt": "2026-12-31T08:26:37.688Z"
+              }
+            ]
+          },
+          {
+            "taskId": "T974",
+            "commit": "1302cbb48c19375f376e7e2e32cf018c5676222f",
+            "at": "2026-12-31T08:30:32.181Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:30:31.282Z",
+                "finishedAt": "2026-12-31T08:30:31.535Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2077,
+      "at": "2026-12-31T08:30:32.327Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "e7a5502f-d12f-4fde-ac7d-1e3c15c6d48f",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:26:38.828Z",
+          "finishedAt": "2026-12-31T08:30:32.327Z",
+          "error": null,
+          "summary": "T974 구현을 완료했습니다. 테스트 파일별로 모듈과 파일 접근을 추적해 영향받은 파일만 다시 실행하며, 실패하거나 추적이 불완전한 파일은 재사용하지 않습니다. 작업 검사 49개가 모두 통과했고 새 테스트 7개는 약 8초가 걸렸습니다. Windows와 registerHooks 미지원 버전은 확인하지 않았습니다. 기존 문서 경고와 공동 최종 관문에 맡긴 검사를 결과에 기록했습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2078,
+      "at": "2026-12-31T08:30:33.289Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "489fde32-82db-4d29-8ff8-92ee8b11ea2a",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:30:33.289Z"
+        }
+      }
+    },
+    {
+      "sequence": 2079,
+      "at": "2026-12-31T08:30:33.417Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "489fde32-82db-4d29-8ff8-92ee8b11ea2a",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:30:33.289Z"
+        }
+      }
+    },
+    {
+      "sequence": 2080,
+      "at": "2026-12-31T08:32:21.661Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+      }
+    },
+    {
+      "sequence": 2081,
+      "at": "2026-12-31T08:32:21.978Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "489fde32-82db-4d29-8ff8-92ee8b11ea2a",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:30:33.289Z",
+          "finishedAt": "2026-12-31T08:32:21.978Z",
+          "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다.",
+          "summary": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2082,
+      "at": "2026-12-31T08:32:57.435Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2083,
+      "at": "2026-12-31T08:35:45.047Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2084,
+      "at": "2026-12-31T08:35:48.080Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2085,
+      "at": "2026-12-31T08:35:48.354Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T977",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2086,
+      "at": "2026-12-31T08:35:53.555Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "doing",
+      "changes": {
+        "taskId": "T978",
+        "status": "doing",
+        "steps": [
+          {
+            "taskId": "T977",
+            "commit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "at": "2026-12-31T08:35:52.832Z",
+            "verification": [
+              {
+                "command": "node ./bin/gusta.mjs lint",
+                "startedAt": "2026-12-31T08:35:50.515Z",
+                "finishedAt": "2026-12-31T08:35:50.927Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2087,
+      "at": "2026-12-31T08:35:55.394Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "f6600878-9960-40c9-b80d-c0d0ca99e26b",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:28:35.843Z",
+          "finishedAt": "2026-12-31T08:35:55.394Z",
+          "error": null,
+          "summary": "T977 구현과 완료 기준 기록을 마쳤습니다. `vibe plan-apply`가 결정·태스크·STATE를 작성하며, 중복 적용 방지와 실패 복구를 지원합니다. 지정된 검사에서 테스트 7개가 모두 통과했습니다. 기존 lint 경고 5건과 검토 후보 21건은 작업 범위 밖입니다. 원격 예약 복구는 미검증이며 빌드·통합·전체 검사는 공동 최종 관문에 맡겼습니다. 커밋은 호스트에 인계합니다."
+        }
+      }
+    },
+    {
+      "sequence": 2088,
+      "at": "2026-12-31T08:35:58.068Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 2089,
+      "at": "2026-12-31T08:35:59.738Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4fbedc29-1d03-447b-8655-17799bcd551d",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:35:59.738Z"
+        }
+      }
+    },
+    {
+      "sequence": 2090,
+      "at": "2026-12-31T08:36:02.168Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "4fbedc29-1d03-447b-8655-17799bcd551d",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:35:59.738Z"
+        }
+      }
+    },
+    {
+      "sequence": 2113,
+      "at": "2026-12-31T08:43:44.703Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2114,
+      "at": "2026-12-31T08:43:47.090Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2115,
+      "at": "2026-12-31T08:43:47.906Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "verifying",
+      "changes": {
+        "status": "verifying"
+      }
+    },
+    {
+      "sequence": 2116,
+      "at": "2026-12-31T08:44:04.773Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "verifying",
+      "status": "changes_requested",
+      "changes": {
+        "status": "changes_requested",
+        "reason": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+        "review": {
+          "id": "b4938530-164a-48db-9455-e471f17940a3",
+          "owner": "task-check",
+          "status": "changes_requested",
+          "verdict": "changes_requested",
+          "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+          "findings": [
+            {
+              "priority": "P1",
+              "where": "task check",
+              "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다). These failures are absent on a87a23d0a7e8b19f81bdf2658870e5e472722275, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+            }
+          ],
+          "commit": "604b3d62868d13bd2d903dcc90a0ccbd9f5a6f1e",
+          "baseCommit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+          "createdAt": "2026-12-31T08:44:04.672Z",
+          "finishedAt": "2026-12-31T08:44:04.672Z"
+        }
+      }
+    },
+    {
+      "sequence": 2117,
+      "at": "2026-12-31T08:44:05.182Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "changes_requested",
+      "changes": {
+        "dispatch": {
+          "id": "4fbedc29-1d03-447b-8655-17799bcd551d",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:35:59.738Z",
+          "finishedAt": "2026-12-31T08:44:05.182Z",
+          "error": null,
+          "summary": "T978 구현과 완료 기준 기록을 마쳤습니다. 단일 요청의 기획·구현·마감을 한 단위에서 처리하고 기존 검사·리뷰·병합 절차에 연결했습니다. 요청 프롬프트는 5,260자에서 4,963자로 줄었습니다. 초기 검사 38개 중 실패한 6개도 수정 후 개별 재검사에서 통과했습니다. 기존 lint 경고 5건과 검토 후보 21건은 작업 범위 밖입니다. 실제 통합·빌드·전체 검사는 공동 최종 관문에 맡겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2118,
+      "at": "2026-12-31T08:44:09.664Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "changes_requested",
+      "status": "doing",
+      "changes": {
+        "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-1"
+        ],
+        "status": "doing",
+        "review": null,
+        "reviewHistory": [
+          {
+            "id": "b4938530-164a-48db-9455-e471f17940a3",
+            "owner": "task-check",
+            "status": "changes_requested",
+            "verdict": "changes_requested",
+            "summary": "The task added a check failure: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다)",
+            "findings": [
+              {
+                "priority": "P1",
+                "where": "task check",
+                "message": "Repair what the task broke: `node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check && node --test test/vibe-loop-one-session.test.mjs test/agent-adapter-recovery.test.mjs test/context-budget.test.mjs test/skill-rules.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다; one request unit plans and closes, compares its checks, gets reviewed and merges once; request hands off 2 task(s) after todo without planning again; request hands off 1 task(s) after todo without planning again; request hands off 1 task(s) after cut without planning again; a new failure reopens the self-claimed task for repair before review or merge), `node --test --test-name-pattern=\"^gusta-start: 인자 없으면|^one request unit|^request hands off|^a new failure reopens\" test/skill-rules.test.mjs test/vibe-loop-one-session.test.mjs` (gusta-start: 인자 없으면 STATE·태스크로 실행하고, 기획 변경 요청이면 SSOT·태스크부터 만들어 그 범위만 구현한다). These failures are absent on a87a23d0a7e8b19f81bdf2658870e5e472722275, the commit before the task. Keep the finished work. Then run each named command again exactly as written through vibe check --tier task, since the host reads its last run. If one still fails, the host blocks the task."
+              }
+            ],
+            "commit": "604b3d62868d13bd2d903dcc90a0ccbd9f5a6f1e",
+            "baseCommit": "a87a23d0a7e8b19f81bdf2658870e5e472722275",
+            "createdAt": "2026-12-31T08:44:04.672Z",
+            "finishedAt": "2026-12-31T08:44:04.672Z",
+            "invalidatedAt": "2026-12-31T08:44:09.664Z",
+            "invalidationReason": "correction assigned"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 2119,
+      "at": "2026-12-31T08:44:11.034Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "60e1a0b1-fbf0-4b7f-a6fd-a478c3b5bfb8",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:44:11.034Z"
+        }
+      }
+    },
+    {
+      "sequence": 2120,
+      "at": "2026-12-31T08:44:11.361Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "60e1a0b1-fbf0-4b7f-a6fd-a478c3b5bfb8",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:44:11.034Z"
+        }
+      }
+    },
+    {
+      "sequence": 2121,
+      "at": "2026-12-31T08:44:47.012Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2122,
+      "at": "2026-12-31T08:44:48.020Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "taskScope": [
+          "T973",
+          "T974",
+          "T975",
+          "T976",
+          "T977",
+          "T978",
+          "T979",
+          "T980"
+        ]
+      }
+    },
+    {
+      "sequence": 2136,
+      "at": "2026-12-31T08:46:42.555Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "doing",
+      "status": "committing",
+      "changes": {
+        "status": "committing"
+      }
+    },
+    {
+      "sequence": 2137,
+      "at": "2026-12-31T08:46:42.887Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "committing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+      }
+    },
+    {
+      "sequence": 2138,
+      "at": "2026-12-31T08:46:43.258Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "60e1a0b1-fbf0-4b7f-a6fd-a478c3b5bfb8",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 1,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:44:11.034Z",
+          "finishedAt": "2026-12-31T08:46:43.258Z",
+          "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요.",
+          "summary": "T978 수정 요청을 처리했습니다. 기존 수정 사항을 유지하고 지정된 두 검사 명령을 그대로 재실행해 각각 38/38개와 6/6개가 통과했습니다. 추가 코드 변경 없이 태스크 검증 기록을 갱신했습니다. 기존 경고 5건과 검토 후보 21건은 범위 밖이며, 빌드·통합·전체 검사는 공동 최종 관문에 남겼습니다."
+        }
+      }
+    },
+    {
+      "sequence": 2139,
+      "at": "2026-12-31T08:46:44.932Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+      }
+    },
+    {
+      "sequence": 2140,
+      "at": "2026-12-31T08:46:46.870Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": null,
+      "status": "preparing",
+      "changes": {
+        "id": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+        "group": "prod",
+        "taskId": "T980",
+        "tasks": [
+          "T980"
+        ],
+        "lane": "paths",
+        "owner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2",
+        "contributors": [
+          "a6e17c6b-55b4-4a6c-a8e9-52344e901344/worker-2"
+        ],
+        "status": "preparing",
+        "createdAt": "2026-12-31T08:46:46.870Z",
+        "startCommit": "03ca001aefbae866118659ddde263ca3ca5b0d8a"
+      }
+    },
+    {
+      "sequence": 2141,
+      "at": "2026-12-31T08:46:49.388Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "preparing",
+      "status": "doing",
+      "changes": {
+        "status": "doing"
+      }
+    },
+    {
+      "sequence": 2142,
+      "at": "2026-12-31T08:46:54.525Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5a7f183b-1335-4fa4-b26d-6605e2af81c2",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "starting",
+          "startedAt": "2026-12-31T08:46:54.525Z"
+        }
+      }
+    },
+    {
+      "sequence": 2143,
+      "at": "2026-12-31T08:46:54.759Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "doing",
+      "changes": {
+        "dispatch": {
+          "id": "5a7f183b-1335-4fa4-b26d-6605e2af81c2",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "running",
+          "startedAt": "2026-12-31T08:46:54.525Z"
+        }
+      }
+    },
+    {
+      "sequence": 2152,
+      "at": "2026-12-31T08:47:31.288Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "taskScope": [
+          "T973",
+          "T974",
+          "T975",
+          "T976",
+          "T977",
+          "T978",
+          "T979",
+          "T980",
+          "T985"
+        ]
+      }
+    },
+    {
+      "sequence": 2153,
+      "at": "2026-12-31T08:47:31.736Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "90da57a0-3f89-49d1-9923-a040527c26df",
+      "taskId": "T975",
+      "tasks": [
+        "T973",
+        "T974",
+        "T975"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2154,
+      "at": "2026-12-31T08:47:32.465Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+      "taskId": "T978",
+      "tasks": [
+        "T977",
+        "T978"
+      ],
+      "previousStatus": "blocked",
+      "status": "doing",
+      "changes": {
+        "status": "doing",
+        "reason": null
+      }
+    },
+    {
+      "sequence": 2158,
+      "at": "2026-12-31T08:48:01.251Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "doing",
+      "status": "blocked",
+      "changes": {
+        "status": "blocked",
+        "reason": "adapter exited 1: codex 실행 실패 (interrupted)"
+      }
+    },
+    {
+      "sequence": 2159,
+      "at": "2026-12-31T08:48:01.592Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+      "taskId": "T980",
+      "previousStatus": "blocked",
+      "status": "blocked",
+      "changes": {
+        "dispatch": {
+          "id": "5a7f183b-1335-4fa4-b26d-6605e2af81c2",
+          "runner": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "role": "worker",
+          "slot": 2,
+          "provider": "codex",
+          "model": "gpt-6.3-astra",
+          "status": "finished",
+          "startedAt": "2026-12-31T08:46:54.525Z",
+          "finishedAt": "2026-12-31T08:48:01.592Z",
+          "error": "adapter exited 1: codex 실행 실패 (interrupted)",
+          "summary": null
+        }
+      }
+    },
+    {
+      "sequence": 2161,
+      "at": "2026-12-31T08:48:03.257Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "0b700ad3-e21a-49a5-b125-dd5f89b0f748",
+      "taskId": "T976",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 2163,
+      "at": "2026-12-31T08:48:05.662Z",
+      "type": "attempt",
+      "group": "prod",
+      "attemptId": "0b700ad3-e21a-49a5-b125-dd5f89b0f748",
+      "taskId": "T976",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T08:48:05.662Z"
+      }
+    },
+    {
+      "sequence": 2164,
+      "at": "2026-12-31T08:48:06.853Z",
+      "type": "group",
+      "group": "prod",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "a6e17c6b-55b4-4a6c-a8e9-52344e901344",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            },
+            "reviewer": {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          },
+          "workers": [
+            {
+              "provider": "codex",
+              "model": null,
+              "version": "codex-cli 0.180.0"
+            }
+          ],
+          "startedAt": "2026-12-31T08:24:37.292Z",
+          "stoppedAt": "2026-12-31T08:48:06.853Z",
+          "dispatched": 9,
+          "outcome": "interrupted",
+          "failures": [
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+              "role": "worker",
+              "error": "T975 구현과 단위 테스트 2개가 완료됐습니다. 기존 npm 스크립트는 유지했고, 계획이 테스트 파일 328개를 모두 포함함을 확인했습니다. 호스트 관리 대상인 STATE가 r109에 남아 ARCH r110과 불일치해 lint가 실패했습니다. 설치된 호스트 CLI도 새 env 필드를 지원하지 않습니다. 수정 사항을 보존했으며 빌드와 전체 검사는 실행하지 않았습니다."
+            },
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "02f2d690-e8ce-4d4f-b114-3cd0a365c5b3",
+              "role": "worker",
+              "error": "T977: 태스크 계약(quote)이 상위 브랜치와 다릅니다. 워커는 acceptance 체크([v])·result만 바꿉니다. 기획 변경이면 작업을 동기화하세요."
+            },
+            {
+              "attempt": "90da57a0-3f89-49d1-9923-a040527c26df",
+              "role": "worker",
+              "error": "미커밋·미추적 변경이 있습니다. 해당 작업을 먼저 정리하세요."
+            },
+            {
+              "attempt": "955eb4aa-cb98-4e69-a63d-65dafc689fab",
+              "role": "worker",
+              "error": "adapter exited 1: codex 실행 실패 (interrupted)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
