@@ -553,7 +553,7 @@ test('a proposal is told once in the recorded language, also over a new version 
   // A consent of before is none for this proposal.
   assert.equal(room.kept().consent, null)
 
-  await room.write('Please change it.')
+  assert.equal((await room.write('Please change it.')).proposalTalk, true)
   await room.until(async () => (await room.read()).proposals.length === 2)
   const record = await room.press('roomOmakase')
   assert.deepEqual([record.state, record.answering, record.proposals.map(({ version, changes }) => [version, changes]), record.talk.map(({ by, text, answers, version }) => [by, text, answers, version])],

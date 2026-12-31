@@ -2805,7 +2805,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       const answer = await postTo(stream, { type: 'send', text, ...(photos.length ? { images: photos.length } : {}), ...placement });
       if (!active()) return;
       // `/gusta-yammy` started a run in a conversation of its own (WEB-28): nothing went into this one, so no frame follows.
-      const reply = answer as (Pick<Room, 'yammy'> & { replaced?: unknown }) | null;
+      const reply = answer as (Pick<Room, 'yammy'> & { replaced?: unknown; proposalTalk?: boolean }) | null;
       const run = starting && reply?.yammy;
       if (run) {
         set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
@@ -2817,8 +2817,8 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       }
       post.blind = post.repeats = false;
       staged.delete(stream);
-      // The notice was the engine's whole reply to a command, so no frame follows for it.
-      if (noticed.delete(id)) set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
+      // A command answered by a notice and a message kept only in the proposal talk (WEB-73) have no further frame.
+      if (noticed.delete(id) || reply?.proposalTalk === true) set({ outbox: box(stream, state.outbox[stream]?.filter((message) => message.id !== id) ?? []) });
       else if (state.outbox[stream]?.some((message) => message.id === id)) {
         changeMessage(stream, id, 'taken');
         unheard.set(stream, entry);

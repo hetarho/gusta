@@ -181,6 +181,8 @@ test('each allowed answer is reduced to the scope', () => {
     event('lobby', 'notice', noticeData('sign-in')), event('lobby', 'frame', { type: 'notice', text: 'x' }),
   ], READER), [event('lobby', 'notice', shownNotice('done'))])
   assert.deepEqual(filterAnswer('theme', { theme: 'ebony', root: '/secret' }, GRANT), { theme: 'ebony' })
+  assert.deepEqual(filterAnswer('roomFrame', { proposalTalk: true }, GRANT), { proposalTalk: true })
+  assert.deepEqual(filterAnswer('roomFrame', { proposalTalk: { extra: 1 } }, GRANT), {})
   assert.deepEqual(filterAnswer('roomFrame', { state: 'idle', status: '', extra: 1 }, GRANT), { state: 'idle', status: '' })
   assert.deepEqual(filterAnswer('newRoomConversation', { ...record('c'), root: '/secret' }, GRANT), record('c'))
 })

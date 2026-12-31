@@ -1425,7 +1425,7 @@ export function create(context) {
       .catch(error => process.emitWarning(`The owner's advice is not in the conversation: ${oneLine(error)}`))
     // What names no conversation never goes to one of the work.
     if (!conversations.marked(room.place, talk.id)) conversations.used(room.place, talk.id, at)
-    return view(room, talk)
+    return { ...view(room, talk), ...(advised.talk && { proposalTalk: true }) }
   }
 
   // The sweep a message causes. Nothing waits for it.

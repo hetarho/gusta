@@ -63,6 +63,20 @@ it('reads the revision from a refused approval, announces it once and lets the o
   expect(app.posts[1].body).toEqual({ version: 2 });
 });
 
+it('settles a composer message in the proposal talk alone without a conversation frame', async () => {
+  const app = await open(initial);
+  const [question] = proposing.talk;
+  await app.write(question.text);
+  await app.press('Send');
+  expect(app.posts[0].body).toMatchObject({ type: 'send', text: question.text });
+  await app.posts[0].answer({ state: 'question', status: '', proposalTalk: true });
+  expect(app.store.getState().outbox).toEqual({});
+  await app.tell({ ...initial, talk: [question], answering: true }, 'proposing');
+  expect(app.card()!.nextElementSibling!.textContent).toContain(question.text);
+  expect(app.host.querySelector('.message-list')!.textContent).not.toContain(question.text);
+  expect(app.host.textContent!.split(question.text)).toHaveLength(2);
+});
+
 it('keeps the talk below the proposal and blocks approval until the answer arrives, also in Korean', async () => {
   const app = await open(proposing);
   const talk = app.card()!.nextElementSibling!;

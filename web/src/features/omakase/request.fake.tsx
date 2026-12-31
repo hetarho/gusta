@@ -42,7 +42,7 @@ export async function mount(first: Fields | null, { external = false, step = 'as
     if (answer === undefined) throw new HttpError(404, null);
     return answer;
   }) as Transport['get'];
-  const post = ((asked: string, body: Fields) => !asked.includes('/omakase/')
+  const post = ((asked: string, body: Fields) => !asked.includes('/omakase/') && body.type !== 'send'
     ? Promise.resolve(server.post(asked, body) ?? null)
     : new Promise<unknown>((done, reject) => {
       posts.push({ path: asked, body, answer: (record = {}) => act(async () => done(record)), fail: (error) => act(async () => reject(error)) });
@@ -77,7 +77,7 @@ export async function mount(first: Fields | null, { external = false, step = 'as
     rows: () => [...dialog()!.querySelectorAll('.omakase-decisions > li')].map((row) => [...row.children].map((part) => part.textContent)),
     press: (name: string) => act(async () => buttons(dialog() ?? host).find((button) => label(button) === name)!.click()),
     write: (text: string) => act(async () => {
-      const area = dialog()!.querySelector('textarea')!;
+      const area = (dialog() ?? host).querySelector('textarea')!;
       Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(area, text);
       area.dispatchEvent(new Event('input', { bubbles: true }));
     }),

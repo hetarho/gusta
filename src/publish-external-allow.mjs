@@ -26,7 +26,7 @@ const ROUTES = {
   theme: { ...quiet, answer: now => pick(now, ['theme']) },
   rooms: { ...quiet, answer: (rooms, grant) => rooms.filter(({ id }) => inScope(grant, id)).map(room) },
   // `yammy` is there when the message started a run (WEB-28).
-  roomFrame: { ...quiet, frame: true, answer: now => roomNow(now) },
+  roomFrame: { ...quiet, frame: true, answer: now => ({ ...roomNow(now), ...(now?.proposalTalk === true && { proposalTalk: true }) }) },
   startYammy: { ...commands, answer: page => conversationPage(page) },
   stopYammy: { ...acts, answer: now => roomNow(now) },
   // Reading, stopping, going on and taking over (WEB-68). The start, the approval, another idea, more and
