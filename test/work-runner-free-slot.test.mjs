@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { waitForSlot } from '../src/work-runner.mjs'
+import { assignWorkerAttempt, waitForSlot } from '../src/work-runner.mjs'
 
 function fixture() {
   const state = { groups: { g: { taskScope: ['T001', 'T002'] } }, attempts: {
@@ -50,4 +50,24 @@ test('with all workers busy only a job ending wakes the scheduler', async () => 
   wake.abort()
   await waiting
   assert.deepEqual(ticks, [])
+})
+
+test('a retry moves to slot 2 on the first look while slot 1 runs its replacement', async () => {
+  const { options, live, ticks } = fixture()
+  const run = { id: '00000000-0000-4000-8000-000000000001' }
+  const original = `${run.id}/worker-1`, owner = `${run.id}/worker-2`
+  for (const state of [options.state, live]) {
+    state.attempts.retry.owner = original
+    state.attempts.sibling.owner = original
+  }
+  options.jobs.get('one').slot = 1
+  const waiting = waitForSlot(options)
+  live.attempts.retry.status = 'doing'
+  await waiting
+  const assigned = await assignWorkerAttempt({ entries: Object.values(live.attempts), jobs: options.jobs,
+    waiting: new Map(), run, owner, update: change => change(live) })
+  assert.deepEqual(ticks, [options.holdPollMs])
+  assert.equal(assigned?.id, 'retry')
+  assert.equal(live.attempts.retry.owner, owner)
+  assert.equal(live.attempts.sibling.owner, original)
 })

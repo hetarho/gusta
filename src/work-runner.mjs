@@ -82,6 +82,25 @@ async function waitForAnswer(root, waiting, pollMs, signal, deadline = Infinity)
   }
 }
 
+// A resumed attempt belongs to the run even if another job now occupies its old slot.
+// Earlier runners can also leave a lane between tasks.
+const resumableWorker = (entry, run) => entry.status === 'doing' &&
+  (entry.owner?.startsWith(`${run.id}/worker-`) || RUNNER_OWNER.test(entry.owner ?? '')) &&
+  !['starting', 'running'].includes(entry.dispatch?.status)
+
+export async function assignWorkerAttempt({ entries, jobs, waiting, run, owner, update }) {
+  const entry = entries.find(candidate => resumableWorker(candidate, run) && !waiting.has(candidate.id) &&
+    ![...jobs.values()].some(job => job.attempt === candidate.id))
+  if (!entry || entry.owner === owner) return entry
+  return update(state => {
+    const live = attemptOf(state, entry.id)
+    if (!resumableWorker(live, run) || live.owner !== entry.owner) return null
+    live.contributors = [...new Set([...(live.contributors ?? [live.owner]), owner])]
+    live.owner = owner
+    return live
+  })
+}
+
 const freeWorker = (jobs, workers) => [...jobs.values()].filter(job => job.role === 'worker').length < workers
 
 // Compare the inputs to worker selection. Ignore our own launches and heartbeat writes.
@@ -389,7 +408,6 @@ async function runGroup(options, deps, taken) {
   // What other sessions hold of the group, as last read, and the wait for their files (ARCH-53).
   const holdPollMs = deps.holdPollMs ?? HOLD_WAIT.pollMs
   let holds = new Map(), holdEnded = false, heldByOthers = []
-  const startedHere = (entry) => Boolean(entry.owner?.startsWith(`${run.id}/`))
   // Read anew for every claim: the scope can grow and another device can reserve between two of them.
   const readHolds = async (ids) => holds = await reservation.holds(ids)
   const tip = () => git(context.workspace.git.commonDir, ['rev-parse', '--verify', '--quiet', `refs/heads/${group.branch}`], [1, 128])
@@ -495,16 +513,6 @@ async function runGroup(options, deps, taken) {
     }
   }, heartbeatMs)
   timer.unref()
-
-  const orphaned = (entry) => RUNNER_OWNER.test(entry.owner ?? '') && !entry.owner.startsWith(`${run.id}/`) &&
-    !['starting', 'running'].includes(entry.dispatch?.status)
-  const adopt = (entry, owner) => transaction(context.root, (state) => {
-    const live = attemptOf(state, entry.id)
-    if (live.status !== 'doing' || live.owner !== entry.owner) return null
-    live.contributors = [...new Set([...(live.contributors ?? [live.owner]), owner])]
-    live.owner = owner
-    return live
-  })
 
   // → the holds of other sessions that kept a worker from starting, if any.
   const launch = async (role, attempt, slot, review) => {
@@ -894,7 +902,7 @@ async function runGroup(options, deps, taken) {
   // another device.
   const waitingAttempts = async (attempts) => {
     const next = attempts.filter((entry) => ![...jobs.values()].some((job) => job.attempt === entry.id) &&
-      (entry.status === 'changes_requested' || (entry.status === 'doing' && (startedHere(entry) || orphaned(entry)))))
+      (entry.status === 'changes_requested' || resumableWorker(entry, run)))
     if (!next.length) return new Map()
     const map = await readHolds()
     return new Map(next.flatMap((entry) => unitHold(map, unitTasks(entry)) ? [[entry.id, unitTasks(entry).flatMap((id) => map.get(id) ?? [])]] : []))
@@ -963,11 +971,9 @@ async function runGroup(options, deps, taken) {
         for (let slot = 1; slot <= limits.workers && !stopping && dispatched < config.maxDispatches; slot += 1) {
           if ([...jobs.values()].some((job) => job.role === 'worker' && job.slot === slot)) continue
           const owner = `${run.id}/worker-${slot}`
-          // A submitted lane step leaves the attempt doing with its next task in the same workspace.
-          // A lane left between tasks by an earlier, finished runner is adopted the same way.
-          let attempt = entries().find((entry) => entry.status === 'doing' && !waiting.has(entry.id) && ![...jobs.values()].some((job) => job.attempt === entry.id) &&
-            (entry.owner === owner || orphaned(entry)))
-          if (attempt && attempt.owner !== owner) attempt = await adopt(attempt, owner)
+          let attempt = await assignWorkerAttempt({ entries: entries().filter(entry => !(paused.get(entry.id) > Date.now())),
+            jobs, waiting, run, owner,
+            update: change => transaction(context.root, change) })
           if (!attempt) {
             // One inspection serves this slot's resume and claim-next: neither writes to Git before
             // the claim's last use of it, and claim-next only needs the checkout's identity.
