@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:42Z | - | gusta-session-start-ansmodel-0db5c496 | b602d3793017 | d80e6e1ac09696ebe8160e7c |
 | ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:41Z | T927 | gusta-session-start-ymplace-13eb5f11 | e5722ee438e0 | 485c17d3b53f0a6393f4afde |
 
 ## inbox
@@ -60,7 +59,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| ansmodel | 2026-12-31T00:20Z | - | T924 T925 T926 |
 | ymplace | 2026-12-31T00:41Z | - | T927 T928 |
 
 ## unlanded
@@ -72,6 +70,7 @@ gusta-kind: sessions
 | T926 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | 2026-12-31T00:38Z |
 
 ## log
+- 261231 ended the reservation of ansmodel at 2026-12-31T00:42Z
 - 261231 gusta-create-task WEB r114 T927 server placement then T928 client handoff
 - 261231 T927 T928 gaps: manual review and dry-run only. Unit prohibits subordinate agents. Confirmed source identity, draft timing, failure, external rights, tab order and response handling. T926 archived separately at 4f7866967266.
 - 261231 T926 done
@@ -90,5 +89,4 @@ gusta-kind: sessions
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r112 WEB-66+ recovered phone Back and the two existing inbox decisions. No active task affected.
 - 261231 gusta-update-ssot WEB r112 WEB-66+ answer details, no affected active task
-- 261231 gusta-update-ssot WEB start
 - 261231 gusta-update-ssot WEB start
