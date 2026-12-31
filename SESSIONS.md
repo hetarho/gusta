@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| t929 | srv2304254 | autopilot | 2026-12-31T01:15Z | 2026-12-31T01:16Z | T933 | gusta-session-start-t929-1cdf8a67 | 32c1db841259 | b6e6fd6ecc3516aba6a5b308 |
+| t929 | srv2304254 | autopilot | 2026-12-31T01:15Z | 2026-12-31T01:16Z | - | gusta-session-start-t929-1cdf8a67 | e2830dd2569f | b6e6fd6ecc3516aba6a5b308 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -75,8 +75,10 @@ gusta-kind: sessions
 | T930 | t929 | gusta-session-start-t929-1cdf8a67 | dbf463cebb64 | 2026-12-31T00:58Z |
 | T931 | jread | gusta-session-start-jread-9996e7f9 | f22d8f7ac382 | 2026-12-31T01:10Z |
 | T932 | listread | gusta-session-start-listread-86d56372 | 800ecd779e05 | 2026-12-31T01:13Z |
+| T933 | t929 | gusta-session-start-t929-1cdf8a67 | e2830dd2569f | 2026-12-31T01:16Z |
 
 ## log
+- 261231 T933 done
 - 261231 ended the reservation of listread at 2026-12-31T01:15Z
 - 261231 ended the reservation of t929 at 2026-12-31T01:14Z
 - 261231 T932 done
@@ -96,4 +98,3 @@ gusta-kind: sessions
 - 261231 T927 done
 - 261231 ended the reservation of ansmodel at 2026-12-31T00:42Z
 - 261231 gusta-create-task WEB r114 T927 server placement then T928 client handoff
-- 261231 T927 T928 gaps: manual review and dry-run only. Unit prohibits subordinate agents. Confirmed source identity, draft timing, failure, external rights, tab order and response handling. T926 archived separately at 4f7866967266.
