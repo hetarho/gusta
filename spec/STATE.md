@@ -54,7 +54,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T941 | The contract between the server and the client for omakase | WEB ARCH | - | todo |
 | T942 | The server starts an omakase project | WEB ARCH | T936 T941 | todo |
 | T943 | The server leads an omakase project from step to step | ARCH WEB | T939 T942 | todo |
 | T944 | The start press covers one publishing | WEB ARCH | T943 | todo |
@@ -91,7 +90,7 @@ gusta-registered: true
 | strength | 8 | 20 | 20 | 0 | 0 | 0 | 0 | 2026-12-28T11:52:43.333Z | [history](work/strength.json) |
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
-| omakase | 3 | 14 | 5 | 9 | 0 | 0 | 1 | 2026-12-31T03:18:32.103Z | [history](work/omakase.json) |
+| omakase | 3 | 14 | 6 | 8 | 0 | 0 | 0 | 2026-12-31T03:26:27.208Z | [history](work/omakase.json) |
 
 ## next
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)

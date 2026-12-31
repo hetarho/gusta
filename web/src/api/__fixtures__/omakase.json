@@ -1,0 +1,1333 @@
+{
+  "sheet": {
+    "agents": [
+      {
+        "tool": "claude",
+        "ready": true,
+        "reason": null
+      },
+      {
+        "tool": "codex",
+        "ready": false,
+        "reason": "signed-out"
+      }
+    ],
+    "refusal": "agents",
+    "hours": [
+      24,
+      72,
+      168
+    ],
+    "working": null
+  },
+  "started": {
+    "room": "0123456789ab",
+    "conversation": "c1"
+  },
+  "refusal": {
+    "reason": "working",
+    "working": null
+  },
+  "rooms": {
+    "discussing": {
+      "step": "discussing",
+      "landed": 0,
+      "planned": 0,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "discussing",
+      "named": false,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "planning": {
+      "step": "planning",
+      "landed": 0,
+      "planned": 0,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "planning",
+      "named": false,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "foundation": {
+      "step": "foundation",
+      "landed": 0,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "building",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "building": {
+      "step": "building",
+      "landed": 1,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "building",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "checking": {
+      "step": "checking",
+      "landed": 2,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "checking",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "publishing": {
+      "step": "publishing",
+      "landed": 2,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "publishing",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "waiting": {
+      "step": "waiting",
+      "landed": 0,
+      "planned": 0,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "discussing",
+      "named": false,
+      "waitUntil": "2030-01-01T05:00:00.000Z",
+      "conversation": "c1"
+    },
+    "resting": {
+      "step": "resting",
+      "landed": 1,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "resting",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
+    "asking": {
+      "step": "asking",
+      "landed": 2,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "asking",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    }
+  },
+  "records": {
+    "discussing": {
+      "state": "discussing",
+      "step": "discussing",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        }
+      ],
+      "product": {
+        "name": "",
+        "purpose": ""
+      },
+      "features": [],
+      "decisions": [],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "planning": {
+      "state": "planning",
+      "step": "planning",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "",
+        "purpose": ""
+      },
+      "features": [],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "building": {
+      "state": "building",
+      "step": "building",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "landed",
+          "reason": null
+        },
+        {
+          "id": "f2",
+          "title": "Feature 2",
+          "want": "What feature 2 gives.",
+          "state": "working",
+          "reason": null
+        },
+        {
+          "id": "f3",
+          "title": "Feature 3",
+          "want": "What feature 3 gives.",
+          "state": "planned",
+          "reason": null
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "checking": {
+      "state": "checking",
+      "step": "checking",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "landed",
+          "reason": null
+        },
+        {
+          "id": "f2",
+          "title": "Feature 2",
+          "want": "What feature 2 gives.",
+          "state": "left",
+          "reason": "No way was found."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "publishing": {
+      "state": "publishing",
+      "step": "publishing",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "landed",
+          "reason": null
+        },
+        {
+          "id": "f2",
+          "title": "Feature 2",
+          "want": "What feature 2 gives.",
+          "state": "left",
+          "reason": "No way was found."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": null
+    },
+    "asking": {
+      "state": "asking",
+      "step": "asking",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "landed",
+          "reason": null
+        },
+        {
+          "id": "f2",
+          "title": "Feature 2",
+          "want": "What feature 2 gives.",
+          "state": "left",
+          "reason": "No way was found."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": {
+        "deployed": true,
+        "reason": null,
+        "address": "https://reading.example",
+        "purpose": "Keep the books you read.",
+        "landed": [
+          "Feature 1"
+        ],
+        "left": [
+          {
+            "title": "Feature 2",
+            "reason": "No way was found."
+          }
+        ],
+        "missing": [
+          "The list is not sorted."
+        ]
+      }
+    },
+    "resting": {
+      "state": "resting",
+      "step": "resting",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "working",
+          "reason": null
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [
+        {
+          "id": "a1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "text": "Keep it small.",
+          "readAt": null
+        }
+      ],
+      "end": null,
+      "ask": null
+    },
+    "taken": {
+      "state": "taken",
+      "step": "asking",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "landed",
+          "reason": null
+        },
+        {
+          "id": "f2",
+          "title": "Feature 2",
+          "want": "What feature 2 gives.",
+          "state": "left",
+          "reason": "No way was found."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": null,
+      "ask": {
+        "deployed": true,
+        "reason": null,
+        "address": "https://reading.example",
+        "purpose": "Keep the books you read.",
+        "landed": [
+          "Feature 1"
+        ],
+        "left": [
+          {
+            "title": "Feature 2",
+            "reason": "No way was found."
+          }
+        ],
+        "missing": [
+          "The list is not sorted."
+        ]
+      }
+    },
+    "away": {
+      "state": "away",
+      "step": "asking",
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "hours": 72,
+      "direction": "",
+      "cycle": 1,
+      "waitUntil": null,
+      "participants": [
+        {
+          "id": "p1",
+          "tool": "claude",
+          "account": "default",
+          "model": "opus",
+          "effort": "high"
+        },
+        {
+          "id": "p2",
+          "tool": "codex",
+          "account": "default",
+          "model": null,
+          "effort": null
+        }
+      ],
+      "orchestrator": "p1",
+      "messages": [
+        {
+          "id": "m1",
+          "round": "ideas",
+          "participant": "p1",
+          "line": "Line 1",
+          "text": "Message 1",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m2",
+          "round": "ideas",
+          "participant": "p2",
+          "line": "Line 2",
+          "text": "Message 2",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "m3",
+          "round": "objections",
+          "participant": "p1",
+          "line": "Line 3",
+          "text": "Message 3",
+          "points": {},
+          "at": "2030-01-01T00:00:00.000Z",
+          "objections": [
+            {
+              "idea": "i2",
+              "text": "Too wide for the period."
+            }
+          ]
+        },
+        {
+          "id": "m4",
+          "round": "vote",
+          "participant": "p2",
+          "line": "Line 4",
+          "text": "Message 4",
+          "points": {
+            "i1": 2,
+            "i2": 1
+          },
+          "at": "2030-01-01T00:00:00.000Z"
+        }
+      ],
+      "ideas": [
+        {
+          "id": "i1",
+          "name": "Reading log",
+          "purpose": "Keep the books you read.",
+          "message": "m1",
+          "points": 2,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i2",
+          "name": "Habit board",
+          "purpose": "See a week of habits.",
+          "message": "m2",
+          "points": 1,
+          "barred": false,
+          "withdrawn": null
+        },
+        {
+          "id": "i3",
+          "name": "Paid feed",
+          "purpose": "Sell a feed.",
+          "message": "m2",
+          "points": 0,
+          "barred": true,
+          "withdrawn": {
+            "reason": "Needs a payment.",
+            "message": "m3"
+          }
+        }
+      ],
+      "product": {
+        "name": "Reading log",
+        "purpose": "Keep the books you read."
+      },
+      "features": [
+        {
+          "id": "f1",
+          "title": "Feature 1",
+          "want": "What feature 1 gives.",
+          "state": "left",
+          "reason": "No way was found."
+        }
+      ],
+      "decisions": [
+        {
+          "id": "d1",
+          "at": "2030-01-01T00:00:00.000Z",
+          "about": "Wireframe",
+          "choice": "List first",
+          "reason": "One screen is enough."
+        }
+      ],
+      "advice": [],
+      "end": {
+        "reason": "nothing-landed",
+        "at": "2030-01-01T00:00:00.000Z"
+      },
+      "ask": {
+        "deployed": false,
+        "reason": "nothing-landed",
+        "address": null,
+        "purpose": "Keep the books you read.",
+        "landed": [],
+        "left": [
+          {
+            "title": "Feature 2",
+            "reason": "No way was found."
+          }
+        ],
+        "missing": [
+          "The list is not sorted."
+        ]
+      }
+    }
+  }
+}

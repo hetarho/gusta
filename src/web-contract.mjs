@@ -129,9 +129,58 @@ import { ENV } from './env-names.mjs'
  *   the proposal opens last, as for external sessions, interval starts and later proposals.
  *   The coordinator's request links the Showcase view as `/rooms/<room id>?view=showcase&topic=<slug>`.
  *
+ * @typedef {{step: string, landed: number, planned: number, deadline: string, state: string, named: boolean,
+ *   waitUntil: string | null, conversation: string}} OmakaseRoom the Yammy Omakase project of a room (ARCH-59, WEB-68), as
+ *   the `omakase` of the room in the list and in its `rooms` event. null for an ordinary room and for one taken over.
+ *   `step`: one of CONTRACT.omakaseSteps, which alone tells `waiting` and `resting`. `state`: the core's, one of
+ *   CONTRACT.omakaseStates. `planned` counts every feature of the cycle, those left out too, and is 0 before the plan.
+ *   `named` false: no name is settled, and a client shows its own words in place of the room's `name`. `conversation`: the
+ *   first one, where the stage stands.
+ *
+ * @typedef {object} OmakaseRecord `GET /api/rooms/:id/omakase`: the core's record for the stage, the card and the decisions.
+ *   It answers after a take-over too, and 404 for a project that never was one. Every text of it is shown as plain text:
+ *   sessions wrote it. The `omakase` event on the stream of the room is the changed record without the `text` of the
+ *   messages the client has: a new message comes with its whole text.
+ * @property {string} state one of CONTRACT.omakaseStates
+ * @property {string} step one of CONTRACT.omakaseSteps
+ * @property {string} deadline ISO time
+ * @property {number} hours
+ * @property {string} direction '' when none was given
+ * @property {number} cycle from 1; `more` begins the next one
+ * @property {string | null} waitUntil
+ * @property {{id: string, tool: string, model: string | null, effort: string | null, account: string | null, replaces?: string}[]} participants
+ *   `replaces`: the id of the one whose place it took
+ * @property {string | null} orchestrator a participant id
+ * @property {{id: string, round: string, participant: string, line: string, text?: string, objections?: {idea: string, text: string}[],
+ *   points: {[idea: string]: number}, at: string}[]} messages `round`: one of CONTRACT.omakaseRounds. `points`: those of the
+ *   ideas after this message, as the core computed them
+ * @property {{id: string, name: string, purpose: string, message: string, points: number, barred: boolean,
+ *   withdrawn: {reason: string, message: string} | null}[]} ideas `message`: the id of the one that named or withdrew it
+ * @property {{name: string, purpose: string}} product both '' before the plan is settled
+ * @property {{id: string, title: string, want: string, state: string, reason: string | null}[]} features `state`: one of
+ *   CONTRACT.omakaseFeatureStates
+ * @property {{id: string, at: string, about: string, choice: string, reason: string}[]} decisions what the orchestrator decided
+ * @property {{id: string, at: string, text: string, readAt: string | null}[]} advice
+ * @property {{reason: string, at: string} | null} end `reason`: one of CONTRACT.omakaseEndReasons
+ * @property {{deployed: boolean, reason: string | null, address: string | null, purpose: string, landed: string[],
+ *   left: {title: string, reason: string}[], missing: string[]} | null} ask the request to the owner (WEB-70), null before it.
+ *   `reason`: that of an end without a deployment. `missing`: the findings of the last review that do not block
+ *
+ *   `GET /api/omakase` answers `{ agents: [{ tool, ready, reason }], refusal, hours, working }` for the start sheet:
+ *   `refusal`: why a start would be refused now, or null. `hours`: the periods offered. `working`: the name of the project
+ *   at work, null without one or while it has none.
+ *   `POST /api/omakase` with `{ hours, direction? }` starts one and answers `{ room, conversation }`. `hours`: one of
+ *   CONTRACT.omakaseHours. `direction`: CONTRACT.omakaseTextLength characters at most.
+ *   `POST /api/rooms/:id/omakase/<one of CONTRACT.omakaseAnswers>` answers the record as `GET` gives it. `more` takes
+ *   `{ hours, text }` and needs its text, of the same length at most. `away` takes `{ yes: true }`.
+ *   A refusal carries `reason`, a key of CONTRACT.omakaseRefusals with its status. `trusted` is checked first and answers
+ *   without any state. `working` also carries `working`, the name or null.
+ *   An external session does not start one, give more or put away. What it reads of the record names no tool, account,
+ *   model or effort, and its act marks the room (WEB-33).
+ *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.
- * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, yammy: YammyNow | null, lastChat: string | null, result: number | null}[]>} list
+ * @property {() => Promise<{id: string, name: string, state: RoomState, status: string, kit: KitState | null, yammy: YammyNow | null, omakase?: OmakaseRoom | null, lastChat: string | null, result: number | null}[]>} list
  *   `lastChat`: ISO time of the newest message of the room (WEB-10), null without one or when its conversations cannot be
  *   read. `result`: event id of the newest ended turn or run of the room's conversations, null without one. The `rooms`
  *   event carries neither: a client reads the list again after one. It carries `yammy`.
