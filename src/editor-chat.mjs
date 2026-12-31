@@ -706,7 +706,9 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     turnModels?.catch(() => {}) // A failure is reported when the turn takes them.
     for (const { id } of delivered) send({ type: 'waiting', id, delivered: true })
     // The caller names the authors and the id of a cut turn that goes on (`goingOn` in src/web-turns.mjs).
-    send({ type: 'start', text: line, speaker, ...(goingOn ? {} : { ...(author === OWNER ? {} : { author }), ...(message ? { message } : {}) }) })
+    // The journal needs the attachment fact from before messages were joined or image labels were added.
+    send({ type: 'start', text: line, speaker, ...(whole && attached && { attached: true }),
+      ...(goingOn ? {} : { ...(author === OWNER ? {} : { author }), ...(message ? { message } : {}) }) })
     let text, setting, card, failure, started, followed, ended, written, parts, error = false, details = {}
     try {
       if (fromCoordinator && locked()) {
