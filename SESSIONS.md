@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:29Z | T925 | gusta-session-start-ansmodel-0db5c496 | 0dae3bc66392 | d80e6e1ac09696ebe8160e7c |
+| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:32Z | - | gusta-session-start-ansmodel-0db5c496 | 6cf1496c9369 | d80e6e1ac09696ebe8160e7c |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -63,8 +63,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T923 | backkey | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 2026-12-31T00:23Z |
 | T924 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | 2026-12-31T00:25Z |
+| T925 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 6cf1496c9369 | 2026-12-31T00:32Z |
 
 ## log
+- 261231 T925 done
 - 261231 ended the reservation of backkey at 2026-12-31T00:25Z
 - 261231 T924 done
 - 261231 T923 done
@@ -84,4 +86,3 @@ gusta-kind: sessions
 - 261230 ended the reservation of sklink at 2026-12-30T16:17Z
 - 261230 T922 done
 - 261230 T921 done
-- 261230 T920 done
