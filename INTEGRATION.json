@@ -3263,8 +3263,8 @@
       "branch": "gusta-session-start-exthold-adb0dbf4",
       "head": "8901e0c09ba810aa1a6ee4a036ceadbb3ec2c24f",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T18:12:27.770Z",
+      "status": "paused",
+      "at": "2026-12-31T18:12:29.550Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
