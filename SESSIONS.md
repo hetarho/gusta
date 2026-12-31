@@ -76,8 +76,10 @@ gusta-kind: sessions
 | T937 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T938 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T939 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
+| T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
 
 ## log
+- 261231 T940 integrated
 - 261231 T936 T937 T938 T939 integrated
 - 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
 - 261231 sketch chat-file-upload start
@@ -97,4 +99,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of t929 at 2026-12-31T01:49Z
 - 261231 sketch progress-one-process: stage 1, branch and measurement ready
 - 261231 ended the reservation of jstart at 2026-12-31T01:30Z
-- 261231 T934 done
