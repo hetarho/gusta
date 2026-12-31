@@ -70,8 +70,13 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T950 | worktitl | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 2026-12-31T02:57Z |
+| T936 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
+| T937 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
+| T938 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
+| T939 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 
 ## log
+- 261231 T936 T937 T938 T939 integrated
 - 261231 ideation chat-file-upload converted; ARCH-60 WEB-72, T956 to T962
 - 261231 sketch chat-file-upload start
 - 261231 T950 done
@@ -91,4 +96,3 @@ gusta-kind: sessions
 - 261231 sketch progress-one-process: stage 1, branch and measurement ready
 - 261231 ended the reservation of jstart at 2026-12-31T01:30Z
 - 261231 T934 done
-- 261231 ideation journal-start-read converted
