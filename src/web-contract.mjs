@@ -171,14 +171,18 @@ import { ENV } from './env-names.mjs'
  *   `GET /api/omakase` answers `{ agents: [{ tool, ready, reason }], refusal, hours, working }` for the start sheet:
  *   `refusal`: why a start would be refused now, or null. `hours`: the periods offered. `working`: the name of the project
  *   at work, null without one or while it has none.
- *   `POST /api/omakase` with `{ hours, direction? }` starts one and answers `{ room, conversation }`. `hours`: one of
- *   CONTRACT.omakaseHours. `direction`: CONTRACT.omakaseTextLength characters at most.
+ *   `POST /api/omakase` with `{ hours, direction?, language? }` starts one and answers `{ room, conversation }`. `hours`: one
+ *   of CONTRACT.omakaseHours. `direction`: CONTRACT.omakaseTextLength characters at most. `language`: `ko` or `en`, that of
+ *   the screen. Without it the server's display language counts.
  *   `POST /api/rooms/:id/omakase/<one of CONTRACT.omakaseAnswers>` answers the record as `GET` gives it. `more` takes
- *   `{ hours, text }` and needs its text, of the same length at most. `away` takes `{ yes: true }`.
+ *   `{ hours, text, language? }` and needs its text, of the same length at most. Without `language` the recorded one stays.
+ *   `away` takes `{ yes: true }`.
+ *   `POST /api/rooms/:id/omakase/language` with `{ language }` sets the language of what is written from then on and answers
+ *   `{ changed }`: false when it is the recorded one already, and for work without a recorded one or that has ended.
  *   A refusal carries `reason`, a key of CONTRACT.omakaseRefusals with its status. `trusted` is checked first and answers
  *   without any state. `working` also carries `working`, the name or null.
- *   An external session does not start one, give more or put away. What it reads of the record names no tool, account,
- *   model or effort, and its act marks the room (WEB-33).
+ *   An external session does not start one, give more, put away or set the language. What it reads of the record names no
+ *   tool, account, model or effort, and its act marks the room (WEB-33).
  *
  * @typedef {object} Rooms Each conversation of a room has a session of its own. A method that takes `conversation` means the
  *   one used last without it. An id of no conversation of the room is refused with 404 where a client sends it.

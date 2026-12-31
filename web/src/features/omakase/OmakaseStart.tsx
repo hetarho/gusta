@@ -146,7 +146,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
     setRefused(null);
     const limit = setTimeout(() => loseAnswer(press), START_WAIT_MS);
     const words = direction.trim();
-    const body: StartBody = { hours: period, ...(words ? { direction: words } : {}) };
+    const body: StartBody = { hours: period, ...(words ? { direction: words } : {}), language: lang };
     // An answer that comes late still counts, unless another press followed.
     const settle = () => {
       if (!mounted.current || lastPress.current !== press) return false;

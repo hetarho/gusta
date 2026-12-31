@@ -3,14 +3,15 @@ import { changeOmakase, nextOmakase } from '../../src/omakase.mjs'
 
 export const PARTICIPANTS = [['claude', 'opus'], ['codex', 'gpt-sol']].map(([tool, model]) => ({ tool, account: 'default', model, effort: null }))
 
-// The record of an omakase project whose plan of `features` is settled, without a session. Returns change(step, input).
-export async function plannedOmakase(runtime, now, { features = 2, participants = PARTICIPANTS } = {}) {
+// The record of an omakase project whose plan of `features` is settled, without a session. Without `language` it is an
+// older record, which has none. Returns change(step, input).
+export async function plannedOmakase(runtime, now, { features = 2, participants = PARTICIPANTS, language } = {}) {
   const change = async (step, input) => {
     const result = await changeOmakase(runtime, step, input, { now })
     assert.equal(result.ok, true, `${step}: ${result.reason}`)
     return result.record
   }
-  let record = await change('start', { hours: 24, participants })
+  let record = await change('start', { hours: 24, participants, language })
   while (record.state === 'discussing') {
     const { discussion, round, missing: [participant] } = nextOmakase(record, now())
     record = await change('message', { participant, discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ name: `idea of ${participant}` }] } : {}) })

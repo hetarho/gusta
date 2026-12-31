@@ -189,6 +189,18 @@ test('the steps go from the discussion to the review, each feature in a marked c
   assert.deepEqual(room.notices(), [])
 })
 
+test('language: a change applies to what is written from then on, and what stands is kept', async t => {
+  let room
+  room = await setup(t, { features: ['Timer'], before: name => name === 'f1 end' ? room.change('language', { language: 'ko' }) : undefined })
+  const { conversation } = await room.services.omakase.start({ hours: 24, language: 'en' })
+  await room.asked()
+  assert.deepEqual((await room.tabs()).map(({ title }) => title), ['Foundation', 'Timer', '배포', '배포', '배포'])
+  const turns = await room.turns(conversation)
+  assert.deepEqual(turns.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', '배포를 막는 문제가 없습니다.'])
+  assert.deepEqual([turns[0], turns.at(-1)].map(({ parts }) => parts[0].messages[0].split('\n')[0]), ['Claude · Ideas', 'Codex · 배포 전 검토'])
+  assert.match((await room.read()).end.detail, /공개된 것이 없습니다/)
+})
+
 test('what blocks in the review is repaired and looked at again', async t => {
   const room = await setup(t, { blocks: 1, features: ['Timer'] }), { conversation } = await room.press()
   await room.asked()

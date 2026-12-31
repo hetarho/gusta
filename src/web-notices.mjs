@@ -152,7 +152,8 @@ export function create(context) {
 
   // `run`: the id of a loop run that ended. Its text holds every fact and is not shortened.
   // `alert` marks what a device is notified of (WEB-34). A notice without it stays in the lobby only.
-  async function post(project, kind, text, at, { conversation, alert, failed = false, accounts = false, run } = {}) {
+  // `language`: that of the notification in place of each device's own.
+  async function post(project, kind, text, at, { conversation, alert, failed = false, accounts = false, run, language } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
     if (id && !failed && services.previews) {
@@ -160,7 +161,7 @@ export function create(context) {
       const urls = previews.map(preview => preview.url).filter(Boolean)
       if (urls.length) links.previews = urls
     }
-    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: run ? text : summary(text), links, at, ...(alert && { alert }), ...(run && { run }) })
+    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: run ? text : summary(text), links, at, ...(alert && { alert }), ...(run && { run }), ...(language && { language }) })
   }
 
   // A notice of what a room waits for or what its hosted product did: it links to the room alone.
@@ -355,13 +356,14 @@ export function create(context) {
       await queue
     },
     // A Yammy run ended (WEB-64), told once for each run. `asks`: it is complete and `text` is its request to the owner, a
-    // question of the room. Otherwise it stopped. An omakase project asks the same way at the end of each cycle (WEB-70). Throws when the notice could not be posted.
-    async yammy(project, { run, conversation, text, asks = false }) {
+    // question of the room. Otherwise it stopped. An omakase project asks the same way at the end of each cycle (WEB-70),
+    // with the recorded `language` of the project where it has one. Throws when the notice could not be posted.
+    async yammy(project, { run, conversation, text, asks = false, language }) {
       const room = await services.projects?.find(project), key = `${room?.id}/${run}`
       if (!room) return
       enqueue(async () => {
         if (endedRuns.has(key)) return
-        await post(room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? 'question' : 'ended', run })
+        await post(room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? 'question' : 'ended', run, ...(asks && { language }) })
         endedRuns.add(key)
       })
       await queue

@@ -9,10 +9,11 @@ import test from 'node:test'
 import { setTimeout as delay } from 'node:timers/promises'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation } from '../src/conversations.mjs'
-import { changeOmakase, nextOmakase, readOmakase } from '../src/omakase.mjs'
+import { changeOmakase, nextOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
 import { registerProject } from '../src/project-registry.mjs'
 import { allowRoute, filterAnswer, filterEvent, filterRefusal } from '../src/publish-external-allow.mjs'
 import { CONTRACT, projectId, webStateDir } from '../src/web-contract.mjs'
+import { setUiLanguage } from '../src/ui-language.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import * as noticesModule from '../src/web-notices.mjs'
@@ -32,8 +33,8 @@ const tool = (...models) => ({ installed: true, loggedIn: true, models: models.m
 const TIP = 'c'.repeat(40), ADDRESS = 'https://tea.preview.example', GRANT = { id: 's', lobby: false }
 
 // A project whose first feature is due. `begun`: it has only just begun to discuss. `publishes`: a release proposal is
-// published. `before(name)`: a promise holds that answer of a model back until it resolves.
-async function setup(t, { begun = false, publishes = true, missing = [], before = () => {} } = {}) {
+// published. `display`: the language of the server, `language`: the recorded one, none for an older record. `before(name)`: a promise holds that answer of a model back until it resolves.
+async function setup(t, { begun = false, publishes = true, missing = [], display = 'en', language, before = () => {} } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-owner-'))), folders = path.join(base, 'root'), root = path.join(folders, 'app'), bin = path.join(base, 'bin')
   const saved = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]]), log = path.join(base, 'prompts'), hold = path.join(base, 'hold')
   Object.assign(process.env, { XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') })
@@ -62,8 +63,9 @@ const timer = setInterval(() => {
   await registerProject({ targetRoot: root, exact: true, mark: false, kitless: true })
   const id = projectId(root), place = `room:${id}`, runtime = path.join(root, '.git/gusta/v1'), env = { PATH: bin + path.delimiter + process.env.PATH, HOME: base, XDG_STATE_HOME: path.join(base, 'state') }
   const read = () => readOmakase(runtime), change = (step, input) => changeOmakase(runtime, step, input)
+  await setUiLanguage(display)
   if (begun) await change('start', { hours: 24, participants: PARTICIPANTS })
-  else await builtFoundation(await plannedOmakase(runtime, Date.now, { features: 1 }))
+  else await builtFoundation(await plannedOmakase(runtime, Date.now, { features: 1, language }))
   const journal = createJournal({ dir: path.join(webStateDir(env), 'events') }), calls = [], asked = [], removed = [], marked = []
   const live = { published: null, addresses: [ADDRESS] }
   async function model(name, signal) {
@@ -259,6 +261,44 @@ test('an end without a deployment says so with its reason and no address, and no
   // After it the room tells its owner as any other.
   journal.append(room.place, 'live', { change: 'failed', commit: TIP, reason: 'why' })
   assert.equal((await services.notices.list()).length, 2)
+})
+
+const SECRET = '-----BEGIN PRIVATE KEY-----', HIDDEN = { en: '(This text held a secret value and is not shown.)', ko: '(비밀 값이 들어 있어 표시하지 않습니다.)' }
+test('language: the request, the card and the conversation of an end without a deployment are in the recorded language', async t => {
+  const notice = { en: 'Tea Timer ended without a deployment. It stopped by an error.', ko: 'Tea Timer이(가) 배포 없이 끝났습니다. 오류로 멈췄습니다.' }
+  const left = { en: 'The work ended before it had landed.', ko: '반영되기 전에 작업이 끝났습니다.' }, ideas = { en: 'The ideas:', ko: '나온 아이디어:' }
+  for (const [display, language] of [['en', 'ko'], ['ko', 'en'], ['ko', undefined], ['en', undefined]]) await t.test(`${display} ${language}`, async t => {
+    const room = await setup(t, { display, language }), expected = language ?? display, other = expected === 'ko' ? 'en' : 'ko'
+    await room.change('error', {})
+    const record = JSON.parse(readFileSync(omakaseFile(room.runtime), 'utf8'))
+    record.messages[0].text = SECRET
+    writeFileSync(omakaseFile(room.runtime), JSON.stringify(record))
+    await room.start()
+    await room.asks()
+    const [told] = room.notices()
+    assert.deepEqual([room.notices().length, told.summary, told.language], [1, notice[expected], language])
+    const card = await room.press('roomOmakase')
+    assert.deepEqual([card.ask.left, card.messages[0].text], [[{ title: 'Title 1', reason: left[expected] }], HIDDEN[expected]])
+    const turns = await room.turns(room.conversation)
+    assert.equal(turns[0].answer.split('\n')[0], ideas[expected])
+    assert.equal(turns[0].parts[0].messages[0], HIDDEN[expected])
+
+    // The display language is read again only for a record without its own. What stands in the conversation stays.
+    await setUiLanguage(other)
+    assert.equal((await room.press('roomOmakase')).ask.left[0].reason, left[language ?? other])
+    await room.start()
+    await room.until(() => room.services.rooms.state(room.id) === 'question')
+    assert.deepEqual([room.notices().length, (await room.turns(room.conversation)).map(({ answer }) => answer)], [1, turns.map(({ answer }) => answer)])
+  })
+})
+
+test('language: the notice of a deployment is in the recorded language', async t => {
+  for (const [display, language, summary] of [['en', 'ko', `Tea Timer을(를) 배포했습니다. ${ADDRESS}`], ['ko', 'en', `Tea Timer is published. ${ADDRESS}`]]) await t.test(language, async t => {
+    const room = await setup(t, { display, language })
+    await room.start()
+    await room.asks()
+    assert.deepEqual(room.notices().map(({ summary, language }) => [summary, language]), [[summary, language]])
+  })
 })
 
 test('Stop ends the turn and its work runs, and Go on starts the same step again', async t => {

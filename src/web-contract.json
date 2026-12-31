@@ -78,6 +78,7 @@
     "takeOmakase": { "method": "POST", "path": "/api/rooms/:id/omakase/take" },
     "moreOmakase": { "method": "POST", "path": "/api/rooms/:id/omakase/more" },
     "awayOmakase": { "method": "POST", "path": "/api/rooms/:id/omakase/away" },
+    "languageOmakase": { "method": "POST", "path": "/api/rooms/:id/omakase/language" },
     "report": { "method": "GET", "path": "/api/rooms/:id/reports/:name" },
     "roomReports": { "method": "GET", "path": "/api/rooms/:id/reports" },
     "lobbyFrame": { "method": "POST", "path": "/api/lobby/frame" },

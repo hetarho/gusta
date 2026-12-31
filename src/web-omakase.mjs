@@ -18,7 +18,7 @@ import { OWNER } from './conversations.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
-import { changeOmakase, chooseParticipants, IDEAS, isOmakase, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
+import { changeOmakase, chooseParticipants, IDEAS, isOmakase, isOmakaseLanguage, limitsEnd, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, reviewsOf, tally } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
 import { toolLabel } from './providers.mjs'
@@ -40,6 +40,8 @@ const END = null
 const TIMER_MS = 2 ** 31 - 1
 
 const NAME_LENGTH = 40
+// The server's own words for the owner, in the recorded language of the work (WEB-68).
+const wordsOf = async record => translator(await omakaseLanguage(record))
 const LETTERS = 'abcdefghijklmnopqrstuvwxyz0123456789'
 const newFolder = () => `omakase-${Array.from({ length: 6 }, () => LETTERS[randomInt(LETTERS.length)]).join('')}`
 
@@ -228,7 +230,7 @@ export async function create(context) {
     const words = {
       value: () => message ?? t(`The period is ${CONTRACT.omakaseHours.join(', ')} hours, and the direction can contain up to ${CONTRACT.omakaseTextLength} characters.`,
         `기간은 ${CONTRACT.omakaseHours.join(', ')}시간 중 하나이고, 방향은 ${CONTRACT.omakaseTextLength}자까지 쓸 수 있습니다.`),
-      trusted: () => t('Only a trusted device starts Yammy Omakase, gives it more or puts it away.', '오마카세를 시작하거나, 더 맡기거나, 치우는 일은 신뢰하는 기기에서만 할 수 있습니다.'),
+      trusted: () => message ?? t('Only a trusted device starts Yammy Omakase, gives it more or puts it away.', '오마카세를 시작하거나, 더 맡기거나, 치우는 일은 신뢰하는 기기에서만 할 수 있습니다.'),
       working: () => t('An omakase project already works on this server.', '이 서버에서 이미 오마카세 프로젝트가 진행 중입니다.'),
       agents: () => t(`Fewer than ${OMAKASE.least} agents can run now.`, `지금 실행할 수 있는 에이전트가 ${OMAKASE.least}명보다 적습니다.`),
       domain: () => t('No preview domain is connected.', '연결된 미리보기 도메인이 없습니다.'),
@@ -236,6 +238,8 @@ export async function create(context) {
     }
     return Object.assign(new Error(words[reason]()), { statusCode: CONTRACT.omakaseRefusals[reason], data: { reason, ...data } })
   }
+
+  const refuseLanguage = async () => refusal('value', translator(await readUiLanguage())('The language is ko or en.', '언어는 ko 또는 en이어야 합니다.'))
 
   // The omakase project at work, from its start until the owner is asked: { name }, null for none. The name is null until
   // it is settled. One whose record cannot be read counts, since two must never work at once.
@@ -279,7 +283,7 @@ export async function create(context) {
   const connected = () => Boolean(services.previews?.productAddress?.('x'))
   const enough = participants => participants.length >= OMAKASE.least
 
-  async function begin({ hours, direction }, at) {
+  async function begin({ hours, direction, language }, at) {
     const working = await atWork()
     if (working) throw await refusal('working', null, { working: working.name })
     if (!connected()) throw await refusal('domain')
@@ -287,8 +291,9 @@ export async function create(context) {
     if (!enough(participants)) throw await refusal('agents')
     let made, conversation
     try {
-      made = await services.projects.make(newFolder(), { tools: [...new Set(participants.map(({ tool }) => tool))], async begin({ root }) {
-        const begun = await call(changeOmakase, './omakase.mjs', await runtimeOf(root), 'start', { hours, direction, participants, startedAt: at })
+      language ??= await readUiLanguage()
+      made = await services.projects.make(newFolder(), { tools: [...new Set(participants.map(({ tool }) => tool))], language, async begin({ root }) {
+        const begun = await call(changeOmakase, './omakase.mjs', await runtimeOf(root), 'start', { hours, direction, language, participants, startedAt: at })
         if (!begun.ok) throw new Error(begun.message)
       } })
       ;({ id: conversation } = await services.rooms.newConversation(made.project.id))
@@ -329,7 +334,7 @@ export async function create(context) {
 
   // The record for a device, an OmakaseRecord. Sessions wrote its texts, so one that holds a secret value is not shown.
   async function shown({ id, root }, record) {
-    const t = translator(await readUiLanguage()), guard = await agentGuard([root], env)
+    const t = await wordsOf(record), guard = await agentGuard([root], env)
     const address = record.end?.deployed ? (await services.live?.state(id).catch(() => null))?.addresses?.[0] : null
     function safe(value) {
       if (Array.isArray(value)) return value.map(safe)
@@ -371,7 +376,7 @@ export async function create(context) {
   async function notify({ project }, record) {
     const { id } = project, { cycle } = record, { conversation, asked } = kept.get(id)
     if (!services.notices || asked === cycle) return
-    const t = translator(await readUiLanguage()), { ask, product } = await shown(project, record), name = product.name || t('The omakase project', '오마카세 프로젝트')
+    const t = await wordsOf(record), { ask, product } = await shown(project, record), name = product.name || t('The omakase project', '오마카세 프로젝트')
     const why = {
       period: () => t('Its period is over.', '기간이 끝났습니다.'), error: () => t('It stopped by an error.', '오류로 멈췄습니다.'),
       foundation: () => t('No way was found for its foundation.', '기초를 만들 방법을 찾지 못했습니다.'), 'left-in-row': () => t('Three features in a row were left out.', '기능 셋이 잇달아 제외됐습니다.'),
@@ -379,17 +384,17 @@ export async function create(context) {
       blocked: () => t('The review still found what blocks a deployment.', '검토에서 배포를 막는 문제가 남았습니다.'), publish: () => t('Its publishing failed three times.', '배포가 세 번 실패했습니다.'),
     }[ask.reason] ?? (() => '')
     const text = ask.deployed ? t(`${name} is published. ${ask.address ?? ''}`, `${name}을(를) 배포했습니다. ${ask.address ?? ''}`) : t(`${name} ended without a deployment. ${why()}`, `${name}이(가) 배포 없이 끝났습니다. ${why()}`)
-    await services.notices.yammy(id, { run: `${record.id}/${cycle}`, conversation, text: text.trim(), asks: true })
+    await services.notices.yammy(id, { run: `${record.id}/${cycle}`, conversation, text: text.trim(), asks: true, ...(isOmakaseLanguage(record.language) && { language: record.language }) })
     keep(id, { asked: cycle })
   }
 
   // What the participants wrote goes into the first conversation, each turn once. One that is refused now is tried again with
   // the next step, and never holds the work.
   async function writeDown({ project: { id }, written }, record) {
-    const t = translator(await readUiLanguage()), provider = record.participants.find(participant => participant.id === record.orchestrator).tool
-    for (const { key, ...turn } of turnsOf(record, clock(), t)) {
+    const language = await omakaseLanguage(record), provider = record.participants.find(participant => participant.id === record.orchestrator).tool
+    for (const { key, ...turn } of turnsOf(record, clock(), translator(language))) {
       if (written.has(key)) continue
-      if (!await services.rooms.write(id, kept.get(id).conversation, { ...turn, provider, message: turnId(record, key) })) return
+      if (!await services.rooms.write(id, kept.get(id).conversation, { ...turn, provider, language, message: turnId(record, key) })) return
       written.add(key)
     }
   }
@@ -428,11 +433,12 @@ export async function create(context) {
     return false
   }
   // The end of a release proposal that asked for no publishing, or for none that was carried out.
-  async function unpublished(work, before, t) {
+  async function unpublished(work, before) {
     const { id } = work.project, now = await read(work.project)
     // A failed publishing is counted already.
     if (now.state !== 'publishing' || now.publishFailures !== before.publishFailures) return
     if (services.live && !await unmoved(id, now.cycle)) return moved(work)
+    const t = await wordsOf(now)
     await change(work, 'publish', { ok: false, reason: work.refusal ?? t('The proposal ended and nothing was published.', '제안이 끝났지만 공개된 것이 없습니다.') })
   }
 
@@ -496,10 +502,12 @@ export async function create(context) {
 
   // One proposal carries out the step.
   async function build(work, record, name) {
-    const t = translator(await readUiLanguage()), provider = record.participants.find(({ id }) => id === record.orchestrator).tool
+    const provider = record.participants.find(({ id }) => id === record.orchestrator).tool
     let run
     work.refusal = null
     if (name === 'release' && !await readyToPublish(work, record)) return undefined
+    // The language can have changed while an earlier publishing ended.
+    const t = await wordsOf(await recordIn(work.project.root))
     try {
       work.building = services.yammy.propose(work.project, { omakase: name, ...headOf(record, name, t), provider, changed: () => lookNow(work) })
       run = await Promise.race([work.over, work.building])
@@ -521,7 +529,7 @@ export async function create(context) {
       if (work.cut !== run.conversation) await change(work, 'stop')
       return 0
     }
-    if (name === 'release' && run.state === 'complete') await unpublished(work, record, t)
+    if (name === 'release' && run.state === 'complete') await unpublished(work, record)
     return undefined
   }
 
@@ -624,7 +632,7 @@ export async function create(context) {
   }
 
   // A new cycle, whose one publishing this press covers.
-  async function goFurther(project, { hours, text }, at) {
+  async function goFurther(project, { hours, text, language }, at) {
     const { id } = project, t = translator(await readUiLanguage()), working = await atWork()
     if (working) throw await refusal('working', null, { working: working.name })
     if (!connected()) throw await refusal('domain')
@@ -633,14 +641,15 @@ export async function create(context) {
     await works.get(id)?.done
     const before = await read(project), not = why => refusal('failed', t(`The work was not given more: ${why}`, `더 맡기지 못했습니다: ${why}`))
     if (before?.state !== 'asking') throw await not(t('the owner is not asked now.', '지금은 답을 기다리는 상태가 아닙니다.'))
+    language ??= await omakaseLanguage(before)
     keep(id, { consent: { cycle: before.cycle + 1, at }, reviewed: null })
-    const begun = await changeOf(project, 'more', { hours, text }).catch(error => ({ ok: false, message: oneLine(error) }))
+    const begun = await changeOf(project, 'more', { hours, text, language }).catch(error => ({ ok: false, message: oneLine(error) }))
     if (!begun.ok) {
       keep(id, { consent: null })
       throw await not(begun.message)
     }
     await services.rooms.write(id, kept.get(id).conversation, { message: randomUUID(), messages: [text], author: OWNER, provider: seatOf(begun.record).tool,
-      answer: t('The work goes on with this. The orchestrator plans up to five further features.', '이 내용으로 이어 갑니다. 오케스트레이터가 기능을 다섯 개까지 더 계획합니다.') })
+      answer: translator(begun.record.language)('The work goes on with this. The orchestrator plans up to five further features.', '이 내용으로 이어 갑니다. 오케스트레이터가 기능을 다섯 개까지 더 계획합니다.') })
       .catch(error => process.emitWarning(`The owner's text is not in the conversation: ${oneLine(error)}`))
     const answer = await answered(project)
     lead(project)
@@ -662,12 +671,13 @@ export async function create(context) {
         hours: CONTRACT.omakaseHours, working: working?.name ?? null }
     },
     // The owner's press on a trusted device. Answers { room, conversation }. `external`: any other caller, who is refused.
-    async start({ hours, direction = '' } = {}, { external = false } = {}) {
+    async start({ hours, direction = '', language } = {}, { external = false } = {}) {
       const at = new Date(clock()).toISOString()
       if (external) throw await refusal('trusted')
       const text = typeof direction === 'string' ? direction.trim() : null
       if (!CONTRACT.omakaseHours.includes(hours) || text === null || [...text].length > CONTRACT.omakaseTextLength) throw await refusal('value')
-      return begins(() => begin({ hours, direction: text || null }, at))
+      if (language !== undefined && !isOmakaseLanguage(language)) throw await refuseLanguage()
+      return begins(() => begin({ hours, direction: text || null, language }, at))
     },
     // The record of a room for the stage, the card and the decisions, an OmakaseRecord. After a take-over too, and of a
     // project that a command made one.
@@ -720,13 +730,23 @@ export async function create(context) {
       await services.rooms.takeTabs(id)
       return answered(project)
     },
-    async more(id, { hours, text } = {}, { external = false } = {}) {
+    async more(id, { hours, text, language } = {}, { external = false } = {}) {
       const at = new Date(clock()).toISOString()
       if (external) throw await refusal('trusted')
+      if (language !== undefined && !isOmakaseLanguage(language)) throw await refuseLanguage()
       const project = await projectOf(id), said = typeof text === 'string' ? text.trim() : ''
       if (!CONTRACT.omakaseHours.includes(hours) || !said) throw await refusal('value')
       await readable(project.root, said)
-      return begins(() => goFurther(project, { hours, text: said }, at))
+      return begins(() => goFurther(project, { hours, text: said, language }, at))
+    },
+    // The language of what is written from now on (WEB-68), also while the work rests. Work without a recorded one,
+    // or that has ended, stays as it is. Answers { changed }.
+    async language(id, { language } = {}, { external = false } = {}) {
+      if (external) throw await refusal('trusted', translator(await readUiLanguage())('Only a trusted device sets the language of Yammy Omakase.', '오마카세의 언어는 신뢰하는 기기에서만 바꿀 수 있습니다.'))
+      if (!isOmakaseLanguage(language)) throw await refuseLanguage()
+      const { ok, reason, message, changed } = await changeOf(await projectOf(id), 'language', { language })
+      if (!ok && !['state', 'no-record'].includes(reason)) throw await refusal('failed', message)
+      return { changed: ok && changed }
     },
     // The project leaves the list as any removed one (WEB-7). Its folder, with the record, and its conversations stay.
     async away(id, { yes } = {}, { external = false } = {}) {
@@ -832,5 +852,6 @@ export function routes(context, service) {
     { ...CONTRACT.routes.takeOmakase, handler: ({ params, device }) => service.take(params.id, { external: !device }) },
     { ...CONTRACT.routes.moreOmakase, handler: ({ params, body, device }) => service.more(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.awayOmakase, handler: ({ params, body, device }) => service.away(params.id, body ?? {}, { external: !device }) },
+    { ...CONTRACT.routes.languageOmakase, handler: ({ params, body, device }) => service.language(params.id, body ?? {}, { external: !device }) },
   ]
 }

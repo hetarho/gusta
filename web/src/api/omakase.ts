@@ -1,6 +1,7 @@
 // Yammy Omakase (WEB-68 to WEB-70): the sheet, the room's state and the record, as the server says them. The server's side of
 // this contract is in src/web-contract.mjs.
 import contract from '@contract';
+import type { Language } from '../i18n/strings';
 import type { Room } from './transport';
 
 export type OmakaseState = 'discussing' | 'planning' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
@@ -18,14 +19,16 @@ export const OMAKASE_TEXT_LENGTH: number = contract.omakaseTextLength;
 /** The body of each answer. */
 export type OmakaseBodies = {
   stop: Record<string, never>; 'go-on': Record<string, never>; take: Record<string, never>;
-  more: { hours: number; text: string }; away: { yes: true };
+  more: { hours: number; text: string; language: Language }; away: { yes: true };
 };
-export type OmakaseStart = { hours: number; direction?: string };
+/** `language`: that of the screen at the press. */
+export type OmakaseStart = { hours: number; direction?: string; language: Language };
 
 const roomPath = (path: string, project: string) => path.replace(':id', encodeURIComponent(project));
 /** `GET` reads the sheet, `POST` starts. */
 export const omakasePath = contract.routes.omakase.path;
 export const roomOmakasePath = (project: string) => roomPath(contract.routes.roomOmakase.path, project);
+export const omakaseLanguagePath = (project: string) => roomPath(contract.routes.languageOmakase.path, project);
 const ANSWER_ROUTES = {
   stop: contract.routes.stopOmakase, 'go-on': contract.routes.goOnOmakase, take: contract.routes.takeOmakase,
   more: contract.routes.moreOmakase, away: contract.routes.awayOmakase,
@@ -123,6 +126,13 @@ export function readOmakaseRoom(data: unknown): OmakaseRoom | null {
     step: knownStep, landed: count(landed), planned: count(planned), deadline: text(deadline), state: knownState,
     named: named === true, waitUntil: orNull(waitUntil), conversation: text(conversation),
   };
+}
+
+const WORKING: readonly OmakaseState[] = ['discussing', 'planning', 'building', 'checking', 'publishing', 'resting'];
+/** Whether the project works, waits or rests: the owner is still to be asked. */
+export function omakaseWorks(data: unknown) {
+  const room = readOmakaseRoom(data);
+  return Boolean(room && WORKING.includes(room.state));
 }
 
 function readMessage(data: unknown): OmakaseMessage | undefined {

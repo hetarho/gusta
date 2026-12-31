@@ -9,6 +9,7 @@ import { conversationServer } from '../../api/conversations.fake';
 import { roomOmakasePath } from '../../api/omakase';
 import { HttpError, lobbyStream, type Transport } from '../../api/transport';
 import { createStore } from '../../app/store';
+import { t } from '../../i18n/strings';
 
 const ROOM = { stream: 'room:sample', id: 'sample' };
 const path = (answer: string) => `/api/rooms/sample/omakase/${answer}`;
@@ -154,7 +155,7 @@ it('sends the advice with its period once, says what the press allows and keeps 
   await app.press('1 day');
   await app.press('Leave it to them');
   await act(async () => app.dialog()!.querySelector('form')!.requestSubmit());
-  expect(app.posts.map(({ path, body }) => [path, body])).toEqual([[path('more'), { hours: 24, text: 'Sort the list.' }]]);
+  expect(app.posts.map(({ path, body }) => [path, body])).toEqual([[path('more'), { hours: 24, text: 'Sort the list.', language: 'en' }]]);
   await app.posts[0]!.fail(new HttpError(409, { error: 'It is not asking.' }));
   expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe('It is not asking.');
   expect(app.dialog()!.querySelector('textarea')!.value).toBe('  Sort the list.  ');
@@ -165,6 +166,15 @@ it('sends the advice with its period once, says what the press allows and keeps 
   // The next cycle asks anew.
   await app.tell({ ...asking, cycle: 2 }, 'asking');
   expect(app.names()).toContain('Take over');
+});
+
+it('sends the Korean chosen in this browser alone with the advice', async () => {
+  const app = await mount(asking);
+  await act(async () => app.store.setLanguage('ko'));
+  await app.press(t('ko', 'omakaseMore'));
+  await app.write('목록을 정렬해 주세요.');
+  await app.press(t('ko', 'omakaseStart'));
+  expect(app.posts.map(({ path, body }) => [path, body])).toEqual([[path('more'), { hours: 72, text: '목록을 정렬해 주세요.', language: 'ko' }]]);
 });
 
 it('puts away only after a yes, shows a refusal there and goes home', async () => {

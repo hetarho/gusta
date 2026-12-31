@@ -10,7 +10,7 @@ import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readExhibits } from './exhibits.mjs'
-import { changeOmakase, nextOmakase, OMAKASE, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
+import { changeOmakase, nextOmakase, OMAKASE, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
 import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { readRanking } from './route-score.mjs'
@@ -116,7 +116,7 @@ ${talkText(talk) || 'Nothing yet. Your first message opens the conversation with
 const quoted = (value) => JSON.stringify(value)
 const SEAT_STEPS = {
   foundation: ({ plan, product }) => `The foundation of the product. No feature is part of it.
-- First have the product purpose written into spec/ssot/VISION.md from the plan: ${quoted({ ...product, vision: plan.vision })}.
+- First have the product purpose written into spec/ssot/VISION.md from the plan: ${quoted({ ...product, vision: plan.vision })}. Tell the coordinator to write its prose in English from \`vision\`. The name stays as it is, and \`purpose\` is the owner's line, which is not copied there.
 - Then have the architecture, the checks and the settings settled, each with the value that the coordinator recommends. The architecture serves the planned features and nothing beyond them.
 - The settings keep the defaults of their registry. One long-lived branch is the land branch, and push and deploy stay off. Leave the permission mode as it is.
 - It is complete once the spec, an empty product that starts and its checks are on the land branch.`,
@@ -176,7 +176,7 @@ ${hours} hours are left for everything up to the deployment. No feature starts i
 - \`pick\`: with \`say\` alone, when your message picks a wireframe (\`kind\` sketch) or a variant (\`kind\` showcase): \`slug\` is the name of the planning or of the comparison, \`option\` the name of the wireframe or of the variant as the coordinator named it. Leave all three empty otherwise.
 - \`reason\`: why this step or this pick, in one or two sentences. The owner reads it.
 - \`decisions\`: what else this message decides in the owner's place, such as an adoption: \`about\`, \`choice\` and \`reason\` in a few words each. Leave a pick out, and the list empty for nothing.
-- Write every text in ${tongue}. The coordinator writes the spec in English.
+- Write \`text\`, \`reason\` and the \`about\`, \`choice\` and \`reason\` of every decision in ${tongue}, whatever language the texts above and below have. The names in \`pick\` stay as the coordinator gave them. The coordinator writes the spec in English.
 ${early ? `\n## Your last answer was refused\nYou called this complete, but ${early}. Have the coordinator finish and land the work, or leave it with the reason.\n` : ''}
 ## The talk so far
 ${talkText(talk) || 'Nothing yet. Your first message opens the conversation.'}`
@@ -237,12 +237,13 @@ export async function askReader(prompt, { root, runtime, settings, deadline, rol
 }
 
 // The orchestrator's message on its own route. At a limit its seat goes to the next one that can run, and the record with it.
-async function askOrchestrator(prompt, { root, runtime, settings, deadline }, { now, env, catalog, inspect, flags, isolate, execute, ranking }) {
+// promptIn(language): the prompt, in the language saved when the one in the seat begins.
+async function askOrchestrator(promptIn, { root, runtime, settings, deadline }, { now, env, catalog, inspect, flags, isolate, execute, ranking, language }) {
   const desk = await readerDesk({ root, settings }, { env, catalog, inspect }), closed = []
   for (;;) {
     const record = await readOmakase(runtime, { now }), seat = record.participants.find(({ id }) => id === record.orchestrator)
     try {
-      return (await askReader(prompt, { root, runtime, settings, deadline, desk, role: 'omakase-seat', route: seat }, { now, env, catalog, inspect, flags, isolate, execute })).answer
+      return (await askReader(promptIn(await omakaseLanguage(record, language)), { root, runtime, settings, deadline, desk, role: 'omakase-seat', route: seat }, { now, env, catalog, inspect, flags, isolate, execute })).answer
     } catch (error) {
       if (!error.noRoute) throw error
       closed.push(seat)
@@ -301,14 +302,14 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
     : stop('error', error.format ? `The planning agent's answer could not be read twice: ${error.message}` : error.message)
   const talk = begun.run.talk ?? [], mine = talk.filter(({ by }) => by === 'planner').map(({ text }) => text.trim())
   if (mine.length >= YAMMY_TALK.maxTurns) {
-    const t = translator(begun.run.omakase ? await language() : 'en')
+    const t = begun.run.omakase ? await ownersWords(runtime, now, language) : translator('en')
     return stop('repeat', t(`The talk grew longer than ${YAMMY_TALK.maxTurns} messages of the planning agent.`, `대화가 메시지 ${YAMMY_TALK.maxTurns}개를 넘어 길어졌습니다.`))
   }
 
   const { vision, project, global } = await taste({ root, runtime, recent: false })
   if (begun.run.omakase) {
-    return orchestratorNext({ context, run: begun.run, talk, mine, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), language: await language() },
-      { change, stop, failed, receipt, said }, { now, env, catalog, inspect, flags, isolate, execute, ranking })
+    return orchestratorNext({ context, run: begun.run, talk, mine, principles: [...project, ...global].map(({ key, principle }) => [key, principle]) },
+      { change, stop, failed, receipt, said }, { now, env, catalog, inspect, flags, isolate, execute, ranking, language })
   }
   const state = await readYammyRun(runtime, { now })
   const prompt = plannerPrompt({ purpose: vision, principles: [...project, ...global].map(({ key, principle }) => [key, principle]), run: begun.run, refused: state.refused, ...proposedBefore(state, id), talk, at: now() })
@@ -330,16 +331,24 @@ export async function yammyNext(options = {}, { now = Date.now, env = process.en
   return receipt(said(await change('next', { text, pick })))
 }
 
+// t(en, ko) for a reason that the owner reads in an omakase project, in the language saved now.
+const ownersWords = async (runtime, now, fallback) => translator(await omakaseLanguage(await readOmakase(runtime, { now }), fallback))
+// Why openWork found the work unfinished, for the owner.
+function unfinished(t, open) {
+  const tasks = open.match(/\bT\d+\b/g)?.join(', ')
+  return t(`The work did not land: ${open}.`, `작업이 반영되지 않았습니다: ${tasks ? `아직 끝나지 않은 태스크가 있습니다(${tasks})` : '이 제안을 시작한 뒤 반영 브랜치에 새 커밋이 없습니다'}.`)
+}
+
 // The same step for a proposal of an omakase project (ARCH-59). What the orchestrator decides goes to the omakase record once
 // its message is recorded, and the owner's advice that it saw then counts as read.
-async function orchestratorNext({ context, run, talk, mine, principles, language }, { change, stop, failed, receipt, said }, deps) {
-  const { root, runtime, settings } = context, { now } = deps, t = translator(language)
+async function orchestratorNext({ context, run, talk, mine, principles }, { change, stop, failed, receipt, said }, deps) {
+  const { root, runtime, settings } = context, { now } = deps, words = () => ownersWords(runtime, now, deps.language)
   let early = null
   for (let turn = 1; ; turn++) {
     const record = await readOmakase(runtime, { now }), { findings } = nextOmakase({ ...record, waitUntil: null }, now())
     let answer
     try {
-      answer = await askOrchestrator(orchestratorPrompt({ record, run, findings, principles, talk, early, language, at: now() }),
+      answer = await askOrchestrator((language) => orchestratorPrompt({ record, run, findings, principles, talk, early, language, at: now() }),
         { root, runtime, settings: settings.settings, deadline: Date.parse(run.deadline) }, deps)
     } catch (error) { return failed(error) }
     const { pick, reason } = answer, text = answer.text.trim()
@@ -352,7 +361,7 @@ async function orchestratorNext({ context, run, talk, mine, principles, language
       return result
     }
     if (answer.action === 'say') {
-      if (mine.includes(text)) return stop('repeat', t('The orchestrator wrote the same message twice.', '오케스트레이터가 같은 메시지를 되풀이했습니다.'))
+      if (mine.includes(text)) return stop('repeat', (await words())('The orchestrator wrote the same message twice.', '오케스트레이터가 같은 메시지를 되풀이했습니다.'))
       return receipt(said(await recorded(await change('next', { text, pick }))))
     }
     // Nobody answers a question, so one leaves the proposal too.
@@ -366,7 +375,7 @@ async function orchestratorNext({ context, run, talk, mine, principles, language
       const finished = await recorded(await change('finish', { state: 'complete', title: text, commit: work.tip }))
       return receipt(finished.ok ? { ok: true, action: 'complete', text, why: reason, run: finished.run } : finished)
     }
-    if (turn === YAMMY_TALK.early) return stop('repeat', t(`The work did not land: ${work.open}.`, `작업이 반영되지 않았습니다: ${work.open}.`))
+    if (turn === YAMMY_TALK.early) return stop('repeat', unfinished(await words(), work.open))
     early = work.open
   }
 }

@@ -103,14 +103,23 @@ it('stands above the input box, says everything before the press, and sends one 
 
   await act(async () => { app.submit().click(); app.submit().click(); });
   await act(async () => app.submit().click());
-  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: 'A map of sounds' }]);
+  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: 'A map of sounds', language: 'en' }]);
+});
+
+it('sends the Korean chosen in this browser alone, with the period and the direction', async () => {
+  const app = await mount();
+  await act(async () => app.store.setLanguage('ko'));
+  await app.press(t('ko', 'omakase'));
+  await app.type('소리 지도');
+  await act(async () => app.submit().click());
+  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: '소리 지도', language: 'ko' }]);
 });
 
 it('opens the new room once the server has answered', async () => {
   const app = await mount();
   await app.press('Yammy Omakase');
   await act(async () => app.submit().click());
-  expect(app.starts[0]!.body).toEqual({ hours: 72 });
+  expect(app.starts[0]!.body).toEqual({ hours: 72, language: 'en' });
   expect(app.store.getState().view?.stream).toBe(lobbyStream);
   await app.starts[0]!.answer({ room: 'made', conversation: app.first });
   expect(app.dialog()).toBeNull();

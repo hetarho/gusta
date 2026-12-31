@@ -13,6 +13,8 @@ test('the routes, each answer under a route key of its own', () => {
     ['GET /api/omakase', 'POST /api/omakase', 'GET /api/rooms/:id/omakase'])
   assert.deepEqual(Object.keys(ANSWER_ROUTES), CONTRACT.omakaseAnswers)
   for (const [answer, name] of Object.entries(ANSWER_ROUTES)) assert.equal(route(name), `POST /api/rooms/:id/omakase/${answer}`)
+  // Not an answer of the card.
+  assert.equal(route('languageOmakase'), 'POST /api/rooms/:id/omakase/language')
   assert.ok(CONTRACT.eventKinds.includes('omakase'))
 })
 
@@ -23,9 +25,9 @@ test('the states, steps, refusals and limits', () => {
   assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[24, 72, 168], 72, 2000])
 })
 
-test('an external session starts none, gives none more and puts none away', () => {
+test('an external session starts none, gives none more, puts none away and sets no language', () => {
   const grant = { id: 's', projects: new Set(['a']), lobby: true }
-  for (const name of ['startOmakase', 'moreOmakase', 'awayOmakase']) {
+  for (const name of ['startOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase']) {
     const { method, path } = CONTRACT.routes[name]
     assert.equal(allowRoute(method, path.replace(':id', 'a'), grant), null, name)
   }

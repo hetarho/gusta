@@ -33,7 +33,7 @@ import { readWorkspaces, workspacePath, workspacesPath, type WorkspaceActions } 
 import { readTools, TOOLS_UPDATE_SETTING, type ToolsActions, type ToolsState } from '../api/tools';
 import { readSettingList, saveSettingPath, settingsPath, type SettingActions } from '../api/settings';
 import { createExhibitReads } from '../api/exhibits';
-import { readOmakaseRecord, roomOmakasePath } from '../api/omakase';
+import { omakaseLanguagePath, omakaseWorks, readOmakaseRecord, roomOmakasePath } from '../api/omakase';
 import { createRecordReads } from '../api/progress';
 import { createReleaseReads } from '../api/releases';
 import {
@@ -775,6 +775,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   // Everything read or typed in a pairing or a session leaves the store with it.
   function clear(next: Pick<State, 'phase' | 'external'>) {
     generation++;
+    omakaseTelling.clear();
     awaitedBuild = undefined;
     client?.forget();
     release();
@@ -1049,6 +1050,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
         set({ connection: connection === 'connecting' && state.connection === 'lost' ? 'lost' : connection });
         if (connection === 'lost') {
           statusRequests.clear();
+          for (const telling of omakaseTelling.values()) telling.next = undefined;
           // Nothing is read while the device is offline. After reconnecting every one is read at once.
           forgetFailedReads();
           for (const message of posted.values()) message.cut = true;
@@ -1479,6 +1481,28 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const lang = state.lang;
     const current = generation;
     if (await deliver(stream, { type: 'language', language: lang }) && current === generation) told.set(stream, lang);
+  }
+
+  // The rooms whose omakase work is being told a language, each with the choice made meanwhile.
+  const omakaseTelling = new Map<string, { next?: Language }>();
+
+  // Best effort (WEB-68): a choice that could not be sent is not sent later, since another device may have chosen since.
+  async function tellOmakase(project: string, lang: Language) {
+    const running = omakaseTelling.get(project);
+    if (running) {
+      running.next = lang;
+      return;
+    }
+    const telling: { next?: Language } = { next: lang };
+    omakaseTelling.set(project, telling);
+    while (telling.next && canPost() && omakaseWorks(state.rooms.find(({ id }) => id === project)?.omakase)) {
+      const language = telling.next;
+      telling.next = undefined;
+      await ask(() => transport.post(omakaseLanguagePath(project), { language }), () => true);
+      // Another session began meanwhile.
+      if (omakaseTelling.get(project) !== telling) return;
+    }
+    omakaseTelling.delete(project);
   }
 
   const canPost = () => state.phase === 'home' && !state.dev && !leaving && state.connection === 'online';
@@ -3051,6 +3075,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     if (!state.external && !state.dev) void pushControl?.resend();
     // Only streams that have an engine: telling another room would open one.
     for (const stream of new Set([...told.keys(), ...[...opened].filter((stream) => state.conversations[stream])])) void tell(stream);
+    if (!state.external && canPost()) for (const { id, omakase: work } of state.rooms) if (omakaseWorks(work)) void tellOmakase(id, lang);
   }
 
   function dismissSuggestion(stream: string) {
@@ -4048,6 +4073,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     prepareRoomConversation: (id: string, text: string) => newConversationWith(roomStream(id), text),
     stop() {
       generation++;
+      omakaseTelling.clear();
       stopUploads();
       release();
       disconnect();

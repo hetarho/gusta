@@ -1,11 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
+import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, omakaseLanguage, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
@@ -69,7 +69,7 @@ test('a withdrawn and a barred idea get no points, and one idea left wins withou
 // ---- The record
 
 // A project with an injected clock. `ok` makes a change that must hold, `no` one that is refused and must write nothing.
-async function project(t, participants = THREE, hours = 72) {
+async function project(t, participants = THREE, hours = 72, language) {
   const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-omakase-'))
   t.after(() => rm(runtime, { recursive: true, force: true }))
   const clock = { at: START }, now = () => clock.at, file = path.join(runtime, 'omakase.json')
@@ -87,7 +87,7 @@ async function project(t, participants = THREE, hours = 72) {
   // From the file, as after a restart.
   const read = () => readOmakase(runtime, { now }), next = async () => nextOmakase(await read(), clock.at)
   const step = async () => (await next()).step
-  await ok('start', { hours, participants })
+  await ok('start', { hours, participants, language })
   const p = { runtime, clock, now, file, change, ok, no, read, next, step }
   // Each participant that the step lacks gives `input`.
   p.each = async (name, input) => { for (const participant of (await next()).missing) await ok(name, { participant, ...input(participant) }) }
@@ -261,6 +261,121 @@ test('the answers of the owner hold only in their states', async (t) => {
   assert.equal(isOmakase(await other.ok('away')), false)
 })
 
+// ---- The language
+
+test('a switch of the language changes only the choice, during work, a wait and a rest', async (t) => {
+  for (const [first, second] of [['ko', 'en'], ['en', 'ko']]) {
+    const p = await project(t, THREE, 72, first)
+    assert.equal(await omakaseLanguage(await p.read(), async () => second), first)
+    // Each switch is read again from the file. Every other field stays, and so does the due step.
+    const turn = async (language) => {
+      const { language: before, changedAt, ...rest } = await p.read(), due = await p.next()
+      p.clock.at += 1000
+      const result = await p.change('language', { language })
+      assert.deepEqual([result.ok, result.changed], [true, true])
+      const { language: after, changedAt: at, ...kept } = await p.read()
+      assert.deepEqual([before, after, at], [language === first ? second : first, language, new Date(p.clock.at).toISOString()])
+      assert.deepEqual(kept, rest)
+      assert.deepEqual(await p.next(), due)
+    }
+    await p.say()
+    await p.ok('advice', { text: 'larger type' })
+    await turn(second)
+    await p.ok('wait', { until: new Date(START + 2 * HOUR).toISOString() })
+    await turn(first)
+    await p.ok('stop')
+    await turn(second)
+    assert.equal((await p.read()).state, 'resting')
+    const file = await readFile(p.file, 'utf8')
+    p.clock.at += 1000
+    const same = await p.change('language', { language: second })
+    assert.deepEqual([same.ok, same.changed, same.record.language], [true, false, second])
+    assert.equal(await readFile(p.file, 'utf8'), file)
+    for (const language of ['fr', null, undefined, '']) await p.no('value', 'language', { language })
+    // Another change leaves the last choice.
+    assert.equal((await p.ok('go-on')).language, second)
+  }
+})
+
+test('a record that ended, was taken or was put away takes no language, and a language grants nothing', async (t) => {
+  const ended = async () => {
+    const p = await project(t, THREE, 72, 'en')
+    await p.ok('error', { detail: 'broken' })
+    return p
+  }
+  const p = await ended()
+  for (const language of ['ko', 'fr']) await p.no('state', 'language', { language })
+  await p.ok('take')
+  await p.no('state', 'language', { language: 'ko' })
+  const other = await ended()
+  await other.ok('away')
+  await other.no('state', 'language', { language: 'ko' })
+  // One whose period passed unseen is refused too, and one that rests goes on resting.
+  const late = await project(t, THREE, 24, 'en')
+  late.clock.at += 25 * HOUR
+  await late.no('state', 'language', { language: 'ko' })
+  const resting = await project(t, THREE, 24, 'en')
+  await resting.ok('stop')
+  await resting.ok('language', { language: 'ko' })
+  await resting.no('state', 'publish', { ok: true })
+  assert.deepEqual(await resting.next(), { state: 'resting', step: 'none' })
+})
+
+test('an older record keeps the fallback until more gives it a language', async (t) => {
+  const p = await project(t), before = await readFile(p.file, 'utf8')
+  assert.equal(Object.hasOwn(await p.read(), 'language'), false)
+  assert.equal(await omakaseLanguage(await p.read(), async () => 'ko'), 'ko')
+  assert.equal(await omakaseLanguage(null, async () => 'en'), 'en')
+  // The state is told before the value.
+  for (const language of ['ko', 'fr']) await p.no('state', 'language', { language })
+  assert.equal(await readFile(p.file, 'utf8'), before)
+  // A value that this version does not know counts as none.
+  await writeFile(p.file, JSON.stringify({ ...JSON.parse(before), language: 'fr' }))
+  assert.equal(await omakaseLanguage(await p.read(), async () => 'en'), 'en')
+  await p.no('state', 'language', { language: 'ko' })
+  await p.ok('error')
+  for (const language of ['fr', null, '']) await p.no('value', 'more', { hours: 24, text: 'more', language })
+  assert.equal((await p.ok('more', { hours: 24, text: 'more', language: 'ko' })).language, 'ko')
+  await p.ok('language', { language: 'en' })
+  await p.ok('error')
+  assert.equal((await p.ok('more', { hours: 24, text: 'more' })).language, 'en')
+})
+
+test('the command takes the display language only where neither it nor the record names one', async (t) => {
+  const runtime = await mkdtemp(path.join(os.tmpdir(), 'gusta-omakase-')), file = path.join(runtime, 'omakase.json')
+  t.after(() => rm(runtime, { recursive: true, force: true }))
+  let shown = 'ko'
+  const deps = { now: () => START, env: {}, catalog: async (policy) => buildCatalog({ claude: TOOLS.claude }, policy.tools), ranking: async () => null,
+    session: async () => ({ root: runtime, runtime, settings: { settings: [] } }), uiLanguage: async () => shown }
+  const run = (step, options) => vibeOmakase({ step, ...options }, deps), more = (options) => run('more', { hours: '24', text: 'More', ...options })
+  const refused = await run('start', { hours: '24', language: 'fr' })
+  assert.deepEqual([refused.ok, refused.reason], [false, 'value'])
+  assert.match(refused.message, /ko.*en/)
+  await assert.rejects(readFile(file), { code: 'ENOENT' })
+  assert.equal((await run('start', { hours: '24' })).record.language, 'ko')
+  await rm(file)
+  assert.equal((await run('start', { hours: '24', language: 'en' })).record.language, 'en')
+  const same = await run('language', { language: 'en' })
+  assert.deepEqual([same.ok, same.changed, same.next.step], [true, false, 'message'])
+  assert.equal((await run('language')).reason, 'value')
+  const end = () => changeOmakase(runtime, 'error', {}, { now: deps.now })
+  await end()
+  // The saved choice stands before the display language, and a new choice before both.
+  const kept = await more()
+  assert.deepEqual([kept.record.language, Object.hasOwn(kept, 'changed')], ['en', false])
+  await end()
+  assert.equal((await more({ language: 'ko' })).record.language, 'ko')
+  await end()
+  const { language, ...older } = JSON.parse(await readFile(file, 'utf8'))
+  await writeFile(file, JSON.stringify(older))
+  shown = 'en'
+  assert.equal((await more({ language: 'fr' })).reason, 'value')
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')), older)
+  assert.equal((await more()).record.language, 'en')
+  await assert.rejects(run('stop', { language: 'ko' }), /--language/)
+  assert.match(commandHelp('omakase'), /vibe omakase start.*--language ko\|en[^]*vibe omakase language --language ko\|en[^]*vibe omakase more.*--language ko\|en/)
+})
+
 // ---- The ends
 
 test('a period that passed ends the work at every reading, also while it rests', async (t) => {
@@ -377,12 +492,13 @@ test('the command line takes every step of vibe omakase and the start of a propo
     return JSON.parse(printed.pop())
   }
   assert.deepEqual([(await run('omakase', 'status')).record, (await run('omakase', 'stop')).reason], [null, 'no-record'])
-  await plannedOmakase(path.join(root, '.git/gusta/v1'), Date.now)
+  await plannedOmakase(path.join(root, '.git/gusta/v1'), Date.now, { language: 'en' })
   assert.equal((await run('omakase', 'start', '--hours', '24', '--direction', 'calm', '--started', new Date().toISOString())).reason, 'exists')
   assert.equal((await run('omakase', 'status', '--json')).next.step, 'foundation')
   assert.equal((await run('omakase', 'advice', '--text', 'Keep it small')).record.advice[0].text, 'Keep it small')
   assert.equal((await run('omakase', 'next')).next.step, 'foundation')
   assert.equal((await run('omakase', 'stop')).record.state, 'resting')
+  assert.equal((await run('omakase', 'language', '--language', 'ko')).record.language, 'ko')
   assert.equal((await run('omakase', 'go-on')).record.state, 'building')
   assert.equal((await run('yammy', 'run-start', '--omakase', 'f1')).reason, 'not-due')
   const begun = await run('yammy', 'run-start', '--omakase', 'foundation', '--conversation', '11111111-1111-4111-8111-111111111111')
