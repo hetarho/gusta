@@ -59,7 +59,6 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
 | T982 | The server keeps open and secret environment values | WEB ARCH | - | todo |
 | T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
 | T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
@@ -79,7 +78,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| files | 2 | 7 | 2 | 5 | 0 | 0 | 0 | 2026-12-31T09:39:58.344Z | [history](work/files.json) |
+| files | 2 | 7 | 3 | 4 | 0 | 0 | 4 | 2026-12-31T10:14:29.253Z | [history](work/files.json) |
 
 ## next
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
