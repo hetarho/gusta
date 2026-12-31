@@ -906,3 +906,28 @@ integration,seq-apart,new,-,-,q2,1,24.3,,,,,files=16 landed=5
 integration,seq-apart,old,-,-,q1,1,54.9,,,,,files=60 landed=5
 integration,repair,new,-,-,q1,1,2.5,,,,,first=10.3s files=12 repair files=1
 integration,repair,old,-,-,q1,1,10.2,,,,,first=10.2s files=12 repair files=12
+flow-a6,S3,gusta-mode-auto,gpt-6.3-astra,high,0,1,73.5,234390,,1855,,sessions=1
+flow-a6,S4,gusta-mode-auto,gpt-6.3-astra,high,0,1,120.4,445192,,3339,,sessions=1
+flow-a6,S5,gusta-mode-auto,gpt-6.3-astra,high,0,1,159.6,615917,,5180,,sessions=1
+flow-a6,S3,gusta-mode-auto,gpt-6.3-astra,high,1,1,84.3,213912,,1899,,sessions=1
+flow-a6,S4,gusta-mode-auto,gpt-6.3-astra,high,1,1,118.5,387552,,3484,,sessions=1
+flow-a6,S5,gusta-mode-auto,gpt-6.3-astra,high,1,1,123.1,419501,,3933,,sessions=1
+flow-a6,S3,gusta-mode-speed,gpt-6.3-astra,medium,0,1,55.2,174450,,1254,,sessions=1
+flow-a6,S4,gusta-mode-speed,gpt-6.3-astra,medium,0,1,82.5,247614,,2176,,sessions=1
+flow-a6,S5,gusta-mode-speed,gpt-6.3-astra,medium,0,1,81.3,271374,,2324,,sessions=1
+flow-a6,S3,gusta-mode-speed,gpt-6.3-astra,medium,1,1,64.5,162418,,1179,,sessions=1
+flow-a6,S4,gusta-mode-speed,gpt-6.3-astra,medium,1,1,89.4,215841,,2296,,sessions=1
+flow-a6,S5,gusta-mode-speed,gpt-6.3-astra,medium,1,1,79.0,247564,,2113,,sessions=1
+flow-a6,S3,gusta-mode-economy,gpt-6.1-terra,medium,0,1,77.3,324899,,2393,,sessions=1
+flow-a6,S4,gusta-mode-economy,gpt-6.1-terra,medium,0,1,91.9,315885,,3167,,sessions=1
+flow-a6,S5,gusta-mode-economy,gpt-6.1-terra,medium,0,1,85.5,348727,,2754,,sessions=1
+flow-a6,S3,gusta-mode-economy,gpt-6.1-terra,medium,1,1,89.6,275533,,2162,,sessions=1
+flow-a6,S4,gusta-mode-economy,gpt-6.1-terra,medium,1,1,108.2,332030,,4110,,sessions=1
+flow-a6,S5,gusta-mode-economy,gpt-6.1-terra,medium,1,1,85.8,250174,,2635,,sessions=1
+four-at-once,S3-S6,gusta-old,gpt-6.3-astra,medium,0,1,387.2,3380900,,,,landed=4/4 sessions=10
+four-at-once,S3-S6,gusta-old,gpt-6.3-astra,medium,1,0,229.0,2948249,,,,landed=3/4 sessions=7
+four-at-once,S3-S6,gusta-old,gpt-6.3-astra,medium,2,0,240.5,2595503,,,,landed=3/4 sessions=7
+four-at-once,S3-S6,gusta-new,gpt-6.3-astra,medium,0,0,252.6,1577391,,,,landed=2/4 sessions=5
+four-at-once,S3-S6,gusta-fix,gpt-6.3-astra,medium,0,1,318.1,1935774,,,,landed=4/4 sessions=6
+four-at-once,S3-S6,gusta-final,gpt-6.3-astra,medium,0,1,191.5,1528785,,,,landed=4/4 sessions=5
+four-at-once,S3-S6,gusta-final,gpt-6.3-astra,medium,1,1,266.4,1735230,,,,landed=4/4 sessions=5
