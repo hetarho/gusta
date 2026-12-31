@@ -28,6 +28,8 @@ const REFUSED = [
   'roomInbox', 'confirmInboxEntry', 'approveInboxLevel', 'undoInboxAnswer', 'roomWorkspaces', 'removeRoomWorkspace', 'roomKit', 'changeRoomKit', 'move', 'tools', 'startToolsUpdate',
   'live', 'publishLive', 'returnLive', 'stopLive', 'startLive', 'liveValues', 'setLiveValue', 'removeLiveValue', 'liveHosts', 'addLiveHost', 'removeLiveHost', 'liveBuild', 'liveOutput',
   'answerLiveRequest',
+  // None of Yammy Omakase is opened to an external session.
+  'omakase', 'startOmakase', 'roomOmakase', 'stopOmakase', 'goOnOmakase', 'takeOmakase', 'moreOmakase', 'awayOmakase',
   // The server serves neither. The contract names their paths while the web client still reads them.
   'report', 'roomReports',
 ]
@@ -184,7 +186,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null, omakase: null,
   publish: { stream: 'room:a', data: publishRequest('waiting', { commands: COMMANDS_ASKED }), shown: publishRequest('waiting') },
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },
   theme: { stream: 'system', data: { theme: 'ebony', root: '/secret' }, shown: { theme: 'ebony' } },
