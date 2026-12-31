@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | backkey | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:23Z | - | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 59d6525f49f01783c515c8f3 |
-| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:20Z | T924 | gusta-session-start-ansmodel-0db5c496 | 0222188a21e0 | d80e6e1ac09696ebe8160e7c |
+| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:25Z | - | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | d80e6e1ac09696ebe8160e7c |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -64,8 +64,10 @@ gusta-kind: sessions
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
 | T923 | backkey | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 2026-12-31T00:23Z |
+| T924 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | 2026-12-31T00:25Z |
 
 ## log
+- 261231 T924 done
 - 261231 T923 done
 - 261231 ansmodel: corrected duplicate refs after plan collision. Answer details are WEB-67 r113 T924 T925 T926.
 - 261231 gusta-create-task WEB r112 T924 T925 T926. All three gap readings resolved, including placement after choices.
@@ -85,4 +87,3 @@ gusta-kind: sessions
 - 261230 T921 done
 - 261230 T920 done
 - 261230 T919 done
-- 261230 gusta-update-ssot WEB r111, gusta-create-task T919 T920 T921 T922
