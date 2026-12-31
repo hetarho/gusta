@@ -153,6 +153,13 @@ test('the preferences of a project are read by the project user', linux, async t
   assert.deepEqual(asked, [['./taste.mjs', 'preferencePrompt', '/srv/gusta/app', { planning: true }]])
 })
 
+test('whether an orchestrator decides in a conversation is read by the project user', linux, async t => {
+  const { users, launcher } = machine(t), asked = []
+  users.invoke = async (...args) => { asked.push(args); return true }
+  assert.equal(await launcher.orchestrates('/srv/gusta/app', CONVERSATION), true)
+  assert.deepEqual(asked, [['./yammy-run.mjs', 'orchestratesAt', '/srv/gusta/app', CONVERSATION]])
+})
+
 test('the project user gets its own copy of a tool once, and a failed installation says why', linux, async t => {
   const { commands, users, launcher } = machine(t)
   let present = false, installs = { code: 0 }

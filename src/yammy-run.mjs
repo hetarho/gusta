@@ -11,7 +11,7 @@ import { SkillPackageError } from './errors.mjs'
 import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { changeOmakase, isOmakase, limitsEnd, nextOmakase, OMAKASE_WORKING, omakaseFile, readOmakase } from './omakase.mjs'
-import { activeLimits, limitBlocks, readLimits } from './provider-limits.mjs'
+import { activeLimits, limitBlocks, limitsRuntime, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
 import { quoteFields, quoteLine, sections } from './spec-format.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -135,6 +135,11 @@ export function orchestrates(runtime, conversation, { now = Date.now } = {}) {
     return state.schemaVersion === 1 && record.schemaVersion === 1 && heldByPlanner(state, conversation) && Boolean(find(state, { conversation })?.omakase)
       && OMAKASE_WORKING.includes(record.state) && Date.parse(record.deadline) > now()
   } catch { return false }
+}
+// The same by the project's folder, for a server that asks as the project user.
+export async function orchestratesAt(root, conversation) {
+  const runtime = await limitsRuntime(root)
+  return Boolean(runtime) && orchestrates(runtime, conversation)
 }
 export const orchestratorHere = (runtime, env = process.env) => orchestrates(runtime, conversationIn(env))
 // The topics whose planning record settles nothing yet, for the readers that have no conversation, such as the server start

@@ -7,6 +7,8 @@ import { fixture } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
+import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
+import { plannedOmakase } from './helpers/omakase-record.mjs'
 
 const HOUR = 3600000, START = Date.parse('2030-01-01T00:00:00Z')
 const route = (tool, model, account = 'default') => ({ tool, account, model, effort: null })
@@ -363,4 +365,32 @@ test('the command starts on the tools that can run and gives the state without a
   assert.deepEqual((await run('next')).next, { state: 'resting', step: 'none' })
   await assert.rejects(run('next', { text: 'x' }), /--text/)
   await assert.rejects(run('fly'), /vibe omakase start\|status/)
+})
+
+test('the command line takes every step of vibe omakase and the start of a proposal of it', async (t) => {
+  const { root } = await fixture(t, 0), printed = []
+  const { exitCode } = process
+  t.after(() => { process.exitCode = exitCode })
+  const run = async (...args) => {
+    const write = t.mock.method(process.stdout, 'write', (text) => { printed.push(String(text)); return true })
+    try { await runVibeCLI([...args, '--target', root]) } finally { write.mock.restore() }
+    return JSON.parse(printed.pop())
+  }
+  assert.deepEqual([(await run('omakase', 'status')).record, (await run('omakase', 'stop')).reason], [null, 'no-record'])
+  await plannedOmakase(path.join(root, '.git/gusta/v1'), Date.now)
+  assert.equal((await run('omakase', 'start', '--hours', '24', '--direction', 'calm', '--started', new Date().toISOString())).reason, 'exists')
+  assert.equal((await run('omakase', 'status', '--json')).next.step, 'foundation')
+  assert.equal((await run('omakase', 'advice', '--text', 'Keep it small')).record.advice[0].text, 'Keep it small')
+  assert.equal((await run('omakase', 'next')).next.step, 'foundation')
+  assert.equal((await run('omakase', 'stop')).record.state, 'resting')
+  assert.equal((await run('omakase', 'go-on')).record.state, 'building')
+  assert.equal((await run('yammy', 'run-start', '--omakase', 'f1')).reason, 'not-due')
+  const begun = await run('yammy', 'run-start', '--omakase', 'foundation', '--conversation', '11111111-1111-4111-8111-111111111111')
+  assert.deepEqual([begun.ok, begun.run.omakase], [true, 'foundation'])
+  assert.equal((await run('omakase', 'more', '--hours', '24', '--text', 'More')).reason, 'state')
+  assert.equal((await run('omakase', 'away')).reason, 'state')
+  assert.equal((await run('omakase', 'take')).record.state, 'taken')
+  assert.match((await run('yammy', 'status', '--omakase', 'f1')).error, /--omakase/)
+  assert.match(commandHelp('omakase'), /vibe omakase start[^]*vibe omakase more/)
+  assert.match(commandHelp('yammy'), /run-start --omakase/)
 })

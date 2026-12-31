@@ -16,7 +16,7 @@ import { learnedCLI } from '../src/taste-cli.mjs'
 import { cliCoordinator } from '../src/tui-coordinator.mjs'
 import { abKeep, abStart, abStop } from '../src/vibe-ab.mjs'
 import { sketchSave } from '../src/vibe-sketch-save.mjs'
-import { vibeYammyRun } from '../src/yammy-run.mjs'
+import { orchestratesAt, vibeYammyRun } from '../src/yammy-run.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const exists = (file) => access(file).then(() => true, () => false)
@@ -152,4 +152,26 @@ test('each message of the planning agent carries the rule that the record of the
   const prompts = (await calls()).map(({ prompt }) => prompt)
   assert.deepEqual(prompts.map((prompt) => [/is the orchestrator of this project/.test(prompt), /is the planning agent of a Yammy run/.test(prompt)]), [[true, false], [false, true], [false, true]])
   for (const never of ['a rights request', 'a remote repository', 'an environment value', 'the deletion of data', 'personal data or security']) assert.ok(prompts[0].includes(never), never)
+})
+
+test('under a launcher the project user reads the records, and a message handed to a running turn gets the answer of its start', async (t) => {
+  const { root, runtime } = await project(t)
+  assert.deepEqual([await orchestratesAt(root, ONE), await orchestratesAt(root, OTHER)], [true, false])
+  // What the service user finds on a host with the two users: nothing it can read.
+  await writeFile(path.join(runtime, 'omakase.json'), '{')
+  const warned = t.mock.method(process, 'emitWarning', () => {})
+  const run = async (orchestrates) => {
+    const tools = await fixture(t, 0), { env, calls } = await fakeCoordinator(tools.root, 'claude')
+    for (const name of [ENV.mark, ENV.project, ENV.conversation].flatMap(envNames)) delete env[name]
+    const launcher = { cli: '/copy/gusta.mjs', orchestrates, preferences: async () => '', prepare: async ({ tool, args }) => ({ command: tool, args, env, release() {} }) }
+    const coordinator = cliCoordinator({ root, provider: 'claude', access: 'bypass', language: 'en', progress() {}, env, conversation: { id: ONE }, launcher })
+    await coordinator.ask('adopt it', undefined, new AbortController().signal, [], [], { author: PLANNER })
+    return (await calls())[0].prompt
+  }
+  const asked = []
+  assert.match(await run(async (...given) => { asked.push(given); return true }), /is the orchestrator of this project/)
+  assert.deepEqual(asked, [[root, ONE]])
+  assert.match(await run(async () => false), /is the planning agent of a Yammy run/)
+  assert.match(await run(async () => { throw new Error('no such function') }), /is the planning agent of a Yammy run/)
+  assert.ok(warned.mock.calls.some((call) => /no such function/.test(call.arguments[0])))
 })

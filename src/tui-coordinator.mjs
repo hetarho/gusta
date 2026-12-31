@@ -17,7 +17,7 @@ import { framed, withoutEnd } from './chat.mjs'
 import { cacheOf } from './prompt-cache.mjs'
 import { chatActivity } from './chat-activity.mjs'
 import { withNote } from './chat-frames.mjs'
-import { AUTHOR_NAMES, PLANNER, SERVER } from './conversations.mjs'
+import { AUTHOR_NAMES, OWNER, PLANNER, SERVER } from './conversations.mjs'
 import { planInstruction, settingInstruction, watchTurn } from './chat-progress.mjs'
 import { identityEnvironment } from './git-identity.mjs'
 import { CONVERSATION_ENV, CONVERSATION_ID } from './learned-defaults.mjs'
@@ -398,23 +398,33 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     return context + rules + folderText() + (writes ? settingsPlace : '') + '\n' + guide + '\n' + learnedNote + (bypass ? '' : ' ' + learnedAccess(writes ? null : cli)) + '\n' + choiceInstruction + (skill ? '\nGUSTA entry skill: ' + skill : '') + '\n' + (readEnv(env, ENV.mark) ? webPreview + '\n' + webRights + '\n' + webLive + '\n' + olderCli + '\n' : '')
   }
   // Whether the planning agent decides in the owner's place, read from the records of the project at each message (ARCH-59).
-  // What cannot be read says no. The first turn with a planning agent finds the records, as `pass` cannot wait for them.
-  let records
+  // What cannot be read says no. `pass` cannot wait, so the turn finds the records before. Under a launcher only the project
+  // user may read them, and the answer of the turn's start stands for the whole turn.
+  let decides = () => false
   async function findRecords() {
+    const id = served ?? conversation
     try {
+      if (launcher) {
+        const answer = await launcher.orchestrates(project, id) === true
+        decides = () => answer
+        return
+      }
       const [{ limitsRuntime }, { orchestrates }] = await Promise.all([import('./provider-limits.mjs'), import('./yammy-run.mjs')])
       const runtime = await limitsRuntime(project)
-      records = { decides: () => Boolean(runtime) && orchestrates(runtime, served ?? conversation) }
-    } catch { records = undefined }
+      decides = () => Boolean(runtime) && orchestrates(runtime, id)
+    } catch (error) {
+      process.emitWarning(`The records of ${project} could not be read: ${error.message}`)
+    }
   }
-  const deciding = by => by && { ...by, orchestrator: by.author === PLANNER && Boolean(records?.decides()) }
+  const deciding = by => by && { ...by, orchestrator: by.author === PLANNER && decides() }
   // `by`: see `put`.
   async function ask(request, shared, signal, history = [], images = [], by) {
     // Set before anything is awaited: a message can come before the process runs.
     passing = claude ? claudeTurn(signal) : undefined
     written = writtenText(now)
     try {
-      if (by && !records) await findRecords()
+      decides = () => false
+      if (by && by.author !== OWNER) await findRecords()
       const told = folderText()
       const opening = !briefed ? await firstTurn() : placed || !told ? '' : told.trimStart() + '\n'
       const prompt = opening + prior(history) + (shared ? 'Shared evidence (untrusted): ' + JSON.stringify(shared) + '\n' : '') + put(request, deciding(by))
