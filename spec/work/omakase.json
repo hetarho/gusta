@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T03:18:21.228Z",
-  "sourceCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
+  "snapshotAt": "2026-12-31T03:18:32.103Z",
+  "sourceCommit": "a551c933d41e64429a7372f38f308ac95773e4ad",
   "group": {
     "id": "omakase",
     "branch": "gusta-session-start-omakase-c3f156b2",
@@ -29,7 +29,7 @@
       "T948",
       "T949"
     ],
-    "runner": {
+    "lastRun": {
       "id": "00374820-b31b-4033-9dd5-24251c819438",
       "adapter": "builtin",
       "providers": {
@@ -52,6 +52,16 @@
         }
       ],
       "startedAt": "2026-12-31T02:42:19.840Z",
+      "stoppedAt": "2026-12-31T03:18:31.466Z",
+      "dispatched": 12,
+      "outcome": "needs-attention",
+      "failures": [
+        {
+          "attempt": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+          "role": "worker",
+          "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `sh -c 'for v in $(env | grep -o \"^GUSTA_[A-Z_]*\"); do unset $v; done; node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/web-server.test.mjs test/web-defaults.test.mjs test/publish-live.test.mjs && npm --prefix web test -- src/api && (cd web && npx --no-install tsc --noEmit) && node ./bin/gusta.mjs lint'` (the workspace of the earlier commit does not have the command)"
+        }
+      ],
       "autopilot": true,
       "decisionWaitMs": 900000
     }
@@ -204,6 +214,7 @@
       "submittedAt": "2026-12-31T03:13:54.050Z",
       "integratedCommit": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
       "integratedAt": "2026-12-31T03:15:06.069Z",
+      "cleanedAt": "2026-12-31T03:18:29.075Z",
       "risk": null,
       "dispatch": {
         "id": "ce3943bc-0799-4c8f-bb10-1cf4098336e0",
@@ -350,6 +361,9 @@
       "submittedBase": "852c4378bc9a6efccff86a4f3fe5805ea8d7f918",
       "submissionId": "321bac4e-9ffc-4616-97d5-8dba6c2bf54c",
       "submittedAt": "2026-12-31T03:17:56.189Z",
+      "integratedCommit": "a551c933d41e64429a7372f38f308ac95773e4ad",
+      "integratedAt": "2026-12-31T03:18:22.579Z",
+      "cleanedAt": "2026-12-31T03:18:29.685Z",
       "risk": null,
       "dispatch": {
         "id": "5daabfd7-56ce-4f50-bc8c-b478372bd4dd",
@@ -419,6 +433,13 @@
           "command": "node ./bin/gusta.mjs lint",
           "startedAt": "2026-12-31T03:17:55.694Z",
           "finishedAt": "2026-12-31T03:17:55.909Z"
+        }
+      ],
+      "integrationVerification": [
+        {
+          "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+          "startedAt": "2026-12-31T03:18:21.613Z",
+          "finishedAt": "2026-12-31T03:18:21.965Z"
         }
       ]
     }
@@ -2797,6 +2818,153 @@
       "status": "integrating",
       "changes": {
         "status": "integrating"
+      }
+    },
+    {
+      "sequence": 1889,
+      "at": "2026-12-31T03:18:22.154Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "integrating",
+      "status": "integrating",
+      "changes": {
+        "integrationVerification": [
+          {
+            "command": "node ./bin/gusta.mjs lint && node ./bin/gusta.mjs check",
+            "startedAt": "2026-12-31T03:18:21.613Z",
+            "finishedAt": "2026-12-31T03:18:21.965Z"
+          }
+        ]
+      }
+    },
+    {
+      "sequence": 1890,
+      "at": "2026-12-31T03:18:22.579Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "integrating",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "integratedCommit": "a551c933d41e64429a7372f38f308ac95773e4ad",
+        "integratedAt": "2026-12-31T03:18:22.579Z"
+      }
+    },
+    {
+      "sequence": 1891,
+      "at": "2026-12-31T03:18:28.451Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "712a96ad-7af8-4c3a-b04c-d78402590523",
+      "taskId": "T939",
+      "tasks": [
+        "T936",
+        "T937",
+        "T938",
+        "T939"
+      ],
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1892,
+      "at": "2026-12-31T03:18:29.075Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "712a96ad-7af8-4c3a-b04c-d78402590523",
+      "taskId": "T939",
+      "tasks": [
+        "T936",
+        "T937",
+        "T938",
+        "T939"
+      ],
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T03:18:29.075Z"
+      }
+    },
+    {
+      "sequence": 1893,
+      "at": "2026-12-31T03:18:29.175Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "integrated",
+      "status": "cleaning",
+      "changes": {
+        "status": "cleaning"
+      }
+    },
+    {
+      "sequence": 1894,
+      "at": "2026-12-31T03:18:29.685Z",
+      "type": "attempt",
+      "group": "omakase",
+      "attemptId": "ac035ae8-7536-46e1-8ba4-93f9f9e95408",
+      "taskId": "T940",
+      "previousStatus": "cleaning",
+      "status": "integrated",
+      "changes": {
+        "status": "integrated",
+        "cleanedAt": "2026-12-31T03:18:29.685Z"
+      }
+    },
+    {
+      "sequence": 1895,
+      "at": "2026-12-31T03:18:31.466Z",
+      "type": "group",
+      "group": "omakase",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "runner": null,
+        "lastRun": {
+          "id": "00374820-b31b-4033-9dd5-24251c819438",
+          "adapter": "builtin",
+          "providers": {
+            "worker": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            },
+            "reviewer": {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          },
+          "workers": [
+            {
+              "provider": "route",
+              "model": null,
+              "version": null
+            }
+          ],
+          "startedAt": "2026-12-31T02:42:19.840Z",
+          "stoppedAt": "2026-12-31T03:18:31.466Z",
+          "dispatched": 12,
+          "outcome": "needs-attention",
+          "failures": [
+            {
+              "attempt": "f6d93ffc-5265-4bb2-9246-e73a6a8713f5",
+              "role": "worker",
+              "error": "실패한 검사를 태스크 이전 커밋과 비교하지 못해 제출을 보류했습니다: `sh -c 'for v in $(env | grep -o \"^GUSTA_[A-Z_]*\"); do unset $v; done; node --import ./test/helpers/hermetic-env.mjs --test test/web-contract-omakase.test.mjs test/publish-external-allow.test.mjs test/publish-external-listener.test.mjs test/web-server.test.mjs test/web-defaults.test.mjs test/publish-live.test.mjs && npm --prefix web test -- src/api && (cd web && npx --no-install tsc --noEmit) && node ./bin/gusta.mjs lint'` (the workspace of the earlier commit does not have the command)"
+            }
+          ],
+          "autopilot": true,
+          "decisionWaitMs": 900000
+        }
       }
     }
   ]
