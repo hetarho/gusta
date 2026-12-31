@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| repair2 | srv2304254 | autopilot | 2026-12-31T01:50Z | 2026-12-31T02:06Z | T894 | gusta-session-start-repair2-a635e884 | d1381abcc966 | 5628f800b9cde28e09476812 |
+| repair2 | srv2304254 | autopilot | 2026-12-31T01:50Z | 2026-12-31T02:10Z | - | gusta-session-start-repair2-a635e884 | b80c6102f607 | 5628f800b9cde28e09476812 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -67,8 +67,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T935 | progone1 | gusta-session-start-progone1-a4be6788 | 0ba87abe59c5 | 2026-12-31T02:01Z |
 | T896 | repair2 | gusta-session-start-repair2-a635e884 | 9e659054a16b | 2026-12-31T02:02Z |
+| T894 | repair2 | gusta-session-start-repair2-a635e884 | b80c6102f607 | 2026-12-31T02:10Z |
 
 ## log
+- 261231 T894 done
 - 261231 gusta-update-ssot VISION ARCH WEB start
 - 261231 ideation yammy-omakase: two wireframes wait for the choice
 - 261231 ended the reservation of progone1 at 2026-12-31T02:03Z
@@ -88,4 +90,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of jread at 2026-12-31T01:11Z
 - 261231 T931 done
 - 261231 ideation conversation-list-read converted: T932
-- 261231 ideation journal-partial-read converted
