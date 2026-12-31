@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION engineering-quality
-> st:ready@261231 | stage:3 | Test how well agents understand a change, decide who should examine it and leave the product ready for the next change
+> st:converted@261231 | stage:3 | Test how well agents understand a change, decide who should examine it and leave the product ready for the next change
 
 ## vision
 The person talking to GUSTA needs a quick and competent interlocutor. A possible refactor is enough reason to ask a strong engineer to investigate. The coordinator weighs the returned evidence and explains its own recommendation. The owner should be able to tell whether any of this helps over giving a strong model the request alone.
@@ -27,7 +27,7 @@ The person talking to GUSTA needs a quick and competent interlocutor. A possible
 - -
 
 ## domains
-- [o] EVAL: engineering evaluation, coordinator judgement, evidence from later changes and criteria for proposing workflow changes
+- [o] EVAL: engineering evaluation, coordinator judgement, evidence from later changes and criteria for proposing workflow changes →EVAL
 
 ## open
 - -
