@@ -1024,6 +1024,7 @@ gusta-first: [1, 3, 5]
     - A file whose reads cannot be recorded in full has no pass and runs every time. This holds for a program other than Node.js that works in the project folder, a child without the recorder, and a Node.js version without the needed hooks.
     - A changed, added or removed file that a test read makes its pass void. So does a change of the declared `inputs`, which every file of the check depends on.
     - After a failure the files that passed keep their pass. The repair runs the failed files and those the repair touches.
+    - It is for a project whose test files mostly read modules and files themselves. Where most of them start programs, a declared `inputs` for the whole check is the better choice. ← measured 261231: with small unit tests five closings in a row took 31 seconds instead of 76, but of this project's 331 test files 229 could not be recorded and a second run saved nothing
   - Only a pass is kept, never a failure. `--no-cache` runs everything.
   - A closing →=ARCH-30 still judges its fixed commit: every check of the plan has a pass for exactly the inputs of that commit, run now or before.
 - ARCH-62 [o] A command that changes one thing answers with that thing. ← measured 261231: `vibe integration note` answered one added line with the whole shared record, about 39,000 tokens, in each of 10 sessions
