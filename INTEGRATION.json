@@ -3025,10 +3025,10 @@
       "host": "hq-dev1-pve2-vm2",
       "device": "hq-dev1-pve2-vm2",
       "branch": "gusta-session-start-engpilot-8879c509",
-      "head": "ba9854b83fb450f2e0ac40cc4140a11719767952",
+      "head": "00685eb14d14be2965eace6dd03bfd5824823748",
       "land": "develop",
-      "status": "paused",
-      "at": "2026-12-31T06:16:56.907Z",
+      "status": "working",
+      "at": "2026-12-31T06:22:58.791Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
