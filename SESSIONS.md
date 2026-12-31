@@ -62,6 +62,7 @@ gusta-kind: sessions
 | tag | at | lanes | tasks |
 |---|---|---|---|
 | t929 | 2026-12-31T01:16Z | - | T933 |
+| jstart | 2026-12-31T01:27Z | - | T934 |
 
 ## unlanded
 | id | tag | branch | commit | at |
