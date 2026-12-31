@@ -87,8 +87,10 @@ gusta-kind: sessions
 | T973 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
 | T974 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
 | T975 | work | gusta-chat-prod | 81eeaf800013 | 2026-12-31T09:34Z |
+| T958 | work | gusta-chat-63dd53c3 | bdef10e650af | 2026-12-31T09:40Z |
 
 ## log
+- 261231 T958 integrated
 - 261231 ended the reservation of c541bb59 at 2026-12-31T09:39Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T09:36Z
 - 261231 T973 T974 T975 integrated
@@ -108,4 +110,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:42Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:41Z
 - 261231 ended the reservation of fb183c37 at 2026-12-31T08:37Z
-- 261231 create-task WEB-48 ARCH-32: T982 T983 T984
