@@ -61,7 +61,6 @@ gusta-registered: true
 | T962 | Sent files belong to their conversation, and a hand-over takes them along | WEB ARCH | T959 | todo |
 | T960 | The client uploads files and keeps them with the draft | WEB | T958 | todo |
 | T961 | Rows of files in the box and on messages | WEB | T960 T949 T954 | todo |
-| T982 | The server keeps open and secret environment values | WEB ARCH | - | doing@261231.oval |
 | T983 | A coordinator sets an open environment value with `gusta web live values` | WEB | T982 | todo |
 | T984 | The values sheet shows open values as cards over a locked list of secret ones | WEB | T982 | todo |
 | T981 | `gusta vibe files` adds, lists and removes attached files | ARCH | T957 | todo |
@@ -83,6 +82,7 @@ gusta-registered: true
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
 
 ## next
+- gusta-implement-task T983 T984
 - gusta-implement-task T957
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
