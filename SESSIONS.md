@@ -75,6 +75,7 @@ gusta-kind: sessions
 | T976 | work | gusta-chat-prod | 2a95cfc08da5 | 2026-12-31T08:28Z |
 
 ## log
+- 261231 ideation live-open-values converted
 - 261231 T976 integrated
 - 261231 sketch live-open-values start
 - 261231 fix web: the whole room of an omakase project has the Yammy colour (WEB-68)
@@ -94,4 +95,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot EVAL start
 - 261231 gusta-create-task EVAL start
 - 261231 EVAL r1 created: compare coordinator decisions and engineering outcomes
-- 261231 ideation engineering-quality converted
