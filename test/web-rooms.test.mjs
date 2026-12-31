@@ -492,6 +492,8 @@ test('after a start every conversation with a stored run is watched again, unles
   for (const conversation of ids) await (await openConversation(root, conversation, { keepId: true })).appendEnded({ request: 'hi', ended: 'failed' })
   for (const conversation of ids) await conversations.setOpen(`room:${id}`, conversation, true)
   await conversations.setOpen(`room:${id}`, ids[0], false)
+  // The lookup of the running work (WEB-71): a closed conversation has its title too, and an ID that is gone has none.
+  assert.deepEqual([...await rooms.titles(id, [ids[0], 'gone'])], [[ids[0], 'hi']])
   await rooms.dispose()
   await (await restart()).resume()
   assert.equal(log.length, 0)

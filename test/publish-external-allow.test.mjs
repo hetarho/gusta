@@ -12,7 +12,7 @@ const YES = { action: true, marks: true }, ACTS = { action: true, marks: false }
 const ALLOWED = {
   events: QUIET, rooms: QUIET, roomFrame: QUIET, newRoomConversation: YES, startYammy: YES, stopYammy: ACTS,
   roomConversations: QUIET, roomConversation: QUIET, lobbyConversations: QUIET, lobbyConversation: QUIET,
-  roomProgress: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
+  roomProgress: QUIET, roomWork: QUIET, roomExhibits: QUIET, roomReleases: QUIET,
   notices: QUIET, previews: QUIET, rights: QUIET, theme: QUIET, liveRequests: QUIET,
 }
 const REFUSED = [
@@ -73,6 +73,12 @@ test('progress answers expose named fields, those of lanes and their tasks, and 
   })
   // An older production server, asked by a development one, answers without the proposals.
   assert.deepEqual(filterAnswer('roomProgress', { at: 'now', running: { count: 0, sessions: [] } }, GRANT), { at: 'now', proposals: [], running: { count: 0, sessions: [] } })
+})
+
+test('the running work of a room shows its named fields and no tag', () => {
+  const row = { conversation: 'c', title: 'Repair order', finished: 2, total: null, phase: 'review', startedAt: 'then' }
+  assert.deepEqual(filterAnswer('roomWork', { at: 'now', work: [{ ...row, tags: ['repair2'], secret: 'hidden' }], secret: 'hidden' }, GRANT), { at: 'now', work: [row] })
+  assert.deepEqual(filterAnswer('roomWork', { at: 'now' }, GRANT), { at: 'now', work: [] })
 })
 
 test('a room, a started run and its refusal show the fields of the run alone', () => {

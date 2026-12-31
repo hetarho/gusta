@@ -1800,6 +1800,11 @@ export function create(context) {
       }
     },
     tell: (id, text, conversation) => tell(id, text, conversation),
+    // ID → title, of those of `ids` that are conversations of the room, closed ones included (WEB-71).
+    async titles(id, ids) {
+      const { conversations: all } = await conversations.list(placeOf(id), { limit: Infinity })
+      return new Map(all.filter(entry => ids.includes(entry.id)).map(entry => [entry.id, entry.title]))
+    },
     shows(id, conversation, preview, { kind, slug, title }) {
       const key = `${id}/${conversation}`, topics = shown.get(key) ?? new Map(), name = `${kind}:${slug}`
       if (!topics.has(name)) topics.set(name, { kind, slug, title, previews: new Set() })
