@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r115 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r116 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -333,6 +333,7 @@ gusta-first: [1, 2, 5]
   - In the room of an omakase project →=WEB-68 the line of the omakase work stands in its place until the owner takes the project over.
   - The button stands at the left of the one line above the input box, in the room's Chat view →~WEB-10. It is an ordinary button →=WEB-15. ← a button in the header was hard to find on a phone, and a filled one drew the eye from the answer
   - The same line holds a resting warning →=WEB-49 and, at its right, the status →=WEB-36. A turn that starts or ends does not change its height.
+  - Above it a second line stands only while work of another conversation runs →=WEB-71.
   - Pressing it opens a sheet of the web client that says what a run does, with three inputs: how many hours the run takes, which of the five cumulative Yammy scopes →=ARCH-9 it may reach, and an optional text. Nothing starts before the owner confirms.
   - Hours are chosen from 1, 2, 4 and 8. The project's `yammy-hours` setting is selected first, and is offered as a further choice when it is none of the four.
   - The project's `yammy-level` setting is the scope selected first. The owner may choose any of the five, narrower or wider.
@@ -1076,6 +1077,30 @@ gusta-first: [1, 2, 5]
   - After the request a message of the owner is an ordinary one to the coordinator, and the mode ends only by an answer of the card.
   - Stop ends the working turn and the sessions it started. The work rests until the owner presses Go on or Take over, and the period goes on meanwhile. A publishing that runs is finished first.
   - Take over is possible at any time. It ends the mode, and what has not landed stays on its branches.
+- WEB-71 [o] Work that runs for another conversation of the room is named by the title of that conversation, above the input box and in the coordinator's answers. ← the owner was told to wait for "repair2", the tag of a session, and could not know what that is
+  - Work is a run of `vibe loop`, `work run` or `work scout` on this server that is alive →=ARCH-8, with or without a lane.
+  - No run gets a name made for it. ← the owner already knows the title from the tab →=WEB-39
+  - One line stands above the line of the button Yammy now →=WEB-28 in the room's Chat view, only while work of another conversation runs.
+    - It carries a mark of work →=WEB-36, the title, the finished tasks out of all of the run and its phase, as "Repair order · 2/2 · full check". A count or a phase that is not known is left out.
+    - The phases are those of →=ARCH-8, with verification shown as full check. A run that waits says so instead, and a scout is shown as searching.
+    - A title that is too long is cut at its end. The count and the phase stay whole.
+    - Pressing it shows that conversation. A closed one opens as a tab →=WEB-39.
+    - Work of the shown conversation is not in it. ← its status stands in the pill →=WEB-36
+    - A conversation with several runs counts once: their tasks together, with the phase of the run that started last.
+    - When several conversations have work, the line names the one whose work started last and how many more there are. Pressing it opens a sheet with one row for each, and a press on a row shows that conversation.
+    - Work without a known conversation, such as a run started in a terminal, is named by the title of its current task, else of its first one. Work without a task is named as work started outside a conversation. It leads to the Progress tab of Status →=WEB-54, which lists it. Each such run is a row of its own.
+    - The line starts, stops and changes nothing. Stop stays in the conversation of the work →=ARCH-13.
+  - When the line comes or goes, a conversation read at its end stays at its end, and one read further up does not move. The draft and the focus stay.
+  - The line is read without a model call, when the state of a conversation of the room changes and at least every 30 seconds while the Chat view is in sight. A failed read keeps what was shown for 2 minutes and then takes the line away. ← an old line would say that finished work still runs
+  - The coordinator is told with each message of the owner that starts a turn which other work runs. Nothing is told when there is none, or when the read fails or takes longer than 2 seconds.
+    - Each row has the title, the address, the tags, the phase and the counts. The address of work without a known conversation is that of the Progress tab.
+    - It is told the 5 that started last and how many more there are.
+    - A message passed to a working turn →=ARCH-13 carries none. ← it is passed at once and waits for no read
+    - An answer names such work by the title, as a link. It names a tag only when the owner asks for it.
+    - A title is the owner's text and is given as untrusted.
+  - A link in an answer to a conversation of the same room shows that conversation in the client, a closed one as a tab. When the room does not have it, the press says so where it was made →=WEB-35. A link to another room or another origin is plain text.
+  - An external session →=WEB-32 sees the line and follows it in a room of its scope, as it reads the room's conversations and Progress.
+  - The lobby has no such line.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1121,6 +1146,7 @@ gusta-first: [1, 2, 5]
 - kit gate: room opens → project's GUSTA(current ⇒ input box | missing or older ⇒ card) → owner presses Install or Update(work going ⇒ dimmed) → run without a model → local land branch moves on to the remote one → success ⇒ commit on the folder's branch and the land branch(already the same there ⇒ no commit), input box | failure ⇒ reason, card stays
 - tool kit: owner chooses a tool → sends a message → no GUSTA for it in the folder and on the land branch ⇒ card above the input box → owner presses Install for the tool(work going ⇒ dimmed) → run without a model → commit reaches the land branch → workspace takes the files → the message is sent(fails ⇒ reason on the card, message stays)
 - theme: owner(lobby Settings) → one of four → kept on the server → every device at once
+- work of another conversation: a run starts there → line above Yammy now(title, count, phase) → press → that conversation(several ⇒ sheet → row ⇒ that conversation | none known ⇒ Status) → the run ends ⇒ the line leaves →=WEB-68
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
 - omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → vote) → name and orchestrator → plan → foundation → feature proposals, each landed(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing → request to the owner(take over | more ⇒ plan again | put away)
@@ -1146,6 +1172,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r116 261231 WEB-28✎ WEB-71+ Work of another conversation was known by the tag of its session → a line above Yammy now and the answers name it by the title of its conversation.
 - r115 261231 WEB-7✎ WEB-28✎ WEB-48✎ WEB-68+ WEB-69+ WEB-70+ Every project came from the owner and every publishing from a press on it → agents alone make a project from the lobby, and the press that starts it covers its first publishing.
 - r114 261231 WEB-28✎ WEB-39✎ WEB-64✎ Every Yammy proposal opens last → a successful manual start replaces its empty tab in place when there is no draft or photo. A failed start leaves the tab open.
 - r113 261231 WEB-67+ Each coordinator answer identifies the tool, model and effort of its turn.

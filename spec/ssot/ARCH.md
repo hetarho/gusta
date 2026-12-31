@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r104 | Development and verification rules for the GUSTA kit.
+> r105 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -55,6 +55,8 @@ gusta-first: [1, 3, 5]
     - No model is called for it. The titles and the order of the coordinator's steps stay as written.
     - A verification that a delegated session runs names its task in the plan.
     - Failing to write it never fails the delegated work.
+  - A run (`vibe loop`, `work run`, `work scout`) that a conversation of the web client starts records the ID of that conversation in its own record, for as long as the record is kept. A run that is resumed takes the conversation that resumed it. One started elsewhere records none.
+  - The record of a loop also names its current task and phase, one of those above. ← the turn's plan is gone when the turn ends, and the loop works on
   - Scope progress to a single turn. One turn alone takes over the progress of another: the one that goes on after a restart →~WEB-9 takes that of the turn it goes on with.
     - It takes the plan with its finished steps, the integrated tasks, the delegated work of that turn that still runs, and the Yammy run and the suggested setting that the cut turn had reported.
     - Work or a check whose process has ended is not shown as running.
@@ -993,6 +995,7 @@ gusta-first: [1, 3, 5]
   - A restart goes on from the record and asks no participant again whose message is recorded.
 
 ## chg
+- r105 261231 ARCH-8✎ Only a work group recorded the conversation that started it, and a loop told its phase to the turn alone → every run records its conversation, and a loop its task and phase.
 - r104 261231 ARCH-4✎ ARCH-31✎ ARCH-38✎ ARCH-43✎ ARCH-51✎ ARCH-59+ A planning agent decided nothing for good → in a project left whole to agents an orchestrator chosen from up to three tools decides up to the first deployment.
 - r103 261230 ARCH-13✎ ARCH-50✎ ARCH-51✎ A run ended with one proposal, and a project had up to two working runs → a run makes proposals one after another until its time is over, and a project has one.
 - r102 261230 ARCH-41✎ An older failure that a task met became a repair task → it is named in the summary of the run alone.
