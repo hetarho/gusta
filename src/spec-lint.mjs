@@ -1,3 +1,5 @@
+import { gitInput } from './workspace.mjs'
+import { missingPaths, pathIndex } from './missing-paths.mjs'
 import { parseTaste } from './taste-doc.mjs'
 import { metadata, ancestors } from './frontmatter.mjs'
 import { readInOrder } from './read-in-order.mjs'
@@ -355,6 +357,28 @@ function unorderedOverlaps({ touches, lanes, graph }) {
     }
   }
   return hints
+}
+
+async function missingPathWarnings(root, ssotInfo, openTouches) {
+  let files
+  try {
+    files = await gitInput(root, ['ls-files', '-z'], '')
+  } catch (error) {
+    if (error.code === 'ENOENT' || (error.code === 128 && error.stderr.includes('not a git repository'))) return []
+    throw error
+  }
+  const tracked = pathIndex(files.toString().split('\0'))
+  const planned = new Set([...openTouches.values()].flat())
+  const warnings = []
+  for (const { doc } of ssotInfo.values()) {
+    for (const block of doc.decisions.values()) {
+      if (block.status !== 'decided') continue
+      for (const file of missingPaths(block.text, tracked)) {
+        if (!planned.has(file)) warnings.push(`${block.id}: ${file} 파일이 없습니다. 구현 세션에 전달하기 전에 기획자가 결정을 수정하거나 삭제하세요.`)
+      }
+    }
+  }
+  return warnings
 }
 
 export async function lintSpec({ targetRoot, readSource } = {}) {
@@ -747,6 +771,7 @@ export async function lintSpec({ targetRoot, readSource } = {}) {
   for (const [id, file] of fileByTaskId) {
     if (!taskIds.has(id)) errors.push(`tasks/${file}이 STATE tasks 표에 없습니다.`)
   }
+  warnings.push(...await missingPathWarnings(path.dirname(specRoot), ssotInfo, openTouches))
   errors.push(...dependencyErrors(taskGraph, doneIds))
   errors.push(...laneErrors(taskLanes, taskGraph))
   reviewHints.push(...unorderedOverlaps({ touches: openTouches, lanes: taskLanes, graph: taskGraph }))
