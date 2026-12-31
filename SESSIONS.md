@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:35Z | T926 | gusta-session-start-ansmodel-0db5c496 | f8fd7218747b | d80e6e1ac09696ebe8160e7c |
+| ansmodel | srv2304254 | autopilot | 2026-12-31T00:13Z | 2026-12-31T00:38Z | - | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | d80e6e1ac09696ebe8160e7c |
 | ymplace | srv2304254 | autopilot | 2026-12-31T00:35Z | 2026-12-31T00:35Z | - | gusta-session-start-ymplace-13eb5f11 | f8fd7218747b | 485c17d3b53f0a6393f4afde |
 
 ## inbox
@@ -67,8 +67,10 @@ gusta-kind: sessions
 | T923 | backkey | gusta-session-start-backkey-b02f5e5a | ffda6034a6ee | 2026-12-31T00:23Z |
 | T924 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 7a4d578d7e05 | 2026-12-31T00:25Z |
 | T925 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 6cf1496c9369 | 2026-12-31T00:32Z |
+| T926 | ansmodel | gusta-session-start-ansmodel-0db5c496 | 4f7866967266 | 2026-12-31T00:38Z |
 
 ## log
+- 261231 T926 done
 - 261231 WEB r114: T926 is owned by ansmodel and shares web/src/app/store.ts with planned T928. Keep T926 outside this request and recheck the merged store before integration.
 - 261231 gusta-create-task WEB start
 - 261231 gusta-update-ssot WEB r114 WEB-28✎ WEB-39✎ WEB-64✎ manual Yammy tab placement
@@ -88,4 +90,3 @@ gusta-kind: sessions
 - 261231 gusta-update-ssot WEB start
 - 261231 gusta-update-ssot WEB start
 - 261231 gusta-create-task WEB start
-- 261231 gusta-update-ssot WEB r112 WEB-66+ phone Back, no overlapping active tasks
