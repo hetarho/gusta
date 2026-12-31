@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "snapshotAt": "2026-12-31T10:59:17.009Z",
-  "sourceCommit": "18bc986b2bb4dba8134596730a795fc796e48c5d",
+  "snapshotAt": "2026-12-31T11:13:42.099Z",
+  "sourceCommit": "cb17060d81042001dd8616271439ce9550ba6ef7",
   "group": {
     "id": "files",
     "branch": "gusta-chat-63dd53c3",
@@ -11,6 +11,27 @@
       "workers": 2,
       "reviewers": 1,
       "maxPending": 8
+    },
+    "ready": {
+      "commit": "cb17060d81042001dd8616271439ce9550ba6ef7",
+      "at": "2026-12-31T11:13:41.156Z",
+      "verified": false,
+      "merged": "cb17060d81042001dd8616271439ce9550ba6ef7",
+      "land": "develop",
+      "owner": {
+        "tag": "fb183c37",
+        "branch": "gusta-chat-63dd53c3"
+      },
+      "checks": [],
+      "agentChecks": []
+    },
+    "integration": {
+      "reason": "integration-failed",
+      "candidate": "cb17060d81042001dd8616271439ce9550ba6ef7",
+      "verified": false,
+      "scope": null,
+      "merged": "cb17060d81042001dd8616271439ce9550ba6ef7",
+      "nextAction": "The failed checks need a repair unit for failed or affected inputs. A repair unit commits the scoped change. The host rechecks the same cohort and deadline with vibe integration repair --token 8ca75bf5-ad1e-4458-a13d-593db53f2073 --target '/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-8ca75bf5-ad1e-4458-a13d-593db53f2073'. If this cohort cannot fix it, the owner can release it with vibe integration abandon --token 8ca75bf5-ad1e-4458-a13d-593db53f2073 and withdraw the affected participant."
     },
     "review": "all",
     "taskScope": [
@@ -16027,6 +16048,37 @@
           "failures": [],
           "autopilot": true,
           "decisionWaitMs": 900000
+        }
+      }
+    },
+    {
+      "sequence": 3141,
+      "at": "2026-12-31T11:13:41.270Z",
+      "type": "group",
+      "group": "files",
+      "previousStatus": "active",
+      "status": "active",
+      "changes": {
+        "ready": {
+          "commit": "cb17060d81042001dd8616271439ce9550ba6ef7",
+          "at": "2026-12-31T11:13:41.156Z",
+          "verified": false,
+          "merged": "cb17060d81042001dd8616271439ce9550ba6ef7",
+          "land": "develop",
+          "owner": {
+            "tag": "fb183c37",
+            "branch": "gusta-chat-63dd53c3"
+          },
+          "checks": [],
+          "agentChecks": []
+        },
+        "integration": {
+          "reason": "integration-failed",
+          "candidate": "cb17060d81042001dd8616271439ce9550ba6ef7",
+          "verified": false,
+          "scope": null,
+          "merged": "cb17060d81042001dd8616271439ce9550ba6ef7",
+          "nextAction": "The failed checks need a repair unit for failed or affected inputs. A repair unit commits the scoped change. The host rechecks the same cohort and deadline with vibe integration repair --token 8ca75bf5-ad1e-4458-a13d-593db53f2073 --target '/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-8ca75bf5-ad1e-4458-a13d-593db53f2073'. If this cohort cannot fix it, the owner can release it with vibe integration abandon --token 8ca75bf5-ad1e-4458-a13d-593db53f2073 and withdraw the affected participant."
         }
       }
     }
