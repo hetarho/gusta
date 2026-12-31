@@ -68,7 +68,6 @@ gusta-registered: true
 | T978 | One unit plans and carries out a request of one task | ARCH | T977 | todo |
 | T979 | A work mode moves the start of delegated sessions | ARCH | - | todo |
 | T980 | Lint warns of a decision that names a missing file | ARCH | - | todo |
-| T985 | A free slot of a work group takes new work while a sibling runs | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -85,7 +84,7 @@ gusta-registered: true
 | sttabs | 4 | 28 | 28 | 0 | 0 | 0 | 0 | 2026-12-29T09:53:00.622Z | [history](work/sttabs.json) |
 | lanehold | 2 | 10 | 10 | 0 | 0 | 0 | 0 | 2026-12-29T22:01:46.942Z | [history](work/lanehold.json) |
 | omakase | 3 | 14 | 14 | 0 | 0 | 0 | 0 | 2026-12-31T04:59:37.898Z | [history](work/omakase.json) |
-| prod | 5 | 9 | 1 | 8 | 2 | 0 | 5 | 2026-12-31T08:53:07.611Z | [history](work/prod.json) |
+| prod | 5 | 9 | 2 | 7 | 0 | 3 | 3 | 2026-12-31T08:56:35.422Z | [history](work/prod.json) |
 
 ## next
 - gusta-implement-task T957
