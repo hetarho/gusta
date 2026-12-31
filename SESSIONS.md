@@ -78,6 +78,7 @@ gusta-kind: sessions
 | T945 | work | gusta-session-start-omakase-c3f156b2 | d8836c0e99a8 | 2026-12-31T04:59Z |
 
 ## log
+- 261231 gusta-create-ssot EVAL start
 - 261231 gusta-create-ssot QUALITY start
 - 261231 sketch engineering-quality start
 - 261231 fix web-omakase: 이어받은 뒤에도 토의 무대가 남도록 기록에 첫 대화를 함께 보냄
@@ -97,4 +98,3 @@ gusta-kind: sessions
 - 261231 T966 done
 - 261231 T965 done
 - 261231 ended the reservation of 50f9658e at 2026-12-31T03:34Z
-- 261231 T964 done
