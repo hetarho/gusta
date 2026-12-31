@@ -2863,10 +2863,11 @@
       "branch": "gusta-session-start-scanlive-4a7106ad",
       "head": "ed1c76e51fa26fcfc80d7a8e65dd8c57a14cfa9c",
       "land": "develop",
-      "status": "working",
-      "at": "2026-12-31T01:51:48.185Z",
+      "status": "paused",
+      "at": "2026-12-31T01:51:49.842Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "5628f800b9cde28e09476812": {
       "id": "5628f800b9cde28e09476812",
