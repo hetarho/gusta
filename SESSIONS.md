@@ -73,23 +73,12 @@ gusta-kind: sessions
 ## unlanded
 | id | tag | branch | commit | at |
 |---|---|---|---|---|
-| T950 | worktitl | gusta-session-start-worktitl-547c9c0a | b54bb0253789 | 2026-12-31T02:57Z |
 | T936 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T937 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T938 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T939 | work | gusta-session-start-omakase-c3f156b2 | 852c4378bc9a | 2026-12-31T03:15Z |
 | T940 | work | gusta-session-start-omakase-c3f156b2 | a551c933d41e | 2026-12-31T03:18Z |
-| T956 | chatfile | gusta-session-start-chatfile-5066dca4 | 58fb4ad5aef1 | 2026-12-31T03:18Z |
-| T951 | worktitl | gusta-session-start-worktitl-547c9c0a | 6fedb19091a2 | 2026-12-31T03:24Z |
 | T941 | work | gusta-session-start-omakase-c3f156b2 | 5714de05efcf | 2026-12-31T03:26Z |
-| T963 | guides01 | gusta-session-start-guides01-37eebeb9 | 66767b3eaaf1 | 2026-12-31T03:30Z |
-| T964 | guides01 | gusta-session-start-guides01-37eebeb9 | bf606cf53a7d | 2026-12-31T03:33Z |
-| T965 | guides01 | gusta-session-start-guides01-37eebeb9 | 4b93ae22bed4 | 2026-12-31T03:38Z |
-| T966 | guides01 | gusta-session-start-guides01-37eebeb9 | b745b5322533 | 2026-12-31T03:43Z |
-| T952 | worktitl | gusta-session-start-worktitl-547c9c0a | c250f9ace547 | 2026-12-31T04:08Z |
-| T953 | worktitl | gusta-session-start-worktitl-547c9c0a | d31112ca9891 | 2026-12-31T04:16Z |
-| T955 | worktitl | gusta-session-start-worktitl-547c9c0a | 9a4b80de1568 | 2026-12-31T04:21Z |
-| T954 | worktitl | gusta-session-start-worktitl-547c9c0a | d91c9a89a3e9 | 2026-12-31T04:25Z |
 
 ## log
 - 261231 T954 done
