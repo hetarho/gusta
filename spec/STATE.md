@@ -56,7 +56,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1021 | One module delivers a server message to a conversation until a turn heard it | WEB ARCH | - | todo |
 | T1022 | The server keeps letters between projects and guards who may send and answer | WEB ARCH | T1021 | todo |
 | T1023 | An allowed letter starts work in its own conversation and its end returns to the sender | WEB ARCH | T1022 | todo |
 | T1024 | A project session sends, follows and ends letters with `gusta web letter` | WEB ARCH | T1023 | todo |
@@ -82,6 +81,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1022
 - gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
