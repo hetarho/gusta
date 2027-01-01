@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdir, rename, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -9,7 +10,7 @@ import { commit, fixture, git, task } from './helpers/work-fixture.mjs'
 const model = name => ({ model: name, efforts: ['low', 'high'], context: null })
 const TOOL = { installed: true, loggedIn: true, models: ['haiku', 'sonnet', 'opus'].map(model) }
 const FILES = { T001: 'first', T002: 'second', T003: 'after', T004: 'fourth', T005: 'fifth' }
-const answer = id => ({ open: [{ what: `${id} order`, options: ['a', 'b'], pick: 'a', observer: 'a user' }], conflicts: [{ what: 'name', task: 'x', decision: 'y' }] })
+const answer = id => ({ open: [{ what: `${id} order`, options: ['a', 'b'], pick: 'a', observer: 'a user' }], conflicts: [{ what: 'name', task: 'x', decision: 'y' }], narrowed: [] })
 const idOf = job => path.basename(job.task).split('.')[0]
 
 // respond: what a stand-in session does with its input; it returns the answer of its task unless told otherwise.
@@ -38,7 +39,7 @@ test('one gap reading per task, in the order of the arguments, with its route an
     return { ...answer(idOf(job)), usage: { input_tokens: 3, output_tokens: 4 }, ...(idOf(job) === 'T001' ? { reportedUsd: 0.03 } : {}) }
   })
   const result = await gaps(['T002', 'T001', 'T002'], {}, { now: () => clock += 10 })
-  assert.deepEqual([result.schemaVersion, result.ok, Object.keys(result)], [1, true, ['schemaVersion', 'ok', 'tasks']])
+  assert.deepEqual([result.schemaVersion, result.ok, Object.keys(result)], [1, true, ['schemaVersion', 'ok', 'request', 'tasks']])
   const [second, { ms, ...first }] = result.tasks
   assert.deepEqual(first, { id: 'T001', ok: true, ...answer('T001'), provider: 'claude', model: 'haiku', effort: 'high', usage: { input: 3, cacheWrite: 0, cacheRead: 0, output: 4 }, reportedUsd: 0.03 })
   assert.ok(ms > 0)
@@ -48,6 +49,39 @@ test('one gap reading per task, in the order of the arguments, with its route an
     assert.deepEqual([job.role, job.workspace, job.timeoutMs, job.headlessMcp], ['gaps', root, GAPS_TIMEOUT_MS, 'isolate'])
   }
   assert.deepEqual(calls.map(({ job }) => job.task).sort(), ['spec/tasks/T001.first.md', 'spec/tasks/T002.second.md'])
+  assert.equal(result.request, false)
+  assert.ok(calls.every(({ job }) => !('request' in job) && !('siblings' in job)))
+  assert.equal((await git(root, 'status', '--porcelain')).stdout, '')
+})
+
+test('a request file gives each reading the request and the other tasks, and its narrowed words are returned', async t => {
+  const narrowed = [{ request: 'values', plan: 'datetimes', lost: 'a plain date' }]
+  const { root, calls, gaps } = await setup(t, async ({ job }) => ({ ...answer(idOf(job)), narrowed }))
+  const file = path.join(await mkdtemp(path.join(os.tmpdir(), 'gusta-gaps-request-')), 'request.md')
+  t.after(() => rm(path.dirname(file), { recursive: true, force: true }))
+  await writeFile(file, '\n  Accept all values.\n\n')
+  // A relative path is taken from the current directory.
+  const result = await gaps(['T002', 'T001', 'T003'], { requestFile: path.relative(process.cwd(), file) })
+  assert.equal(result.request, true)
+  for (const task of result.tasks) assert.deepEqual([task.open, task.conflicts, task.narrowed], [answer(task.id).open, answer(task.id).conflicts, narrowed])
+  assert.ok(!JSON.stringify(result).includes('Accept all'))
+  const jobs = new Map(calls.map(({ job }) => [idOf(job), job]))
+  assert.equal(jobs.get('T001').request, 'Accept all values.')
+  assert.deepEqual(jobs.get('T001').siblings, ['spec/tasks/T002.second.md', 'spec/tasks/T003.after.md'])
+  assert.equal((await gaps(['T001'], { requestFile: file, dryRun: true })).request, true)
+  assert.equal((await gaps(['T001'], { dryRun: true })).request, false)
+  // A list nobody asked for is not returned.
+  assert.deepEqual((await gaps(['T001'])).tasks[0].narrowed, [])
+
+  await writeFile(file, ' \n')
+  for (const dryRun of [false, true]) {
+    const before = calls.length
+    for (const [requestFile, reason] of [[file, /비어 있습니다/], [`${file}.none`, /ENOENT/], [path.dirname(file), /EISDIR/], ['', /EISDIR/]]) {
+      await assert.rejects(gaps(['T001'], { requestFile, dryRun }), error => reason.test(error.message) && error.message.includes(path.resolve(requestFile)))
+    }
+    await assert.rejects(gaps(['T099'], { requestFile: `${file}.none`, dryRun }), /열린 태스크가 없습니다/)
+    assert.equal(calls.length, before)
+  }
   assert.equal((await git(root, 'status', '--porcelain')).stdout, '')
 })
 
