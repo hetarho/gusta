@@ -88,12 +88,8 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1015 | yammypic | gusta-session-start-yammypic-0fc87567 | ab0906962860 | 2027-01-01T00:53Z |
-| T1016 | yammypic | gusta-session-start-yammypic-0fc87567 | ce9a094ee66c | 2027-01-01T00:55Z |
 | T1017 | pvclose | gusta-session-start-pvclose-4f4bd09d | 8372bb4c9864 | 2027-01-01T01:07Z |
 | T1018 | pvclose | gusta-session-start-pvclose-4f4bd09d | ad3ce06c3f7a | 2027-01-01T01:12Z |
-| T1019 | yammypic | gusta-session-start-yammypic-0fc87567 | cf082dc74f07 | 2027-01-01T01:18Z |
-| T1020 | yammypic | gusta-session-start-yammypic-0fc87567 | aa852b41d3fd | 2027-01-01T01:35Z |
 
 ## log
 - 270101 ended the reservation of yammypic at 2027-01-01T01:51Z
