@@ -3434,10 +3434,11 @@
       "branch": "gusta-session-start-yamexp-be5432d0",
       "head": "41b49d33fe6708b4395e2963c2806c3c683a91d0",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T12:34:29.063Z",
+      "status": "paused",
+      "at": "2027-01-01T12:34:30.890Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "b07b4edc655f2eca34ad3c8c": {
       "id": "b07b4edc655f2eca34ad3c8c",
