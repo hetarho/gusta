@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1032 | Set the options of a Yammy proposal side by side in the request to the owner | ARCH | T1031 | todo |
 | T1033 | Let any number of omakase projects work at the same time | ARCH WEB | - | todo |
 | T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | todo |
 | T1035 | Light the dot of an omakase room only for answers to the owner | WEB | - | todo |
@@ -84,7 +83,6 @@ gusta-registered: true
 - gusta-implement-task T1033
 - gusta-implement-task T1035
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
-- gusta-implement-task T1032
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
 - gusta-implement-task T1033 (any number of omakase projects at the same time: T1033 first, then T1034)
 - gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
