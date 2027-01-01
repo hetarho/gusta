@@ -396,6 +396,110 @@ it('loads rights when a room opens and follows its events without going back', a
   expect(reads()).toBe(before + 1);
 });
 
+// A room with one waiting letter and one stopped sender, behind a recording transport.
+async function letterRoom(session: unknown = { paired: true }) {
+  let emit!: Parameters<Transport['events']>[2];
+  let connection!: Parameters<Transport['events']>[3];
+  const server = {
+    letters: [{ id: 'l1', state: 'waiting', from: { project: 'one', name: 'One' }, to: { project: 'sample', name: 'Sample' }, what: 'Add it', at: '2026-01-01T00:00:00.000Z' }],
+    stopped: [{ id: 'three', name: 'Three' }], status: 0,
+  };
+  const path = '/api/rooms/sample/letters';
+  const get = vi.fn(async (asked: string): Promise<unknown> => {
+    if (asked === '/api/session') return session;
+    if (asked === '/api/rooms') return [{ id: 'sample', name: 'Sample', state: 'idle', status: '' }];
+    if (asked !== path) return [];
+    if (server.status) throw new HttpError(server.status, null);
+    return { letters: server.letters, stopped: server.stopped };
+  });
+  const post = vi.fn(async (_path: string, _body: unknown): Promise<unknown> => ({}));
+  const del = vi.fn(async (_path: string): Promise<unknown> => ({}));
+  const store = createStore({
+    get: get as Transport['get'], post: post as Transport['post'], del: del as Transport['del'],
+    events: (_streams, _after, onEvent, onState) => { emit = onEvent; connection = onState; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  let id = 0;
+  return {
+    store, server, post, del, connection: (state: 'lost' | 'online') => connection(state),
+    tell: async (stream = 'room:sample') => {
+      emit({ id: ++id, stream, kind: 'letter', data: { project: 'sample', id: 'l1' } } as never);
+      await settled();
+    },
+    reads: () => get.mock.calls.filter(([asked]) => asked === path).length,
+    open: async () => { store.navigate({ id: 'sample', stream: 'room:sample' }); await settled(); },
+    room: () => store.getState().letters.sample,
+  };
+}
+
+it('reads the letters of an opened room, after its events and after a reconnection', async () => {
+  const page = await letterRoom();
+  await page.tell();
+  expect(page.reads()).toBe(0);
+  await page.open();
+  expect(page.room().letters).toMatchObject([{ id: 'l1', state: 'waiting' }]);
+  page.server.letters = [{ ...page.server.letters[0], state: 'working' }];
+  await page.tell();
+  expect(page.room().letters[0].state).toBe('working');
+  const before = page.reads();
+  await page.tell('room:other');
+  expect(page.reads()).toBe(before);
+  page.connection('lost');
+  page.connection('online');
+  expect(page.reads()).toBe(before + 1);
+});
+
+it('keeps the shown letters after a failed read, and has none on a server without them', async () => {
+  const page = await letterRoom();
+  await page.open();
+  page.server.status = 500;
+  await page.store.loadLetters('sample');
+  expect(page.room()).toMatchObject({ failed: true, letters: [{ id: 'l1' }] });
+  page.server.status = 0;
+  await page.store.loadLetters('sample');
+  expect(page.room().failed).toBe(false);
+  page.server.status = 404;
+  await page.store.loadLetters('sample');
+  expect(page.room()).toMatchObject({ failed: false, letters: [], stopped: [] });
+});
+
+it('sends each press on a letter once and returns a refusal as text', async () => {
+  const page = await letterRoom();
+  await page.open();
+  page.post.mockRejectedValueOnce(new HttpError(409, { error: 'The room is busy.' }));
+  const reads = page.reads();
+  expect(await page.store.answerLetter('sample', 'l1', 'refuse', 'Not now', true)).toMatchObject({ ok: false, refusal: 'The room is busy.' });
+  expect(page.post.mock.calls).toEqual([['/api/rooms/sample/letters/l1', { answer: 'refuse', words: 'Not now', stop: true }]]);
+  expect(page.reads()).toBe(reads + 1);
+  expect(page.room().presses.l1).toMatchObject({ state: 'refused', reason: 'The room is busy.' });
+
+  for (const answer of ['allow', 'withdraw', 'end'] as const) {
+    page.post.mockClear();
+    await page.store.answerLetter('sample', 'l1', answer);
+    expect(page.post.mock.calls).toEqual([['/api/rooms/sample/letters/l1', { answer }]]);
+  }
+  await page.store.takeLetters('sample', 'three');
+  expect(page.del.mock.calls).toEqual([['/api/rooms/sample/letters/stopped/three']]);
+
+  // A press that got no answer is settled by the next read and is not sent again.
+  page.post.mockClear();
+  page.post.mockRejectedValueOnce(new TypeError('offline'));
+  await page.store.answerLetter('sample', 'l1', 'allow');
+  expect(page.room().presses.l1.state).toBe('unheard');
+  page.server.letters = [{ ...page.server.letters[0], state: 'working' }];
+  await page.tell();
+  expect([page.room().presses, page.post.mock.calls.length]).toEqual([{}, 1]);
+});
+
+it('asks for no letters in an external session', async () => {
+  const page = await letterRoom({ plane: 'external', state: 'active', minutes: 30, lobby: true, projects: 'all', language: 'en' });
+  await page.open();
+  await page.tell();
+  await page.store.takeLetters('sample', 'three');
+  expect([page.store.getState().phase, page.reads(), page.del.mock.calls.length]).toEqual(['home', 0, 0]);
+});
+
 it('reads a hosted product once it was asked for, and an older read never replaces a later one', async () => {
   let emit!: Parameters<Transport['events']>[2];
   const waiting: ((state: string) => void)[] = [];

@@ -40,6 +40,9 @@ import {
   answerPublishPath, publishesPath, readPublishes, settlePresses, type PublishAnswer, type PublishPress, type RoomPublishes,
 } from '../api/publish';
 import {
+  answerLetterPath, lettersPath, readLetters, settleLetterPresses, takeLettersPath, type LetterAnswer, type LetterPress, type RoomLetters,
+} from '../api/letters';
+import {
   applyRightsChange, readRights, readRightsMark, readRightsRequest, rightsPath, type RightsAnswer, type RoomRights,
 } from '../api/rights';
 import {
@@ -189,6 +192,8 @@ export type State = {
   live: Record<string, LiveRoom>;
   /** By project id, the requests to publish of the rooms this page opened. */
   publishes: Record<string, RoomPublishes>;
+  /** By project id, the letters of the rooms this page opened (WEB-75). */
+  letters: Record<string, RoomLetters>;
   /** By project id, the counts of the inbox as last read. */
   inboxCounts: Record<string, InboxCounts>;
   /** By project, the learned defaults and the candidates as the server last answered (WEB-56). */
@@ -443,7 +448,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     phase: 'loading', external: null, lang: chosen ?? 'en', connection: 'connecting', rooms: [], view: null,
     places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, unread: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {},
     pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [], attachments: {}, draftAttachments: {}, draftStorageError: false, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {},
-    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
+    modelChoices: {}, accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, letters: {}, inboxCounts: {}, learned: {},
     kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
     domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
     externalHost: null, externalHostError: false,
@@ -526,6 +531,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
   const rightsLoads = new Map<string, symbol>();
   const liveLoads = new Map<string, symbol>();
   const publishLoads = new Map<string, symbol>();
+  const letterLoads = new Map<string, symbol>();
   // By project id, when its product was last heard of with the timer that marks it as old, and the press that waits for an
   // answer. `cut`: the connection was lost since, so the answer may never come.
   const liveHeard = new Map<string, { at: number; timer: ReturnType<typeof setTimeout> }>();
@@ -810,7 +816,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       places: {}, histories: {}, past: {}, conversationMarks: null, tabErrors: {}, drafts: {}, heldDrafts: {}, pairError: null, pairing: false, sending: false, sendError: false, messageErrors: {}, outbox: {}, sentMessages: {}, pressed: {}, pressErrors: {}, conversations: {}, conversationErrors: {}, notices: [], unreadNotices: [],
       attachments: {}, draftAttachments: {}, draftStorageError: false, preparing: {}, imageIssues: {}, sheet: null, yammy: {}, yammyStopping: {}, yammyStopErrors: {}, modelChoices: {},
       kits: {}, kitResults: {}, kitStarting: {}, kitRefusals: {}, kitTools: {},
-      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, inboxCounts: {}, learned: {},
+      accounts: null, accountsError: false, rights: {}, rightsErrors: {}, live: {}, publishes: {}, letters: {}, inboxCounts: {}, learned: {},
       domain: null, domainError: false, domainProgress: null, externalAccess: null, externalAccessError: false,
       externalHost: null, externalHostError: false,
       ownerScreens: [], additions: null, additionsError: false, memory: null, memoryError: null, version: null,
@@ -835,6 +841,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     // Nor this one, for the same reason.
     if ((event.kind as string) === 'publish') onPublish(event.stream);
+    if ((event.kind as string) === 'letter') onLetter(event.stream);
     if (event.kind === 'domain') onDomain(event.data);
     // The transport's event type does not name this kind either.
     if ((event.kind as string) === 'external') onExternal((event as { data?: unknown }).data);
@@ -1070,6 +1077,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           for (const message of posted.values()) message.cut = true;
           for (const press of livePresses.values()) press.cut = true;
           cutPublishPresses();
+          cutLetterPresses();
           if (state.themePending) {
             // The answer may never come: the server's theme is read after reconnecting.
             themeRequest++;
@@ -1109,6 +1117,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
           if (state.view?.id) {
             void loadRights(state.view.id);
             void loadPublishes(state.view.id);
+            void loadLetters(state.view.id);
           }
           for (const id of new Set([...kitWatched, ...Object.keys(state.kits)])) void loadKit(id);
           if (state.view && !state.view.screen) loadModel(shownKey(state, state.view.stream));
@@ -3488,7 +3497,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
 
   function forgetLive() {
     for (const { timer } of liveHeard.values()) clearTimeout(timer);
-    for (const collection of [liveLoads, liveHeard, livePresses, publishLoads]) collection.clear();
+    for (const collection of [liveLoads, liveHeard, livePresses, publishLoads, letterLoads]) collection.clear();
   }
 
   function showLive(project: string, shown: LiveState, patch?: LiveRoom) {
@@ -3615,6 +3624,94 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     }
     // Also after a refusal: the request can have been answered elsewhere.
     await loadPublishes(project);
+  }
+
+  const noLetters: RoomLetters = { letters: [], stopped: [], failed: false, presses: {}, takeBacks: {} };
+  const setLetters = (project: string, patch: Partial<RoomLetters>) =>
+    set({ letters: { ...state.letters, [project]: { ...state.letters[project] ?? noLetters, ...patch } } });
+  type PressList = 'presses' | 'takeBacks';
+  const letterPresses = (project: string, list: PressList) => state.letters[project]?.[list] ?? {};
+  const setLetterPress = (project: string, list: PressList, id: string, press: LetterPress) =>
+    setLetters(project, { [list]: { ...letterPresses(project, list), [id]: press } });
+
+  /** No answer of a press that was on its way may come any more. */
+  function cutLetterPresses() {
+    for (const [project, room] of Object.entries(state.letters)) {
+      for (const list of ['presses', 'takeBacks'] as const) {
+        for (const [id, press] of Object.entries(room[list])) {
+          if (press.state === 'sent') setLetterPress(project, list, id, { ...press, state: 'unsure' });
+        }
+      }
+    }
+  }
+
+  async function loadLetters(project: string) {
+    if (state.phase !== 'home' || state.external) return;
+    const current = generation;
+    const request = Symbol();
+    letterLoads.set(project, request);
+    const latest = () => current === generation && letterLoads.get(project) === request;
+    const before = { presses: letterPresses(project, 'presses'), takeBacks: letterPresses(project, 'takeBacks') };
+    try {
+      const read = readLetters(await transport.get(lettersPath(project)));
+      if (!latest()) return;
+      if (!read) return setLetters(project, { failed: true });
+      setLetters(project, {
+        ...read, failed: false,
+        presses: settleLetterPresses(letterPresses(project, 'presses'), before.presses,
+          (id, { on }) => read.letters.some((letter) => letter.id === id && letter.state === on)),
+        takeBacks: settleLetterPresses(letterPresses(project, 'takeBacks'), before.takeBacks,
+          (id) => read.stopped.some((sender) => sender.id === id)),
+      });
+    } catch (error) {
+      if (!latest()) return;
+      if (error instanceof HttpError && error.status === 401) unpair();
+      // A server without the route has no letters.
+      else if (error instanceof HttpError && error.status === 404) setLetters(project, noLetters);
+      else setLetters(project, { failed: true });
+    }
+  }
+
+  function onLetter(stream: string) {
+    // Only a room that was opened: opening one reads the whole list.
+    for (const project of letterLoads.keys()) if (roomStream(project) === stream) void loadLetters(project);
+  }
+
+  /** Sends one press once. A refusal of the server stays with the press and is returned as text. */
+  async function pressLetter(
+    project: string, list: PressList, id: string, pressed: Pick<LetterPress, 'answer' | 'on'>, request: () => Promise<unknown>,
+  ) {
+    const current = generation;
+    const press = { key: Symbol(), ...pressed };
+    setLetterPress(project, list, id, { ...press, state: 'sent' });
+    const reply = await ask(request);
+    if (current !== generation) return reply;
+    // None when a read settled this press already. A later press has a key of its own.
+    const shown = letterPresses(project, list)[id];
+    if (!shown || shown.key === press.key) {
+      if (reply.ok) {
+        if (shown) setLetterPress(project, list, id, { ...press, state: 'taken' });
+      // A gateway's or a server's failure does not tell whether the press was taken.
+      } else if (reply.status && reply.status < 500) setLetterPress(project, list, id, { ...press, state: 'refused', reason: reply.refusal });
+      else if (shown?.state === 'sent') setLetterPress(project, list, id, { ...press, state: 'unsure' });
+    }
+    // Also after a refusal: the letter can have been answered elsewhere.
+    await loadLetters(project);
+    return reply;
+  }
+
+  /** `stop`: with a refusal, no more letters of that sender are taken. */
+  async function answerLetter(project: string, id: string, answer: LetterAnswer, words?: string, stop?: boolean) {
+    const letter = state.letters[project]?.letters.find((item) => item.id === id);
+    if (state.phase !== 'home' || state.external || !letter) return;
+    return pressLetter(project, 'presses', id, { answer, on: letter.state }, () => transport.post(answerLetterPath(project, id),
+      { answer, ...(words ? { words } : {}), ...(stop ? { stop } : {}) }));
+  }
+
+  async function takeLetters(project: string, sender: string) {
+    if (state.phase !== 'home' || state.external) return;
+    return pressLetter(project, 'takeBacks', sender, { answer: 'take-back', on: null },
+      () => transport.del(takeLettersPath(project, sender)));
   }
 
   const live: LiveSource = {
@@ -4045,6 +4142,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       if (view.id) {
         void loadRights(view.id);
         void loadPublishes(view.id);
+        void loadLetters(view.id);
       }
       // A held room can have an install or update under way, or one that failed.
       if (heldKit(state.rooms.find(({ id }) => id === view.id))) void loadKit(view.id!);
@@ -4089,7 +4187,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     stopYammyRun,
     showConversation, openConversation, openLinked, closeConversation, loadEarlier, loadPast, workspaceActions, dismissTabError, loadAccounts, accountActions,
     changeKit, installToolKit, dismissKitResult,
-    loadRights, endMark, answerRights, withdrawRights, loadPublishes, answerPublish, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
+    loadRights, endMark, answerRights, withdrawRights, loadPublishes, answerPublish, loadLetters, answerLetter, takeLetters, domainActions, externalActions, sendRequest, loadOwner, loadMemory, deleteMemory,
     startUpgrade, closeUpgrade, toolsActions, dismissConversationError, loadModel, chooseModel, dismissModelError: models.dismiss,
     push: pushControl,
     pairCode: () => ask(() => transport.post(routes.pairCode.path, {}), readPairCode),
