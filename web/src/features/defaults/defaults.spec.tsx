@@ -2,11 +2,14 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { Answer } from '../../api/accounts';
+import type { Transport } from '../../api/transport';
 import type { DefaultActions, LearnedList } from '../../api/defaults';
 import { serverLine, type Message } from '../../chat/reduce';
 import type { Language } from '../../i18n/strings';
 import { mount, roomView } from '../../test/harness';
 import { ConversationDefault } from './DefaultCard';
+import { DefaultsSheet } from './DefaultsSheet';
+import { createDefaultActions, readLearnedList } from '../../api/defaults';
 
 const learned = { id: 'c1', line: 'Run the design work on the strongest model', days: ['2026-12-20', '2026-12-24', '2026-12-27'] };
 const path = '/api/rooms/sample/defaults';
@@ -130,7 +133,7 @@ async function reopen({ answer, messages = [] as Message[], conversation = 'talk
 }) {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const ok = async () => answer;
-  const actions: DefaultActions = { list: vi.fn(ok), confirm: vi.fn(ok), refuse: vi.fn(ok), remove: vi.fn(ok) };
+  const actions: DefaultActions = { list: vi.fn(ok), confirm: vi.fn(ok), refuse: vi.fn(ok), remove: vi.fn(ok), keepStyle: vi.fn(ok), refuseStyle: vi.fn(ok), removeStyle: vi.fn(ok) };
   const host = document.createElement('div');
   document.body.append(host);
   const root = createRoot(host);
@@ -153,4 +156,67 @@ it('shows the buttons of an unanswered card again when its conversation is opene
 it('shows only the closed line of the conversation for an answered card', async () => {
   const { host } = await reopen({ answer: { ok: true, data: list() }, messages: [serverLine(closed)] });
   expect(host.textContent).toBe('');
+});
+
+it('shows a waiting style only in its conversation and closes it immediately, restoring it on refusal', async () => {
+  const style = { kept: null, waiting: { line: 'Notes · Plain', asked: 'talk-1' } };
+  const { host, actions } = await reopen({ answer: { ok: true, data: list({ style }) } });
+  const card = () => host.querySelector('[aria-label="Use this writing style in every project?"]');
+  expect(card()?.textContent).toContain('Notes · Plain');
+  expect([...card()!.querySelectorAll('button')].map((button) => [button.textContent, button.className])).toEqual([['Every project', 'primary'], ['No', '']]);
+  let finish!: (answer: Answer<LearnedList>) => void;
+  vi.mocked(actions.keepStyle).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  await act(async () => card()!.querySelector('button')!.click());
+  expect(card()).toBeNull();
+  expect(host.textContent).toContain('Every project now uses this writing style: Notes · Plain.');
+  await act(async () => finish({ ok: false, refusal: 'Try again', status: 409 }));
+  expect(card()?.textContent).toContain('Try again');
+});
+
+it('does not show another conversation’s style and waits for a candidate press to succeed', async () => {
+  const style = { kept: null, waiting: { line: 'Notes · Plain', asked: 'talk-1' } };
+  const candidates = [{ ...learned, counted: 3, asked: 'talk-1' }];
+  const { host, actions } = await reopen({ answer: { ok: true, data: list({ style, candidates }) } });
+  expect(cardOf(host)).not.toBeNull();
+  expect(host.textContent).not.toContain('Use this writing style');
+  let finish!: (answer: Answer<LearnedList>) => void;
+  vi.mocked(actions.confirm).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+  await act(async () => cardOf(host)!.querySelector('button')!.click());
+  expect(host.textContent).not.toContain('Use this writing style');
+  await act(async () => finish({ ok: true, data: list({ style }) }));
+  expect(host.textContent).toContain('Use this writing style');
+});
+
+
+it('reads the optional style and sends style actions without a candidate id', async () => {
+  expect(readLearnedList(list())?.style).toBeUndefined();
+  const data = list({ style: { kept: { line: 'Notes · Plain', at: '2026-12-25' }, waiting: null } });
+  expect(readLearnedList(data)?.style).toEqual(data.style);
+  const post = vi.fn(async (_path: string, _body: unknown) => data);
+  const actions = createDefaultActions({ get: vi.fn(), post } as unknown as Pick<Transport, 'get' | 'post'>, async (request, read) => ({ ok: true, data: read(await request())! }));
+  await actions.keepStyle('sample'); await actions.refuseStyle('sample'); await actions.removeStyle('sample');
+  expect(post.mock.calls.map((call) => call[1])).toEqual([{ action: 'keepStyle' }, { action: 'refuseStyle' }, { action: 'removeStyle' }]);
+});
+
+it('lists the kept style first and restores it when removal is refused', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const style = { kept: { line: 'Notes · Plain', at: '2026-12-25' }, waiting: null };
+  const data = list({ style, defaults: [{ id: 'd1', line: 'A default', scope: 'project', at: '2026-12-24' }] });
+  let finish!: (answer: Answer<LearnedList>) => void;
+  const ok = async () => ({ ok: true as const, data });
+  const actions: DefaultActions = { list: ok, confirm: ok, refuse: ok, remove: ok, keepStyle: ok, refuseStyle: ok,
+    removeStyle: vi.fn(() => new Promise<Answer<LearnedList>>((resolve) => { finish = resolve; })) };
+  const host = document.createElement('div'); document.body.append(host);
+  const root = createRoot(host); alone = { root, host };
+  await act(async () => root.render(<DefaultsSheet lang="en" project="sample" online list={data} actions={actions} />));
+  expect([...host.querySelectorAll('li')].map((row) => row.textContent)).toEqual([
+    expect.stringContaining('Writing style · Notes · Plain'), expect.stringContaining('A default'),
+  ]);
+  expect(host.querySelector('li')?.textContent).toContain('Every project');
+  expect(host.querySelector('li')?.textContent).toContain('Dec 25');
+  await act(async () => host.querySelector('li button')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+  expect(host.textContent).not.toContain('Writing style');
+  await act(async () => finish({ ok: false, refusal: 'Try again', status: 409 }));
+  expect(host.textContent).toContain('Writing style · Notes · Plain');
+  expect(host.textContent).toContain('Try again');
 });

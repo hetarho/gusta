@@ -3900,6 +3900,9 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     return answer;
   };
   const defaultActions: DefaultActions = {
+    keepStyle: (project) => learnedAnswer(project, learnedRoutes.keepStyle(project)),
+    refuseStyle: (project) => learnedAnswer(project, learnedRoutes.refuseStyle(project)),
+    removeStyle: (project) => learnedAnswer(project, learnedRoutes.removeStyle(project)),
     list: (project) => learnedAnswer(project, learnedRoutes.list(project)),
     confirm: (project, id, scope) => learnedAnswer(project, learnedRoutes.confirm(project, id, scope)),
     refuse: (project, id) => learnedAnswer(project, learnedRoutes.refuse(project, id)),

@@ -26,6 +26,7 @@ export function DefaultsSheet({ lang, project, online, list, actions }: {
   // The server's reason. '' when it gave none, so that the words follow the chosen language.
   const [unread, setUnread] = useState<string | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
+  const [removingStyle, setRemovingStyle] = useState(false);
   const [presses, setPresses] = useState<Record<string, Press>>({});
 
   async function load() {
@@ -49,6 +50,14 @@ export function DefaultsSheet({ lang, project, online, list, actions }: {
     void load();
   }
 
+  async function removeStyle() {
+    setRefused(null); setRemovingStyle(true);
+    const answer = await actions.removeStyle(project);
+    setRemovingStyle(false);
+    if (!answer.ok) { setRefused(answer.refusal); void load(); }
+  }
+
+  const style = removingStyle ? null : list?.style?.kept;
   const shown = list && afterPresses(list, presses);
   const of = list?.conversations ?? 0;
   return (
@@ -63,10 +72,16 @@ export function DefaultsSheet({ lang, project, online, list, actions }: {
         </>
       )}
       {refused !== null && <p className="error" role="alert">{refused || t(lang, 'learnedError')}</p>}
-      {shown && !shown.defaults.length && !shown.candidates.length && <p>{fill(t(lang, 'learnedNone'), { n: of })}</p>}
-      {shown && shown.defaults.length > 0 && (
+      {shown && !style && !shown.defaults.length && !shown.candidates.length && <p>{fill(t(lang, 'learnedNone'), { n: of })}</p>}
+      {shown && (style || shown.defaults.length > 0) && (
         <section aria-label={t(lang, 'learnedDefaults')}>
           <ul>
+            {style && <li className="inbox-row">
+              <p>{fill(t(lang, 'styleRow'), { line: style.line })}</p>
+              <p className="inbox-meta"><span className="inbox-kind">{t(lang, 'learnedGlobal')}</span>
+                {style.at && <span>{fill(t(lang, 'learnedConfirmedOn'), { day: countedDays(lang, [style.at]) })}</span>}</p>
+              <div className="chat-actions"><button type="button" disabled={!online} onClick={() => void removeStyle()}>{t(lang, 'remove')}</button></div>
+            </li>}
             {shown.defaults.map(({ id, line, scope, at }) => (
               <li key={id} className="inbox-row">
                 <p>{line}</p>
