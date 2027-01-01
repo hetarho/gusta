@@ -58,7 +58,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1025 | The web client knows the letters of a room | WEB | T1023 | todo |
 | T1026 | Letters are cards in the conversation at both ends | WEB | T1025 | todo |
-| T1027 | Fix review findings of T1024 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,7 +78,6 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1027
 - gusta-implement-task T1025
 - gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)

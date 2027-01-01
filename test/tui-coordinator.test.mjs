@@ -11,11 +11,13 @@ import { fileURLToPath } from 'node:url'
 import { addAccount } from '../src/accounts.mjs'
 import { createChat } from '../src/chat.mjs'
 import { ENV, envNames, underBothNames } from '../src/env-names.mjs'
+import { hostWaits } from '../src/external-wait.mjs'
 import { assignment, cliCoordinator } from '../src/tui-coordinator.mjs'
+import { vibeInbox } from '../src/vibe-inbox.mjs'
 import { worktreeHome } from '../src/work-runtime.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { fakeCoordinator } from './helpers/fake-coordinator.mjs'
-import { git, withoutAuthor } from './helpers/vibe-fixture.mjs'
+import { execute, fixture, git, withoutAuthor } from './helpers/vibe-fixture.mjs'
 
 // The session that runs the tests can be one that a server started.
 const withoutMark = env => { for (const name of [ENV.mark, ENV.project, ENV.conversation].flatMap(envNames)) delete env[name] }
@@ -66,11 +68,22 @@ test('a coordinator under the always-on server learns the preview command once, 
   const letters = /^Change nothing in another project of this server: .*\n/m
   const [letter] = first.prompt.match(letters)
   assert.equal(letter.trim().split(/(?<=\.) (?=[A-Z])/).length, 4)
-  assert.match(letter, /`vibe inbox add --kind waiting --until 'gusta web letter status --id <id>'`/)
+  assert.match(letter, /`vibe inbox add --kind waiting --ref <T###> --about upkeep --why <text> --result <text> --detail <text> --until 'gusta web letter status --id <id>'`/)
   for (const told of [status, publish, values, clause]) assert.match(first.prompt, told)
   assert.deepEqual(first.prompt.match(/gusta (?:vps|hyper)/g), ['gusta hyper'])
   assert.equal([line, rights, letters, status, publish, values, clause].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
   assert.doesNotMatch(plain.prompt, /administrator|gusta (?:web|vps|hyper)/)
+})
+
+test('the wait for a letter that the coordinator is told to record is accepted and names its task', async t => {
+  const [first] = await conversation(t, {}, { GUSTA_WEB: '1' })
+  const [, told] = first.prompt.match(/parks its task with `vibe (inbox add [^`]+)`/)
+  const { root } = await fixture(t)
+  const command = told.replace('<T###>', 'T001').replaceAll('<text>', "'the answer is needed'").replace('<id>', 'abc')
+  await execute('sh', ['-c', `"$0" "$1" vibe ${command}`, process.execPath, fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))], { cwd: root })
+  const { inbox } = await vibeInbox({ targetRoot: root, step: 'list' })
+  const [wait] = hostWaits(inbox)
+  assert.deepEqual([wait.refs, wait.command], [['T001'], 'gusta web letter status --id abc'])
 })
 
 test('a coordinator that may start sessions delegates through the CLI and names what it started', async t => {
