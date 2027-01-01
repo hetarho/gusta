@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r130 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r131 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -134,6 +134,7 @@ gusta-first: [1, 2, 5]
     - A turn whose rights request ended as interrupted →=WEB-18 is told so and checks the outcome before it gives a request again.
 - WEB-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=WEB-39 counts too.
+    - Exception: in the room of an omakase project not every result makes it unread →=WEB-68. Its state still counts every conversation.
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
   - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
   - Every room row shows the time of its last chat in the form of the past conversations' rows →=WEB-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
@@ -1088,6 +1089,16 @@ gusta-first: [1, 2, 5]
   - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned.
     - The colour is never the only sign, and a screen reader reads the word.
     - The row stands in the order of every row.
+  - While the room needs an answer →=WEB-10 its row on home is lit. ← a row that waits looked the same as one at work
+    - It keeps the size of a row. It has a brighter edge and fill, a question mark on the room's initial, and a pill with words where other rows have the arrow.
+    - The pill says to check the proposal while one waits →=WEB-73, and to check the result at the request at the end →=WEB-70. While neither waits and another question does, it says that an answer is needed.
+    - The status is the word Omakase alone, since the pill says the rest. The time of the last chat stays whole →=WEB-10.
+    - It stays lit until the question is answered. Opening the room does not end it. Nothing in it moves.
+    - A lit row has no unread dot.
+  - The unread dot of its row lights only for a result of a conversation that is not the agents' own. ← the dot called the owner to answers of the agents that nobody has to read
+    - The agents' own are the first conversation of the room, where the discussion stands, and each one they opened for the work →=WEB-64 until the owner writes there.
+    - The two notices of the work do not light it either. Other notices of the room do, such as a rights request.
+    - After the take-over the rule of every room applies →=WEB-10.
   - Above the input box a line says the step and the time left and has two buttons: Stop and Take over. Take over asks for a yes. ← agents cannot be given the project back
   - The work gives a notice →=WEB-4 and a notification →=WEB-34 twice: when the proposal waits →=WEB-73 and at the request at the end →=WEB-70. Nothing in between gives one.
 - WEB-69 [o] The discussion of an omakase project →=ARCH-59 is shown on a stage in the Chat view of its room.
@@ -1276,6 +1287,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r131 270101 WEB-68✎ WEB-10✎ A waiting omakase room differed on home by its status text alone → its row is lit with a question mark and a pill. Every result lit its unread dot → only one of a conversation that is not the agents' own.
 - r130 270101 WEB-57✎ 21 → 22 subcommands refuse without a server, with `letter` in the host group and among the answers to a session.
 - r129 270101 WEB-74+ The lobby alone handed work to a project, one way → a project asks another by letter, the owner allows each one, and the end comes back by itself. · WEB-75+ A letter waits, is answered and is followed on a card in the conversation.
 - r128 270101 WEB-4✎ WEB-32✎ WEB-34✎ A letter of another project was no event → a waiting one is a notice and a notification, and an external session neither reads nor answers its card.
