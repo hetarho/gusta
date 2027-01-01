@@ -62,6 +62,7 @@ gusta-registered: true
 | T1047 | A look sees every key screen, and a named picture stays | ARCH | T1046 | todo |
 | T1048 | The room names the step that settles the look | WEB ARCH | T1047 | todo |
 | T1049 | A hosted product keeps its data over a new publishing | WEB ARCH | - | todo |
+| T1050 | Fix review findings of T1044 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -82,6 +83,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1050
 - gusta-implement-task T1045
 - gusta-implement-task T1049
 - gusta-implement-task T1043 (an omakase run that ends with a product of production quality: lane omakase-bar T1043 to T1048 in order; T1049 is independent)
