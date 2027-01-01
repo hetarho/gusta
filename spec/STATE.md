@@ -41,7 +41,7 @@ gusta-registered: true
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
 | ARCH | 122 | 122 | - | 0 |
-| WEB | 132 | 132 | - | 0 |
+| WEB | 133 | 133 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -57,6 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T1038 | Say in the notice of an unsaved sketch how to see it | WEB | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -146,3 +147,4 @@ gusta-registered: true
 - gusta-implement-task T982 (open environment values: T982, then T983 and T984)
 - gusta-implement-task T1001 (an omakase discussion that asks for a product somebody would miss: one lane, T1001 first, then T1002, T1003)
 - gusta-implement-task T1004 (an omakase project proposes, waits for the approval and reports: one lane, T1004, T1006 and T1013 first, then T1005, T1007, T1008, T1009, T1010, T1011, T1012; after T1001 to T1003 have landed)
+- gusta-implement-task T1038 (the notice of an unsaved sketch preview)
