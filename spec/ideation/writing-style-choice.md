@@ -20,6 +20,7 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [o] So the style is one rule with two forms: explain in short formal sentences, set side by side in bullets. One sample would have missed it: the choice shows a report and a decision ← the two picks differ
 - [?] The guide travels the way of the learned defaults, as its own entry with an example longer than one line ← recommended: every session GUSTA starts carries those already →~ARCH-39
 - [o] Third pick, blind, between two models under the same guide and example, three messages each: the set of gpt-6.3-astra over that of claude-opus-5-6 ← the owner's pick 270101. One judgement: a direction, no proof
+- [o] Lower models under the same guide, 21 texts: claude-haiku-5-5 and gpt-6-luna each stated a fact wrongly and were left out. Of one proposal by each of the other five beside gpt-6.3-astra, blind, the owner found gpt-6.1-sol and gpt-6.3-astra comfortable, not claude-sonnet-5-6, gpt-6-sol, gpt-6.1-terra, gpt-6.2-sol ← the owner's pick 270101. One text each, that of gpt-6.3-astra read before: a direction, no proof
 - [?] The guide also bounds length: say each thing once, and lay out options only when there is a real choice ← recommended: the picked set had 948 characters, the other 1433, with an option list in every message
 - [?] The instruction weighs more than the model ← the texts rejected that day were by gpt-6.3-astra too, under another instruction and on other topics
 - [x] A learned default alone →~ARCH-39 ← one line of at most 160 characters holds no example, and it is learned from repeated complaints, not from a choice
@@ -41,5 +42,5 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] WEB: whether the choice and the present style have a place in the menu
 
 ## open
-- Does a Gemini model under the same guide write more comfortably than the picked set?
+- Do the Gemini models, the lower ones too, under the same guide write as comfortably as gpt-6.3-astra and gpt-6.1-sol?
 - The owner's word on the points marked [?] above
