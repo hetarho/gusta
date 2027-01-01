@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r134 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r135 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -685,6 +685,11 @@ gusta-first: [1, 2, 5]
   - The product is one process without administrator rights →=ARCH-18. The project's coordinator supplies the command that builds it and the command that serves it, when the owner first asks to host, and they are kept for the project. A project without both has no hosted product and the view says how to ask for one.
     - The serve command binds to 127.0.0.1 on `$PORT` only. It gets the saved environment values and nothing of a project session's environment.
     - Every path is answered, `/api/` and `/local/` included, and the product sees the host name and the address of the visitor. ← a product serves its own API, which a preview does not →~WEB-6
+    - The product gets a folder for its data, named to it in `DATA_DIR`. It is one per project, outside the worktrees of the versions, and every version gets the same one. ← what people stored must outlive a publishing
+      - A value the owner saved under that name wins.
+      - Publishing, returning to an earlier version, stopping and a restart never empty it. During a swap two versions use it for a moment.
+      - Only the published product gets it: no build, preview or look at the product does.
+      - Removing the project leaves it in place, as it leaves the project's folder →~WEB-7. Nothing but the owner deletes it.
   - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
     - Exception: the press that approves the proposal of an omakase project →=WEB-73 covers one publishing of that project without a card.
       - The server alone keeps this consent and sets it from the press. It holds for the project's address under the preview base, and is used up when a publishing succeeds or the work ends.
@@ -1090,7 +1095,7 @@ gusta-first: [1, 2, 5]
   - Only a trusted device starts one, approves its proposal, asks for another idea, gives it more or puts it away. An external session does not. ← the press publishes
     - An external session with the room in its scope →=WEB-32 reads the work, gives advice, stops it, lets it go on and takes it over. It is not told the tools and the models of the participants →~WEB-67.
   - The room opens at once, before anything is decided, and is called by words that say its name is being chosen. The settled name replaces them everywhere. The folder keeps its first name.
-  - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned.
+  - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned. The settling of the look →=ARCH-72 is a step with a word of its own.
     - The colour is never the only sign, and a screen reader reads the word.
     - The row stands in the order of every row.
   - While the room needs an answer →=WEB-10 its row on home is lit. ← a row that waits looked the same as one at work
@@ -1173,7 +1178,7 @@ gusta-first: [1, 2, 5]
   - There is no screen that lists or manages files. ← they clean up by themselves
   - An external session attaches photos only →=WEB-32. Its + button opens the choice of images at once, without the popover.
 - WEB-73 [o] The proposal of an omakase project →=ARCH-59 is one sheet in the Chat view of its room, with the talk about it below.
-  - The sheet shows the name, the purpose, the person and the situation, what they use now, what is better, the features to build and what is not built.
+  - The sheet shows the name, the purpose, the person and the situation, what they use now, what is better, the features to build and what is not built. What comes after the first version →=ARCH-59 is named there as such.
   - After a change it carries the number of its version and the count of changes. New words are marked, removed ones are struck through, and parts without a change fold into one line that opens them. The marks are never by colour alone.
     - The marks compare with the version before. Earlier versions can be opened from the sheet.
   - The talk stands below: what the owner wrote and the answer of the orchestrator under its tool's name. The input box says that a question or a change can be written there. While an answer is written, a line says so.
@@ -1299,6 +1304,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r135 270101 WEB-48✎ A hosted product had no place for data that outlived a publishing → one folder per project in `DATA_DIR`. · WEB-68✎ The steps of the work had no word for the look → they have one. · WEB-73✎ What is not built was one list → it also names what comes after the first version.
 - r134 270101 WEB-76+ The card and the sheet knew learned defaults alone → also the picked writing style.
 - r133 270101 WEB-53✎ The notice of an unsaved sketch spoke of the save alone, above words that no sketch hangs → it says first how to see the preview, and stands in place of those words.
 - r132 270101 WEB-68✎ A start was refused while another omakase project worked → it is allowed, and a notice at each press that begins work says how many others work.
