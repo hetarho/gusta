@@ -10,8 +10,9 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { openConversation, PLANNER } from '../src/conversations.mjs'
 import { create as createTimer } from '../src/host-yammy.mjs'
-import { endLanded, serveLanded, servingOf } from '../src/omakase-serve.mjs'
+import { endLanded, LOOK_SERVE, serveLanded, servingOf } from '../src/omakase-serve.mjs'
 import { changeOmakase, nextOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
+import { takePictures } from '../src/page-pictures.mjs'
 import { allowRoute, filterAnswer } from '../src/publish-external-allow.mjs'
 import { CONTRACT, projectId, webStateDir } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
@@ -493,6 +494,19 @@ test('the land branch is served by the commands of the architecture, and its wor
   assert.deepEqual([looked.pages.length, looked.pages[0], looked.pages[1]], [12, '/', '/p?at=0'])
   assert.equal(await (await fetch(`http://127.0.0.1:${looked.port}/`)).text(), 'built\nlooked,')
   await endLanded(root, { before: looked.before })
+
+  // A `/` that answers 500 costs its own address alone: the product is served, the others are pictured and `/` is missed.
+  writeFileSync(path.join(root, 'server.cjs'), "require('node:http').createServer((req, res) => { res.statusCode = req.url === '/' ? 500 : 200; res.end('page') }).listen(process.env.PORT, '127.0.0.1')")
+  writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture)
+  git('commit', '-q', '-am', 'failing first page')
+  const readyMs = LOOK_SERVE.readyMs, shots = mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-shots-'))
+  t.after(() => { LOOK_SERVE.readyMs = readyMs; rmSync(shots, { recursive: true, force: true }) })
+  LOOK_SERVE.readyMs = 20_000
+  writeFileSync(path.join(shots, 'chromium'), `#!${process.execPath}\nconst file = process.argv.find(arg => arg.startsWith('--screenshot=')).slice(13)\nrequire('node:fs').writeFileSync(file, Buffer.from('${PNG.toString('hex')}', 'hex'))\n`, { mode: 0o755 })
+  const partly = await serveLanded(root)
+  const taken = await takePictures({ origin: `http://127.0.0.1:${partly.port}`, paths: partly.pages, out: path.join(shots, 'out') }, { env: { PATH: shots }, platform: 'linux' })
+  await endLanded(root, { before: partly.before })
+  assert.deepEqual([taken.ok, taken.files?.map(({ path }) => path), taken.missing], [true, ['/list', '/list'], ['/']])
 
   // One that never answers leaves nothing either.
   writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture.replace('node server.cjs', 'exit 3'))

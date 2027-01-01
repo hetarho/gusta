@@ -59,7 +59,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1048 | The room names the step that settles the look | WEB ARCH | T1047 | todo |
 | T1049 | A hosted product keeps its data over a new publishing | WEB ARCH | - | todo |
-| T1051 | Fix review findings of T1047 | ARCH | - | todo |
+| T1051 | Fix review findings of T1047 | ARCH | - | doing@270101.omkq |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -4,7 +4,7 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { SHOWCASE_STEPS } from './branch-serve.mjs'
-import { MAX_PICTURE_PATHS, isPath } from './page-pictures.mjs'
+import { MAX_PICTURE_PATHS, PICTURE_TIME, isPath } from './page-pictures.mjs'
 import { branchPlan, readSetting, readSettings } from './settings.mjs'
 import { git } from './workspace.mjs'
 
@@ -23,6 +23,20 @@ export function servingOf(architecture) {
   return { build, serve, look, pages: pages.length ? pages : ['/'] }
 }
 
+// The product is ready once a page of the look answers without a server error. A page that fails or stays silent costs its
+// own address alone (`takePictures`). With nothing listening yet, no other page is asked.
+const readyBy = (pages) => async (url, ms) => {
+  const { probeView } = await import('./vibe-ab.mjs'), until = Date.now() + ms
+  let answer
+  for (const page of new Set(['/', ...pages])) {
+    const left = until - Date.now()
+    if (answer && left <= 0) break
+    answer = await probeView(`${url.slice(0, -1)}${page}`, Math.min(Math.max(left, 1), PICTURE_TIME.pageMs))
+    if (answer.ok || (answer.error && answer.error !== 'timeout')) break
+  }
+  return answer
+}
+
 const treesOf = async (root) => (await git(root, ['worktree', 'list', '--porcelain'])).split('\n').filter((line) => line.startsWith('worktree ')).map((line) => line.slice('worktree '.length))
 const landOf = async (root) => branchPlan((await readSettings({ root })).values).land ?? (await git(root, ['symbolic-ref', '--short', 'HEAD'])).trim()
 
@@ -37,7 +51,7 @@ export async function serveLanded(root, { takenPorts = [], searchPath = null } =
   if (searchPath) process.env.PATH = searchPath
   const before = await treesOf(root)
   try {
-    const { port } = await SHOWCASE_STEPS.serve({ targetRoot: root, branch, command: `unset DATA_DIR\n${build ? `{ ${build}\n} && { ${run}\n}` : run}`, readyTimeoutMs: LOOK_SERVE.readyMs }, { check: CHECK, limitMs: LOOK_SERVE.limitMs, takenPorts })
+    const { port } = await SHOWCASE_STEPS.serve({ targetRoot: root, branch, command: `unset DATA_DIR\n${build ? `{ ${build}\n} && { ${run}\n}` : run}`, readyTimeoutMs: LOOK_SERVE.readyMs }, { check: CHECK, limitMs: LOOK_SERVE.limitMs, takenPorts, probe: readyBy(pages) })
     return { port, pages, before }
   } catch (error) {
     await endLanded(root, { before }).catch(() => {})
