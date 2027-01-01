@@ -95,6 +95,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270101 update-ssot ARCH r124 WEB r135; create-task T1043 to T1049
 - 270101 ideation omakase-real-product converted
 - 270101 gusta-update-ssot ARCH WEB start
 - 270101 ended the reservation of style at 2027-01-01T22:08Z
@@ -114,4 +115,3 @@ gusta-kind: sessions
 - 270101 ended the reservation of omkmany at 2027-01-01T13:19Z
 - 270101 T1033 done
 - 270101 T1033 done
-- 270101 ended the reservation of omarow at 2027-01-01T12:35Z
