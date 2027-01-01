@@ -9,12 +9,16 @@ import { vibeLoop } from '../src/vibe-loop.mjs'
 import { commit, fixture, git } from './helpers/landing-fixture.mjs'
 import { vibeTask } from './helpers/unit-policy.mjs'
 
-test('request instructions fit the previous budget without loading a planning skill', async () => {
-  const prompt = await agentPrompt({ role: 'unit', workspace: process.cwd(), tag: 'ab', recovery: { reason: 'request', request: 'Work' } }, 'codex')
+test('request instructions fit their budget without loading a planning skill', async () => {
+  const prompt = await agentPrompt({ role: 'unit', workspace: process.cwd(), tag: 'ab', requestFile: '/tmp/request.txt', recovery: { reason: 'request', request: 'Work' } }, 'codex')
   const instructions = prompt.slice(prompt.indexOf('Run one gusta-start'), prompt.indexOf('Assignment JSON:'))
-  assert.ok(instructions.length <= 5260 && Buffer.byteLength(instructions) <= 6998)
+  // Measured 5818 characters and 7587 bytes with the breadth rule (T1030).
+  assert.ok(instructions.length <= 5850 && Buffer.byteLength(instructions) <= 7620)
   assert.doesNotMatch(instructions, /gusta-(?:update-ssot|create-task)|Do not implement/)
-  assert.match(instructions, /For handoff run cliCommand vibe task gaps .*impl notes.*SSOT.*vibe plan-push/)
+  assert.match(instructions, /For handoff run cliCommand vibe task gaps <new IDs> --request-file '\/tmp\/request\.txt' .*impl notes.*SSOT.*narrowed.*vibe plan-push/)
+  assert.match(instructions, /also when gaps are skipped, compare the whole plan with the request: .*as broad as written .*each kind the code already takes\. .*impl notes and with cliCommand vibe inbox add --kind decided .*--about direction/)
+  assert.ok(instructions.indexOf('compare the whole plan') < instructions.indexOf('vibe plan-apply --commit'))
+  assert.doesNotMatch(prompt.slice(prompt.indexOf('Assignment JSON:')), /requestFile/)
   let last = -1
   for (const step of ['Work', 'cliCommand vibe status --section summary', 'cliCommand vibe brief <IDs>', 'cliCommand vibe plan-apply --schema',
     'cliCommand vibe plan-apply --commit --file <json> --tag ab', 'cliCommand vibe plan-push --commit <sha>', 'cliCommand vibe task start <ID> --tag ab',
@@ -59,7 +63,9 @@ async function runRequest(t, { count = 1, handoff, replay, broken = false, local
       return { exitCode: 0, result: { verdict: 'approved', summary: 'Ready', findings: [] } }
     }
     let id = job.brief?.taskId
+    assert.equal(job.requestFile, job.recovery?.reason === 'request' ? requestFile : undefined)
     if (job.recovery?.reason === 'request') {
+      assert.equal(job.recovery.requestFile, undefined)
       if (!events.length && (replay || handoff === 'sync')) {
         const other = path.join(temporary, 'other')
         await git(root, 'worktree', 'add', other, 'plans')
@@ -77,6 +83,7 @@ async function runRequest(t, { count = 1, handoff, replay, broken = false, local
         events.push('publish')
         assert.equal(job.recovery.from, base)
         assert.doesNotMatch(recoveryText(job.recovery), /plan-apply/)
+        assert.match(recoveryText(job.recovery), /compare the whole plan with the request/)
         assert.match(recoveryText(job.recovery), /plan-push --commit/)
         if (handoff === 'refused') return { exitCode: 0, result: { kind: 'planning', id: 'T001', outcome: 'parked', pushed: false, next: '' } }
         await publish()

@@ -57,8 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1029 | Compare the plan with its request in a gap reading | ARCH | - | todo |
-| T1030 | Have planning sessions keep the breadth of the request | ARCH | T1029 | todo |
 | T1031 | Keep and count what became of each Yammy proposal | ARCH | - | todo |
 | T1032 | Set the options of a Yammy proposal side by side in the request to the owner | ARCH | T1031 | todo |
 | T1035 | Light the dot of an omakase room only for answers to the owner | WEB | - | todo |

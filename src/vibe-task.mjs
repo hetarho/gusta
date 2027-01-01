@@ -23,7 +23,7 @@ const fail = (message, details = []) => { throw new SkillPackageError(message, d
 const STATE = 'spec/STATE.md'
 const NEXT_LIMIT = 3
 // Options of `vibe task gaps` alone.
-const GAPS_OPTIONS = ['provider', 'model', 'effort', 'parallel', 'timeoutMs', 'dryRun']
+const GAPS_OPTIONS = ['provider', 'model', 'effort', 'parallel', 'timeoutMs', 'dryRun', 'requestFile']
 // result lines still holding the template text (`at` is fine when --at replaces it).
 const UNFILLED = /^- (outcome|at|verified|limits): <[^>]*>$/
 
