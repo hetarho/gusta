@@ -4,6 +4,7 @@
 import nodeFs from 'node:fs'
 import path from 'node:path'
 import { SECRET_LITERALS } from './toolkit-manifest.mjs'
+import { findSecretLeaks } from './toolkit-secrets.mjs'
 import { webStateDir } from './web-contract.mjs'
 
 // The numbers of the hosted product. Other modules name them.
@@ -294,6 +295,14 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
     })
   }
 
+  // Every secret value of the project, those of the kept copies included.
+  function secretsOf(project) {
+    const { saved, isOpen } = openness(project)
+    const secrets = new Set([...[...saved].filter(([name]) => !isOpen(name)).map(([, value]) => value), ...copySecrets(project)])
+    secrets.delete('')
+    return secrets
+  }
+
   function dropCopy(project, version) {
     fs.rmSync(copyFile(project, version), { force: true })
     fs.rmSync(openedFile(project, version), { force: true })
@@ -447,10 +456,13 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
     // `text` with every secret value of the project replaced, those of the kept copies included: a version that runs
     // may still print a value the owner has replaced since. An open value stays, unless a secret one has the same text.
     mask(project, text) {
-      const { saved, isOpen } = openness(project)
-      const secrets = new Set([...[...saved].filter(([name]) => !isOpen(name)).map(([, value]) => value), ...copySecrets(project)])
-      secrets.delete('')
-      return maskSpans(text, secrets)
+      return maskSpans(text, secretsOf(project))
+    },
+
+    // Whether `text` holds a secret value that `mask` would replace, or a usual encoding of one. One too short to tell from
+    // ordinary text does not count, as with the secrets of a toolkit.
+    holdsSecret(project, text) {
+      return findSecretLeaks(text, [...secretsOf(project)].map(value => ({ id: 'live', value }))).length > 0
     },
 
     // The record, the values, every copy and whatever else the project's folder holds.

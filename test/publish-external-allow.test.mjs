@@ -20,6 +20,7 @@ const ALLOWED = {
 const REFUSED = [
   'session', 'pair', 'pairCode', 'lobbyFrame', 'newLobbyConversation', 'projects', 'addProject', 'removeProject', 'openPreview', 'closePreview',
   'accounts', 'refreshAccounts', 'addAccount', 'removeAccount', 'signIn', 'signInState', 'signInInput', 'signInCancel', 'answerRights', 'withdrawRights',
+  'letters', 'answerLetter', 'takeLetters',
   'external', 'issueExternalCode', 'cancelExternalCode', 'answerExternal', 'endExternalSession', 'endExternalSessions', 'removeExternalRight', 'removeExternalRights',
   'externalHost', 'connectExternalHost', 'disconnectExternalHost',
   'push', 'subscribePush', 'unsubscribePush',
@@ -161,7 +162,7 @@ const event = (stream, kind, data, id = 1, conversation = undefined) => ({ id, a
 const COMMANDS_ASKED = { build: 'npm run build', serve: 'npm start' }
 const publishRequest = (state, more) => ({ id: 'p1', project: 'a', conversation: 'c', commit: 'f'.repeat(40), subject: 'Add the cart', ahead: 2, at: 'T', state, reason: null, ...more })
 const NOTICE_SHOWN = ['done', 'question', 'stopped', 'preview-failed', 'rights', 'publish-request', 'publish-failed', 'keeps-ending']
-const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned', 'tool-behind', 'tool-not-working']
+const NOTICE_HIDDEN = ['account-switch', 'sign-in', 'screen-skipped', 'owner-returned', 'tool-behind', 'tool-not-working', 'letter']
 
 test('each allowed answer is reduced to the scope', () => {
   const room = id => ({ id, name: id, state: 'idle', status: '' })
@@ -213,7 +214,7 @@ const KINDS = {
   rooms: { stream: 'lobby', data: { id: 'a', name: 'a', state: 'idle', status: '' } },
   previews: { stream: 'system', data: { closed: { id: 'p', project: 'a', kind: 'branch', name: 'n', reason: 'gone' } } },
   rights: { stream: 'room:a', data: { ...request('a', 'done'), ...secret }, shown: request('a', 'done') },
-  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null,
+  accounts: null, connection: null, domain: null, owner: null, upgrade: null, external: null, model: null, kit: null, move: null, live: null, tools: null, letter: null,
   omakase: { stream: 'room:a', data: omakaseRecord(), shown: shownOmakase },
   publish: { stream: 'room:a', data: publishRequest('waiting', { commands: COMMANDS_ASKED }), shown: publishRequest('waiting') },
   conversations: { stream: 'room:a', data: { ...record('c'), root: '/secret' }, shown: record('c') },

@@ -2071,6 +2071,8 @@ export function create(context) {
       asking.delete(id)
       for (const known of [kits, kitRead]) known.delete(id)
       for (const name of ['live', 'omakase']) flags[name].delete(id)
+      // Before the mark of the room ends, which an ending letter keeps (WEB-74).
+      context.services.letters?.forget(id)
       await context.services.rights?.forget(id)
       // Ending a waiting request looks the still listed project up again.
       rooms.delete(id)

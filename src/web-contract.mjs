@@ -674,6 +674,30 @@ import { ENV } from './env-names.mjs'
  * @property {{host: string, reason: string} | null} failed the last change since the server started that did not end well: a
  *   name that was not connected, or what is left of a removed one. The next change of a name clears it.
  *
+ * @typedef {object} Letter a request of one project to another (WEB-74), as `GET /api/rooms/:id/letters` gives it to a trusted device
+ * @property {string} id
+ * @property {{project: string | null, name: string, conversation: string | null}} from `project` is null once it is removed
+ * @property {{project: string | null, name: string, conversation: string | null, work: string | null}} to `conversation`: where
+ *   its card stands. `work`: the one that works on it.
+ * @property {string} what
+ * @property {string} why
+ * @property {string} done how the sender will know that it works
+ * @property {string | null} parent the letter that the sending conversation works on
+ * @property {string} state one of CONTRACT.letterStates
+ * @property {string} at ISO time of sending
+ * @property {string | null} commit of a done one, the full hash
+ * @property {string | null} text the answer, the reason of a failure or the owner's words of a refusal
+ *
+ * `GET /api/rooms/:id/letters` answers `{letters, stopped}`: the letters of both directions, oldest first, and the projects
+ * `{id, name}` whose letters the room takes no more. `POST …/letters/:letter` takes `{answer, words?, stop?}`, `answer` one of
+ * CONTRACT.letterAnswers, and answers the same: `allow` and `refuse` in the receiving room, `withdraw` and `end` in the
+ * sending one. `DELETE …/letters/stopped/:project` takes a stop back. A `letter` event `{project, id}` on the `room:` stream of each
+ * side tells a change, and a client reads the letters again. `id` is null when only the stopped projects changed.
+ * `GET /project/letters` answers `{projects: [{id, name, root}]}`, the others of the server, and with `?id=` one letter of the
+ * token's project. `POST` takes `{action}` with `send` `{to, what, why, done, conversation?}`, `done` `{id, commit, text}`, `fail`
+ * `{id, text}` or `withdraw` `{id}`, and answers the letter. A project reads no conversation of the other side.
+ * Refusals: 400 for the form, 404 for what is not known, 409 for a guard.
+ *
  * @typedef {object} Previews
  * @property {(preview: {project: string, kind: 'branch' | 'variant' | 'sketch', name: string, port: number, conversation?: string, keepPrevious?: boolean}) => Promise<{id: string, url: string}>} open
  *   `conversation`: the one whose session opens it. Its closing is told there, and in none when it is not the project's
@@ -783,6 +807,7 @@ export const SERVICES = {
   live: './publish-live.mjs',
   accounts: './web-accounts-view.mjs',
   rights: './host-rights.mjs',
+  letters: './web-letters.mjs',
   progress: './web-progress.mjs',
   exhibits: './web-exhibits.mjs',
   releases: './web-releases.mjs',

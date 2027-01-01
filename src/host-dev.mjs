@@ -42,6 +42,7 @@ export const DEV_SERVICES = {
   live: 'prod owns the hosted products: dev starts, stops and routes none',
   accounts: 'prod owns account changes and sign-in processes',
   rights: 'prod owns rights requests and decisions',
+  letters: 'prod owns the letters between projects',
   progress: 'prod reads the projects',
   exhibits: 'prod reads the projects',
   releases: 'prod reads the projects and holds the published commit',

@@ -119,7 +119,7 @@ test('no exported function returns a value', () => {
   const returned = [
     store.setValue(PROJECT, 'TOKEN', secret), store.names(PROJECT), store.read(PROJECT), store.projects(), store.folder(PROJECT),
     store.copyValues(PROJECT, 'v2'), store.copyFile(PROJECT, 'v2'), store.copyIsCurrent(PROJECT, 'v2'),
-    store.mask(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
+    store.mask(PROJECT, `token=${secret}`), store.holdsSecret(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
     store.setNeeds(PROJECT, [{ name: 'TOKEN', needed: true, about: 'The token' }]), store.needs(PROJECT),
     store.dropCopy(PROJECT, 'v1'), [...store.told(PROJECT)], store.setSecret(PROJECT, 'TOKEN'), store.undoValue(PROJECT, 'TOKEN', 'at'),
     store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
@@ -127,7 +127,7 @@ test('no exported function returns a value', () => {
   assert.throws(() => store.setOpenValue(PROJECT, 'TOKEN', 'x', 0), error => !/S3CRET/.test(error.message))
   assert.doesNotMatch(JSON.stringify(returned), /S3CRET/)
   assert.deepEqual(Object.keys(store).sort(), [
-    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds',
+    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'holdsSecret', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds',
     'setOpenValue', 'setSecret', 'setValue', 'told', 'undoValue', 'write',
   ])
   assert.deepEqual(Object.keys(storeModule).sort(), ['LIVE', 'MASK', 'createLiveStore'])
