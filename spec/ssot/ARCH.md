@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r123 | Development and verification rules for the GUSTA kit.
+> r124 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -978,8 +978,9 @@ gusta-first: [1, 3, 5]
 - ARCH-59 [o] Yammy Omakase (오마카세) is a mode in which agents propose what to build and, once the owner has approved it, build it as a new project by themselves. The owner hears twice: the proposal before anything is built, and the report at the end. ← a product that nobody wanted was seen only when it was finished
   - It has these steps, in this order:
     - Step 1: The discussion settles what to build.
-    - Step 2: The orchestrator writes the product purpose and a list of at most five features up to the first deployment. The other participants review it once.
-      - A finding blocks when the plan needs what no idea may need, a feature is not usable by itself, the whole cannot be finished in the time, or the plan gives the person it is for no reason to use it instead of what they use now.
+    - Step 2: The orchestrator plans the whole product, cuts its first version out of it, and writes the product purpose and the at most five features the building begins with. The other participants review it once.
+      - What belongs to the whole and comes after the first version is named with what is not built.
+      - A finding blocks when the plan goes past what a product may need →=ARCH-73, stays below the bar →=ARCH-71, has a feature that is not usable by itself, has a first version that cannot be finished in the time, or gives the person it is for no reason to use it instead of what they use now.
       - The orchestrator changes the plan for a finding of the last kind. A reason for leaving the plan as it is does not answer it.
     - Step 2a: The settled plan is the proposal to the owner. Nothing is built before the owner approves it.
       - It says whom it is for and in which situation, what they use now, what is better, the features to build and what is not built.
@@ -988,20 +989,23 @@ gusta-first: [1, 3, 5]
       - Another idea starts a new discussion that knows the ideas turned down and the owner's words. The limit of two discussions without an idea counts anew.
       - Only the owner's own press approves. No session, message, passing of time or advice stands for it. ← a sentence in a talk can be meant as praise
       - While the proposal waits, no session runs except the one that answers the owner. The project does not count as working.
-    - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project.
+    - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project. It carries the whole product as planned, its data included →=ARCH-73, and is not the smallest one that the first feature gets by with.
+    - Step 3a: A second proposal settles the look of the product before the first feature →=ARCH-72.
     - Step 4: Each feature is one Yammy proposal →=ARCH-50, one after another.
-      - After each feature that landed the participants look at the real product: it runs from the land branch, and pictures of its pages in the width of a phone and of a desktop are taken. Each one says in one message what it sees and what it would change.
+      - After each feature that landed the participants look at the real product: it runs from the land branch, and pictures of its key screens in the width of a phone and of a desktop are taken →=ARCH-72. Each one says in one message what it sees and what it would change, and whether the product reaches the bar →=ARCH-71.
       - The orchestrator then settles the rest of the plan. It may reshape the concept and the look, change, add, drop and reorder features, and have a landed one changed as a new feature.
-      - The person, the situation and the reason that the owner approved stay, and no change may need what no idea may need. Everything else is free. ← the owner approved whom it serves and why, and leaves the making to the agents
+      - The person, the situation and the reason that the owner approved stay, and no change goes past what a product may need →=ARCH-73. Everything else is free. ← the owner approved whom it serves and why, and leaves the making to the agents
       - In the last tenth of the period no look begins. One that has begun is finished.
-      - At most five features are still ahead at any time, and at most ten are begun in one cycle. Each change of the plan is kept as a decision of the orchestrator with its reason.
+      - At most five features are still ahead at any time. No count of features ends the building →=ARCH-71. Each change of the plan is kept as a decision of the orchestrator with its reason.
       - The core takes the pictures with a browser of the machine and starts it itself. It opens nothing but the address of the running product. No session starts a browser.
       - The setup check of an always-on server →~ARCH-32 reports a missing browser and a missing font for Korean, with what to install, and the first run installs both. The server starts without them. ← without the font every Korean word on a picture is an empty box
       - On a server set up earlier the check names them, and they are installed as any system package is, after the owner allowed it →=ARCH-18.
       - Where no picture can be taken, the look goes on from the code. The record and the report say that the product was not seen. A look that fails never stops the work.
     - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
-      - A finding blocks when the product does not start, a landed feature does not work, or the product needs what no idea may need.
-      - After a repair the review looks again. After two repairs a finding that still blocks ends the work without a deployment. Findings that do not block are told to the owner.
+      - A finding blocks when the product does not start, a landed feature does not work, a key flow cannot be finished by the person it is for, the settled look is not carried through, a screen is plainly unfinished, or the product goes past what it may need →=ARCH-73.
+      - The reviewers get the newest pictures of the key screens.
+      - After a repair the review looks again. In the review after the second repair only the first two and the last of these block, and one that still does ends the work without a deployment. ← a product that works is worth showing to the owner with its flaws named
+      - Findings that do not block are told to the owner.
     - Step 6: The product is published →=WEB-48. At handover the orchestrator reports on the product, with what became different from the approved proposal and why, and the owner is asked →=WEB-70.
   - One agent alone never decides what to build.
     - Up to three participants discuss, each of another tool among the allowed ones that can run then.
@@ -1011,22 +1015,23 @@ gusta-first: [1, 3, 5]
   - The discussion has four rounds. In each one every participant writes one message in a fresh session that can only read.
     - Ideas: each one names one or two, without seeing those of the others. ← the first idea read pulls the others to it
       - Each idea names a particular person and the situation in which they need it, what they use for it now, and what makes it better for them than that. An idea without one of these is refused.
+      - An app for people, a tool for developers and the first version of a very large product are equally welcome. None is preferred for being small.
       - A common kind of app, such as a to-do list, a notepad, a timer or a habit tracker, is named only with a clear difference from those that exist. ← without this the participants met at the safest idea
     - Objections: each one answers all ideas, and may withdraw its own. It says whether the person would really change from what they use now.
     - Revision: each one improves its own ideas by the objections, may take over parts of the ideas of others, and may withdraw its own. An idea keeps its name, and no new idea is added. ← an objection that can only end an idea leaves the harmless one
-    - Vote: each one ranks the ideas left by how much the person would miss the product if it were gone, within the owner's direction and taste. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
-      - Whether an idea can be finished in the time is a condition to pass and never a reason to rank it higher.
-      - Each one also rejects every idea that the person would not miss, or that cannot be finished in the time. An idea is out when more than half of the other participants that voted reject it. Its author's own rejection does not count.
+    - Vote: each one ranks the ideas left by the bar →=ARCH-71, within the owner's direction and taste: would the person choose the product, keep using it and miss it if it were gone. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
+      - The time never counts for or against an idea. A large one is cut to a first version in the plan. ← a limit on time made the smallest idea win
+      - Each one also rejects every idea that the person would not miss. An idea is out when more than half of the other participants that voted reject it. Its author's own rejection does not count.
       - When the vote leaves no idea, a second discussion follows, as when every idea was withdrawn. It is told why the first ideas fell.
     - The participants know the owner's direction, where one was given, and the owner's global confirmed taste.
-  - No idea is allowed whose first deployment needs a payment, a secret value, personal data of users or an account at an outside service. ← only the owner decides these
+  - No idea is refused for wanting accounts, stored data, payment or an outside service. What the product does about them →=ARCH-73.
   - The orchestrator is the participant that stands highest for the kind orchestrate →=ARCH-52. It is settled when the participants are chosen, by that ranking alone. It keeps the seat of the planning agent →~ARCH-51 in every conversation of the project. Where its tool meets a limit, the next one that can run takes the seat with the same record.
   - In this project alone, and only after the approval, the orchestrator decides in the owner's place:
     - its pick of a wireframe or of a variant is final
     - it adopts a proposal, and that is the go-ahead for its decisions, tasks, implementation and showcase, and for the provider quota of these
     - an adopted proposal lands as any other work does, after an independent review →=ARCH-4
   - Each decision is kept with its reason as the orchestrator's. It is never shown or used as the owner's choice, taste or learned default.
-  - The orchestrator never approves a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing beyond the one that the owner's press covers →=WEB-48, or a matter of personal data or security. It asks the owner nothing meanwhile: it takes a way that needs none of these.
+  - The orchestrator never approves a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing beyond the one that the owner's press covers →=WEB-48, or a matter of personal data or security beyond what →=ARCH-73 allows. It asks the owner nothing meanwhile: it takes a way that needs none of these.
   - A proposal is complete when its work has landed. One that ends by repeated talk or finds no way is left out with its reason, and the next one starts. A foundation that ends so ends the work.
   - The owner chooses the longest period at the start: 1, 3 or 7 days. It begins with the approval and covers every step after it. The time in which the owner thinks and talks costs none of it.
     - The discussion and the plan before the approval have one day at most. At its end the owner is asked with the reason.
@@ -1146,8 +1151,51 @@ gusta-first: [1, 3, 5]
   - It covers what is written to the owner: answers, questions and proposals. Documents under `spec/`, code, commits and the fixed words of the screens keep their own rules.
   - An explicit instruction on the form of an answer wins over it. Without a kept style nothing is carried.
   - A delegated run, and a conversation that a planning agent leads →=ARCH-51, neither offers samples, nor picks, nor removes a style. Reading the kept style stays allowed there.
+- ARCH-71 [o] The goal of an omakase project →~ARCH-59 is an attractive product of production quality, made the way a small company makes one. ← a run that was told only its limits ended at the smallest thing that kept them
+  - The bar: the person it is for would choose the product over what they use now, keep using it and find it worth paying for, and nobody would be embarrassed to show it to customers.
+    - It has a look of its own, real words and pictures, and states for empty, loading, failed and full.
+    - Its key flows work from the first visit to the return on another day.
+    - It need not be large. A first version of something large counts when what it does is finished.
+  - Every prompt of the work that decides or judges names this goal before any limit: the discussion, the plan, its review, the seat of the orchestrator, the looks and the last review.
+  - Quality ends the building, not a count. At each look →=ARCH-59 every participant says whether the product reaches the bar and, if not, what stands most in the way for the person it is for.
+    - The orchestrator may end the building only when more than half of those who spoke say that it does. Where nobody could speak, it decides alone.
+    - What stands most in the way comes first in the rest of the plan. Polish that the person would not notice never keeps the building going. ← a judge who can always wish for more would use the whole period
+    - A look that failed twice, or whose orchestrator names nothing to build although the majority is missing, leaves the features already planned. With none planned the work goes to the review, and the report says that the bar was not reached. ← a step that cannot be finished must not hold the work
+    - Without that majority the building otherwise goes on until the last part of the period →=ARCH-59. The review and the deployment then follow with what has landed, and the report says what is missing.
+- ARCH-72 [o] An omakase project →~ARCH-59 settles its look as a step of its own, before the first feature, and every later screen follows it. ← the grey of a wireframe became the product's colours where nobody had decided them
+  - The coordinator has at least three complete looks made. Each shows the same key screens of the planned product, at least three of them, in real colours, type, words and pictures, in the width of a phone and of a desktop.
+    - They differ at first glance in mood, type, colour and the kind of pictures, not in the place of a button.
+    - The coordinator sees pictures of each and has what looks wrong repaired →=ARCH-50, before the orchestrator picks.
+  - The orchestrator picks one and looks at the pictures first. Where it could not open them, it has them taken again and never picks from the code alone.
+    - Where they cannot be taken or opened a second time either, it picks by what the coordinator reports to have seen, and its reason says so. Where nobody could see any, such as on a machine without a browser, it picks from the code and says that.
+  - The pick becomes a design domain of the project's spec: its tokens, type, surfaces, pictures, motion and tone of words, with the picked screens kept in the repository as the reference.
+  - Pictures are generated wherever the product gains by them: illustrations, icons, a mark, a cover, sample content.
+    - They are made by a session whose tool can generate pictures, and are kept in the repository in the size they are shown. The product never loads them from elsewhere.
+    - Where no allowed tool can, the looks use drawn graphics, and the report says so.
+  - A wireframe of a later feature uses the settled tokens. Colours and type of a wireframe without them never reach the product.
+  - A step that finds no way does not end the work: the features begin, and the looks at the product →=ARCH-59 name what is missing.
+  - A project that had begun a feature before this step existed has no such step.
+  - The architecture names how the product is looked at, beside how it is built and served: a command that serves it filled with made-up example data, and the address of each key screen and of its important states, at most 12, `/` first.
+    - Each address opens its screen directly, also one behind a sign-in. What makes this possible answers only under that command and never in the published product. ← it would let anyone past the sign-in
+    - A project without that command is looked at with the one that serves it.
+    - A feature that adds or changes a key screen keeps the list true.
+  - An address that cannot be shown costs only its own picture. The participants are told which ones are missing.
+  - A picture that an answer names stays as it is until the proposal has ended, also when the same port is photographed again. ← in four of nine comparisons the orchestrator picked without having seen a picture (measured 270101)
+- ARCH-73 [o] A product of an omakase project →~ARCH-59 may have accounts and keep the data of its users, and builds payment and outside services up to the switch that the owner turns on. ← products that could keep nothing were not worth returning to
+  - It starts and its key flows work with no value entered by the owner.
+  - Data: in files of the product's own, a database file included, in the folder the host gives it →~WEB-48. No database or other service runs beside the process.
+    - A change of the stored form keeps what is stored, and the version before it can still read it.
+    - Without that folder, such as in a preview, it uses one inside its own checkout.
+  - Accounts: the product's own sign-up and sign-in. It takes no more personal data than the product needs and says at the sign-up what is kept. Passwords are stored as salted hashes of a slow function, one person never sees the data of another, and a person can delete the account with its data.
+    - What needs a letter to the person, such as a forgotten password, counts as an outside service.
+  - Payment and outside services, a sign-in through another company and the sending of mail included: the whole flow is built behind one boundary with a stand-in that works without the service.
+    - The screen says that it is a test wherever the stand-in acts. It never asks for real card data and never claims that money moved or a letter was sent.
+    - The values that turn the real service on are named for Live →~WEB-48 as not needed. No session enters, asks for or reads one.
+    - No session opens an account at a service, and nothing is paid. The report says what is a stand-in, and that the real service was never tried.
+  - Out of reach stay health, identity and payment data of real people, and any use of a person's data beyond the product itself.
 
 ## chg
+- r124 270101 ARCH-71+ The work had limits and no goal, and ended at ten features → a bar of production quality, and a majority of the participants ends the building. · ARCH-72+ No step settled the look, and a look at the product saw its first pages → at least three complete looks before the first feature, generated pictures, and pictures of every key screen. · ARCH-73+ No payment, secret value, personal data, outside account or stored data → own accounts and stored data, and stand-ins for payment and outside services. · ARCH-59✎ Ideas that could not be finished in the time were rejected → they are cut to a first version; the last review blocked on what does not work → also on an unfinished flow, look or screen.
 - r123 270101 ARCH-70+ No way to set how GUSTA writes to the owner but an instruction of one line → a blind choice between samples, kept for every project and carried with the picked samples.
 - r122 270101 ARCH-43✎ The closed table also names the count of omakase projects at work on a server. · ARCH-59✎ One omakase project worked at a time on a server, and a second start or approval was refused → any number work at the same time, and the owner is told when others work.
 - r121 270101 ARCH-68✎ A proposal that ended before the owner was asked had no outcome → it counts as not asked. Omakase proposals were not named → they stay out of this record.

@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-real-product
-> st:open@270101 | stage:0 | An omakase run ends with an attractive product of production quality, as a small company would make it
+> st:converted@270101 | stage:3 | An omakase run ends with an attractive product of production quality, as a small company would make it
 
 ## vision
 The owner wants agents that work like a company and hand over an attractive product of production quality →~ARCH-59. The bar is that of the owner's own two family apps: a look of its own, generated pictures, accounts, stored data. It need not be a huge product. A tool for developers is as welcome, and so is the first usable version of a very large idea.
@@ -22,7 +22,7 @@ The first finished run missed this (measured 270101). It was told of limits and 
 - [o] Kept: the owner's approval of the proposal, the period, independent review, and the ends at repeated failure ← they protect the owner and cost no quality
 - [x] Repair the product of the first run ← the owner throws it away
 - [x] A document or design tool beside the product ← the owner wants none
-- [?] Accounts and personal data of users, payment and outside services; recommended: own accounts and stored data are allowed, while payment and outside services are built up to the switch that the owner turns on
+- [o] Own accounts and stored data are allowed. Payment and outside services are built up to the switch that the owner turns on ← the owner's choice
 
 ## shape
 - flow: discussion → plan of the whole product and its first version → owner approves → foundation → look stage → features with looks at all key screens → quality judgement → review → deployment
@@ -35,8 +35,8 @@ The first finished run missed this (measured 270101). It was told of limits and 
 - -
 
 ## domains
-- [o] ARCH: ARCH-59 goal, steps, limits and ends; ARCH-50 where the looks are shared
-- [o] WEB: WEB-48 data that outlives a publishing; WEB-68 and WEB-73 where their words name the old limits
+- [o] ARCH: goal, steps, limits, ends and looks →ARCH
+- [o] WEB: data that outlives a publishing, and the words of the steps and the proposal →WEB
 
 ## open
-- May a product of an omakase run take sign-ups and keep personal data of its users, and how far are payment and outside services built?
+- -
