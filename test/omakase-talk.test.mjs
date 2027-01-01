@@ -631,7 +631,9 @@ test('the report is told how the last look judged the bar', async (t) => {
     return reportPrompt(await p.read(), 'en').split('## The bar of production quality\n')[1].split('\n## ')[0]
   }
   assert.match(await of([true, true, false]), /The product reached the bar: 2 of 3[^]*after "F1" landed/)
-  assert.doesNotMatch(await of([true, true, false]), /gap 3/)
+  // A majority does not solve what another one named: the writer has no file to learn it from.
+  assert.match(await of([true, true, false]), /still stood in the way[^]*"gap 3"/)
+  assert.doesNotMatch(await of([true, true, true]), /in the way/)
   assert.match(await of([true, false, false]), /did not reach the bar: 1 of 3[^]*"gap 2"[^]*"gap 3"/)
   assert.match(await of([]), /Nobody judged/)
   const p = await built(t)

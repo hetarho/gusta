@@ -38,7 +38,9 @@ function reportSources(record) {
 const barLines = ({ judged, ready, reached, gaps, after }) => {
   if (!judged) return '- Nobody judged whether the product reaches the bar.'
   const count = `${ready} of ${judged} who judged at the last look, after ${JSON.stringify(after)} landed, said that it does.`
-  return reached ? `- The product reached the bar: ${count}` : `- The product did not reach the bar: ${count}\nWhat stood most in the way then:\n${list(gaps, 'Nothing was named.')}`
+  if (!reached) return `- The product did not reach the bar: ${count}\nWhat stood most in the way then:\n${list(gaps, 'Nothing was named.')}`
+  // The majority ends the building, and what the others named stays open.
+  return `- The product reached the bar: ${count}${gaps.length ? `\nWhat still stood in the way then, by the others:\n${list(gaps)}` : ''}`
 }
 
 // record: the omakase record at its end. language: `ko` or `en`.
