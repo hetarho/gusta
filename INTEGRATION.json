@@ -3405,7 +3405,7 @@
       "host": "srv2304254",
       "pid": 1364796
     },
-    "phase": "waiting-agent",
+    "phase": "verified",
     "signal": "2027-01-01T01:51:40.173Z",
     "cohort": [
       {
@@ -3491,15 +3491,18 @@
           "390px와 1280px PNG를 각각 열어 페이지 잘림을 확인한다."
         ],
         "expected": "두 사진 모두 페이지가 잘리지 않는다. 하나라도 잘리면 실패로 기록하고 별도 수정 태스크로 넘긴다.",
-        "observed": "단위 세션에서는 실행하지 않았다.",
-        "evidence": [],
-        "status": "not-run",
-        "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
+        "observed": "후보 커밋의 CLI와 서버의 google-chrome으로 시험용 페이지를 찍어 두 PNG를 열어 봤다. 390과 1280 모두 왼쪽·오른쪽 끝 글자와 한국어 문장이 잘리지 않고 보였다. 제품 화면이 아니라 작은 시험 페이지다.",
+        "evidence": [
+          "/srv/gusta/gusta/.git/gusta/v1/looks/port-47913/0-390.png",
+          "/srv/gusta/gusta/.git/gusta/v1/looks/port-47913/0-1280.png"
+        ],
+        "status": "pass",
+        "reason": "",
         "replaces": [],
         "stage": "integration",
         "required": true,
         "owner": "host",
-        "candidate": null,
+        "candidate": "7c2475b1a556138da6c80ac5a5cc2149ea0c2b55",
         "duplicationReason": ""
       }
     ],
