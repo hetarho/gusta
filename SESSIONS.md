@@ -104,6 +104,7 @@ gusta-kind: sessions
 | T1023 | letters | gusta-session-start-letters-0407e293 | 89cfb1e5e7a5 | 2027-01-01T03:57Z |
 
 ## log
+- 270101 gusta-update-ssot WEB-57 start
 - 270101 T1023 done
 - 270101 T1022 done
 - 270101 T1021 done
@@ -123,4 +124,3 @@ gusta-kind: sessions
 - 270101 sketch project-letters start
 - 270101 T1016 done
 - 270101 T1015 done
-- 270101 sketch yammy-pictures: ARCH-50 r117, T1015 T1016 planned
