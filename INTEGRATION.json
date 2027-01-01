@@ -3299,13 +3299,50 @@
       "branch": "gusta-session-start-omkappr-3d61f360",
       "head": "7185a59011f464639c8177734e1701b9289389e9",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T00:09:25.038Z",
+      "status": "paused",
+      "at": "2027-01-01T00:09:26.955Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "46eb683f-3c2d-43bf-8130-5f45f158afdb",
+    "owner": "omkappr",
+    "ownerId": "54eab3b04a129734c7cde431",
+    "via": "merge",
+    "land": "develop",
+    "base": "4ffec180942ce02be0ba73bf4ae64ecab6f45f64",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "7185a59011f464639c8177734e1701b9289389e9"
+    },
+    "at": "2027-01-01T00:09:26.955Z",
+    "deadline": "2027-01-01T12:31:38.338Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2082304
+    },
+    "phase": "preparing",
+    "signal": "2027-01-01T00:09:26.955Z",
+    "cohort": [
+      {
+        "id": "54eab3b04a129734c7cde431",
+        "tag": "omkappr",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omkappr-3d61f360",
+        "head": "7185a59011f464639c8177734e1701b9289389e9",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "1a254142-5732-49fa-bea6-546bf44261ab",
