@@ -35,17 +35,20 @@ const isSnap = async (file) => {
   return start.startsWith('#!') && start.includes('/snap/bin/')
 }
 
-export async function findBrowser(env = process.env) {
+// macOS puts no browser on PATH. Chrome in both places, then Chromium.
+const macBrowsers = (env, system) => ['Google Chrome', 'Chromium'].flatMap((name) =>
+  [system, path.join(env.HOME || os.homedir(), 'Applications')].map((folder) => path.join(folder, `${name}.app`, 'Contents', 'MacOS', name)))
+
+export async function findBrowser(env = process.env, { platform = process.platform, applications = '/Applications' } = {}) {
   // A relative entry of PATH would name a file of whatever folder the caller stands in.
   const folders = String(env.PATH ?? '').split(path.delimiter).filter((folder) => path.isAbsolute(folder))
-  for (const name of BROWSER_NAMES) {
-    for (const folder of folders) {
-      const file = path.join(folder, name)
-      try {
-        await access(file, constants.X_OK)
-        if ((await stat(file)).isFile() && !await isSnap(file)) return file
-      } catch { /* Not here. */ }
-    }
+  const files = BROWSER_NAMES.flatMap((name) => folders.map((folder) => path.join(folder, name)))
+  if (platform === 'darwin') files.push(...macBrowsers(env, applications).filter((file) => path.isAbsolute(file)))
+  for (const file of files) {
+    try {
+      await access(file, constants.X_OK)
+      if ((await stat(file)).isFile() && !await isSnap(file)) return file
+    } catch { /* Not here. */ }
   }
   return null
 }
@@ -56,6 +59,7 @@ const originOf = (origin) => {
   return new URL(origin)
 }
 const isPath = (value) => typeof value === 'string' && /^\/(?!\/)[\x21-\x7e]*$/.test(value)
+export const arePaths = (paths) => Array.isArray(paths) && paths.length > 0 && paths.length <= MAX_PATHS && paths.every(isPath)
 
 const hostOf = (url) => url.hostname.replace(/^\[|\]$/g, '')
 const portOf = (url) => Number(url.port || 80)
@@ -178,9 +182,9 @@ export async function takePictures({ origin, paths = ['/'], out } = {}, injected
   let proxy = null, root = null
   try {
     const target = originOf(origin)
-    if (!Array.isArray(paths) || !paths.length || paths.length > MAX_PATHS || !paths.every(isPath)) throw new Failure('failed')
+    if (!arePaths(paths)) throw new Failure('failed')
     if (typeof out !== 'string' || !out) throw new Failure('failed')
-    const executable = await findBrowser(env)
+    const executable = await findBrowser(env, { platform: injected.platform, applications: injected.applications })
     if (!executable) throw new Failure('no-browser')
     const urls = paths.map((value) => new URL(`${target.origin}${value}`))
     for (const url of urls) if (await ask(url, deadline - Date.now()) >= 400) throw new Failure('failed')

@@ -219,8 +219,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 오마카세 시작: 에이전트들이 무엇을 만들지 제안하고, 소유자가 승인하면 첫 배포까지 간다. 기간은
                                                 승인부터 센다. 프로젝트에 기록은 하나다.
                                                 --language는 소유자가 읽을 글의 언어. 생략하면 이 계정의 표시 언어
-  vibe omakase look --port <n> [--paths '/ /a'] --out <folder>
+  vibe omakase look --port <n> [--paths '/ /a'] [--out <folder>]
                                                 이 기기에서 실행 중인 제품의 화면을 390·1280 너비의 PNG로 찍는다(이 기기의 Chrome·Chromium). 경로는 8개까지
+                                                --out이 없으면 프로젝트 실행 폴더의 looks/port-<n>에 찍는다(같은 포트의 다음 촬영이 바꾼다)
   vibe omakase status | next                    기록과 다음 단계 확인 | 다음 단계가 토론·기획·리뷰면 실행하고, 그 밖의 단계는 이름만 알린다
   vibe omakase talk --text <text>               기다리는 제안에 대해 묻거나 바꿀 점을 말한다. 제안의 버전은 status --json에 모두 있다
   vibe omakase approve --version <n>            소유자가 가장 새 버전을 승인한다. 이때부터 만든다
@@ -352,12 +353,27 @@ const checkChoices = async (options) => {
   preferencesOf(options)
   workKindOf(options)
 }
-// Pictures of a running product, outside any Git project. A delegated session never starts a browser.
+// Pictures of a running product, with --out also outside any Git project. A delegated session never starts a browser.
 const omakaseLook = async ({ step: _, json: __, port, paths = '/', out, ...rest }, env = process.env) => {
   if (env.GUSTA_VIBE_UNIT || env.GUSTA_CHAT_TASK || env.GUSTA_ROLE) throw new SkillPackageError('맡긴 세션은 브라우저를 띄우지 않습니다: vibe omakase look은 호스트나 사용자가 실행합니다.')
-  if (Object.keys(rest).length || !/^\d+$/.test(port ?? '') || !out) throw new SkillPackageError('vibe omakase look --port <n> [--paths \'/ /a\'] --out <folder>')
-  const { takePictures } = await import('./page-pictures.mjs')
-  return { schemaVersion: 1, ...await takePictures({ origin: `http://localhost:${port}`, paths: paths.split(/\s+/).filter(Boolean), out }) }
+  const usage = 'vibe omakase look --port <n> [--paths \'/ /a\'] [--out <folder>]'
+  if (Object.keys(rest).length || !/^\d+$/.test(port ?? '') || out === '') throw new SkillPackageError(usage)
+  const { arePaths, takePictures } = await import('./page-pictures.mjs')
+  const pages = paths.split(/\s+/).filter(Boolean)
+  const folder = out ?? await keptLookFolder(Number(port), arePaths(pages), usage)
+  return { schemaVersion: 1, ...await takePictures({ origin: `http://localhost:${Number(port)}`, paths: pages, out: folder }) }
+}
+// The folder of a look without --out, emptied first: a failed look leaves no older picture that counts as new.
+const keptLookFolder = async (port, valid, usage) => {
+  if (port < 1 || port > 65535 || !valid) throw new SkillPackageError(usage)
+  const [{ inspectWorkspace }, { runtimeRoot }, { mkdir, rm }, path] = await Promise.all([
+    import('./workspace.mjs'), import('./work-runtime.mjs'), import('node:fs/promises'), import('node:path')])
+  const workspace = await inspectWorkspace()
+  if (!workspace.git) throw new SkillPackageError('Git 프로젝트 밖에서는 --out <folder>로 사진을 둘 폴더를 지정하세요.')
+  const folder = path.join(runtimeRoot(workspace), 'looks', `port-${port}`)
+  await rm(folder, { recursive: true, force: true })
+  await mkdir(folder, { recursive: true, mode: 0o700 })
+  return folder
 }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
@@ -68,7 +68,7 @@ async function setup(t, { env = {}, handler } = {}) {
     response.end('page')
   }))
   const lines = async () => (await readFile(log, 'utf8').catch(() => '')).split('\n').filter(Boolean).map((line) => JSON.parse(line))
-  return { root, bin, temporary, out, log, lines, port, origin: `http://127.0.0.1:${port}`, injected: { env: { PATH: bin, LOG: log, ...env }, tmpdir: temporary } }
+  return { root, bin, temporary, out, log, lines, port, origin: `http://127.0.0.1:${port}`, injected: { env: { PATH: bin, LOG: log, ...env }, tmpdir: temporary, platform: 'linux' } }
 }
 
 test('a PNG is written for each path in both widths, and the profile folder is gone', posix, async (t) => {
@@ -168,9 +168,65 @@ test('the browser is found by its names on PATH, and a snap launcher is passed o
   await writeFile(path.join(first, 'snap'), 'x')
   await chmod(path.join(first, 'snap'), 0o755)
   await symlink(path.join(first, 'snap'), path.join(first, 'google-chrome-stable'))
-  assert.equal(await findBrowser({ PATH: [first, s.bin].join(path.delimiter) }), path.join(s.bin, 'chromium'))
-  assert.equal(await findBrowser({ PATH: first }), null)
-  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, { env: { PATH: first } }), { ok: false, reason: 'no-browser' })
+  assert.equal(await findBrowser({ PATH: [first, s.bin].join(path.delimiter) }, { platform: 'linux' }), path.join(s.bin, 'chromium'))
+  assert.equal(await findBrowser({ PATH: first }, { platform: 'linux' }), null)
+  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, { env: { PATH: first }, platform: 'linux' }), { ok: false, reason: 'no-browser' })
+})
+
+test('on macOS the installed Chrome and Chromium are found where PATH answers nothing', posix, async (t) => {
+  const s = await setup(t)
+  const system = path.join(s.root, 'Applications'), home = path.join(s.root, 'home'), env = { PATH: path.join(s.root, 'none'), HOME: home }
+  const find = (platform = 'darwin') => findBrowser(env, { platform, applications: system })
+  const put = async (folder, name) => {
+    const file = path.join(folder, `${name}.app`, 'Contents', 'MacOS', name)
+    await mkdir(path.dirname(file), { recursive: true })
+    await writeFile(file, STAND_IN)
+    await chmod(file, 0o755)
+    return file
+  }
+  assert.equal(await find(), null)
+  // Each one put here comes before those before it.
+  for (const [folder, name] of [[path.join(home, 'Applications'), 'Chromium'], [system, 'Chromium'], [path.join(home, 'Applications'), 'Google Chrome'], [system, 'Google Chrome']]) {
+    const file = await put(folder, name)
+    assert.equal(await find(), file)
+    assert.equal(await find('linux'), null)
+  }
+  assert.equal(await findBrowser({ ...env, PATH: s.bin }, { platform: 'darwin', applications: system }), path.join(s.bin, 'chromium'))
+  assert.equal((await takePictures({ origin: s.origin, out: s.out }, { env: { ...env, LOG: s.log }, tmpdir: s.temporary, platform: 'darwin', applications: system })).ok, true)
+})
+
+const omakase = (s, cwd) => {
+  const { GUSTA_VIBE_UNIT, GUSTA_CHAT_TASK, GUSTA_ROLE, ...base } = process.env
+  return async (args, more = {}) => {
+    const env = { ...base, PATH: [s.bin, base.PATH].join(path.delimiter), LOG: s.log, ...more }
+    try {
+      const { stdout } = await promisify(execFile)(process.execPath, [BIN, 'vibe', 'omakase', ...args], { cwd, env })
+      return { code: 0, ...JSON.parse(stdout) }
+    } catch (error) { return { code: error.code, ...JSON.parse(error.stdout) } }
+  }
+}
+
+test('vibe omakase look without --out writes into the runtime folder of the project, anew for each look at a port', posix, async (t) => {
+  const s = await setup(t)
+  const project = path.join(s.root, 'project')
+  await mkdir(project)
+  await promisify(execFile)('git', ['init', '-q'], { cwd: project })
+  // The stand-in comes first on PATH, so no installed browser is reached. Git stays on it.
+  const run = omakase(s, project), look = ['look', '--port', `0${s.port}`]
+  const folder = path.join(await realpath(project), '.git', 'gusta', 'v1', 'looks', `port-${s.port}`)
+  const first = await run([...look, '--paths', '/ /a'])
+  assert.deepEqual([first.code, first.files.map((file) => file.file)], [0, ['0-390', '0-1280', '1-390', '1-1280'].map((name) => path.join(folder, `${name}.png`))])
+  assert.equal((await stat(folder)).mode & 0o777, 0o700)
+  assert.equal((await run(look)).code, 0)
+  assert.deepEqual((await readdir(folder)).sort(), ['0-1280.png', '0-390.png'])
+  for (const name of ['GUSTA_VIBE_UNIT', 'GUSTA_CHAT_TASK', 'GUSTA_ROLE']) assert.equal((await run(look, { [name]: '1' })).code, 1, name)
+  assert.equal((await run([...look, '--paths', 'a'])).code, 1)
+  assert.equal((await readdir(folder)).length, 2, 'a refused look removes nothing')
+  assert.equal((await run([...look, '--paths', '/missing'])).reason, 'failed')
+  assert.deepEqual(await readdir(folder), [])
+  const outside = await omakase(s, s.root)(look)
+  assert.equal(outside.code, 1)
+  assert.match(outside.error, /--out/)
 })
 
 test('vibe omakase look does the same without a screen and without a Git project', posix, async (t) => {
