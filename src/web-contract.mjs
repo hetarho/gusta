@@ -549,7 +549,11 @@ import { ENV } from './env-names.mjs'
  *   refused ones. `days`: of the counted conversations. `asked`: the conversation whose card waits for the answer.
  * @property {number} conversations how many a candidate counts before it is asked about
  * @property {string} [told] of a `POST` that answered a card: the closed line the asking conversation keeps
+ * @property {{kept: {line: string, at: string} | null, waiting: {line: string, asked: string} | null}} style the writing
+ *   style of GUSTA's messages (WEB-76). `line`: the names of the two styles in the server's language. `kept` is the one of
+ *   every project, `waiting` the pick whose card waits in the conversation `asked`.
  *
+ * `keepStyle`, `refuseStyle` (both of the waiting pick) and `removeStyle` (of the kept one) take no id.
  * The `POST` takes `{action, id, scope?}`: `action` one of CONTRACT.learnedActions, `scope` (of `confirm`, default
  * `project`) one of CONTRACT.learnedScopes. A refusal carries `reason`, one of CONTRACT.learnedRefusals: `value` (400),
  * `gone` (404), `full` (409, with `scope`, nothing written) and `failed` (424). Its `error` is for the owner.

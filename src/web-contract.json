@@ -26,7 +26,7 @@
   "proposalKinds": ["sketch", "showcase", "yammy"],
   "settingGroups": ["landing", "branches", "sessions", "yammy", "agents", "server"],
   "settingKinds": ["choice", "switch", "text", "sheet"],
-  "learnedActions": ["confirm", "refuse", "remove"],
+  "learnedActions": ["confirm", "refuse", "remove", "keepStyle", "refuseStyle", "removeStyle"],
   "learnedScopes": ["project", "global"],
   "learnedRefusals": ["value", "gone", "full", "failed"],
   "settingRefusals": ["value", "confirm", "sheet", "lobby-only", "failed"],
