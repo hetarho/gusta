@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkq | srv2304254 | autopilot | 2027-01-01T22:18Z | 2027-01-01T22:35Z | T1045 | gusta-session-start-omkq-82327a50 | 1d63e865ce22 | 4d5c6db2cee83effea984e81 |
+| omkq | srv2304254 | autopilot | 2027-01-01T22:18Z | 2027-01-01T22:42Z | - | gusta-session-start-omkq-82327a50 | 56ff18002e19 | 4d5c6db2cee83effea984e81 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -107,8 +107,10 @@ gusta-kind: sessions
 | T1043 | omkq | gusta-session-start-omkq-82327a50 | 524778423172 | 2027-01-01T22:26Z |
 | T1044 | omkq | gusta-session-start-omkq-82327a50 | d29f0d13556d | 2027-01-01T22:32Z |
 | T1050 | omkq | gusta-session-start-omkq-82327a50 | 9c8937a55a9b | 2027-01-01T22:34Z |
+| T1045 | omkq | gusta-session-start-omkq-82327a50 | 56ff18002e19 | 2027-01-01T22:42Z |
 
 ## log
+- 270101 T1045 done
 - 270101 T1050 done
 - 270101 T1044 done
 - 270101 T1043 done
@@ -128,4 +130,3 @@ gusta-kind: sessions
 - 270101 gusta-create-task T1038 from WEB-53 r133
 - 270101 gusta-update-ssot WEB start
 - 270101 T1034 done
-- 270101 fix tests: a random id read as a conversation, and a supervisor that outlived its closed run
