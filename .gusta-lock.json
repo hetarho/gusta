@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.43.1",
+  "packageVersion": "0.44.0",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.43.1",
-    "shared": "0.43.1"
+    "claude": "0.44.0",
+    "shared": "0.44.0"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -335,11 +335,14 @@
     ".agents/skills/gusta/agents/openai.yaml": {
       "sha256": "99e3339d471b1d2de6a142c867e33ef896efaa34b926952fbbd5eacb8b63b336"
     },
+    ".agents/skills/gusta/references/answer-style.md": {
+      "sha256": "52877d9b6a10ad060797357dbb1c3bd46227a3535b3a2f5db6a1791ea36409c5"
+    },
     ".agents/skills/gusta/references/taste.md": {
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".agents/skills/gusta/SKILL.md": {
-      "sha256": "b3198fa74c65ab2b6125792c4f5710472be00dd78075b33b70b6ad41c59e0f2f"
+      "sha256": "23b1051eba95f5f9ff85eac03226ea3568de5ca88622b7057e40dbeb50998bbc"
     },
     ".claude/skills/gusta-config/SKILL.md": {
       "sha256": "c5a978b3f213d6ebd5316e50a79ae98ba08608579ce1af16531bfbf5a32f9416"
@@ -587,11 +590,14 @@
     ".claude/skills/gusta-yammy/SKILL.md": {
       "sha256": "5c4ae7452aec7538e595921c32a85395bd1a9fd3f64cf774971243eaa5d8b99c"
     },
+    ".claude/skills/gusta/references/answer-style.md": {
+      "sha256": "52877d9b6a10ad060797357dbb1c3bd46227a3535b3a2f5db6a1791ea36409c5"
+    },
     ".claude/skills/gusta/references/taste.md": {
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
     },
     ".claude/skills/gusta/SKILL.md": {
-      "sha256": "acf0a1cd728ef01c2214e6d7507d9fc15e6b7b899d3727296d9f6622c2d5883a"
+      "sha256": "30bdfd7d03c8559df524b5808e8f79eec748cbd2dde4ce6c64176898aa61abeb"
     }
   }
 }

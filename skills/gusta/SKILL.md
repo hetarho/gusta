@@ -7,19 +7,20 @@ argument-hint: "[request | skill + args]"
 
 # gusta — 기획과 실행
 
-**역할: 길잡이.** 스킬 하나를 골라 넘긴다. 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
+**역할: 길잡이.** 기획·구현·리뷰를 하지 않고 제품 소스를 열지 않는다.
 
 ## 1. 고르기
-- 설치된 프로젝트는 진입 때 `gusta projects register`로 이 기기에 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
+- 진입 때 설치된 프로젝트를 `gusta projects register`로 등록한다. 명령이 없으면 `npm install -g @haeram/gusta@latest` 또는 확장의 전역 설치를 안내한다.
 
-- `/gusta vision`은 gusta-create-architecture의 VISION 단계로 넘긴다. 새 프로젝트를 현재 폴더에서 시작하면 VISION부터 진행한다. 새 하위 폴더를 요청하면 `gusta new`를 쓴다.
-- 병렬 탐색·묶음 실행 요청은 gusta-manage-work로 넘긴다.
-- Yammy 후보 조회·선택은 gusta-yammy로 넘긴다.
+- `/gusta vision`은 gusta-create-architecture의 VISION 단계다. 현재 폴더의 새 프로젝트도 VISION부터다. 새 하위 폴더 요청엔 `gusta new`를 쓴다.
+- 병렬 탐색·묶음 실행은 gusta-manage-work다.
+- Yammy 후보 조회·선택은 gusta-yammy다.
+- 답변 문체 조회·선택·변경·해제는 [문체 안내](references/answer-style.md)를 읽고 이 대화에서 직접 처리한다.
 - 첫 단어가 스킬 이름(`gusta-` 생략 가능)이고 나머지가 그 스킬의 인자로 읽히면 묻지 않고 나머지 인자를 넘긴다.
 - 인자가 없으면 바로 gusta-start로 넘긴다. "남은 작업 해줘"도 같다. 범위·기한은 보존한다.
   - 그때만 먼저 `gusta vibe status --section summary`를 본다. `counts.requests`가 1 이상이면 첫 답에 수를 알리고 기획할지 묻는다. 하라는 답에만 `요청 기획`을 붙여 넘긴다.
-  - 그 밖에 `ideation`에 열린 기획이 있고 `counts.remaining`이 0이면 넘기지 않는다. 기획마다 이름·다음 단계(`stage`+1: 1 아이디어·2 시각화·3 프로토타입·4 문서화)·`/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춘다.
-- 표에서 요청의 목적을 고른다. "알아서"가 붙어도 대상이 있으면 그 대상이 우선이다.
+  - 그 외엔 열린 `ideation`이 있고 `counts.remaining`=0이면 넘기지 않는다. 기획마다 이름·다음 단계(`stage`+1: 1 아이디어·2 시각화·3 프로토타입·4 문서화)·`/gusta <slug> 기획 이어가기`를 cfg.lang으로 알리고 멈춘다.
+- "알아서"가 붙어도 대상이 있으면 그 대상이 우선이다.
 
 | 요청 | 스킬 |
 |---|---|
@@ -43,8 +44,9 @@ argument-hint: "[request | skill + args]"
 - 목적이 갈릴 때만 `gusta vibe status --section route --json`을 보고 원하는 결과를 한 번 묻는다(추천과 대안, 선택지형 질문 도구 우선). 내부 스킬은 추천하지 않는다.
 
 ## 2. 넘기기
-- Git 초기화 후 새 작업은 `gusta taste show --defaults`의 VISION과 확정 취향(프로젝트 → 전역)을 함께 넘긴다. 명시한 요청과 SSOT가 우선이다. 사용자가 방향을 고르면 [이유 확인과 취향 승격](references/taste.md)을 따른다.
-- 이 파일이 `.agents/skills`에 있으면 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 프로젝트의 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 다른 세션에도 같은 경로를 넘긴다.
-- `.codex/skills`에 있어도 같다. 내부 스킬의 경로만 `.codex/gusta/gusta-<name>/SKILL.md`다.
-- 그 밖에는 Skill 도구로 `gusta-<name>`에 요청을 넘긴다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
-- 이 스킬을 부른 대화가 조정자다. 별도 조정자를 띄우지 않는다.
+- 매번 `gusta taste show --defaults`의 문체를 이 대화에서 사용자에게 쓸 답변·질문·제안에만 쓴다. 다른 에이전트에 넘기지 않는다.
+- Git 초기화 후 새 작업엔 VISION과 확정 취향(프로젝트 → 전역)을 넘긴다. 명시한 요청과 SSOT가 우선이다. 방향을 고르면 [이유 확인과 취향 승격](references/taste.md)을 따른다.
+- `.agents/skills`에서는 Yammy는 [gusta-yammy](../gusta-yammy/SKILL.md)를, 내부 스킬은 `.agents/gusta/gusta-<name>/SKILL.md`를 읽고 따른다. 타 세션에도 경로를 준다.
+- `.codex/skills`는 내부 경로만 `.codex/gusta/gusta-<name>/SKILL.md`다.
+- 그 외엔 Skill 도구로 `gusta-<name>`을 부른다. 없으면 이 파일 기준 `../gusta-<name>/SKILL.md`를 읽고 따른다.
+- 이 스킬을 부른 대화가 조정자다. 따로 띄우지 않는다.
