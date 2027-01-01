@@ -3379,10 +3379,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-pvclose-4f4bd09d",
-      "head": "002b7d26a9f50660734cdeaba94faab62d9818d7",
+      "head": "e5a4d0624f9f329d05e68ec3bb389dc9f2863827",
       "land": "develop",
-      "status": "paused",
-      "at": "2027-01-01T01:13:35.900Z",
+      "status": "working",
+      "at": "2027-01-01T01:52:29.003Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
