@@ -32,6 +32,7 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
+| project-letters | open@270101 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
@@ -39,7 +40,7 @@ gusta-registered: true
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
 | ARCH | 117 | 117 | - | 0 |
-| WEB | 126 | 126 | - | 0 |
+| WEB | 127 | 127 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +57,8 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T1019 | Fix final gate failure | ARCH | - | todo |
+| T1017 | Close earlier landed branch showcases on a new start in the same conversation | WEB ARCH | - | todo |
+| T1018 | Explain showcase lifetimes in preview list and support project stop --landed | WEB ARCH | T1017 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -142,3 +145,4 @@ gusta-registered: true
 - gusta-implement-task T982 (open environment values: T982, then T983 and T984)
 - gusta-implement-task T1001 (an omakase discussion that asks for a product somebody would miss: one lane, T1001 first, then T1002, T1003)
 - gusta-implement-task T1004 (an omakase project proposes, waits for the approval and reports: one lane, T1004, T1006 and T1013 first, then T1005, T1007, T1008, T1009, T1010, T1011, T1012; after T1001 to T1003 have landed)
+- gusta-implement-task T1017 T1018
