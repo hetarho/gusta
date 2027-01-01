@@ -16,6 +16,7 @@ import { inspectWorkspace } from './workspace.mjs'
 const OPTIONS = {
   branch: { type: 'string' },
   command: { type: 'string' },
+  'keep-previous': { type: 'boolean' },
   'ready-timeout-ms': { type: 'string' },
   target: { type: 'string' },
   json: { type: 'boolean' },
@@ -67,7 +68,7 @@ async function start({ values, root, workspace, env, t, removeTree, steps: { tip
         ? t('The server command ended before the screen answered.', '화면이 응답하기 전에 서버 명령이 끝났습니다.')
         : t(`The screen did not answer on 127.0.0.1:$PORT within ${readyMs} ms${missed.status ? ` (last status ${missed.status})` : ''}.`,
           `화면이 ${readyMs}ms 안에 127.0.0.1:$PORT에서 응답하지 않았습니다${missed.status ? `(마지막 상태 ${missed.status})` : ''}.`))
-      const preview = await announce({ root, kind: 'branch', name: branch, port, stop: { pid } }, { env })
+      const preview = await announce({ root, kind: 'branch', name: branch, port, stop: { pid }, keepPrevious: values['keep-previous'] }, { env })
       if (!preview) fail(t('The always-on server stopped meanwhile.', '그 사이 상시 서버가 멈췄습니다.'))
       return preview
     } catch (error) {

@@ -43,8 +43,9 @@ export const previewsOf = (root, options) => unlessForeign(send(root, undefined,
 
 // Registers a served screen and returns it with its `url`, or null when no server runs.
 // The request names the conversation of the session's environment: the closing is told there (WEB-6).
-export async function announce({ root, kind, name, port, stop }, options) {
-  try { return await send(root, { open: { kind, name, port, stop, conversation: conversationOfEnv(options?.env ?? process.env) } }, options) }
+// `keepPrevious`: this open closes none of the conversation's earlier landed showcases.
+export async function announce({ root, kind, name, port, stop, keepPrevious }, options) {
+  try { return await send(root, { open: { kind, name, port, stop, keepPrevious, conversation: conversationOfEnv(options?.env ?? process.env) } }, options) }
   catch (error) {
     if (error.code === 'WEB_NOT_RUNNING' || error.code === FOREIGN) return null
     throw error

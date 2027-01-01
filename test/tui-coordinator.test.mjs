@@ -46,6 +46,7 @@ test('a coordinator under the always-on server learns the preview command once, 
   assert.match(told, /`\/api\/` and `\/local\/` paths are not answered\./)
   assert.match(told, /The serve command binds to 127\.0\.0\.1 on `\$PORT` only\./)
   assert.match(told, /`gusta web preview start` is for a branch's working screen only, never for wireframes; serve wireframes with `vibe sketch serve <slug>`\./)
+  assert.match(told, /closes this conversation's earlier showcases whose branch has landed; add `--keep-previous` when the owner asks to compare showcases side by side\./)
   assert.doesNotMatch(told, /branch preview/)
   assert.equal(second.prompt, 'User: two')
   assert.match(first.prompt, marking)

@@ -519,7 +519,7 @@ test('a preview of a branch with only its opening report does not close as lande
   const quiet = await serve('quiet', 5001)
   const { service } = await start()
   await service.open(branch('quiet', 5001))
-  await service.open(branch('working', 5002))
+  await service.open(branch('working', 5002, { keepPrevious: true }))
   world.time = PREVIEW_IDLE_MS - 1
   assert.deepEqual(await names(service), ['quiet', 'working'])
   git('checkout', '-q', 'working'); commit('working'); git('checkout', '-q', 'trunk')
@@ -543,8 +543,8 @@ test('a preview of the land branch or of an empty branch stays while it is opene
   const fresh = await serve('fresh', 5002)
   const { service } = await start()
   const land = await service.open(branch('trunk', 5001))
-  await service.open(branch('fresh', 5002))
-  await service.open(branch('grew', 5003))
+  await service.open(branch('fresh', 5002, { keepPrevious: true }))
+  await service.open(branch('grew', 5003, { keepPrevious: true }))
   // Work on a branch that was empty makes it a branch that lands.
   git('checkout', '-q', 'grew'); commit('grew'); git('checkout', '-q', 'trunk')
   world.time = PREVIEW_IDLE_MS - 1
@@ -1062,7 +1062,7 @@ test('every way a preview closes tells the conversation that opened it, and one 
   await service.open(branch('gone', 5005, { conversation: 'c2' }))
   await service.open(branch('ended', 5006))
   await service.open(branch('idle', 5007, { conversation: 'c2' }))
-  await service.open(branch('asked', 5008, { conversation: 'c2' }))
+  await service.open(branch('asked', 5008, { conversation: 'c2', keepPrevious: true }))
   await service.open(branch('unnamed', 5009, { conversation: undefined }))
   // No conversation of the project has this name, and a name of another kind places nothing either.
   await service.open(branch('foreign', 5010, { conversation: 'zz' }))
@@ -1107,6 +1107,117 @@ test('a preview kept across a restart is told in its conversation, a reopened on
   await settled(() => world.told.length === 2)
   assert.deepEqual(lines(world), [['c1', 'Closed: showcase again — closed on request.'], ['c2', 'Closed: showcase kept — closed on request.']])
   assert.equal(closed(world).length, 3)
+})
+
+// Branches whose state a test sets: `landed`, one that holds work where nothing is set. `trunk` is the land branch.
+function branches(t) {
+  const made = comparing(t), { world, context } = made
+  const landed = { state: 'landed', empty: true }
+  world.branches = new Map()
+  context.deps.previews.branchState = async (root, name) => { await world.reading?.(name); return world.branches.get(name) ?? { state: 'ahead', empty: false } }
+  for (let port = 5005; port <= 5012; port++) world.ports.add(port)
+  return { ...made, landed }
+}
+
+test('a new branch showcase closes the landed ones of its conversation, with their worktrees alone, and tells it once', async t => {
+  const project = await repository(t), { root, git, commit, serve } = project
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  git('branch', 'empty')
+  git('branch', 'records'); report(project, 'records', 'opening\n')
+  for (const name of ['landed', 'working', 'next']) { git('checkout', '-q', '-b', name, 'trunk'); commit(name) }
+  git('checkout', '-q', 'trunk')
+  const empty = await serve('empty', 5001), records = await serve('records', 5002), landed = await serve('landed', 5003), working = await serve('working', 5004)
+  for (const port of [5005, 5006]) world.ports.add(port)
+  const { service } = await start()
+  // Opened in another order than they close, and side by side on purpose.
+  for (const [name, port] of [['trunk', 5006], ['empty', 5001], ['records', 5002], ['landed', 5003], ['working', 5004]]) await service.open(branch(name, port, { keepPrevious: true }))
+  assert.deepEqual(await names(service), ['trunk', 'empty', 'records', 'landed', 'working'])
+  git('merge', '-q', '--squash', 'landed'); git('commit', '-q', '-m', 'land landed')
+  await service.open(branch('next', 5005))
+  assert.deepEqual(await names(service), ['trunk', 'working', 'next'])
+  await settled(() => world.told.length && ![empty, records, landed].some(preview => left(preview).length))
+  // What landed by the ordinary rule and what gave way stand in one line.
+  assert.deepEqual(world.told, [['aaa', 'Closed: showcase landed — its branch landed; showcases empty, records — the conversation opened another showcase.']])
+  assert.deepEqual(world.toldIn, ['c1'])
+  assert.equal(left(working).length, 2)
+  for (const name of ['empty', 'records', 'landed', 'working', 'trunk', 'next']) assert.ok(git('branch', '--list', name).includes(name), name)
+  const order = world.events.map(({ data }) => data.opened ? `+${data.opened.name}` : `-${data.closed.name}`)
+  assert.deepEqual(order.slice(-3), ['+next', '-empty', '-records'])
+})
+
+test('a new branch showcase leaves the land branch, unfinished or unknown work, comparisons, other projects and other conversations', async t => {
+  const { world, start, landed } = branches(t)
+  world.branches.set('trunk', landed).set('unknown', { state: 'unknown', empty: false })
+  for (const name of ['theirs', 'unnamed', 'elsewhere', 'done']) world.branches.set(name, landed)
+  const { service } = await start()
+  const open = [branch('ahead', 5001), branch('unknown', 5002), branch('theirs', 5003, { conversation: 'c2' }), branch('unnamed', 5004, { conversation: undefined }),
+    branch('elsewhere', 5005, { project: 'bbb' }), { ...branch('home', 5006), kind: 'sketch' }, { ...branch('cart-a', 5007), kind: 'variant' }, branch('done', 5008)]
+  for (const input of open) await service.open(input)
+  await service.open(branch('next', 5009))
+  assert.deepEqual(await names(service), ['ahead', 'unknown', 'theirs', 'unnamed', 'elsewhere', 'home', 'cart-a', 'next'])
+  assert.deepEqual(closed(world), [['aaa', 'done', 'closed']])
+})
+
+test('only a new branch of a known conversation replaces, and not one that keeps the previous', async t => {
+  const { world, context, start, landed } = branches(t)
+  world.branches.set('old', landed).set('again', landed)
+  const first = await start()
+  await first.service.open(branch('old', 5001))
+  await first.service.open(branch('again', 5002, { keepPrevious: true }))
+  const all = ['old', 'again']
+  const stays = async (service, ...more) => assert.deepEqual(await names(service), [...all, ...more])
+  await first.service.open(branch('again', 5002))
+  await stays(first.service)
+  await assert.rejects(first.service.open(branch('next', 5999)), { statusCode: 409 })
+  for (const keepPrevious of ['true', 1, null]) await assert.rejects(first.service.open(branch('next', 5003, { keepPrevious })), { statusCode: 400 })
+  await first.service.open({ ...branch('home', 5004), kind: 'sketch' })
+  await first.service.open({ ...branch('cart-a', 5005), kind: 'variant' })
+  await first.service.open(branch('nobody', 5006, { conversation: undefined }))
+  await first.service.open(branch('foreign', 5007, { conversation: 'zz' }))
+  await stays(first.service, 'home', 'cart-a', 'nobody', 'foreign')
+  const file = path.join(context.env.XDG_STATE_HOME, 'gusta', 'hyper', 'previews.json')
+  assert.doesNotMatch(readFileSync(file, 'utf8'), /keepPrevious/)
+  await first.dispose()
+  const { service } = await start()
+  await stays(service, 'home', 'cart-a', 'nobody', 'foreign')
+  assert.deepEqual([closed(world), world.told], [[], []])
+  // Skipping holds for that one start.
+  await service.open(branch('next', 5003))
+  assert.deepEqual(closed(world), [['aaa', 'old', 'closed'], ['aaa', 'again', 'closed']])
+})
+
+test('both routes hand on that the previous showcases stay', async t => {
+  const { world, context, start, landed } = branches(t)
+  world.branches.set('a', landed).set('b', landed).set('c', landed)
+  const { service } = await start(), table = routes(context, service)
+  const post = (route, open) => table.find(entry => entry.method === 'POST' && entry.path === route).handler({ params: {}, query: new URLSearchParams(), project: 'aaa', body: { open } })
+  await post('/local/preview', branch('a', 5001))
+  await post('/local/preview', branch('b', 5002, { keepPrevious: true }))
+  await post('/project/preview', branch('c', 5003, { keepPrevious: true }))
+  assert.deepEqual(await names(service), ['a', 'b', 'c'])
+  await post('/project/preview', branch('d', 5004))
+  assert.deepEqual(await names(service), ['d'])
+})
+
+test('a showcase served again while the landing is read stays, under its newest conversation', async t => {
+  const { world, start, landed } = branches(t)
+  world.branches.set('old', landed).set('moved', landed)
+  const { service } = await start()
+  await service.open(branch('old', 5001))
+  await service.open(branch('moved', 5002, { keepPrevious: true }))
+  await service.open(branch('moved', 5002, { conversation: 'c2' }))
+  let again
+  world.reading = async name => {
+    // The check after the registration of `next`.
+    if (name !== 'old' || again || !world.events.some(({ data }) => data.opened?.name === 'next')) return
+    again = true
+    await service.open(branch('old', 5003))
+  }
+  await service.open(branch('next', 5004))
+  assert.ok(again)
+  assert.deepEqual((await names(service)).sort(), ['moved', 'next', 'old'])
+  assert.deepEqual(closed(world), [])
 })
 
 // openSaved over the registry: each serve is a server of its own, on the next free port of the machine.

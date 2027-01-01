@@ -217,6 +217,13 @@ test('start refuses without a command, a known branch or a running server', asyn
   await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') }, ...PASSED }), { code: 'WEB_NOT_RUNNING' })
 })
 
+test('--keep-previous reaches the registry with the opening of that start alone', async t => {
+  const { bodies, run } = await setup(t)
+  await run(...START, '--keep-previous')
+  await run(...START)
+  assert.deepEqual(bodies.filter(({ open }) => open).map(({ open }) => open.keepPrevious), [true, undefined])
+})
+
 test('a start without the answer of the route runs nothing, Git included', async t => {
   const { env, root, bodies } = await setup(t)
   const start = answer => previewCLI('preview', [...START, '--target', root], { env, stdout: { write() {} }, ...answer })
@@ -379,10 +386,12 @@ test('a project session announces, lists and withdraws over its project route an
   sent.length = 0
   for (const kind of ['variant', 'sketch']) await previewFields({ ...preview, kind }, inConversation)
   await announce({ ...preview, kind: 'branch' }, inConversation)
+  await announce({ ...preview, kind: 'branch', keepPrevious: true }, inConversation)
   await withdraw({ root, kind: 'sketch', name: 'one' }, inConversation)
   await announce(preview, { ...options, env: { ...options.env, [PROJECT_ENV.conversation]: 'not an id' } })
   assert.deepEqual(sent.map(([, , , body]) => body), [
     ...['variant', 'sketch', 'branch'].map(kind => ({ open: { kind, name: 'one', port: 5001, stop: { pid: 71 }, conversation } })),
+    { open: { kind: 'branch', name: 'one', port: 5001, stop: { pid: 71 }, keepPrevious: true, conversation } },
     { close: { kind: 'sketch', name: 'one' } },
     { open: { kind: 'sketch', name: 'one', port: 5001, stop: { pid: 71 } } },
   ])

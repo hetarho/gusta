@@ -1,14 +1,16 @@
 // The registry of open previews and the listener in front of them.
 // Local route: GET /local/preview?project=<id> lists. POST takes one of
-//   {open: {project, kind, name, port, stop?, conversation?}}  stop = {pid} (a process group leader) or {command}
+//   {open: {project, kind, name, port, stop?, conversation?, keepPrevious?}}  stop = {pid} (a process group leader) or {command}
 //     conversation = the one whose session opens it: the line of its closing stands there (WEB-6)
+//     keepPrevious = true: this open closes none of the conversation's earlier landed showcases
 //   {close: {id} | {project, kind?, name?}}
 //   {failed: {project, name, reason, kind?}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
 // {closed: {id, project, kind, name, reason}} with reason `closed`, `gone` or `chosen`. A branch preview whose
 // branch is gone or landed, or that nobody opened for PREVIEW_IDLE_MS, is `closed`. One whose server no longer
-// runs is `gone`. A variant or sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
+// runs is `gone`. A landed branch preview is `closed` too when its conversation opens another branch. A variant or
+// sketch preview whose comparison has a recorded choice, or was dropped, is `chosen`.
 // `openSaved` is the one preview nobody asks for: the exhibits have a saved sketch opened that nothing serves (WEB-6).
 // What a conversation opens is handed to its room as a topic, which links it after the answer (`rooms.shows`).
 import { exec } from 'node:child_process'
@@ -34,7 +36,7 @@ export const PREVIEW = { touchMs: 60_000, connectMs: 1000, stopMs: 2000, command
 // How long a preview of a branch that never lands stays open after its address was last opened.
 export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
 // Why a preview closed by itself, as the room reads it.
-const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', serverGone: 'server gone', idle: 'not opened for 24 hours' }
+const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', serverGone: 'server gone', idle: 'not opened for 24 hours', replaced: 'the conversation opened another showcase' }
 // Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
 const ASKED = 'closed on request'
 const ROOM = 'room:'
@@ -235,11 +237,12 @@ export function labelFor(name, project, taken) {
   }
 }
 
-function checkInput({ project, kind, name, port, stop } = {}) {
+function checkInput({ project, kind, name, port, stop, keepPrevious } = {}) {
   if (!isText(project) || !isText(name)) throw refusal(400, 'A preview needs a project and a name.')
   if (!CONTRACT.previewKinds.includes(kind)) throw refusal(400, `A preview kind is one of: ${CONTRACT.previewKinds.join(', ')}.`)
   if (`${slug(name)}--` === PRODUCT_LABEL) throw refusal(400, `A sketch or a showcase cannot be named ${name}: that address belongs to the project's hosted product.`)
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw refusal(400, 'A preview port is an integer from 1024 to 65535.')
+  if (keepPrevious !== undefined && typeof keepPrevious !== 'boolean') throw refusal(400, 'keepPrevious is true or false.')
   if (stop === undefined || stop === null) return { project, kind, name, port }
   if (Number.isSafeInteger(stop.pid) && stop.pid > 1 && stop.pid !== process.pid) return { project, kind, name, port, stop: { pid: stop.pid } }
   if (stop.pid === undefined && typeof stop.command === 'string' && stop.command.trim()) return { project, kind, name, port, stop: { command: stop.command } }
@@ -339,13 +342,16 @@ export async function create({ env, root, settings: initial, journal, services, 
     await signal('SIGKILL')
   }
 
-  // null when it is no branch preview or Git cannot tell: such a preview stays open.
+  // What `branchState` reads, with `isLand` for the land branch itself. null when it is no branch preview or Git cannot
+  // tell: such a preview stays open.
   async function branchOf({ kind, project, name }) {
     const root = kind === 'branch' && (await services.projects?.find(project))?.root
     if (!root) return null
     try {
       // The owner's global settings are the server's, so the land branch is read here.
-      return await inProject('branchState', root, name, branchPlan((await readSettings({ root })).values).land)
+      const { land } = branchPlan((await readSettings({ root })).values)
+      const state = await inProject('branchState', root, name, land)
+      return state && { ...state, isLand: name === land }
     } catch { return null }
   }
 
@@ -411,17 +417,35 @@ export async function create({ env, root, settings: initial, journal, services, 
     if (neverLands && clock() - Date.parse(entry.lastSeenAt) >= PREVIEW_IDLE_MS) return WHY.idle
   }
 
+  // Whether a branch showcase is finished work that may be retired, also one that was empty at its opening. The land branch
+  // itself stays as the reference to compare with. `branch`: what `branchOf` reads now.
+  const isRetirable = (entry, branch) => entry.kind === 'branch' && branch?.state === 'landed' && !branch.isLand
+
+  // Closes those of `earlier` that are finished and adds them to `closed`. The opening they give way to stands, so a
+  // failure here never fails it.
+  async function retire(earlier, closed) {
+    try {
+      const checked = await Promise.all(earlier.map(async entry => ({ entry, branch: await branchOf(entry) })))
+      // An entry opened again during the check is a new object.
+      const finished = checked.filter(({ entry, branch }) => entries.get(entry.id) === entry && isRetirable(entry, branch))
+      for (const { entry } of finished) noteClosed(closed, [entry], WHY.replaced, end(entry, 'closed'))
+      if (finished.length) await save()
+    } catch (error) { process.emitWarning(`The earlier showcases were not closed (${error.code ?? error.message}).`) }
+  }
+
+  // `closed`: project → what closed in one operation: [{ entries, why, done }]. It is told once, when all of it is done.
+  const noteClosed = (closed, entries, why, done) => closed.set(entries[0].project, [...closed.get(entries[0].project) ?? [], { entries, why, done }])
+
   // `alive: false` leaves out the check that a server still answers. `settle`: see choicesOf.
-  async function prune(keep = () => false, { alive = true, settle = false } = {}) {
+  // `closed`: what closes is added to it and the caller tells it. Without one it is told here.
+  async function prune(keep = () => false, { alive = true, settle = false, closed: gathered } = {}) {
     const all = [...entries.values()].filter(entry => !keep(entry))
     const [checked, choices] = await Promise.all([Promise.all(all.map(async entry => {
       const [ok, branch] = await Promise.all([!alive || (usable(entry) && deps.connects(entry.port)), branchOf(entry)])
       return { entry, ok, branch }
     })), choicesOf(all, settle)])
     let changed = false
-    // Project → what closed in this pass: [{ entries, why, done }]. It is told once, when all of it is done.
-    const closed = new Map()
-    const note = (entries, why, done) => closed.set(entries[0].project, [...closed.get(entries[0].project) ?? [], { entries, why, done }])
+    const closed = gathered ?? new Map()
     const comparisons = new Map()
     for (const [entry, choice] of choices) {
       if (entries.get(entry.id) !== entry) continue
@@ -431,19 +455,19 @@ export async function create({ env, root, settings: initial, journal, services, 
     }
     for (const { closing, choice } of comparisons.values()) {
       const why = choice.landed ? `the variants of ${choice.slug} landed` : choice.dropped ? `the comparison ${choice.slug} was dropped` : `the choice for ${choice.slug} was recorded`
-      note(closing, why, endComparison(closing, choice))
+      noteClosed(closed, closing, why, endComparison(closing, choice))
     }
     for (const { entry, ok, branch } of checked) {
       // An entry opened again during the check is a new object.
       if (entries.get(entry.id) !== entry) continue
       const why = closes({ entry, ok, branch })
-      if (why) note([entry], why, end(entry, why === WHY.serverGone ? 'gone' : 'closed', { stop: why !== WHY.serverGone }))
+      if (why) noteClosed(closed, [entry], why, end(entry, why === WHY.serverGone ? 'gone' : 'closed', { stop: why !== WHY.serverGone }))
       // It holds work now, and closes when that lands.
       else if (emptyAtOpen(entry) && branch?.state === 'ahead') entry.emptyAtOpen = false
       else continue
       changed = true
     }
-    tellClosed(closed)
+    if (!gathered) tellClosed(closed)
     if (changed || closed.size) await save()
   }
 
@@ -530,6 +554,55 @@ export async function create({ env, root, settings: initial, journal, services, 
     failed.delete(key)
   }
 
+  // Checks and registers a preview. What closes on the way is added to `closed`.
+  async function register(input, { channel = false, closed }) {
+    const preview = checkInput(input ?? undefined)
+    if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the server.`)
+    if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
+    if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, noHost)
+    const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
+    if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
+    if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
+    // A restarted server leaves its entry behind. Keeping it keeps the address.
+    const isSame = entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name
+    const [branch, conversation] = await Promise.all([branchOf({ ...preview, project: project.id }), conversationOf(project.id, input.conversation)])
+    if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
+    await prune(isSame, { closed })
+
+    // No await until the new entry is set, so calls at the same time see each other's port and label.
+    const others = [...entries.values()]
+    const same = others.findIndex(isSame)
+    const [known] = same < 0 ? [] : others.splice(same, 1)
+    // Over the channel a port cannot take over, and so close, another project's preview.
+    if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves a sketch or a showcase of another project.`)
+    // The port answers for this preview now, so the server registered there before is gone.
+    for (const entry of others.filter(entry => entry.port === preview.port)) end(others.splice(others.indexOf(entry), 1)[0], 'gone', { stop: false })
+    const entry = {
+      id: known?.id ?? randomBytes(6).toString('hex'),
+      ...preview,
+      project: project.id,
+      ...(channel && { channel }),
+      // Of this request, also for a preview that was open: the newest one places the line.
+      conversation,
+      label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
+      openedAt: known?.openedAt ?? now(),
+      lastSeenAt: now(),
+      servedAt: now(),
+      // It held nothing beyond the land branch, as the land branch itself: it never lands, and closes when it idles.
+      emptyAtOpen: Boolean(branch?.empty),
+    }
+    entries.set(entry.id, entry)
+    if (known && known.port !== entry.port) server.drop(entry.id)
+    journal.append('system', 'previews', { opened: view(entry) })
+    // A new branch showcase takes the place of the finished ones that its conversation opened before.
+    const replaces = !known && entry.kind === 'branch' && conversation && !input.keepPrevious
+    const earlier = replaces ? others.filter(other => other.kind === 'branch' && other.project === project.id && other.conversation === conversation) : []
+    await save()
+    await link(entry)
+    await retire(earlier, closed)
+    return view(entry)
+  }
+
   const service = {
     get port() { return listenPort },
 
@@ -550,48 +623,10 @@ export async function create({ env, root, settings: initial, journal, services, 
     },
 
     // `channel`: the project's own session asks, over the project route.
-    async open(input, { channel = false } = {}) {
-      const preview = checkInput(input ?? undefined)
-      if (isOwnPort(preview.port)) throw refusal(400, `Port ${preview.port} belongs to the server.`)
-      if (isProductPort(preview.port)) throw refusal(409, `Port ${preview.port} serves a hosted product.`)
-      if (!previewAddress(settings, 'preview', listenPort)) throw refusal(409, noHost)
-      const project = services.projects ? await services.projects.find(preview.project) : { id: preview.project, name: preview.project }
-      if (!project) throw refusal(404, `This server has no project ${preview.project}.`)
-      if (!(await deps.connects(preview.port))) throw refusal(409, `Nothing answers on 127.0.0.1:${preview.port}.`)
-      // A restarted server leaves its entry behind. Keeping it keeps the address.
-      const isSame = entry => entry.project === project.id && entry.kind === preview.kind && entry.name === preview.name
-      const [branch, conversation] = await Promise.all([branchOf({ ...preview, project: project.id }), conversationOf(project.id, input.conversation)])
-      if (branch?.gone) throw refusal(409, `The project has no branch ${preview.name}.`)
-      await prune(isSame)
-
-      // No await until the new entry is set, so calls at the same time see each other's port and label.
-      const others = [...entries.values()]
-      const same = others.findIndex(isSame)
-      const [known] = same < 0 ? [] : others.splice(same, 1)
-      // Over the channel a port cannot take over, and so close, another project's preview.
-      if (channel && others.some(entry => entry.port === preview.port && entry.project !== project.id)) throw refusal(409, `Port ${preview.port} serves a sketch or a showcase of another project.`)
-      // The port answers for this preview now, so the server registered there before is gone.
-      for (const entry of others.filter(entry => entry.port === preview.port)) end(others.splice(others.indexOf(entry), 1)[0], 'gone', { stop: false })
-      const entry = {
-        id: known?.id ?? randomBytes(6).toString('hex'),
-        ...preview,
-        project: project.id,
-        ...(channel && { channel }),
-        // Of this request, also for a preview that was open: the newest one places the line.
-        conversation,
-        label: known?.label ?? labelFor(slug(preview.name) || preview.kind, slug(project.name) || project.id, new Set(others.map(other => other.label))),
-        openedAt: known?.openedAt ?? now(),
-        lastSeenAt: now(),
-        servedAt: now(),
-        // It held nothing beyond the land branch, as the land branch itself: it never lands, and closes when it idles.
-        emptyAtOpen: Boolean(branch?.empty),
-      }
-      entries.set(entry.id, entry)
-      if (known && known.port !== entry.port) server.drop(entry.id)
-      journal.append('system', 'previews', { opened: view(entry) })
-      await save()
-      await link(entry)
-      return view(entry)
+    async open(input, options) {
+      // What this open closes is told in one line, also when it is refused after the check of the others.
+      const closed = new Map()
+      try { return await register(input, { ...options, closed }) } finally { tellClosed(closed) }
     },
 
     async close(id) {
