@@ -653,3 +653,17 @@ test('a run at its limits shows the reset time of its receipt while it waits and
   assert.equal((await rooms.list())[0].status, `saved 0 · held 0 · ${until}`)
   assert.match((await notices.list())[0].data.summary, new RegExp(until, 'i'))
 })
+
+test('a notice of the work of an omakase project says so, and one of another room or kind does not', async () => {
+  const { context, journal } = twoConversations()
+  let work = { conversation: FIRST }
+  context.services.omakase = { works: () => false, now: () => work }
+  const service = create(context)
+  await service.yammy('a', { run: 'proposal', conversation: FIRST, text: 'Proposed', asks: true, alert: 'proposal' })
+  journal.append('room:a', 'rights', { state: 'waiting', reason: 'Install' })
+  work = null
+  await service.yammy('a', { run: 'after', conversation: SECOND, text: 'Done', asks: true })
+  const data = (await service.list()).map(entry => entry.data)
+  assert.deepEqual(data.map(({ kind, omakase }) => [kind, omakase ?? false]), [['question', true], ['rights', false], ['question', false]])
+  await service.dispose()
+})
