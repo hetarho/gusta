@@ -3381,10 +3381,11 @@
       "branch": "gusta-session-start-pvclose-4f4bd09d",
       "head": "002b7d26a9f50660734cdeaba94faab62d9818d7",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T01:13:33.638Z",
+      "status": "paused",
+      "at": "2027-01-01T01:13:35.900Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
   "gate": {
