@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yammypic | srv2304254 | autopilot | 2027-01-01T00:50Z | 2027-01-01T00:50Z | T1015 | gusta-session-start-yammypic-0fc87567 | ab0906962860 | 33b33bba64b7a2f5b5341063 |
+| yammypic | srv2304254 | autopilot | 2027-01-01T00:50Z | 2027-01-01T00:53Z | - | gusta-session-start-yammypic-0fc87567 | ab0906962860 | 33b33bba64b7a2f5b5341063 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -97,8 +97,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
+| T1015 | yammypic | gusta-session-start-yammypic-0fc87567 | ab0906962860 | 2027-01-01T00:53Z |
 
 ## log
+- 270101 T1015 done
 - 270101 sketch yammy-pictures: ARCH-50 r117, T1015 T1016 planned
 - 270101 ended the reservation of omkappr at 2027-01-01T00:25Z
 - 270101 T1013 done
@@ -117,5 +119,4 @@ gusta-kind: sessions
 - 261231 T1003: the owner released the hold of the check that could not be compared; its tests pass on d3fc6ee11 and an independent review approved
 - 261231 T1003 done
 - 261231 ended the reservation of omkworth at 2026-12-31T20:01Z
-- 261231 T1003 done
 - 261231 T1003 done
