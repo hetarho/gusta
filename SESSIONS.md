@@ -105,6 +105,7 @@ gusta-kind: sessions
 | T1030 | breadth1 | gusta-session-start-breadth1-18b438c3 | 27e1a6f21735 | 2027-01-01T12:06Z |
 
 ## log
+- 270101 sketch yammy-expert-trials start
 - 270101 T1030 done
 - 270101 T1029 done
 - 270101 gusta-create-task T1029 T1030 planned (ARCH-67+ ARCH-46✎)
@@ -124,4 +125,3 @@ gusta-kind: sessions
 - 270101 gate 3a9d2c47 failed on T1017/T1018, left to pvclose: test/web-e2e.test.mjs:358 and test/web-project-channel.test.mjs:90 expect previews without closesOn, landing, replaceable (fails alone too)
 - 270101 fix previews: two exact-list tests and the client fixture expect the fields T1018 added
 - 270101 yammypic landed: T1015 T1016 T1019 T1020 on develop
-- 270101 ended the reservation of yammypic at 2027-01-01T01:51Z
