@@ -6206,6 +6206,8 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {},
+  "releaseNotes": {
+    "T1015": "vibe omakase look은 --out 없이도 프로젝트 실행 폴더에 화면 사진을 찍고, macOS에 설치된 Chrome·Chromium도 찾습니다."
+  },
   "codeNotes": {}
 }
