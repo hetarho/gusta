@@ -100,6 +100,7 @@ gusta-kind: sessions
 | T1033 | omkmany | gusta-session-start-omkmany-4b3c0a77 | 9330b4878d4e | 2027-01-01T13:04Z |
 
 ## log
+- 270101 fix tests: a random id read as a conversation, and a supervisor that outlived its closed run
 - 270101 ended the reservation of omkmany at 2027-01-01T13:19Z
 - 270101 T1033 done
 - 270101 T1033 done
@@ -119,4 +120,3 @@ gusta-kind: sessions
 - 270101 sketch yammy-expert-trials: ARCH-68 ARCH-69, T1031 T1032, trials saved as open
 - 270101 sketch yammy-expert-trials start
 - 270101 T1030 done
-- 270101 T1029 done
