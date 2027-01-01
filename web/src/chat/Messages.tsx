@@ -1,6 +1,8 @@
 import { Fragment, useState, type ReactNode } from 'react';
+import type { Letter } from '../api/letters';
 import type { PublishRequest } from '../api/publish';
 import type { RightsRequest } from '../api/rights';
+import { cameAt, letterEnd } from '../features/letters/LetterCard';
 import { publishEnd } from '../features/live/PublishCard';
 import { toldEnds } from '../features/rights/RightsCards';
 import { LiveText, type ChipActions } from './format';
@@ -13,7 +15,7 @@ import { t, type Language } from '../i18n/strings';
 // How a turn without an answer ended (WEB-25).
 const endedTexts = { failed: 'turnFailed', stopped: 'turnStopped', cut: 'turnCut' } as const;
 
-export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes, fileRecords }: {
+export function Messages({ conversation, actions, lang, online, withdraw, withdrawError, choose, held, outgoing = [], rights, publishes, letters, fileRecords }: {
   conversation: Conversation; actions: ChipActions; lang: Language; online: boolean; withdraw: (id: string) => void;
   /** Why taking back this waiting message failed. */
   withdrawError?: (id: string) => string | undefined;
@@ -26,14 +28,19 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
   /** The card of a finished request takes the place of the message that tells its end. */
   rights?: { finished: RightsRequest[]; card: (request: RightsRequest) => ReactNode };
   publishes?: { finished: PublishRequest[]; card: (request: PublishRequest) => ReactNode };
+  /** `sent`: this conversation sent it. One whose end no message tells stands where it came. `partly`: earlier messages are
+   * not loaded. */
+  letters?: { finished: Letter[]; sent: (letter: Letter) => boolean; partly: boolean; card: (letter: Letter) => ReactNode };
 }) {
   const { messages } = conversation;
   const rightsEnds = rights && toldEnds(messages, rights.finished);
   const publishEnds = publishes && toldEnds(messages, publishes.finished, publishEnd);
+  const letterEnds = letters && toldEnds(messages, letters.finished, letterEnd);
   const afterTranscript = [...conversation.waiting ?? [], ...outgoing].map(({ text, author }: { text: string; author?: Message['author'] }) => ({ who: 'user', text, author }));
   // The text being written answers what was read, so an unread message stays below it (ARCH-13). That text has the key and
   // the children of the message that will stand in its place: what a code block tells of its copy stays when the answer ends.
   const writtenAt = conversation.partial ? firstUnread(messages) : messages.length;
+  const letterCard = (letter: Letter) => <Fragment key={`letter-${letter.id}`}>{letters!.card(letter)}</Fragment>;
   const list = messages.map(({ who, text, author, choices, several, passed, ended, at, answerDetails, server }, index) => {
     const time = at && timeOfDay(at, lang);
     const details = who !== 'user' && !server && answerDetails
@@ -42,6 +49,8 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
     if (right) return <Fragment key={`rights-${right.id}`}>{rights!.card(right)}</Fragment>;
     const publish = publishEnds?.get(index);
     if (publish) return <Fragment key={`publish-${publish.id}`}>{publishes!.card(publish)}</Fragment>;
+    const letter = letterEnds?.get(index);
+    if (letter) return letterCard(letter);
     return (
       <article {...(who === 'user' ? sideOf(lang, author) : { className: 'message', 'aria-label': t(lang, 'coordinator') })} key={index < writtenAt ? index : index + 1}>
         <Planner lang={lang} author={author} />
@@ -65,6 +74,16 @@ export function Messages({ conversation, actions, lang, online, withdraw, withdr
         <LiveText text={conversation.partial} actions={actions} />
       </article>
     ));
+  }
+  if (letters) {
+    const told = new Set([...letterEnds!.values()].map(({ id }) => id));
+    const untold = letters.finished.filter(({ id }) => !told.has(id))
+      .map((letter) => ({ letter, place: cameAt(messages, letter, letters.sent(letter), letters.partly) }));
+    // From the last place to the first, so that no insertion moves a place that is still to come.
+    for (let place = messages.length; place >= 0; place--) {
+      const cards = untold.filter((entry) => entry.place === place).map(({ letter }) => letterCard(letter));
+      if (cards.length) list.splice(conversation.partial && place > writtenAt ? place + 1 : place, 0, ...cards);
+    }
   }
   return (
     <div className="message-list">

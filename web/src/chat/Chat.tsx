@@ -13,6 +13,8 @@ import { openTabs } from '../app/places';
 import { AlwaysAllowed } from '../features/rights/AlwaysAllowed';
 import { finishedRequests, requestsOf, RightsCard, RightsCards } from '../features/rights/RightsCards';
 import { finishedPublishes, PublishCard, PublishCards } from '../features/live/PublishCard';
+import { isFinished, LetterCard, StoppedSenders } from '../features/letters/LetterCard';
+import type { Letter } from '../api/letters';
 import { splitKey } from '../api/conversations';
 import { runIn, stepText, timeLeft } from '../features/yammy/message';
 import { useMinute } from '../features/yammy/YammyStart';
@@ -23,7 +25,7 @@ import type { ChipActions } from './format';
 import type { Speech } from '../features/voice/speech';
 import { useVoice } from '../features/voice/useVoice';
 import { VoiceStatus, VoiceToggle } from '../features/voice/VoiceBar';
-import { fill as fillText, t } from '../i18n/strings';
+import { fill as fillText, roomName, t } from '../i18n/strings';
 import { EmptyView } from '../ui/EmptyView';
 import { useFileRecords } from '../features/attach/Attachments';
 import { Composer } from './Composer';
@@ -277,6 +279,29 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const publishes = view.id ? state.publishes[view.id] : undefined;
   const publishRequests = requestsOf(publishes?.requests ?? [], splitKey(view.stream).id);
   const publishCard = { lang, external, online: !offline, live: view.id ? state.live[view.id]?.shown : undefined };
+  // An external session reads no letter (WEB-75).
+  const roomLetters = view.id && !external ? state.letters[view.id] : undefined;
+  const isSent = (letter: Letter) => letter.from.project === view.id;
+  const letters = (roomLetters?.letters ?? []).filter((letter) =>
+    requestsOf([isSent(letter) ? letter.from : letter.to], splitKey(view.stream).id).length);
+  const letterCard = (letter: Letter, className?: string) => {
+    const { project: target, work } = letter.to;
+    const other = state.rooms.find(({ id }) => id === target);
+    return <LetterCard key={letter.id} lang={lang} letter={letter} sent={isSent(letter)} press={roomLetters?.presses[letter.id]}
+      online={!offline} className={className} answer={(answer, words, stop) => store.answerLetter(view.id!, letter.id, answer, words, stop)}
+      open={other && work ? () => openWork(other, work) : undefined} />;
+  };
+  /** Shows the conversation that works on a letter, here or in the other room. Resolves to the reason when it cannot. */
+  function openWork(other: Room, work: string) {
+    const stream = roomStream(other.id);
+    if (other.id !== view.id) {
+      const next: View = { stream, id: other.id, title: roomName(lang, other) };
+      // In place of this room, so that one step back still reaches home (WEB-66).
+      window.history.replaceState({ hyperView: next }, '');
+      store.navigate(next);
+    }
+    return store.openLinked(stream, work);
+  }
   const voice = useVoice(secure ? speech : undefined, {
     lang,
     // Keep dictation separate from a message that is still being posted in this conversation.
@@ -325,7 +350,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   const last = conversation.messages.at(-1);
   const asks = Boolean((!held && last?.choices?.length && !conversation.partial && !outbox?.length) || conversation.approval
     || (Array.isArray(conversation.questions) && conversation.questions.length)
-    || parts?.request?.waits || (!external && [...requests, ...publishRequests].some(({ state }) => state === 'waiting')));
+    || parts?.request?.waits || (!external && [...requests, ...publishRequests, ...letters.filter((letter) => !isSent(letter))].some(({ state }) => state === 'waiting')));
   const boxError = pressError('interrupt', 'stopError') ?? sendError;
   const status = (
     <>
@@ -347,7 +372,7 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
   );
   const nothingYet = (!history || history.page === 'ready') && !conversation.messages.length && !conversation.partial && !conversation.active
     && !conversation.waiting?.length && !outbox?.length && !conversation.approval && !conversation.questions && !conversation.error
-    && !locked && !staged && !kitHeld && !requests.length && !publishRequests.length && !parts?.request;
+    && !locked && !staged && !kitHeld && !requests.length && !publishRequests.length && !letters.length && !parts?.request;
   return (
     <ToastPlace.Provider value={toastPlaces}>
       {viewOnly(<>
@@ -366,6 +391,8 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           marked={!external && marksRoom(rights)} holding={external ? undefined : rights.holding}
           order={openTabs(state, view.stream).map(({ id }) => id)}
           online={state.connection === 'online'} withdraw={store.withdrawRights} endMark={() => store.endMark(view.id!)} />}
+        {roomLetters && <StoppedSenders lang={lang} senders={roomLetters.stopped} presses={roomLetters.takeBacks} online={!offline}
+          takeBack={(sender) => store.takeLetters(view.id!, sender)} />}
         {discussion && <Stage key={project} lang={lang} held={discussion} whole={staged} opened={() => { follow.current = false; }} />}
         {!staged && unread === 'loading' && <p className="chat-card" role="status">{t(lang, 'loading')}</p>}
         {!staged && unread === 'failed' && <p className="chat-card error" role="alert">{t(lang, 'conversationUnread')}</p>}
@@ -385,7 +412,9 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
           rights={rights && { finished: finishedRequests(requests), card: (request) =>
             <RightsCard lang={lang} request={request} online={state.connection === 'online'} className="mx-0 mt-0" /> }}
           publishes={publishes && { finished: finishedPublishes(publishRequests), card: (request) =>
-            <PublishCard {...publishCard} request={request} className="mx-0 mt-0" /> }} />
+            <PublishCard {...publishCard} request={request} className="mx-0 mt-0" /> }}
+          letters={staged || (history && history.page !== 'ready') ? undefined : { finished: letters.filter(isFinished), sent: isSent, partly: earlier !== undefined && earlier !== 'none',
+            card: (letter) => letterCard(letter, 'mx-0 mt-0') }} />
         {suggestion && <SettingCard lang={lang} suggestion={suggestion}
           keep={() => store.dismissSuggestion(view.stream)} open={() => void store.openSetup(view, suggestion)} />}
         {/* It waits whatever the conversation does: a working turn or a sent message leaves it pressable (WEB-56). */}
@@ -411,6 +440,15 @@ export function Chat({ store, state, view, room, speech, secure, reduceMotion, c
         )}
         {rights && <RightsCards lang={lang} requests={requests} online={state.connection === 'online'}
           answer={external ? undefined : store.answerRights} />}
+        {roomLetters?.failed && (
+          <section className="chat-card">
+            <p className="error" aria-live="polite">{t(lang, 'lettersError')}</p>
+            <div className="chat-actions">
+              <button type="button" onClick={() => void store.loadLetters(view.id!)}>{t(lang, 'retry')}</button>
+            </div>
+          </section>
+        )}
+        {letters.filter((letter) => !isFinished(letter)).map((letter) => letterCard(letter))}
         {publishes?.failed && (
           <section className="chat-card">
             <p className="error" aria-live="polite">{t(lang, 'publishError')}</p>
