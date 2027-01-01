@@ -10,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, execute, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
-import { atomicJSON, readJSON, watchLoop, acquireLoop, controlTransaction, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, tellEnd, waitLoopEvent } from '../src/loop-control.mjs'
+import { atomicJSON, readJSON, watchLoop, acquireLoop, controlTransaction, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, tellEnd, waitLoopEvent, processAlive } from '../src/loop-control.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
 import { projectId } from '../src/web-contract.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
@@ -314,6 +314,9 @@ test('a host that vanished in a restart of the machine leaves the command that g
   assert.equal(run.reason, 'stop-file')
   await rm(path.join(path.dirname(file), 'STOP'))
   assert.deepEqual([left.running, left.openUnit.task], [true, 'T001'])
+  // A restart ends the supervisor too. This one looks once a second, and would take the record put back below for its own run.
+  const { pid: watcher } = await readJSON(path.join(path.dirname(file), `supervisor-${left.runId}.json`))
+  for (let waited = 0; processAlive(watcher); waited += 50) { assert.ok(waited < 20000, 'the supervisor of the closed run ends'); await pause(50) }
   await writeFile(path.join(root, 'app.js'), '// half of T001\n')
   await writeFile(lock, held)
   // This process has the pid of the lost host, as another one can after a restart.

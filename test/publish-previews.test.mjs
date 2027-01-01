@@ -1241,7 +1241,8 @@ test('the list says of each preview whether its work landed and what closes it',
     'cart-a': { landing: 'not-applicable', closesOn: 'settlement', replaceable: false },
   })
   const all = await service.list('aaa')
-  assert.doesNotMatch(JSON.stringify(all), /conversation|c1/)
+  // The value as a whole: a random id can hold the same two characters.
+  assert.doesNotMatch(JSON.stringify(all), /conversation|"c1"/)
   // Its address was used: the time counts from there again.
   service.touch(all.find(({ name }) => name === 'empty').id)
   assert.equal((await rows()).empty.idleUntil, new Date(world.time + PREVIEW_IDLE_MS).toISOString())
