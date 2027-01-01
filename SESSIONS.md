@@ -92,6 +92,7 @@ gusta-kind: sessions
 | T1018 | pvclose | gusta-session-start-pvclose-4f4bd09d | ad3ce06c3f7a | 2027-01-01T01:12Z |
 
 ## log
+- 270101 yammypic landed: T1015 T1016 T1019 T1020 on develop
 - 270101 ended the reservation of yammypic at 2027-01-01T01:51Z
 - 270101 T1020 done
 - 270101 ended the reservation of yammypic at 2027-01-01T01:32Z
@@ -111,4 +112,3 @@ gusta-kind: sessions
 - 261231 T1008 done
 - 261231 T1007 done
 - 261231 T1006 done
-- 261231 T1014 done
