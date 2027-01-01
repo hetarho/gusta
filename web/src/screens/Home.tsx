@@ -85,23 +85,25 @@ export function Home({ lang, rooms, screens, unread, lastConversation, unreadRes
         {orderRooms(rooms, unread).map((room) => {
           const held = heldKit(room);
           const name = roomName(lang, room);
+          const omakase = readOmakaseRoom(room.omakase);
+          const waits = !!omakase && room.state === 'question';
           // A server that does not tell the time gets no words about it.
           const chat = room.lastChat === null ? t(lang, 'pastEmpty') : room.lastChat && dayTimeLabel(lang, room.lastChat);
           return (
             <li key={room.id}>
-              <button className="room-row" data-mark={readOmakaseRoom(room.omakase) ? 'omakase' : undefined}
+              <button className="room-row" data-mark={omakase ? 'omakase' : undefined} data-waits={waits || undefined}
                 onClick={() => navigate({ stream: roomStream(room.id), id: room.id, title: name })}>
-                <span className="room-mark" aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}</span>
+                <span className="room-mark" aria-hidden="true">{Array.from(name)[0]?.toUpperCase()}{waits && <span className="room-question">?</span>}</span>
                 <span className="room-text">
                   <strong>{name}</strong>
                   <span className="flex gap-2">
-                    <small className="min-w-0">{roomStatusLabel(lang, room)}</small>
+                    <small className="min-w-0">{waits ? t(lang, 'omakaseWord') : roomStatusLabel(lang, room)}</small>
                     {chat && <ChatTime>{chat}</ChatTime>}
                   </span>
                 </span>
                 {held && <span className="kit-mark">{t(lang, held.state === 'missing' ? 'kitInstall' : 'kitUpdate')}</span>}
-                {unread[room.id] && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
-                <Chevron direction="right" />
+                {!waits && unread[room.id] && <span className="unread-dot" role="img" aria-label={t(lang, 'unread')} />}
+                {waits ? <span className="room-wait-pill">{t(lang, omakase.step === 'proposing' ? 'omakaseCheckProposal' : omakase.step === 'asking' ? 'omakaseCheckResult' : 'question')}</span> : <Chevron direction="right" />}
               </button>
             </li>
           );
