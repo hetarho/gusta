@@ -6443,9 +6443,6 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {
-    "T1017": "같은 대화에서 새 브랜치 쇼케이스를 열면 이미 반영된 이전 쇼케이스가 닫힙니다. 나란히 비교하려면 gusta web preview start에 --keep-previous를 붙입니다.",
-    "T1018": "`gusta web preview list`가 쇼케이스마다 반영 여부와 언제 닫히는지를 보여 주고, `gusta web preview stop --landed` 한 번으로 이 프로젝트의 반영된 쇼케이스를 모두 닫습니다."
-  },
+  "releaseNotes": {},
   "codeNotes": {}
 }
