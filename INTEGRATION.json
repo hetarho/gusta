@@ -3471,6 +3471,22 @@
       "at": "2027-01-01T12:27:41.514Z",
       "agentChecks": [],
       "verificationCommands": []
+    },
+    "667df3db1c5613bb53feabbc": {
+      "id": "667df3db1c5613bb53feabbc",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "omkmany",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-omkmany-4b3c0a77",
+      "head": "39d0a4285d78e37bbeada4c54c5785dd5e064092",
+      "land": "develop",
+      "status": "working",
+      "at": "2027-01-01T12:28:13.738Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
