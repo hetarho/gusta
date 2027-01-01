@@ -263,7 +263,7 @@ export const terminatedBy = ({ code, signal }) => signal === 'SIGTERM' || code =
 // Tool configuration, usage logs and session handles belong to the runner.
 // In the model's copy each request, note and finding has one home.
 function assignmentData(job) {
-  const { allowTools, sessionFile, signalFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, earlierRepairs, ...data } = job
+  const { allowTools, sessionFile, signalFile, usageMeasurement, observe, headlessMcp, secrets, permissionMode, dispatchId, resume, route, earlierRepairs, requestFile, ...data } = job
   if (job.role === 'unit' && job.status) {
     // Scheduling and unrelated planning queues are host decisions. A planning
     // recovery still needs the dependency rows it will edit.
@@ -307,15 +307,18 @@ function splitBrief(job) {
 
 // What a recovery unit inherits: the blocker, the unfinished attempt the host kept aside, or the
 // spec close the host's gate rejected.
-export function recoveryText(recovery, tag = '<tag>', root = AGENT_CONFIG.claude.root) {
+// requestFile is the absolute path of the request a planning unit hands to its gap reading.
+export function recoveryText(recovery, tag = '<tag>', root = AGENT_CONFIG.claude.root, requestFile = '<request file>') {
   if (!recovery) return ''
   if (recovery.reason === 'land-conflict') return `\nMerge unit only. Merge ${recovery.land} at ${recovery.behind} into the current session worktree. Resolve the listed conflicts keeping both sides' intent: ${JSON.stringify(recovery.conflicts)}. Run only the affected task-tier checks for those files via cliCommand vibe check --tier task and commit the merge. Never rebase, force, push, plan or take a task. Return kind fix, id "-", outcome completed only for the committed merge. If unsafe, abort the merge and return parked.`
   const { taskId: id, snapshot } = recovery
   const kept = snapshot ? ` The previous attempt's uncommitted changes are snapshot ${snapshot.commit} on top of ${snapshot.base}; the tree was reset to HEAD. List them with \`git diff --stat ${snapshot.base} ${snapshot.commit}\` and restore what is worth keeping with \`git checkout ${snapshot.commit} -- <paths>\`.` : ''
   if (recovery.reason === 'request') {
-    const resume = recovery.from ? ` Keep ${recovery.from}..HEAD.${kept} Finish only missing work, never replan or recreate tasks.` : kept
+    const resume = recovery.from ? ` Keep ${recovery.from}..HEAD.${kept} Finish only missing work, which includes any part of the request those commits leave out. Never replan or recreate tasks.` : kept
     const plan = recovery.from ? '' : `Run cliCommand vibe status --section summary and cliCommand vibe brief <IDs>. Decide wording, reasons, exceptions and acceptance. Read cliCommand vibe plan-apply --schema. Run cliCommand vibe plan-apply --commit --file <json> --tag ${tag}. `
-    return `\nRequest planning unit.${resume}\nRequest:\n${recovery.request}\n\n${plan}Only for new domains or unclear notation see ${root}/gusta-start/references/request.md. Skip gaps only for a single ready new task on this tool/model. For handoff run cliCommand vibe task gaps <new IDs> once, settle gaps in impl notes and conflicts in SSOT, commit fixes. Report failed readings and proceed. Run cliCommand vibe plan-push --commit <sha> (repeat --commit for all unpublished plans) or park. For handoff return kind planning with this request's IDs space-separated. Otherwise cliCommand vibe task start <ID> --tag ${tag}, implement, cliCommand vibe check --tier task --task <ID> -- <command>, fill acceptance and result, cliCommand vibe task done <ID> --tag ${tag}, commit and return kind task.`
+    const breadth = `Before each planning commit, also when gaps are skipped, compare the whole plan with the request: keep its things, conditions and limits as broad as written and name in the acceptance each kind the code already takes. Record any narrowing in the task's impl notes and with cliCommand vibe inbox add --kind decided --ref <ID> --about direction --why <reason> --result <what is left out> --detail <the request's words>, in cfg.lang. `
+    const file = `'${requestFile.replaceAll("'", "'\\''")}'`
+    return `\nRequest planning unit.${resume}\nRequest:\n${recovery.request}\n\n${breadth}${plan}Only for new domains or unclear notation see ${root}/gusta-start/references/request.md. Skip gaps only for a single ready new task on this tool/model. For handoff run cliCommand vibe task gaps <new IDs> --request-file ${file} once (if that file is gone, write the request above to a temporary file outside the repository and pass that). Settle open in impl notes, conflicts in SSOT, and narrowed by widening SSOT and task or recording it as above; commit fixes. Report failed readings and proceed. Run cliCommand vibe plan-push --commit <sha> (repeat --commit for all unpublished plans) or park. For handoff return kind planning with this request's IDs space-separated. Otherwise cliCommand vibe task start <ID> --tag ${tag}, implement, cliCommand vibe check --tier task --task <ID> -- <command>, fill acceptance and result, cliCommand vibe task done <ID> --tag ${tag}, commit and return kind task.`
   }
   if (recovery.reason === 'spec-gate') return `\nSpec repair unit for ${id}: it was reported completed, but the host's spec check failed: ${(recovery.violations ?? []).join('; ')}. Keep the committed code; do not reimplement it. Repair only the listed evidence. Preserve a valid dated archive and its acceptance/result history: if it is already complete, fix only a stale STATE row, lint or report identity rather than reopening it. Only when archive/lifecycle evidence is missing or invalid, restore the task under spec/tasks/ and its STATE row as todo, run cliCommand vibe task start ${id} --tag ${tag}, check acceptance with [v] and fill the four result lines (outcome, at, verified, limits) from evidence, then close with cliCommand vibe task done ${id} --tag ${tag}. Run spec lint and commit the scoped repair. Return kind task, id ${id}, outcome completed; the host checks again and parks ${id} if it still fails.${kept}`
   const left = recovery.next ? ` It said what remains: ${recovery.next}` : ''
@@ -400,7 +403,7 @@ async function rolePrompt(job, provider) {
     // skill, whose start-conversation steps a unit never takes.
     const contract = await readFile(new URL('../skills/gusta-start/references/unit.md', import.meta.url), 'utf8')
     const routed = await unitSkills(job, root)
-    const recovery = recoveryText(job.recovery, job.tag, root)
+    const recovery = recoveryText(job.recovery, job.tag, root, job.requestFile)
     const limit = job.timeLimit ? ` The host cuts this unit after ${job.timeLimit.minutes} minutes (${job.timeLimit.cutAt}) and hands uncommitted work to a fresh unit; write measurements and findings into the task result as you go.` : ''
     const { text, data } = splitBrief(job)
     // Without this note Codex units re-read the installed gusta-start first.

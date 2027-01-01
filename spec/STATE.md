@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1030 | Have planning sessions keep the breadth of the request | ARCH | T1029 | todo |
+| T1030 | Have planning sessions keep the breadth of the request | ARCH | T1029 | doing@270101.breadth1 |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
