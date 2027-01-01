@@ -347,12 +347,13 @@ test('a malformed answer goes back to the same session once with the error and t
 
 const step = (action, text, more = {}) => ({ action, text, pick: null, reason: 'it serves the want', decisions: [], ...more })
 const PROBES = { claude: { installed: true, loggedIn: true, models: [{ model: 'opus', efforts: ['high'] }] }, codex: { installed: true, loggedIn: true, models: [{ model: 'gpt-sol', efforts: ['high'] }] } }
-// A working proposal of the omakase project for `on`: the first feature, else the foundation.
+// A working proposal of the omakase project for `on`: the first feature, else the foundation or the look.
 async function omakase(t, answers, { on = 'f1', prepare = async () => {}, saved, ...options } = {}) {
   let change
   const made = await project(t, answers, { agents: 'claude,codex', probes: PROBES, ...options, begin: async ({ runtime, now }) => {
     change = await plannedOmakase(runtime, now, { language: saved })
-    if (on !== 'foundation') await builtFoundation(change)
+    if (on === 'design') for (const state of ['working', 'landed']) await change('foundation', { state })
+    else if (on !== 'foundation') await builtFoundation(change)
     await prepare(change)
     return { omakase: on }
   } })
@@ -416,6 +417,17 @@ test('leave, a question and repeated talk leave the feature out with the reason,
   await foundation.next()
   assert.match(foundation.calls[0].job.prompt, /spec\/ssot\/VISION\.md from the plan: .*People forget their tea[\s\S]*push and deploy stay off/)
   assert.deepEqual([(await foundation.record()).state, (await foundation.record()).end.reason], ['asking', 'foundation'])
+})
+
+test('the step of the look asks for the looks, the pick by pictures and the landing, and leaving it ends nothing', async (t) => {
+  const p = await omakase(t, [step('leave', 'Nothing can be drawn.')], { on: 'design' })
+  await p.next()
+  const { prompt } = p.calls[0].job
+  for (const part of ['at least three complete looks', 'no wireframe round before it', 'the same key screens', 'differ at first glance', 'real colours, type, words and pictures',
+    'a phone and of a desktop', 'Pictures are generated', 'a session whose tool can generate them', '`--prefer`', 'Where no allowed tool can, the looks use drawn graphics',
+    'never pick from the code alone', 'design domain', 'tokens', 'reference screens', 'have both landed', 'The features follow without it.']) assert.ok(prompt.includes(part), part)
+  const record = await p.record()
+  assert.deepEqual([record.state, record.design.state, record.design.reason, record.features.map(({ state }) => state)], ['building', 'left', 'Nothing can be drawn.', ['planned', 'planned']])
 })
 
 test('at a limit the seat goes to the next route and the record with it, and with none left the proposal waits', async (t) => {

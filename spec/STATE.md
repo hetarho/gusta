@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1045 | The look of an omakase product is settled before its first feature | ARCH | T1044 | todo |
+| T1045 | The look of an omakase product is settled before its first feature | ARCH | T1044 | doing@270101.omkq |
 | T1046 | The orchestrator builds for real use: data, accounts, stand-ins and a way to look | ARCH WEB | T1045 | todo |
 | T1047 | A look sees every key screen, and a named picture stays | ARCH | T1046 | todo |
 | T1048 | The room names the step that settles the look | WEB ARCH | T1047 | todo |

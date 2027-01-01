@@ -675,8 +675,15 @@ test('an omakase project starts no run but the step that is due, one at a time a
   const ended = await run('finish', { state: 'complete', title: 'Foundation' })
   assert.deepEqual([ended.ok, (await record()).foundation.state, (await run('status')).series.state], [true, 'landed', 'ended'])
   assert.equal((await run('continue', { conversation: TWO })).reason, 'omakase')
+  // The look of the product is settled before the first feature.
+  for (const omakase of ['f1', 'foundation']) assert.equal((await run('start', { omakase })).reason, 'not-due')
+  const look = await run('start', { omakase: 'design', conversation: TWO })
+  assert.deepEqual([look.run.omakase, (await record()).design.proposal, (await record()).design.state], ['design', look.run.id, 'working'])
+  // One that is left ends nothing: the first feature is due.
+  await run('stop', { reason: 'leave', detail: 'no way' })
+  assert.deepEqual([(await record()).state, (await record()).design.state, (await record()).design.reason], ['building', 'left', 'no way'])
   assert.equal((await run('start', { omakase: 'f2' })).reason, 'not-due')
-  assert.equal((await run('start', { omakase: 'f1', conversation: TWO })).ok, true)
+  assert.equal((await run('start', { omakase: 'f1' })).ok, true)
   // The owner's Stop leaves the feature as it is, and Go on starts it again.
   await change('stop')
   await run('stop', { all: true, reason: 'owner' })

@@ -26,4 +26,7 @@ export async function plannedOmakase(runtime, now, { features = 2, participants 
 export async function skipLook(change, id) { await change('look', { id }); await leaveLook(change, id) }
 // The same for one that has begun.
 export async function leaveLook(change, id) { for (let time = 0; time < OMAKASE.lookFailures; time++) await change('look-failed', { id }) }
-export const builtFoundation = async (change) => { for (const state of ['working', 'landed']) await change('foundation', { state }) }
+// The foundation and the look of the product, so that the first feature is due.
+export const builtFoundation = async (change) => {
+  for (const step of ['foundation', 'design']) for (const state of ['working', 'landed']) await change(step, { state })
+}

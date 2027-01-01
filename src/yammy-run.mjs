@@ -40,7 +40,7 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 // planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug, omakase? }.
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
 // of the last proposal that found nothing. `omakase` on a proposal and on its series: the step of an omakase project that it
-// carries out, foundation, repair, release or the id of a feature (ARCH-59). outcomes: what became of each ended proposal
+// carries out, foundation, design, repair, release or the id of a feature (ARCH-59). outcomes: what became of each ended proposal
 // (ARCH-68), the one started last first, without any text of the talk. interval: the value last seen by run-due, and when it was first seen.
 const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], outcomes: [], emptyTip: null, interval: null })
 
@@ -513,13 +513,13 @@ const CHANGES = {
 // The step of an omakase project that a proposal carries out now, by the name that `run-start --omakase` takes.
 export function proposalDue(record, at) {
   const { step, id } = nextOmakase(record, at)
-  return step === 'feature' ? id : step === 'publish' ? 'release' : ['foundation', 'repair'].includes(step) ? step : null
+  return step === 'feature' ? id : step === 'publish' ? 'release' : ['foundation', 'design', 'repair'].includes(step) ? step : null
 }
 // What the start and the end of a proposal mean for the record of its omakase project. The owner's Stop, a take-over and the
 // end of the period stand in that record by themselves. A release that ends without its request counts as a failed publishing.
 function tellOmakase(runtime, run, deps) {
   const { omakase: step, state, reason, detail, commit = null } = run, change = (name, input) => changeOmakase(runtime, name, input, deps)
-  const entry = (input) => change(step === 'foundation' ? step : 'feature', { id: step, proposal: run.id, ...input }), built = !['repair', 'release'].includes(step)
+  const entry = (input) => change(['foundation', 'design'].includes(step) ? step : 'feature', { id: step, proposal: run.id, ...input }), built = !['repair', 'release'].includes(step)
   if (state === 'working') return built ? entry({ state: 'working' }) : null
   if (state === 'taken' || ['owner', 'time-limit'].includes(reason)) return null
   if (reason === 'error') return change('error', { detail })

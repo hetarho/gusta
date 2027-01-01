@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { skipLook } from './helpers/omakase-record.mjs'
+import { builtFoundation, skipLook } from './helpers/omakase-record.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { executeAgentAdapter, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -398,7 +398,7 @@ test('the review before the deployment reads the commit of the release branch, a
   await toPlan(p)
   for (let step = 0; step < 3; step++) await p.next()
   await p.run('approve', { version: '1' })
-  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  await builtFoundation(p.change)
   for (const id of ['f1', 'f2', 'f3']) await land(p, id)
   p.reply = ({ tool }) => ({ findings: [{ text: `broken for ${tool}`, blocking: tool === 'agy' }] })
   const { next, record } = await p.next(), tip = await git(p.root, 'rev-parse', 'main')
@@ -417,7 +417,7 @@ async function landedOne(t, options) {
   await toPlan(p)
   for (let step = 0; step < 3; step++) await p.next()
   await p.run('approve', { version: '1' })
-  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  await builtFoundation(p.change)
   for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
   return p
 }
@@ -508,7 +508,7 @@ for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'En
       if (wanted !== 'plan') assert.match(prompt, /tea drinkers.*a watch.*no guessing.*sync/)
     }
     await p.run('approve', { version: '1' })
-    for (const state of ['working', 'landed']) await p.change('foundation', { state })
+    await builtFoundation(p.change)
     for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
     p.calls.length = 0
     assert.equal((await p.run('next')).did.step, 'look')
@@ -653,7 +653,7 @@ async function built(t, options) {
   p.reply = ({ role }) => role === 'omakase-plan' ? plan(2, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) }) : undefined
   await propose(p)
   await p.run('approve', { version: '1' })
-  for (const state of ['working', 'landed']) await p.change('foundation', { state })
+  await builtFoundation(p.change)
   if (options?.reshape) {
     for (const state of ['working', 'landed']) assert.equal((await p.change('feature', { id: 'f1', state })).ok, true)
     assert.equal((await p.change('look', { id: 'l1', pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }] })).ok, true)

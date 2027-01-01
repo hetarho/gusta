@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.44.0",
+  "packageVersion": "0.45.0",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.44.0",
-    "shared": "0.44.0"
+    "claude": "0.45.0",
+    "shared": "0.45.0"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -252,7 +252,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".agents/gusta/gusta-sketch/references/omakase.md": {
-      "sha256": "3dd583a5398a1390859bf23eaec3f6d384d975694ebf6fb9b747ad68eaec8a7a"
+      "sha256": "35839540ed8dfb5520ab44edf9024d82487d08516f8b071bad9bf35a495fcc2e"
     },
     ".agents/gusta/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"
@@ -528,7 +528,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".claude/skills/gusta-sketch/references/omakase.md": {
-      "sha256": "3dd583a5398a1390859bf23eaec3f6d384d975694ebf6fb9b747ad68eaec8a7a"
+      "sha256": "35839540ed8dfb5520ab44edf9024d82487d08516f8b071bad9bf35a495fcc2e"
     },
     ".claude/skills/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"

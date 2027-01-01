@@ -238,6 +238,7 @@ test('two projects are led at once, and what happens to one leaves the others as
   // And it goes on to its own next step.
   await changeOmakase(runtimes.get(kept), 'foundation', { state: 'working' }, { now })
   await changeOmakase(runtimes.get(kept), 'foundation', { state: 'landed' }, { now })
+  for (const state of ['working', 'landed']) await changeOmakase(runtimes.get(kept), 'design', { state }, { now })
   runs.get(kept).resolve({ state: 'complete', ...run(kept) })
   await until(() => proposed.some(([id, name]) => id === kept && name === 'f1'))
   assert.deepEqual(proposed.filter(([id]) => id === kept).map(([, name]) => name), ['foundation', 'f1'])

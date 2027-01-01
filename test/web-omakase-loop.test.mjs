@@ -168,7 +168,7 @@ test('the steps go from the discussion to the review, each feature in a marked c
   await room.asked()
   await room.reported()
   // A feature that was left out is followed by the next one.
-  assert.deepEqual(room.calls, [...CORE, ...['foundation', 'f1', 'f2', 'f3'].flatMap(proposal), 'final-review 1', ...RELEASES, 'report'])
+  assert.deepEqual(room.calls, [...CORE, ...['foundation', 'design', 'f1', 'f2', 'f3'].flatMap(proposal), 'final-review 1', ...RELEASES, 'report'])
   const record = await room.read()
   assert.deepEqual([record.foundation.state, record.features.map(({ state, reason }) => [state, reason]), record.end.reason, record.repairs],
     ['landed', [['left', 'No way.'], ['landed', null], ['landed', null]], 'publish', 0])
@@ -176,14 +176,14 @@ test('the steps go from the discussion to the review, each feature in a marked c
 
   // Each tab has its title and is over: it asks nothing.
   const tabs = await room.tabs()
-  assert.deepEqual(tabs.map(({ title, mark, state }) => [title, mark, state]), ['Foundation', 'Timer', 'Sounds', 'Themes', 'Deployment', 'Deployment', 'Deployment'].map(title => [title, 'yammy', 'idle']))
+  assert.deepEqual(tabs.map(({ title, mark, state }) => [title, mark, state]), ['Foundation', 'Look', 'Timer', 'Sounds', 'Themes', 'Deployment', 'Deployment', 'Deployment'].map(title => [title, 'yammy', 'idle']))
   const runs = await readYammyRun(room.runtime)
   assert.deepEqual([runs.run.told, runs.run.closed, room.services.rooms.state(room.id)], [true, true, 'question'])
-  const [, left, sounds] = await Promise.all(tabs.map(({ id }) => room.turns(id)))
+  const [, , left, sounds] = await Promise.all(tabs.map(({ id }) => room.turns(id)))
   assert.deepEqual(sounds.map(({ request, answer }) => [request, answer]), [['Sounds', 'The Sounds works.'], ['Build f2.', 'It is built.']])
   assert.equal(left.length, 2)
   const lines = room.journal.since(0, [room.place]).filter(({ data }) => data.type === 'notice').map(({ data }) => data.text)
-  assert.deepEqual(lines.slice(0, 3), ['Done: Built foundation', 'This proposal was left out: No way. Nothing was made.', 'Done: Built f2'])
+  assert.deepEqual(lines.slice(0, 3), ['Done: Built foundation', 'Done: Built design', 'This proposal was left out: No way. Nothing was made.'])
 
   // The first conversation has what the participants wrote, as the planning agent's, each with its writer.
   const first = await room.turns(conversation)
@@ -210,7 +210,7 @@ test('language: a change applies to what is written from then on, and what stand
   const { conversation } = await room.services.omakase.start({ hours: 24, language: 'en' })
   await room.approve()
   await room.asked()
-  assert.deepEqual((await room.tabs()).map(({ title }) => title), ['Foundation', 'Timer', '배포', '배포', '배포'])
+  assert.deepEqual((await room.tabs()).map(({ title }) => title), ['Foundation', 'Look', 'Timer', '배포', '배포', '배포'])
   const turns = await room.turns(conversation)
   assert.deepEqual(turns.map(({ answer }) => answer.split('\n')[0]), ['The ideas:', 'After the objections:', 'After the revision:', 'The choice is "Idea of p1".', '1. Timer: The Timer works.', 'The plan of "Tea Timer" is settled.', '배포를 막는 문제가 없습니다.'])
   assert.deepEqual([turns[0], turns.at(-1)].map(({ parts }) => parts[0].messages[0].split('\n')[0]), ['Claude · Ideas', 'Codex · 배포 전 검토'])
@@ -222,8 +222,8 @@ test('what blocks in the review is repaired and looked at again', async t => {
   await room.approve()
   await room.asked()
   await room.reported()
-  assert.deepEqual(room.calls.slice(CORE.length), [...proposal('foundation'), ...proposal('f1'), 'final-review 1', ...proposal('repair'), 'final-review 2', ...RELEASES, 'report'])
-  assert.deepEqual((await room.tabs()).map(({ title }) => title).slice(1, 4), ['Timer', 'Repair 1', 'Deployment'])
+  assert.deepEqual(room.calls.slice(CORE.length), [...proposal('foundation'), ...proposal('design'), ...proposal('f1'), 'final-review 1', ...proposal('repair'), 'final-review 2', ...RELEASES, 'report'])
+  assert.deepEqual((await room.tabs()).map(({ title }) => title).slice(2, 5), ['Timer', 'Repair 1', 'Deployment'])
   assert.deepEqual((await room.turns(conversation)).slice(-2).map(({ answer }) => answer), ['Findings that block the deployment: 1.', 'Nothing blocks the deployment.'])
   assert.deepEqual(room.notices(), [])
 })
@@ -232,7 +232,7 @@ test('a restart in each step goes on and sends no message twice', async t => {
   // Each model is cut at its first answer to each question, and answers the next server.
   let cut
   const room = await setup(t, { features: ['Timer'], before: (name, times) => times === 1 && !name.startsWith('release') ? new Promise(() => cut?.(name)) : undefined })
-  const wanted = [...CORE, ...['foundation', 'f1'].flatMap(proposal), 'final-review 1']
+  const wanted = [...CORE, ...['foundation', 'design', 'f1'].flatMap(proposal), 'final-review 1']
   const next = () => new Promise(resolve => { cut = resolve })
   let reached = next()
   const { conversation } = await room.press()
@@ -247,7 +247,7 @@ test('a restart in each step goes on and sends no message twice', async t => {
   await room.reported()
   assert.deepEqual(room.calls, [...wanted.flatMap(name => [name, name]), ...RELEASES, 'report'])
   const tabs = await room.tabs(), first = await room.turns(conversation)
-  assert.deepEqual(tabs.map(({ title }) => title), ['Foundation', 'Timer', 'Deployment', 'Deployment', 'Deployment'])
+  assert.deepEqual(tabs.map(({ title }) => title), ['Foundation', 'Look', 'Timer', 'Deployment', 'Deployment', 'Deployment'])
   assert.deepEqual([first.length, new Set(first.map(({ message }) => message)).size], [7, 7])
   for (const { id } of tabs) assert.equal((await room.turns(id)).length, 2)
   assert.equal(room.prompts().length, tabs.length)

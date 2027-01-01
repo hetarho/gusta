@@ -181,6 +181,7 @@ function headOf(record, name, t) {
   if (feature) return { title: feature.title, text: feature.want }
   const { findings = [] } = nextOmakase({ ...record, waitUntil: null }, 0)
   return { foundation: () => ({ title: t('Foundation', '기초'), text: t('The architecture, the checks and the settings of the project.', '프로젝트의 구조, 검사, 설정입니다.') }),
+    design: () => ({ title: t('Look', '디자인'), text: t('At least three looks of the key screens are made and compared by pictures, and one becomes the design of the product.', '핵심 화면의 디자인을 세 가지 이상 만들어 사진으로 비교하고, 하나를 골라 이 제품의 디자인으로 남깁니다.') }),
     repair: () => ({ title: t(`Repair ${record.repairs + 1}`, `수리 ${record.repairs + 1}`), text: findings.map(({ text }) => `- ${text}`).join('\n') }),
     release: () => ({ title: t('Deployment', '배포'), text: t('The product is made ready and published.', '제품을 배포할 준비를 하고 공개합니다.') }) }[name]()
 }

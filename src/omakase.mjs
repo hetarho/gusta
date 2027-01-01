@@ -214,7 +214,7 @@ function settle(record, at) {
   const deadline = Date.parse(record.deadline)
   if (deadline <= at) { finish(record, 'period', deadline); return record }
   if (record.state === 'discussing') settleDiscussion(record)
-  if (record.state === 'building' && record.foundation.state === 'landed') settleFeatures(record, at)
+  if (record.state === 'building' && record.foundation.state === 'landed' && !designDue(record, at)) settleFeatures(record, at)
   if (record.state === 'checking' && !toReview(record, 'final').length) {
     if (!blocking(record).length) record.state = 'publishing'
     else if (record.repairs >= OMAKASE.repairs) finish(record, 'blocked', Date.parse(record.changedAt))
@@ -251,6 +251,13 @@ function settleFeatures(record, at) {
 const nextFeature = (record, at) => cycleFeatures(record).find(({ state }) => state === 'working') ??
   (at < lastPartAt(record) ? cycleFeatures(record).find(({ state }) => state === 'planned') : undefined)
 const currentLook = (record, at) => lookDue(record, cycleFeatures(record), at < lastPartAt(record))
+// Whether the step that settles the look of the product is due (ARCH-72). A record of before the step has no `design`: it
+// has the step only while no feature of it has begun.
+function designDue(record, at) {
+  const begun = () => record.features.some(({ state }) => ['working', 'landed', 'left'].includes(state))
+  const state = record.design?.state ?? (begun() ? null : 'planned')
+  return state === 'working' || state === 'planned' && at < lastPartAt(record)
+}
 // The look comes before the next feature: the pictures, one message of each participant and the rest of the plan.
 function lookStep(record, look) {
   const { id, feature } = look
@@ -274,6 +281,7 @@ function dueStep(record, at) {
     }
     case 'building': {
       if (record.foundation.state !== 'landed') return { step: 'foundation' }
+      if (designDue(record, at)) return { step: 'design' }
       const look = currentLook(record, at)
       return look ? lookStep(record, look) : { step: 'feature', id: nextFeature(record, at).id }
     }
@@ -347,7 +355,7 @@ function begin({ hours, direction = null, language, participants, startedAt = nu
   return { ok: true, record: {
     schemaVersion: 1, id: randomUUID(), startedAt: iso(from), deadline: iso(from + OMAKASE.proposalHours * HOUR), hours, cycle: 1, direction: direction?.trim() ?? null,
     state: 'discussing', resume: null, waitUntil: null, changedAt: iso(at), participants: seats, orchestrator: seats[0].id,
-    discussion: 1, messages: [], skips: [], winner: null, plan: null, proposals: [], talk: [], product: null, foundation: { state: 'planned', at: null }, features: [], looks: [],
+    discussion: 1, messages: [], skips: [], winner: null, plan: null, proposals: [], talk: [], product: null, foundation: { state: 'planned', at: null }, design: { state: 'planned', at: null }, features: [], looks: [],
     check: 1, reviews: [], repairs: 0, publishFailures: 0, publishReason: null, commit: null, decisions: [], advice: [], end: null, ...(language ? { language } : {}),
   } }
 }
@@ -357,7 +365,7 @@ function advise(record, text, at) {
   record.advice.push({ id: newId('a', record.advice), at: iso(at), text: text.trim(), readAt: null })
   return OK
 }
-// How the foundation or a feature goes on: from planned to working, and from working to landed or left.
+// How the foundation, the design or a feature goes on: from planned to working, and from working to landed or left.
 function proceed(entry, { state, reason = null, proposal, commit = null }, at) {
   if (!['working', 'landed', 'left'].includes(state) || state === 'left' && !isText(reason)) return refuse('value')
   if (state !== 'working' && entry.state !== 'working') return refuse('not-next')
@@ -422,6 +430,11 @@ const DUE = {
     const done = proceed(record.foundation, input, at)
     if (done.ok && input.state === 'left') finish(record, 'foundation', at, { detail: input.reason })
     return done
+  },
+  // One that is left ends nothing: the features begin without it.
+  design(record, input, at) {
+    record.design ??= { state: 'planned', at: null }
+    return proceed(record.design, input, at)
   },
   feature(record, input, at) {
     if (input.id !== nextFeature(record, at).id) return refuse('not-next')
@@ -539,12 +552,14 @@ const CHANGES = {
     record.language = language
     return { ok: true, changed }
   },
-  // A new cycle without a discussion, up to a new proposal. What landed stays, and a foundation that found no way gets a new try.
+  // A new cycle without a discussion, up to a new proposal. What landed stays, and a foundation or a design that found no way
+  // gets a new try.
   more: inStates(['asking'], (record, { hours, text, language }, at) => {
     if (!OMAKASE.hours.includes(hours) || !shortEnough(text) || !languageFits(language)) return refuse('value')
     advise(record, text, at)
     if (language) record.language = language
     if (record.foundation.state !== 'landed') record.foundation = { state: 'planned', at: null }
+    if (record.design && record.design.state !== 'landed') record.design = { state: 'planned', at: null }
     Object.assign(record, { cycle: record.cycle + 1, hours, deadline: iso(at + OMAKASE.proposalHours * HOUR), state: 'planning', plan: null, check: 1, repairs: 0, publishFailures: 0, publishReason: null, end: null })
     return OK
   }),

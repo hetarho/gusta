@@ -129,6 +129,8 @@ async function project(t, participants = THREE, hours = 72, language) {
     await p.plan(count)
     await ok('foundation', { state: 'working' })
     await ok('foundation', { state: 'landed', commit: 'c0' })
+    await ok('design', { state: 'working' })
+    await ok('design', { state: 'landed', commit: 'c1' })
   }
   // The feature that is next, without a look after it: one whose sessions fail is skipped.
   p.feature = async (state, reason) => {
@@ -210,6 +212,11 @@ test('every state leads to its next step, read again from the file each time', a
   await p.no('not-next', 'foundation', { state: 'landed' })
   await p.ok('foundation', { state: 'working' })
   await p.ok('foundation', { state: 'landed' })
+  assert.deepEqual(await p.next(), { state: 'building', step: 'design' })
+  await p.no('not-next', 'feature', { id: 'f1', state: 'working' })
+  await p.no('not-next', 'design', { state: 'landed' })
+  await p.ok('design', { state: 'working' })
+  await p.ok('design', { state: 'landed' })
   assert.deepEqual(await p.next(), { state: 'building', step: 'feature', id: 'f1' })
   await p.no('not-next', 'feature', { id: 'f2', state: 'working' })
   await p.ok('feature', { id: 'f1', state: 'working' })
@@ -725,6 +732,84 @@ test('no landed feature ends the work, and so does a foundation that found no wa
   assert.equal(await other.step(), 'foundation')
 })
 
+test('the look is settled once before the first feature, and one that is left ends nothing', async (t) => {
+  const p = await project(t)
+  await p.discuss()
+  await p.plan(3)
+  await p.ok('foundation', { state: 'working' })
+  await p.ok('foundation', { state: 'landed' })
+  await p.ok('design', { state: 'working' })
+  await p.no('value', 'design', { state: 'left' })
+  assert.equal((await p.ok('design', { state: 'left', reason: 'no way' })).state, 'building')
+  assert.deepEqual(await p.next(), { state: 'building', step: 'feature', id: 'f1' })
+  // It is not counted among the features left in a row.
+  await p.feature('left', 'no way')
+  await p.feature('left', 'no way')
+  assert.equal(await p.step(), 'feature')
+  await p.feature('landed')
+  // A further cycle tries one that was left again.
+  await p.ok('error', {})
+  await p.ok('more', { hours: 24, text: 'again' })
+  await p.plan(2)
+  assert.equal(await p.step(), 'design')
+  await p.ok('design', { state: 'working' })
+  await p.ok('design', { state: 'landed' })
+  // A landed one is not repeated.
+  await p.ok('error', {})
+  await p.ok('more', { hours: 24, text: 'again' })
+  await p.plan(2)
+  assert.equal(await p.step(), 'feature')
+})
+
+test('a record of before the step of the look has it only while no feature has begun', async (t) => {
+  const older = async (p) => {
+    const record = JSON.parse(await readFile(p.file, 'utf8'))
+    delete record.design
+    await writeFile(p.file, JSON.stringify(record))
+  }
+  const p = await project(t)
+  await p.discuss()
+  await p.plan(2)
+  await p.ok('foundation', { state: 'working' })
+  await p.ok('foundation', { state: 'landed' })
+  await older(p)
+  assert.equal(await p.step(), 'design')
+  await p.ok('design', { state: 'working' })
+  assert.equal((await p.ok('design', { state: 'landed' })).design.state, 'landed')
+
+  const begun = await project(t)
+  await begun.build(2)
+  await begun.feature('landed')
+  await older(begun)
+  assert.equal(await begun.step(), 'feature')
+  await begun.feature('landed')
+  await begun.ok('error', {})
+  await begun.ok('more', { hours: 24, text: 'again' })
+  await begun.plan(2)
+  assert.equal(await begun.step(), 'feature')
+  assert.equal((await begun.read()).design, undefined)
+})
+
+test('the look does not begin in the last part of the period, and one that works goes on', async (t) => {
+  const last = START + 72 * HOUR * (1 - OMAKASE.lastPart)
+  const built = async () => {
+    const p = await project(t)
+    await p.discuss()
+    await p.plan(2)
+    await p.ok('foundation', { state: 'working' })
+    await p.ok('foundation', { state: 'landed' })
+    return p
+  }
+  const late = await built()
+  late.clock.at = last
+  assert.equal((await late.read()).end.reason, 'nothing-landed')
+  const working = await built()
+  await working.ok('design', { state: 'working' })
+  working.clock.at = last
+  assert.equal(await working.step(), 'design')
+  assert.equal((await working.ok('design', { state: 'landed' })).end.reason, 'nothing-landed')
+})
+
 test('in the last part of the period no feature starts, one that works goes on, and what landed is reviewed', async (t) => {
   const last = START + 72 * HOUR * (1 - OMAKASE.lastPart), p = await project(t)
   await p.build(3)
@@ -1002,6 +1087,8 @@ test('the command line takes every step of vibe omakase and the start of a propo
   assert.equal((await run('yammy', 'run-start', '--omakase', 'f1')).reason, 'not-due')
   const begun = await run('yammy', 'run-start', '--omakase', 'foundation', '--conversation', '11111111-1111-4111-8111-111111111111')
   assert.deepEqual([begun.ok, begun.run.omakase], [true, 'foundation'])
+  await run('yammy', 'run-finish', '--id', begun.run.id, '--state', 'complete', '--title', 'Foundation')
+  for (const step of [['status', '--json'], ['next']]) assert.equal((await run('omakase', ...step)).next.step, 'design')
   assert.equal((await run('omakase', 'more', '--hours', '24', '--text', 'More')).reason, 'state')
   assert.equal((await run('omakase', 'away')).reason, 'state')
   for (const step of [['talk', '--text', 'Why?'], ['approve', '--version', '1'], ['another', '--text', 'Music']]) assert.equal((await run('omakase', ...step)).reason, 'state')

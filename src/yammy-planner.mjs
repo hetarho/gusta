@@ -125,6 +125,17 @@ const SEAT_STEPS = {
 - The settings keep the defaults of their registry. One long-lived branch is the land branch, and push and deploy stay off. Leave the permission mode as it is.
 - Have the architecture hold one decision about serving the product with these sub-lines, each command in backticks: \`- build:\` the command that builds it from a fresh checkout, installing what it needs, \`- serve:\` the one that serves it on 127.0.0.1 at $PORT only and stays in the foreground, and \`- pages:\` the paths of its pages, each in backticks, at most eight, \`/\` first. The looks at the product and the publishing use these commands.
 - It is complete once the spec, an empty product that starts with these commands and its checks are on the land branch.`,
+  design: () => `The look of the product, settled before its first feature. No feature is part of it.
+- Your first message tells the coordinator to start one showcase of at least three complete looks, with no wireframe round before it.
+- Each look shows the same key screens of the planned product, at least three of them, in real colours, type, words and pictures, in the width of a phone and of a desktop.
+- The looks differ at first glance in mood, type, colour and the kind of pictures, not in the place of a button.
+- Pictures are generated wherever the product gains by them: illustrations, icons, a mark, a cover, sample content. They are kept in the repository in the size they are shown, and the product never loads them from elsewhere.
+- Have the pictures made by a session whose tool can generate them: the coordinator chooses it by what the tool can do, with \`--prefer\`. Where no allowed tool can, the looks use drawn graphics: record that in \`decisions\` and have the design domain say it.
+- The coordinator takes pictures of every look and has what looks wrong repaired before you pick.
+- Open the pictures and pick by them. Where you could not open them, have them taken again, and never pick from the code alone. When they cannot be taken or opened a second time either, pick by what the coordinator reports to have seen, and where nobody could see any, from the code. Say in \`reason\` what you picked by.
+- Then have the pick written as a design domain of the project's spec: its tokens, type, surfaces, pictures, motion and tone of words, with the picked screens kept in the repository as the reference screens.
+- Have a task written and carried out that puts the tokens, the type, the pictures and the reference into the product, reviewed independently, and have both landed.
+- It is complete once the design domain and the work of that task are on the land branch.`,
   repair: (record, findings) => `The repair of what blocks the first deployment. Have each of these findings repaired and nothing else:
 ${list(findings.map(({ text }) => quoted(text)), 'None is on record.')}`,
   release: ({ publishReason }) => `The publishing of what has landed. The owner's press covers this one.
@@ -179,7 +190,7 @@ ${hours} hours are left for everything up to the deployment. No feature starts i
 - \`action\`:
   - \`say\`: the next message to the coordinator, in \`text\`. Never the same message twice.
   - \`complete\`: ${run.omakase === 'release' ? 'the publishing was asked for' : 'the work has landed'}. \`text\` is what was done, in one line.
-  - \`leave\`: no way was found. \`text\` is the reason, in one or two sentences.${feature ? ' The next feature follows.' : run.omakase === 'foundation' ? ' It ends the whole project.' : ''}
+  - \`leave\`: no way was found. \`text\` is the reason, in one or two sentences.${feature ? ' The next feature follows.' : run.omakase === 'foundation' ? ' It ends the whole project.' : run.omakase === 'design' ? ' The features follow without it.' : ''}
 - \`pick\`: with \`say\` alone, when your message picks a wireframe (\`kind\` sketch) or a variant (\`kind\` showcase): \`slug\` is the name of the planning or of the comparison, \`option\` the name of the wireframe or of the variant as the coordinator named it. Leave all three empty otherwise.
 - \`reason\`: why this step or this pick, in one or two sentences. The owner reads it.
 - \`decisions\`: what else this message decides in the owner's place, such as an adoption: \`about\`, \`choice\` and \`reason\` in a few words each. Leave a pick out, and the list empty for nothing.
