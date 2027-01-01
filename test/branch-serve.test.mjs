@@ -372,7 +372,9 @@ test('a serve starts its watcher, and nobody types a command at the limit', asyn
   // The screen counts as answered at once, so that a slow start cannot meet the short limit first.
   const { pid, startedAt, endsAt } = await serve(options, { ...allowed, limitMs: 300, probe: async () => ({ ok: true }) })
   assert.equal(Date.parse(endsAt) - Date.parse(startedAt), 300)
-  await until(async () => !(await trees()).length && !Object.keys(await records()).length)
+  // The record goes after the worktree. Git fails to list the worktrees while the last one is being removed, so it is asked then.
+  await until(async () => !Object.keys(await records()).length)
+  assert.deepEqual(await trees(), [])
   assert.equal(processAlive(pid), false)
 })
 

@@ -1,5 +1,5 @@
 import { readFile, writeFile, mkdir, rename, rm, readdir, appendFile, open } from 'node:fs/promises'
-import { openSync, writeFileSync, closeSync, readFileSync, unlinkSync, statSync } from 'node:fs'
+import { openSync, writeFileSync, closeSync, readFileSync, unlinkSync, rmSync, statSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath } from 'node:url'
@@ -77,7 +77,12 @@ export const machineStart = () => Date.now() - os.uptime() * 1000
 const RESTART_TOLERANCE_MS = 5000
 export const restartedSince = (at, bootedAt = machineStart()) => bootedAt - (typeof at === 'number' ? at : Date.parse(at)) > RESTART_TOLERANCE_MS
 // The process that wrote a lock here is gone. After a restart of the machine its pid can belong to another process.
-const ownerGone = (file, { pid }, bootedAt) => !processAlive(pid) || restartedSince(statSync(file).mtimeMs, bootedAt)
+// An owner removes its own lock at any time, so a lock that went after it was read has no owner either.
+const ownerGone = (file, { pid }, bootedAt) => {
+  if (!processAlive(pid)) return true
+  const held = statSync(file, { throwIfNoEntry: false })
+  return !held || restartedSince(held.mtimeMs, bootedAt)
+}
 export async function readJSON(file) {
   try { return JSON.parse(await readFile(file, 'utf8')) } catch (error) { if (error.code === 'ENOENT') return null; throw error }
 }
@@ -108,7 +113,7 @@ export async function controlTransaction(lock, run, { wait = 2000 } = {}) {
       writeFileSync(fd, JSON.stringify({ pid: process.pid, host: os.hostname() }))
       let owner = null
       try { owner = JSON.parse(readFileSync(guard, 'utf8')) } catch (error) { if (error.code !== 'ENOENT') throw error }
-      if (owner?.host === os.hostname() && ownerGone(guard, owner)) { unlinkSync(guard); owner = null }
+      if (owner?.host === os.hostname() && ownerGone(guard, owner)) { rmSync(guard, { force: true }); owner = null }
       if (!owner) {
         const guardFD = openSync(guard, 'wx', 0o600)
         try { writeFileSync(guardFD, JSON.stringify({ pid: process.pid, host: os.hostname() })) } finally { closeSync(guardFD) }
