@@ -3526,11 +3526,11 @@
       "branch": "gusta-session-start-omkq-82327a50",
       "head": "e3f82da942ce82c267e6ef059e4807520526acbc",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T23:51:11.959Z",
+      "status": "paused",
+      "at": "2027-01-01T23:51:13.781Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
