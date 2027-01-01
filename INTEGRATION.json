@@ -3487,14 +3487,83 @@
       "branch": "gusta-session-start-omkmany-4b3c0a77",
       "head": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T13:29:01.481Z",
+      "status": "paused",
+      "at": "2027-01-01T13:29:03.189Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "32929539-e991-4438-b97e-0b40485a47a4",
+    "owner": "omkmany",
+    "ownerId": "667df3db1c5613bb53feabbc",
+    "via": "merge",
+    "land": "develop",
+    "base": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "0805d5164ec6db3429662eb174e3e2b942da4ef9"
+    },
+    "at": "2027-01-01T13:29:03.189Z",
+    "deadline": "2027-01-01T20:28:27.389Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3516668
+    },
+    "phase": "preparing",
+    "signal": "2027-01-01T13:29:03.189Z",
+    "cohort": [
+      {
+        "id": "19db370ce8f34b2776092f8d",
+        "tag": "yamexp",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-yamexp-be5432d0",
+        "head": "41b49d33fe6708b4395e2963c2806c3c683a91d0",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "b07b4edc655f2eca34ad3c8c",
+        "tag": "omaroom",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-72192847",
+        "head": "d495710552c8e56e70b2f34fb932b128b0cd5652",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "0d1ee975c85c5dbf3ec93583",
+        "tag": "omarow",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omarow-186e72b9",
+        "head": "b2b48a8c5ecff47f396bc2b34c2ebe8bdfd46665",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "667df3db1c5613bb53feabbc",
+        "tag": "omkmany",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omkmany-4b3c0a77",
+        "head": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "a0923d45-3148-4318-ad32-b8fc4727cb7c",
