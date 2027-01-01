@@ -3400,11 +3400,11 @@
       "branch": "gusta-session-start-letters-0407e293",
       "head": "cb5350e13b9fa21d8e4cb05f23b4f597423d4267",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T04:53:50.514Z",
+      "status": "paused",
+      "at": "2027-01-01T04:53:52.445Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     }
   },
   "gate": null,
