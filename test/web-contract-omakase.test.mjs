@@ -20,7 +20,7 @@ test('the routes, each answer under a route key of its own', () => {
 
 test('the states, steps, refusals and limits', () => {
   assert.deepEqual(CONTRACT.omakaseStates, ['discussing', 'planning', 'proposing', 'building', 'checking', 'publishing', 'asking', 'resting', 'taken', 'away'])
-  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
+  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'proposing', 'foundation', 'design', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
   assert.deepEqual(CONTRACT.omakaseRefusals, { value: 400, trusted: 403, agents: 409, domain: 409, changed: 409, failed: 424 })
   assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[24, 72, 168], 72, 2000])
 })
