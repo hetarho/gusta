@@ -58,7 +58,6 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1017 | Close earlier landed branch showcases on a new start in the same conversation | WEB ARCH | - | todo |
 | T1018 | Explain showcase lifetimes in preview list and support project stop --landed | WEB ARCH | T1017 | todo |
-| T1020 | Fix final gate failure | ARCH | - | doing@270101.yammypic |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,7 +78,6 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1020
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
