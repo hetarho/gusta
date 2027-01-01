@@ -19,7 +19,9 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [o] Second pick, blind, on a message that explains a cause and asks for a decision: short full sentences for the explanation, bullets only for the options set side by side, one question at the end; over notes throughout and over spoken and soft ← the owner's pick 270101
 - [o] So the style is one rule with two forms: explain in short formal sentences, set side by side in bullets. One sample would have missed it: the choice shows a report and a decision ← the two picks differ
 - [?] The guide travels the way of the learned defaults, as its own entry with an example longer than one line ← recommended: every session GUSTA starts carries those already →~ARCH-39
-- [?] A guide with the picked text as its example keeps the form on both models tried, claude-opus-5-6 and gpt-6.3-astra, three messages each ← read by the coordinator; the owner's blind judgement is open
+- [o] Third pick, blind, between two models under the same guide and example, three messages each: the set of gpt-6.3-astra over that of claude-opus-5-6 ← the owner's pick 270101. One judgement: a direction, no proof
+- [?] The guide also bounds length: say each thing once, and lay out options only when there is a real choice ← recommended: the picked set had 948 characters, the other 1433, with an option list in every message
+- [?] The instruction weighs more than the model ← the texts rejected that day were by gpt-6.3-astra too, under another instruction and on other topics
 - [x] A learned default alone →~ARCH-39 ← one line of at most 160 characters holds no example, and it is learned from repeated complaints, not from a choice
 
 ## shape
@@ -39,4 +41,5 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] WEB: whether the choice and the present style have a place in the menu
 
 ## open
-- Which model writes more comfortably under the same guide? The owner judges two unnamed sets of 270101; a Gemini set follows.
+- Does a Gemini model under the same guide write more comfortably than the picked set?
+- The owner's word on the points marked [?] above
