@@ -9,6 +9,7 @@ import { controlTransaction } from './loop-control.mjs'
 import { machineFile } from './project-registry.mjs'
 import { globalsHandedOver } from './settings.mjs'
 import { SkillPackageError } from './errors.mjs'
+import { handOverStyle } from './answer-style.mjs'
 
 export const LEARNED_LIMITS = { candidates: 12, defaults: 12, global: 12, line: 160, conversations: 3, expiryDays: 60 }
 export const CONVERSATION_ENV = 'GUSTA_CONVERSATION'
@@ -32,7 +33,8 @@ export async function handOverDefaults(now = () => new Date()) {
   const file = globalLearnedFile()
   if (file === null) return {}
   const { defaults } = await read(file, now, { tolerant: true })
-  return { [GLOBAL_DEFAULTS]: JSON.stringify(defaults.map(item => item.line)) }
+  // The writing style of every project goes along, names only (ARCH-70).
+  return { [GLOBAL_DEFAULTS]: JSON.stringify(defaults.map(item => item.line)), ...await handOverStyle() }
 }
 // The handed lines, in such a session alone.
 export function handedDefaults(env = process.env) {

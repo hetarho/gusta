@@ -8,6 +8,10 @@ import { inspectWorkspace } from './workspace.mjs'
 import { runtimeRoot } from './work-runtime.mjs'
 import { agentGuard } from './secret-guard.mjs'
 import * as learned from './learned-defaults.mjs'
+import * as style from './answer-style.mjs'
+import { optional } from './project-registry.mjs'
+import { stateCfg } from './settings.mjs'
+import path from 'node:path'
 import { PROJECT_ENV } from './web-contract.mjs'
 
 // In a conversation the planning agent of a Yammy run holds, nothing is learned (ARCH-51). `workspace` is asked for there alone.
@@ -24,7 +28,52 @@ gusta taste ask <area/key> --from <later-choice-id>
 gusta taste confirm <area/key> --from <later-choice-id> --yes
 gusta taste forget <area/key> [--global]
 gusta taste note (--line <standing instruction> | --repeat <candidate-id>)
-gusta taste default confirm <id> [--global] | refuse <id> | add --line <text> [--global] | remove <id> [--global] | list [--json]`
+gusta taste default confirm <id> [--global] | refuse <id> | add --line <text> [--global] | remove <id> [--global] | list [--json]
+gusta taste style samples --kind report|decision | pick --report <1-4|none> --decision <1-4|none> | show | remove`
+
+// The writing style of messages (ARCH-70).
+export async function styleCLI(args, { env = process.env, print = console.log } = {}) {
+  const string = { type: 'string' }, flag = { type: 'boolean' }
+  let parsed
+  try { parsed = parseArgs({ args, allowPositionals: true, options: { target: string, json: flag, kind: string, report: string, decision: string } }) }
+  catch { throw new SkillPackageError(help) }
+  const { values, positionals } = parsed
+  const action = positionals[1]
+  const shape = { samples: ['kind'], pick: ['report', 'decision'], show: [], remove: [] }[action]
+  if (!shape || positionals.length !== 2 || Object.keys(values).some(option => !['target', 'json', ...shape].includes(option))) throw new SkillPackageError(help)
+  const json = value => printJSON({ schemaVersion: 1, ...value })
+  if (action === 'show') {
+    const { kept } = await style.styleState({ env })
+    if (values.json) return json({ style: kept })
+    return print(kept ? style.styleNames(kept.language, kept) : 'No writing style is kept.')
+  }
+  if (env.GUSTA_VIBE_UNIT === '1' || env.GUSTA_ROLE) throw new SkillPackageError('A delegated run neither offers samples nor picks or removes a writing style: that is done in a conversation with the owner. gusta taste style show reads the kept one.')
+  const workspace = () => inspectWorkspace({ targetRoot: values.target })
+  await refuseWhileHeld(env, workspace)
+  if (action === 'remove') {
+    const result = await style.styleRemove()
+    if (values.json) return json(result)
+    return print(result.removed ? 'The writing style is removed.' : 'No writing style is kept.')
+  }
+  const found = await workspace()
+  if (!found.git) throw new SkillPackageError('Open a Git project first.')
+  const deps = { runtime: runtimeRoot(found), conversation: learned.conversationIn(env), room: Boolean(readEnv(env, PROJECT_ENV.project)) }
+  if (action === 'samples') {
+    const language = stateCfg(await optional(path.join(found.git.root, 'spec/STATE.md'))).get('lang')
+    const result = await style.styleSamples(deps, { kind: values.kind, language })
+    if (values.json) return json(result)
+    return print(result.samples.map(({ number, text }) => `${number}.\n${text}`).join('\n\n'))
+  }
+  const result = await style.stylePick(deps, values)
+  if (result.outcome === 'none') {
+    const message = 'Nothing was kept: none of the samples of one kind was comfortable. The style in force stays.'
+    return values.json ? json({ ...result, message }) : print(message)
+  }
+  const names = style.styleNames(result.language, result)
+  const message = result.outcome === 'kept' ? 'Kept for every project.'
+    : 'The pick waits for the owner. The room shows a card that keeps it. Ask nothing yourself.'
+  return values.json ? json({ ...result, names, message }) : print(names + '\n' + message)
+}
 
 // Learned defaults (ARCH-39). `env` and `print` are injected for tests.
 export async function learnedCLI(args, { env = process.env, print = console.log } = {}) {
@@ -68,6 +117,7 @@ export async function tasteCLI(args, { env = process.env } = {}) {
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   if (args.length === 1 && args[0] === 'guide') return process.stdout.write(await readFile(new URL('../skills/gusta/references/taste.md', import.meta.url), 'utf8'))
   if (args[0] === 'note' || args[0] === 'default') return learnedCLI(args, { env })
+  if (args[0] === 'style') return styleCLI(args, { env })
   const string = { type: 'string' }, flag = { type: 'boolean' }
   let parsed
   try {
@@ -94,4 +144,5 @@ export async function tasteCLI(args, { env = process.env } = {}) {
   }
   for (const item of result.recent ?? []) console.log([item.id, item.area, item.choice, item.why].filter(Boolean).join(' · '))
   if (result.choicesFile) console.log(result.choicesFile)
+  if (result.style) process.stdout.write(result.style)
 }

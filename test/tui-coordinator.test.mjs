@@ -283,7 +283,7 @@ async function launched(t, preferences, options = {}, extra = {}) {
 
 test('under a launcher the project user reads the preferences of a conversation and of a Yammy turn', unreadable, async t => {
   for (const [send, options] of [[c => c.coordinator.ask('one', undefined, c.signal), { interactive: true }],
-    [c => c.coordinator.askYammy('/gusta-yammy', c.signal), { planning: true }]]) {
+    [c => c.coordinator.askYammy('/gusta-yammy', c.signal), { planning: true, style: true }]]) {
     const run = await launched(t, () => 'GUSTA context from the project user\n')
     await send(run)
     assert.ok((await run.calls())[0].prompt.startsWith('GUSTA context from the project user\n'))

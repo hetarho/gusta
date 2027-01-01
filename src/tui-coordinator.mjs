@@ -389,7 +389,7 @@ export function cliCoordinator({ root, project = root, guarded, provider, model,
     written = writtenText(now)
     const { entry, values, policy, kept } = await yammyPlan(place, project, provider, t)
     const command = provider === 'codex' ? '$' + request.slice(1) : request
-    const context = await preferences({ planning: true })
+    const context = await preferences({ planning: true, style: true })
     return run(context + `Read and follow the Yammy skill at ${entry}. Reply in the user's language. Only apply candidates the user explicitly selects and asks to apply.\n${routing(cli)}${folderText()}${settingsPlace}\n${policyNote(policy)}\n` + prior(history) + 'User: ' + command,
       signal, { agents: policyStamp(policy), kept: JSON.stringify(kept), access: bypass ? values['permission-mode'] : 'acceptEdits' })
   }
