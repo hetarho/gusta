@@ -53,6 +53,7 @@ const HELP_LINES = {
   add: ['<git-url|folder>', 'Add a project', '프로젝트 추가'],
   remove: ['<id|name>', 'Take a project off the server', '서버에서 프로젝트 빼기'],
   request: ['--kind <kind>', 'Ask the owner for administrator rights', '소유자에게 관리자 권한 요청'],
+  letter: ['<form>', 'Ask another project for work by a letter', '다른 프로젝트에 편지로 일 요청'],
   rights: ['', 'List rights requests and record how they ended', '권한 요청 조회·처리 결과 기록'],
   containers: ['', 'Prepare containers for project work', '프로젝트용 컨테이너 준비'],
   preview: ['<start|stop|list>', 'Serve a branch preview', '브랜치 미리보기 열기'],

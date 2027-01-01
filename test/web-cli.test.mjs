@@ -28,7 +28,7 @@ async function folder(t) {
 // server of the caller's own.
 const GROUPS = {
   Screen: ['serve', 'rooms', 'handover', 'memory', 'screens'],
-  Host: ['setup', 'doctor', 'start', 'stop', 'status', 'upgrade', 'owner', 'tools', 'pair', 'devices', 'projects', 'add', 'remove', 'request', 'rights', 'containers'],
+  Host: ['setup', 'doctor', 'start', 'stop', 'status', 'upgrade', 'owner', 'tools', 'pair', 'devices', 'projects', 'add', 'remove', 'request', 'letter', 'rights', 'containers'],
   Publishing: ['preview', 'live', 'domain', 'external'],
 }
 const COMMANDS = Object.values(GROUPS).flat(), ANYWHERE = ['setup', 'doctor', 'serve', 'screens']

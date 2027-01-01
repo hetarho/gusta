@@ -851,6 +851,7 @@ export const COMMAND_GROUPS = {
     add: { module: './web-projects.mjs', run: 'projectsCLI' },
     remove: { module: './web-projects.mjs', run: 'projectsCLI' },
     request: { module: './host-request-cli.mjs', run: 'requestCLI' },
+    letter: { module: './web-letters-cli.mjs', run: 'letterCLI' },
     rights: { module: './host-rights-cli.mjs', run: 'rightsCLI' },
     containers: { module: './host-containers.mjs', run: 'containersCLI' },
   },

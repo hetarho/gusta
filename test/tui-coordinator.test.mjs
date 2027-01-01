@@ -62,9 +62,14 @@ test('a coordinator under the always-on server learns the preview command once, 
   // WEB-57: an older CLI does not know `web`, and says so of the word after it. That answer alone sends the session to
   // the alias, once.
   const clause = /^When the CLI answers that the command `web` itself is unknown \(an older one calls the word after `web` an unknown option\), run the same arguments once under `gusta hyper`\.\n/m
+  // WEB-74: four sentences name the letters.
+  const letters = /^Change nothing in another project of this server: .*\n/m
+  const [letter] = first.prompt.match(letters)
+  assert.equal(letter.trim().split(/(?<=\.) (?=[A-Z])/).length, 4)
+  assert.match(letter, /`vibe inbox add --kind waiting --until 'gusta web letter status --id <id>'`/)
   for (const told of [status, publish, values, clause]) assert.match(first.prompt, told)
   assert.deepEqual(first.prompt.match(/gusta (?:vps|hyper)/g), ['gusta hyper'])
-  assert.equal([line, rights, status, publish, values, clause].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
+  assert.equal([line, rights, letters, status, publish, values, clause].reduce((prompt, told) => prompt.replace(told, ''), first.prompt), plain.prompt)
   assert.doesNotMatch(plain.prompt, /administrator|gusta (?:web|vps|hyper)/)
 })
 

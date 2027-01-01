@@ -168,6 +168,10 @@ A project that needs administrator rights shows an approval card in its room, an
 
 An allowed container request prepares rootless Docker for `gusta-work`. GUSTA does not yet connect project sessions to it.
 
+## Letters between projects
+
+A project changes only its own files. For work in another project it sends a letter (`gusta web letter`), which does nothing until you allow it in the receiving project.
+
 ## Preview domain
 
 Without a domain, preview addresses are `http://<label>.<host>:4601` on the address `web-bind` names. They open only where your private network resolves those names; with the default loopback address they stay on the server.

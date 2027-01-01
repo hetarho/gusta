@@ -35,9 +35,9 @@ const reasonOf = error => String(error?.message ?? error).replace(/\s+/g, ' ').t
 // What the engine of a conversation leaves of a text (src/editor-chat.mjs). A message is found again in the journal by its
 // text, so it has to be sent as it will stand there.
 const plain = text => stripVTControlCharacters(text).replace(/[\x00-\x08\x0b-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/gu, '')
-const plainName = name => plain(name.replace(/[\s\u2028\u2029]+/g, ' '))
+export const plainName = name => plain(name.replace(/[\s\u2028\u2029]+/g, ' '))
 // The text cannot close its fence: that is longer than every run of backticks in it.
-function fenced(written) {
+export function fenced(written) {
   const text = plain(written)
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map(run => run.length)), fence = '`'.repeat(Math.max(3, longest + 1))
   return [fence, text, fence]
