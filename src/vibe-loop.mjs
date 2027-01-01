@@ -444,7 +444,8 @@ export async function vibeLoop(options = {}, injected = {}) {
   const scopeIds = options.tasks === undefined ? null : approvedTasks(Array.isArray(options.tasks) ? options.tasks : String(options.tasks).replaceAll(',', ' '))
   // The request unit can also finish its one ready task (gusta-start request.md).
   // The run's scope is the tasks that unit created or updated and their unfinished dependencies.
-  const requestText = options.requestFile ? (await readFile(path.resolve(options.requestFile), 'utf8')).trim() : null
+  const requestFile = options.requestFile ? path.resolve(options.requestFile) : null
+  const requestText = requestFile ? (await readFile(requestFile, 'utf8')).trim() : null
   if (requestText !== null && !requestText) throw new SkillPackageError('--request-file이 비어 있습니다.')
   if (requestText && scopeIds) throw new SkillPackageError('--request-file과 --tasks는 함께 쓰지 않습니다. 요청이 만든 태스크가 범위입니다.')
   const requestDigest = requestText ? createHash('sha256').update(requestText).digest('hex').slice(0, 16) : null
@@ -2787,6 +2788,8 @@ export async function vibeLoop(options = {}, injected = {}) {
         ...(observeLog ? { observe: observeLog, ...(selected ? { taskId: selected } : {}) } : {}),
         ...(secretGuard?.names.length ? { secrets: secretGuard.names } : {}),
         timeLimit: { minutes: Math.max(1, Math.round(limitMs / 60000)), cutAt: new Date(Date.now() + limitMs).toISOString() },
+        // Not in the stored recovery: a resumed run may be given another path for the same request.
+        ...(dispatched?.reason === 'request' ? { requestFile } : {}),
         ...(dispatched ? { recovery: dispatched } : {}) }
       // A continuation consumes its snapshot; once the task is done the ref is dropped.
       if (dispatched?.snapshot && dispatched.reason !== 'split') for (const snapshot of snapshots) if (snapshot.ref === dispatched.snapshot.ref) snapshot.handed = true

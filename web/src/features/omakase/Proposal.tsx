@@ -157,10 +157,10 @@ export function ProposalActions({ lang, online, external, send, version, answeri
   }
   if (external) return null;
   return (
-    <div className="omakase-request space-y-1 px-2 py-1">
-      <p className="type-caption text-muted">{fill(t(lang, 'proposalAllows'), { time: dayLabel(lang, hours) })}</p>
+    <div className="omakase-request space-y-2 px-2 pt-1 pb-2.5">
+      <p className="px-1 type-caption text-muted">{fill(t(lang, 'proposalAllows'), { time: dayLabel(lang, hours) })}</p>
       {error && !open && <p className="error" role="alert">{error}</p>}
-      <div className="chat-actions grid! grid-cols-[1.1fr_1.1fr_0.8fr] gap-1! [&>button]:min-h-(--size-touch)! [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-1! [&>button]:wrap-anywhere">
+      <div className="chat-actions grid! grid-cols-[1.1fr_1.1fr_0.8fr] gap-2! [&>button]:min-h-(--size-touch)! [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-1! [&>button]:wrap-anywhere">
         <PendingButton type="button" lang={lang} className="primary" pending={busy === 'approve'} disabled={disabled || answering}
           onClick={() => void submit('approve')}>{version > 1 ? fill(t(lang, 'proposalApprove'), { n: version }) : t(lang, 'approve')}</PendingButton>
         <button type="button" aria-haspopup="dialog" disabled={disabled} onClick={() => { setError(''); setOpen('another'); }}>{t(lang, 'proposalAnother')}</button>

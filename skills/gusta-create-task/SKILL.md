@@ -62,8 +62,13 @@ ARCH·SSOT·코드에 답이 없는 것만 묻는다(스키마·인터페이스 
 
 ## 4. 마감
 - 태스크마다 이 스킬 폴더의 assets/task.md를 복사해 `tasks/T###.<slug>.md`로 채운다(`<...>` 전부 교체).
-- STATE를 쓰기 전에 `gusta vibe task gaps <새 태스크 ID들>`를 백그라운드로 돌린다. 도는 동안 모델을 부르지 않는다. 읽기에 실패한 태스크(`ok:false`)는 보고에 적고 기획을 계속한다.
-- 나온 항목은 하나도 남기지 않고 정리한다. `open`은 정한 답을 그 태스크의 impl notes에 쓰거나, 구현자에게 남긴다는 것과 이유를 거기에 쓴다. `conflicts`(태스크와 결정의 충돌)는 gusta-update-ssot로 올린다.
+- 요청에서 나온 기획이면 커밋 전에 결정과 태스크 전체를 요청문과 대조한다. 빈틈 읽기가 없어도 한다.
+  - 요청의 대상·조건·한도를 적힌 만큼 넓게 쓰고, 코드가 이미 받는 종류는 acceptance에 하나씩 적는다.
+  - 대화형은 좁히기 전에 묻고 답을 impl notes에 쓴다. inbox에는 남기지 않는다.
+  - 맡김에서 좁히면 impl notes와 `vibe inbox add --kind decided --about direction`에 남긴다. why는 이유, result는 뺀 것, detail은 요청문의 말이다.
+- STATE를 쓰기 전에 `gusta vibe task gaps <새 태스크 ID들> --request-file <파일>`을 백그라운드로 돌린다. 파일은 받은 요청 파일이고, 대화형이면 요청 원문을 적은 저장소 밖 임시 파일이다. 요청이 없으면 옵션을 뺀다.
+- 도는 동안 모델을 부르지 않는다. 읽기에 실패한 태스크(`ok:false`)는 보고에 적고 기획을 계속한다.
+- 나온 항목은 하나도 남기지 않고 정리한다. `open`은 정한 답을 그 태스크의 impl notes에 쓰거나, 구현자에게 남긴다는 것과 이유를 거기에 쓴다. `conflicts`(태스크와 결정의 충돌)는 gusta-update-ssot로 올린다. `narrowed`는 결정과 태스크를 넓히거나 위처럼 선택으로 남긴다.
 - STATE: tasks 행 추가, next=`gusta-implement-task T###`(dep상 첫 것). `vibe log` 1줄.
 - SSOT에서 만든 태스크: ssot 행 `tasked=rev`·pending `-`.
 - 보고: 태스크 목록과 순서 — novice에겐 각 태스크가 무엇을 만들어내는지 한 줄씩.

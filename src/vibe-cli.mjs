@@ -169,9 +169,10 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 조정 브랜치에서 먼저 선점하고 거절되면 쓰지 않는다. todo·dep 완료만
   vibe task reserve --tag <tag> [--count 1]     다음 태스크 번호를 한 번만 내준다: 기획 브랜치(원격)·이 clone의 모든 worktree·다른 기기의 예약보다 큰 번호.
                                                 예약은 생성 전용 ref(refs/gusta/task-ids/T###)로 원격에도 원자적으로 — 손 채번 대신 쓴다
-  vibe task gaps <T###> ... [--provider auto|claude|codex|agy] [--model <id>] [--effort <level>] [--parallel 3] [--timeout-ms 600000] [--dry-run]
+  vibe task gaps <T###> ... [--request-file <path>] [--provider auto|claude|codex|agy] [--model <id>] [--effort <level>] [--parallel 3] [--timeout-ms 600000] [--dry-run]
                                                 빈틈 읽기: 열린 태스크마다 읽기 전용 세션 하나가 구현자에게 남은 결정(open)과 인용한 결정과의 충돌(conflicts)을
-                                                돌려준다. 실패한 태스크는 ok:false와 error로 남고 다시 돌리지 않는다. 아무것도 쓰지 않는다
+                                                돌려준다. --request-file: 요청 글보다 태스크·결정이 좁게
+                                                덮는 곳(narrowed)도 돌려준다. 실패한 태스크는 ok:false와 error로 남고 다시 돌리지 않는다. 아무것도 쓰지 않는다
   vibe task done T### --tag <tag> [--at <sha|ref>] [--force-other]
                                                 done@날짜·tasks/done/ 이동·STATE 행 삭제·next (커밋은 호출자). 조정 브랜치에는
                                                 unlanded 행(land에 들어갈 때까지 다른 세션이 다시 집지 않게)과 log 한 줄.
@@ -337,7 +338,7 @@ const allowed = {
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],
   'plan-apply': ['file', 'tag', 'remote'],
   status: ['tag', 'remote', 'section'], sync: ['remote'], 'plan-sync': ['remote', 'tag'], 'plan-push': ['remote', 'commit', 'tag'], push: ['remote', 'tag', 'diff-base', 'timeout-ms', 'no-run-ms', 'verified-commit'], deploy: ['remote', 'timeout-ms', 'no-run-ms', 'verified-commit', 'diff-base'], beat: ['tag', 'mode', 'doing', 'host', 'remote'],
-  claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
+  claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms', 'request-file'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], files: [], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
   ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
