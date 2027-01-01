@@ -58,7 +58,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1017 | Close earlier landed branch showcases on a new start in the same conversation | WEB ARCH | - | todo |
 | T1018 | Explain showcase lifetimes in preview list and support project stop --landed | WEB ARCH | T1017 | todo |
-| T1020 | Fix final gate failure | ARCH | - | todo |
+| T1020 | Fix final gate failure | ARCH | - | doing@270101.yammypic |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

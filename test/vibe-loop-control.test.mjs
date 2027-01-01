@@ -2,6 +2,7 @@ import test from 'node:test'
 import { vibeLoop, vibePush } from './helpers/unit-policy.mjs'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, readdir, realpath, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { rmSync } from 'node:fs'
 import { spawn } from 'node:child_process'
 import net from 'node:net'
 import { createInterface } from 'node:readline'
@@ -9,7 +10,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture, git, execute, archiveTask, runEnd } from './helpers/vibe-fixture.mjs'
 
-import { atomicJSON, readJSON, watchLoop, acquireLoop, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, tellEnd, waitLoopEvent } from '../src/loop-control.mjs'
+import { atomicJSON, readJSON, watchLoop, acquireLoop, controlTransaction, releaseLoop, loopEvent, judgmentItems, foreignTasks, finishedSummary, finishedEvent, tellEnd, waitLoopEvent } from '../src/loop-control.mjs'
 import { appendInbox } from '../src/state-doc.mjs'
 import { projectId } from '../src/web-contract.mjs'
 import { readSessions } from '../src/coord-doc.mjs'
@@ -377,6 +378,22 @@ test('one checkout owner wins concurrent acquisition; tag controls cannot cross 
   await assert.rejects(vibeLoop({ targetRoot: worktree, tag: 'ctrl01', stop: true }), /다른 checkout/)
   await assert.rejects(readFile(path.join(directory, 'STOP')), { code: 'ENOENT' })
 })
+
+// The owner removes its guard without the arbiter, so it can go at any moment of the check. The check asks for the
+// process between the read of the guard and the rest: the guard goes there.
+for (const [owner, alive] of [['a live owner', true], ['an owner that ended', false]]) {
+  test(`a control guard that ${owner} removes during the check is free`, async (t) => {
+    const { temporary } = await fixture(t), lock = path.join(temporary, 'gap.lock'), guard = `${lock}.control`
+    await writeFile(guard, JSON.stringify({ pid: process.pid, host: os.hostname() }))
+    const kill = t.mock.method(process, 'kill', () => {
+      rmSync(guard)
+      if (!alive) throw Object.assign(new Error('no such process'), { code: 'ESRCH' })
+      return true
+    }, { times: 1 })
+    assert.equal(await controlTransaction(lock, () => 'ran'), 'ran')
+    assert.equal(kill.mock.callCount(), 1)
+  })
+}
 
 test('official CLI accepts configuration and emits a durable acknowledgement receipt', async (t) => {
   const { root } = await fixture(t)
