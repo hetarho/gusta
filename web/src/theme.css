@@ -787,8 +787,9 @@
   .room-row[data-mark="omakase"]:is(:hover, :focus-visible) { border-color: var(--tone-yammy); }
   .room-row[data-mark="omakase"] small { color: var(--tone-yammy); }
   .conversation-heading[data-mark="omakase"] { @apply border-b; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
-  /* The word beside the name takes nothing from the name's least width. */
-  @container shell (width >= 20rem) { .conversation-heading[data-mark="omakase"] .heading-name { flex-basis: calc(var(--name-least) + 4rem); } }
+  /* The word stands under the name, so the switch keeps the width that it has in any room. */
+  .conversation-heading[data-mark="omakase"] .heading-name { @apply flex-col items-start justify-center gap-0; }
+  .conversation-heading[data-mark="omakase"] .heading-name > * { @apply max-w-full; line-height: 1.25; }
   .tab-word { @apply mr-1 shrink-0 type-caption font-semibold; color: var(--tone-yammy); }
   /* A thin line between two that are recessed. */
   .conversation-tab:not([data-shown="true"]) + .conversation-tab:not([data-shown="true"])::before {
@@ -986,6 +987,10 @@
        message takes. */
     --space-aside: 1.5rem;
     --owner-most: 82%;
+  }
+  /* The sizes stand at the root alone. A room takes its --size-target from --size-touch, so one that made this again would name itself,
+     and both would be lost. */
+  :root {
     /* A finger's size in every view, sheet and panel: what is pressed. What is drawn is smaller: a button, and what stands beside the input box. */
     --size-touch: max(2.75rem, var(--size-target));
     --size-control: 2.25rem;

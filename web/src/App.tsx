@@ -418,7 +418,8 @@ export function App({ store, speech, calls }: {
                     <div className={room || view.stream === lobbyStream
                       ? 'heading-name' : undefined}>
                       <h1 className={room || view.stream === lobbyStream ? 'truncate' : undefined}>{view.screen === 'owner' ? screen?.title : view.screen ? t(lang, view.screen) : (room && roomName(lang, room)) ?? view.title ?? t(lang, 'lobby')}</h1>
-                      {omakase && <span className="tab-word">{t(lang, 'omakaseWord')}</span>}
+                      {/* The status of an external session begins with the word. */}
+                      {omakase && !(external && statusLine) && <span className="tab-word">{t(lang, 'omakaseWord')}</span>}
                       {/* An external session's title has the status under it, as text. */}
                       {external && (room || view.stream === lobbyStream) && statusLine && <p>{room && omakase ? roomStatusLabel(lang, room, true) : statusLine}</p>}
                     </div>
