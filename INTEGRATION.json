@@ -3388,7 +3388,75 @@
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "5570211c-f0fd-478e-8f90-a687feeae8df",
+    "owner": "yammypic",
+    "ownerId": "33b33bba64b7a2f5b5341063",
+    "via": "merge",
+    "land": "develop",
+    "base": "6dbd5bdd3edb29864041abf992d1b444fee94893",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "e5a4d0624f9f329d05e68ec3bb389dc9f2863827"
+    },
+    "at": "2027-01-01T01:52:25.484Z",
+    "deadline": "2027-01-01T02:52:11.820Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2300237
+    },
+    "phase": "preparing",
+    "signal": "2027-01-01T01:52:25.484Z",
+    "cohort": [
+      {
+        "id": "33b33bba64b7a2f5b5341063",
+        "tag": "yammypic",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-yammypic-0fc87567",
+        "head": "7c2475b1a556138da6c80ac5a5cc2149ea0c2b55",
+        "agentChecks": [
+          {
+            "id": "T1016-AC7",
+            "scenario": "서버의 실제 Chrome으로 제공 중인 페이지를 두 너비에서 촬영한다.",
+            "steps": [
+              "통합 후보에서 페이지를 제공한다.",
+              "서버의 실제 Chrome으로 vibe omakase look을 한 번 실행한다.",
+              "390px와 1280px PNG를 각각 열어 페이지 잘림을 확인한다."
+            ],
+            "expected": "두 사진 모두 페이지가 잘리지 않는다. 하나라도 잘리면 실패로 기록하고 별도 수정 태스크로 넘긴다.",
+            "observed": "단위 세션에서는 실행하지 않았다.",
+            "evidence": [],
+            "status": "not-run",
+            "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
+            "replaces": [],
+            "stage": "integration",
+            "required": true,
+            "owner": "host",
+            "candidate": null,
+            "duplicationReason": ""
+          }
+        ],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "524ec7657c057e3bbaed8c38",
+        "tag": "pvclose",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-pvclose-4f4bd09d",
+        "head": "002b7d26a9f50660734cdeaba94faab62d9818d7",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "f99d9fd6-51df-4a24-b2ce-2949fc97aaf6",
