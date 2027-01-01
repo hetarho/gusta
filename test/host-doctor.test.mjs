@@ -16,7 +16,9 @@ const ghProbe = `${asProject} ${clean} gh auth status`
 const clientProbe = `${asProject} ${clean} gh --version`
 const sshProbe = `${asProject} sh -c ls "$HOME"/.ssh/*.pub`
 const usersWhen = exists => ({ ...realUsers, profilesProblem: async () => null, asProjectUser: async argv => exists ? ['runuser', '-u', 'gusta-work', '--', ...argv] : null })
-const answers = { 'git --version': ok(), 'ss -H -tan --cgroup sport = :1': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2), [clientProbe]: ok('gh version 2.83.0') }
+const chrome = '/usr/bin/google-chrome-stable'
+const fontList = 'fc-list :lang=ko'
+const answers = { [`${chrome} --version`]: ok('Google Chrome 140'), [fontList]: ok('/usr/share/fonts/NotoSansCJK.ttc: Noto Sans CJK KR'), 'git --version': ok(), 'ss -H -tan --cgroup sport = :1': ok(), 'docker --version': ok(), 'which dockerd-rootless-setuptool.sh': ok(), 'claude --version': ok('1'), 'claude --help': ok(), 'claude auth status --json': ok('{"loggedIn":false}'), 'codex --version': ok('1'), 'codex debug models --bundled': ok('{"models":[]}'), 'codex login status': { code: 1, stdout: '', stderr: 'Not logged in' }, 'agy --version': ok('1'), 'agy models': ok(), 'agy login --status': no(), 'systemctl --user show-environment': ok(), 'loginctl show-user 42 --property=Linger --value': ok('yes\n'), 'getent passwd gusta': ok('gusta:x:990:990::/home/gusta:/bin/bash'), 'getent passwd gusta-work': ok('gusta-work:x:991:991::/home/gusta-work:/bin/bash'), 'stat -c %u %f / /etc /etc/gusta-hyper': ok('0 41ed\n0 41ed\n0 41ed'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta': ok('0 41ed\n0 81a4'), 'stat -c %u %f / /etc /etc/gusta-hyper /etc/gusta-hyper/gusta-work': ok('0 41ed\n0 81a4'), 'cat /etc/gusta-hyper/gusta': ok('990'), 'cat /etc/gusta-hyper/gusta-work': ok('991'), 'id -Gn gusta-work': ok('gusta-work'), 'tailscale status --json': ok('{"BackendState":"Running","Self":{"DNSName":"box.tail-example.ts.net."}}'), [ghProbe]: no(), [sshProbe]: no(2), [clientProbe]: ok('gh version 2.83.0') }
 const commands = []
 const probe = (more = {}) => async (cmd, args) => {
   const key = [cmd, ...args].join(' ')
@@ -24,7 +26,7 @@ const probe = (more = {}) => async (cmd, args) => {
   assert.ok(Object.hasOwn(answers, key) || Object.hasOwn(more, key), `unexpected probe ${key}`)
   return more[key] ?? answers[key]
 }
-const deps = { containerStatus: async () => ({ ready: true, missing: [] }), settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true) }
+const deps = { containerStatus: async () => ({ ready: true, missing: [] }), settings, language: 'en', platform: 'linux', uid: 42, nodeVersion: '20.0.0', root: '/tmp', access: async () => {}, call: probe(), users: usersWhen(true), findBrowser: async () => chrome }
 const tool = (name, installed, loggedIn = false) => ({ tool: name, installed, loggedIn })
 const catalogOf = (...tools) => async () => ({ tools })
 const rowsWith = async (more = {}, answered = {}) => Object.fromEntries((await inspect({ deps: { ...deps, call: probe(answered), ...more } })).map(row => [row.id, row]))
@@ -179,6 +181,30 @@ test('a server that cannot tell whose a port is starts, says what to install, an
     assert.match(agentRows(rows)[0].next, /iproute2.*--cgroup/)
   }
   assert.equal((await rowsWith({ platform: 'darwin', call: async () => no(), catalog: catalogOf() }))['port-owner'], undefined)
+})
+
+test('a server without a browser or a Korean font starts, says what to install, and the first run installs it', async () => {
+  const ready = await rowsWith()
+  assert.deepEqual([ready['page-browser'].status, ready['korean-font'].status], ['ready', 'ready'])
+  // findBrowser answers null where there is none or only a snap launcher.
+  for (const [more, answered] of [
+    [{ findBrowser: async () => null }, {}],
+    [{}, { [`${chrome} --version`]: no() }],
+  ]) {
+    const rows = Object.values(await rowsWith(more, answered))
+    assert.deepEqual([agentRows(rows).map(row => row.id), blockingRows(rows)], [['page-browser'], []])
+    assert.match(agentRows(rows)[0].next, /google-chrome-stable.*dl\.google\.com/)
+  }
+  for (const answer of [ok(), no(127)]) {
+    const rows = Object.values(await rowsWith({}, { [fontList]: answer }))
+    assert.deepEqual([agentRows(rows).map(row => row.id), blockingRows(rows)], [['korean-font'], []])
+    assert.match(agentRows(rows)[0].next, /fonts-noto-cjk/)
+  }
+  const korean = await rowsWith({ language: 'ko', findBrowser: async () => null }, { [fontList]: ok() })
+  assert.match(korean['page-browser'].next, /google-chrome-stable을 설치/)
+  assert.match(korean['korean-font'].next, /fonts-noto-cjk.*설치/)
+  const mac = await rowsWith({ platform: 'darwin', call: async () => no(), catalog: catalogOf() })
+  assert.deepEqual([mac['page-browser'], mac['korean-font']], [undefined, undefined])
 })
 
 test('unprepared containers are marked as not due, and only the JSON output shows the mark', async t => {

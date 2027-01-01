@@ -62,6 +62,13 @@ Do only the steps it shows as yours:
 
 Hosting a project's product also needs `ss` with its `--cgroup` option, from the system package `iproute2` (`iproute` on Fedora). The first run installs it when it is missing. On a server set up earlier, `gusta vps doctor` reports `port-owner` as `missing`: the server works, but no product is published and a product's address answers 502. Install or update the package, for example with `sudo apt-get install -y iproute2`. The next request works without a restart.
 
+Agents look at a product they make through pictures of its pages, which the server takes with a browser of the machine. That needs a browser that is no snap and a Korean font, without which Korean text on a picture is empty boxes. The first run installs both when they are missing: `google-chrome-stable` from Google's package source on Ubuntu and Debian x86_64, and `fonts-noto-cjk`. The server works without them, and then the agents judge the product from its code. On a server set up earlier, `gusta vps doctor` reports `page-browser` and `korean-font` as `missing`. Install them on Ubuntu or Debian x86_64 with Google's package, which also adds Google's signed package source for updates. Do not use Ubuntu's `chromium-browser`, which only starts a snap. Elsewhere install a `chromium` package that is no snap.
+
+```sh
+cd /tmp && wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt-get install -y ./google-chrome-stable_current_amd64.deb fontconfig fonts-noto-cjk fonts-noto-color-emoji
+```
+
 ## Pair your phone
 
 Put the phone on the same private network, open the HTTPS address shown with the code and enter the code. It works once, for 10 minutes. To register another phone or computer of yours for lasting use on the private network, open **Settings**, **Connection** on a paired device and press **Add** on the **Add my device** card. A sheet shows a code with its time left, also good once, for 10 minutes; closing it drops the digits, and opening it again makes a new code. This is not external access, which is temporary. On the server, `gusta vps pair` prints a new code, `gusta vps devices` lists devices and `gusta vps devices revoke <id>` removes one.
@@ -376,6 +383,13 @@ gusta vps
 `gusta vps doctor`는 모델을 부르지 않고 항목마다 `ready`, `missing`, `owner-only`를 알려 줍니다.
 
 프로젝트의 제품을 호스팅하려면 `--cgroup` 옵션이 있는 `ss`도 필요합니다. 시스템 패키지 `iproute2`(Fedora에서는 `iproute`)에 들어 있고, 없으면 첫 실행이 설치합니다. 전에 설정한 서버에 없으면 `gusta vps doctor`가 `port-owner`를 `missing`으로 알려 줍니다. 이때 서버는 작동하지만 제품을 게시할 수 없고 제품 주소는 502로 답합니다. `sudo apt-get install -y iproute2`처럼 패키지를 설치하거나 업데이트하세요. 다시 시작하지 않아도 다음 요청부터 작동합니다.
+
+에이전트는 만든 제품을 화면 사진으로 살펴보고, 서버가 이 기기의 브라우저로 사진을 찍습니다. snap이 아닌 브라우저와 한글 글꼴이 필요하며, 글꼴이 없으면 사진의 한글이 빈 네모로 나옵니다. 둘 다 없으면 첫 실행이 설치합니다. Ubuntu와 Debian x86_64에서는 Google 패키지 저장소의 `google-chrome-stable`과 `fonts-noto-cjk`입니다. 없어도 서버는 작동하며, 그때는 에이전트가 코드만 보고 제품을 판단합니다. 전에 설정한 서버에 없으면 `gusta vps doctor`가 `page-browser`와 `korean-font`를 `missing`으로 알려 줍니다. Ubuntu나 Debian x86_64에서는 Google 패키지로 설치하세요. 이 패키지는 업데이트용 Google 서명 패키지 저장소도 추가합니다. Ubuntu의 `chromium-browser`는 snap을 실행할 뿐이므로 쓰지 마세요. 다른 환경에서는 snap이 아닌 `chromium` 패키지를 설치하세요.
+
+```sh
+cd /tmp && wget https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb
+sudo apt-get install -y ./google-chrome-stable_current_amd64.deb fontconfig fonts-noto-cjk fonts-noto-color-emoji
+```
 
 ### 휴대폰 연결하기
 

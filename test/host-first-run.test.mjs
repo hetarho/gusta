@@ -406,6 +406,17 @@ test('the agent is asked for the Git host client, and the run goes on without it
   }
 })
 
+test('the agent is asked for the browser and the Korean font, and the run goes on without them', async t => {
+  const missing = ['page-browser', 'korean-font']
+  for (const stuck of [[], missing]) {
+    const s = await server(t, { users: true, uid: 990, installed: ['codex'], signedIn: ['codex'], gitReady: true, missing, stuck })
+    await firstRunCLI('setup', [], s.deps)
+    assert.equal(process.exitCode, 0)
+    assert.deepEqual(s.events.find(([name]) => name === 'prepare'), ['prepare', 'codex', missing])
+    assert.deepEqual(s.names(), ['prepare', 'https', 'service', 'pair'])
+  }
+})
+
 test('another tool the owner asked for is installed by the agent and its sign-in is offered', async t => {
   for (const [answer, signed] of [[0, true], [1, false]]) {
     const s = await server(t, { users: true, uid: 990, gitReady: true, missing: ['git'] })

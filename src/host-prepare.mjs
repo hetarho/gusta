@@ -35,6 +35,8 @@ Install the requirements that the message lists by id, and nothing else:
 - git-client: GitHub's command line client gh, from the system package, or from GitHub's official package source (https://cli.github.com/packages) when the system has none or offers only 2.45 or 2.46, which no longer work. Install it only. The owner signs in later.
 - containers: Docker, with its command line client.
 - private-network: the Tailscale client, with its system service enabled and running. Install it only. The owner joins the network later.
+- page-browser: on Ubuntu and Debian x86_64, google-chrome-stable from Google's own signed package source (https://dl.google.com/linux/chrome/deb/). Never Ubuntu's chromium-browser package, which only starts a snap. Elsewhere a chromium package that is no snap. Leave the browser's sandbox as it is.
+- korean-font: the packages fonts-noto-cjk, fonts-noto-color-emoji and fontconfig.
 - agent-<tool>: that agent tool, with the command the message gives, without sudo.
 - any other id: follow the "next" text of its row in the check.
 

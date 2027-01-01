@@ -11,6 +11,7 @@ import { networkStatus } from './host-network.mjs'
 import { containerStatus } from './host-containers.mjs'
 import { portListing } from './publish-live-units.mjs'
 import { connectedSites } from './publish-sites.mjs'
+import { findBrowser } from './page-pictures.mjs'
 import { HOST_RUNTIME, HOST_USERS } from './host-users.mjs'
 import { effectiveSettings, globalSettingsFile, handWrittenLines, lineWarning, readGlobalSettings, SETTINGS } from './settings.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
@@ -87,6 +88,7 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
     const [command, ...args] = portListing(1), listed = (await call(command, args)).code === 0
     row('port-owner', listed ? 'ready' : 'missing', listed ? 'The server can tell whose the port of a hosted product is.' : 'Install or update the system package iproute2 (iproute on Fedora), so that ss with its --cgroup option is on PATH. Until then no hosted product is published or answers.',
       listed ? '호스팅한 제품의 포트가 누구 것인지 확인할 수 있습니다.' : '시스템 패키지 iproute2(Fedora에서는 iproute)를 설치하거나 업데이트해 --cgroup 옵션이 있는 ss가 PATH에 있게 하세요. 그 전에는 호스팅한 제품을 게시할 수 없고 제품 주소가 응답하지 않습니다.')
+    await pictureRows({ call, find: deps.findBrowser ?? findBrowser, env, row })
   }
   const canAccess = deps.access ?? access
   const available = async (file, mode) => { try { await canAccess(file, mode); return true } catch { return false } }
@@ -130,6 +132,16 @@ export async function inspect({ env = process.env, deps = {} } = {}) {
   // Such a line never stops the server. The owner settles it by saving the setting again.
   for (const line of handWrittenLines(saved, globalSettingsFile())) rows.push({ id: `setting-${line.key}`, status: 'owner-only', next: lineWarning(line, t) })
   return rows
+}
+
+// What the pictures of a product need (ARCH-59). findBrowser passes over a snap launcher.
+async function pictureRows({ call, find, env, row }) {
+  const browser = await find(env), answers = browser !== null && (await call(browser, ['--version'])).code === 0
+  row('page-browser', answers ? 'ready' : 'missing', answers ? 'A browser for pictures of products is installed.' : "Install google-chrome-stable from Google's package source (https://dl.google.com/linux/chrome/deb/), or elsewhere a chromium package that is no snap. Until then products are judged from their code alone.",
+    answers ? '제품 화면을 찍을 브라우저가 설치되어 있습니다.' : 'Google 패키지 저장소(https://dl.google.com/linux/chrome/deb/)에서 google-chrome-stable을 설치하세요. 다른 환경에서는 snap이 아닌 chromium 패키지도 됩니다. 그 전에는 코드만 보고 제품을 판단합니다.')
+  const fonts = await call('fc-list', [':lang=ko']), korean = fonts.code === 0 && fonts.stdout.trim() !== ''
+  row('korean-font', korean ? 'ready' : 'missing', korean ? 'A Korean font is installed.' : 'Install the system packages fonts-noto-cjk and fontconfig (for fc-list). Until then Korean text on a picture is empty boxes.',
+    korean ? '한글 글꼴이 설치되어 있습니다.' : '시스템 패키지 fonts-noto-cjk와 fontconfig(fc-list)를 설치하세요. 그 전에는 화면 사진의 한글이 빈 네모로 나옵니다.')
 }
 
 async function runtimeRow({ env, deps, call, uid, platform, users, row }) {
@@ -210,8 +222,8 @@ async function gitRows({ call, platform, users, uid, row }) {
 
 // The rows that stop the server from starting. Without shared sign-ins the lobby still works; only project sessions
 // lack an account. Without the Git host's client the server works too: that sign-in can be skipped. So it does
-// without telling whose a port is, which only a hosted product needs.
-const NOT_BLOCKING = ['git-client', 'port-owner']
+// without telling whose a port is, which only a hosted product needs, and without what pictures of a product need.
+const NOT_BLOCKING = ['git-client', 'port-owner', 'page-browser', 'korean-font']
 export const blockingRows = rows => agentRows(rows).filter(row => !NOT_BLOCKING.includes(row.id))
 // The rows the first run has the agent install. The other two are the server's own to settle, and the start of the
 // server renews its copy, so neither stops it.
