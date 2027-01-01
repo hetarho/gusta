@@ -3417,14 +3417,61 @@
       "branch": "gusta-session-start-breadth1-18b438c3",
       "head": "9b5a42e2b189676178cc5bf8f957636e365c5e12",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T12:22:32.167Z",
+      "status": "paused",
+      "at": "2027-01-01T12:22:33.842Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "d596105e-c602-40d6-9be9-b65f1ae4d396",
+    "owner": "breadth1",
+    "ownerId": "a2d77efec9748a1c51807589",
+    "via": "merge",
+    "land": "develop",
+    "base": "787036cfe3bc51913815011952e0d3749df82c62",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "9b5a42e2b189676178cc5bf8f957636e365c5e12"
+    },
+    "at": "2027-01-01T12:22:33.842Z",
+    "deadline": "2027-01-01T13:22:26.459Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 1395697
+    },
+    "phase": "preparing",
+    "signal": "2027-01-01T12:22:33.842Z",
+    "cohort": [
+      {
+        "id": "7fffd2010ea77f4b5511a5f6",
+        "tag": "letters",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-letters-0407e293",
+        "head": "cb5350e13b9fa21d8e4cb05f23b4f597423d4267",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "a2d77efec9748a1c51807589",
+        "tag": "breadth1",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-breadth1-18b438c3",
+        "head": "9b5a42e2b189676178cc5bf8f957636e365c5e12",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "f22b795c-24d0-40c8-8707-2f27e9e5ba12",
