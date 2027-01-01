@@ -3315,10 +3315,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-yammypic-0fc87567",
-      "head": "a96454b472146f47d3bdb04fc9f4c488458eba68",
+      "head": "147a531d2511a0c2a624c85c6e5203cc03a8bf95",
       "land": "develop",
-      "status": "paused",
-      "at": "2027-01-01T01:32:25.388Z",
+      "status": "working",
+      "at": "2027-01-01T01:33:42.149Z",
       "agentChecks": [
         {
           "id": "T1016-AC7",
@@ -3406,7 +3406,7 @@
       "pid": 447603
     },
     "phase": "failed",
-    "signal": "2027-01-01T01:32:23.700Z",
+    "signal": "2027-01-01T01:33:42.149Z",
     "cohort": [
       {
         "id": "33b33bba64b7a2f5b5341063",
