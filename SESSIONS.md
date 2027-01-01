@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:31Z | - | gusta-session-start-yamexp-be5432d0 | 8f230f1ba4e5 | 19db370ce8f34b2776092f8d |
-| omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:29Z | - | gusta-session-start-omarow-186e72b9 | d3b25c35dbc1 | 0d1ee975c85c5dbf3ec93583 |
+| omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:31Z | T1035 | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 0d1ee975c85c5dbf3ec93583 |
 | omkmany | srv2304254 | autopilot | 2027-01-01T12:28Z | 2027-01-01T12:28Z | - | gusta-session-start-omkmany-4b3c0a77 | 39d0a4285d78 | 667df3db1c5613bb53feabbc |
 
 ## inbox
