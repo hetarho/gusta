@@ -88,8 +88,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1017 | pvclose | gusta-session-start-pvclose-4f4bd09d | 8372bb4c9864 | 2027-01-01T01:07Z |
-| T1018 | pvclose | gusta-session-start-pvclose-4f4bd09d | ad3ce06c3f7a | 2027-01-01T01:12Z |
 
 ## log
 - 270101 fix previews: two exact-list tests and the client fixture expect the fields T1018 added
