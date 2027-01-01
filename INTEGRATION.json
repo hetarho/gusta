@@ -3468,10 +3468,11 @@
       "branch": "gusta-session-start-omarow-186e72b9",
       "head": "b2b48a8c5ecff47f396bc2b34c2ebe8bdfd46665",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T12:35:35.358Z",
+      "status": "paused",
+      "at": "2027-01-01T12:35:37.094Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     },
     "667df3db1c5613bb53feabbc": {
       "id": "667df3db1c5613bb53feabbc",
