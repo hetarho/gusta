@@ -3485,10 +3485,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-omkmany-4b3c0a77",
-      "head": "073114cfeb743b5e3aaf37a33f91c23effee7385",
+      "head": "9330b4878d4e7b9ee1e387417c1a393eee2a4412",
       "land": "develop",
       "status": "working",
-      "at": "2027-01-01T12:58:37.675Z",
+      "at": "2027-01-01T13:02:16.359Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "held-wait"
