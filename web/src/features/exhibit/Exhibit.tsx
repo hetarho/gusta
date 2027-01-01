@@ -409,7 +409,7 @@ export function Exhibit({ lang, kind, first, view, failure, picks, memory }: {
       )}
       {choosing && waiting.length > 0 && createPortal(
         <TopicSheet lang={lang} waiting={waiting} shown={topic?.slug} hang={hang} close={() => setChoosing(false)} />, document.body)}
-      {view && !waiting.length && (
+      {view && !waiting.length && !(kind === 'sketch' && view.unsaved?.length) && (
         <section className="empty-talk exhibit-empty">
           <div className="exhibit-frame" aria-hidden="true" />
           <p className="empty-line">{t(lang, words[kind].empty)}</p>

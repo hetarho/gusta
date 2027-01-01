@@ -447,20 +447,32 @@ const notices = () => [...host().querySelectorAll('.exhibit-unsaved')];
 const above = (first: Element, second: Element | null) =>
   Boolean(first.compareDocumentPosition(second!) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-it('shows a notice for each unsaved preview above the words of the empty view, which opens in a new window and has no frame', async () => {
-  await start({ sketch: { ...NONE, unsaved: [DRAFT, { ...DRAFT, slug: 'older' }] }, showcase: { ...NONE, unsaved: [DRAFT] } });
+it('shows unsaved previews in place of the empty sketch and restores it when the last notice leaves', async () => {
+  const { tell } = await start({ sketch: { ...NONE, unsaved: [DRAFT, { ...DRAFT, slug: 'older' }] }, showcase: { ...NONE, unsaved: [DRAFT] } });
   expect(tab('Sketch').querySelector('.view-count')).toBeNull();
   await press(tab('Sketch'));
   expect(notices().map((notice) => notice.querySelector('strong')!.textContent)).toEqual(['draft', 'older']);
   const [notice] = notices();
   for (const text of [t('en', 'exhibitPreviewOnly'), t('en', 'exhibitUnsaved'), DRAFT.address]) expect(notice!.textContent).toContain(text);
-  expect(above(notices()[1]!, host().querySelector('.exhibit .empty-line'))).toBe(true);
-  expect(buttons()).toEqual(['Open', 'To the conversation', 'Open', 'To the conversation', 'Start a sketch']);
+  expect(host().querySelector('.exhibit-empty')).toBeNull();
+  expect(buttons()).toEqual(['Open', 'To the conversation', 'Open', 'To the conversation']);
   const link = notice!.querySelector('a')!;
   expect([link.href, link.target, link.rel]).toEqual([DRAFT.address, '_blank', 'noopener noreferrer']);
   expect(host().querySelector('iframe')).toBeNull();
   await press(tab('Showcase'));
   expect(notices()).toEqual([]);
+  expect(host().querySelector('.exhibit .empty-line')!.textContent).toBe(t('en', 'exhibitNoShowcase'));
+  tell({ sketch: { ...NONE, unsaved: [] }, showcase: NONE });
+  await press(tab('Chat'));
+  await press(tab('Sketch'));
+  await expect.poll(notices).toEqual([]);
+  expect(host().querySelector('.exhibit .empty-line')!.textContent).toBe(t('en', 'exhibitNoSketch'));
+  expect(buttons()).toEqual(['Start a sketch']);
+});
+
+it('uses the prescribed notice words in both languages', () => {
+  expect(t('en', 'exhibitUnsaved')).toBe('Press Open to see it. It is not saved, so it goes when the preview closes. To hang it here for a choice, save it from its conversation.');
+  expect(t('ko', 'exhibitUnsaved')).toBe('새 창을 누르면 볼 수 있습니다. 저장하지 않은 화면이라 미리보기가 닫히면 사라집니다. 여기에 걸어 두고 고르려면 대화에서 저장하세요.');
 });
 
 it('shows the notice above a waiting topic, which is exhibited and counted as before', async () => {
@@ -668,6 +680,14 @@ it('shows the record of a linked topic that was settled, says when it is gone, a
 
 const linkTo = (view: string, topic: string) => `/rooms/${encodeURIComponent(project.id)}?view=${view}&topic=${topic}`;
 const follow = () => press(host().querySelector('.message .text-link'));
+
+it('keeps the gone link notice above an unrelated unsaved preview without an empty sketch', async () => {
+  await start({ sketch: { ...NONE, unsaved: [DRAFT] }, said: `[Gone](${linkTo('sketch', 'gone')}).` });
+  await follow();
+  expect(notices()).toHaveLength(1);
+  expect(host().querySelector('.exhibit [role="status"]')!.textContent).toBe(fill(t('en', 'exhibitLinkGone'), { kind: 'Sketch' }));
+  expect(host().querySelector('.exhibit-empty')).toBeNull();
+});
 
 it('opens the Sketch view on the topic that a link names, and says what was chosen of a settled one', async () => {
   await start({ sketch: { waiting: [LIST, OLDER], past: PAST }, showcase: { waiting: [OLDER], past: [] },
