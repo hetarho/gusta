@@ -12,7 +12,11 @@ import path from 'node:path'
 export const BROWSER_NAMES = Object.freeze(['google-chrome-stable', 'google-chrome', 'chromium', 'chromium-browser'])
 
 const SIZES = Object.freeze([[390, 844], [1280, 720]])
-const MAX_PATHS = 8, TIME_LIMIT_MS = 60000
+export const MAX_PICTURE_PATHS = 12
+// The time a call may take grows with its pictures. pageMs: the longest the answer or one picture of a page may take, so
+// that a page that does not answer costs its own address alone.
+export const PICTURE_TIME = Object.freeze({ leastMs: 60_000, eachMs: 3_750, pageMs: 20_000 })
+export const pictureLimitMs = (addresses) => Math.max(PICTURE_TIME.leastMs, addresses * SIZES.length * PICTURE_TIME.eachMs)
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
 class Failure extends Error {
@@ -58,8 +62,8 @@ const originOf = (origin) => {
   if (!match || Number(match[1]) < 1 || Number(match[1]) > 65535) throw new Failure('failed')
   return new URL(origin)
 }
-const isPath = (value) => typeof value === 'string' && /^\/(?!\/)[\x21-\x7e]*$/.test(value)
-export const arePaths = (paths) => Array.isArray(paths) && paths.length > 0 && paths.length <= MAX_PATHS && paths.every(isPath)
+export const isPath = (value) => typeof value === 'string' && /^\/(?!\/)[\x21-\x7e]*$/.test(value)
+export const arePaths = (paths) => Array.isArray(paths) && paths.length > 0 && paths.length <= MAX_PICTURE_PATHS && paths.every(isPath)
 
 const hostOf = (url) => url.hostname.replace(/^\[|\]$/g, '')
 const portOf = (url) => Number(url.port || 80)
@@ -75,8 +79,10 @@ const ask = (url, ms) => new Promise((resolve, reject) => {
 
 // The browser's only way out. It passes what is meant for the one origin and refuses the rest, other ports included.
 async function startProxy(allowed) {
-  const sockets = new Set(), seen = { reason: null }
+  // `state.seen` is replaced for each picture. A request keeps the one of its start, so a late one cannot spoil the next.
+  const sockets = new Set(), state = { seen: { reason: null } }
   const server = http.createServer((request, response) => {
+    const { seen } = state
     let url = null
     try { url = new URL(request.url) } catch { /* Not a request to a proxy. */ }
     if (url?.protocol !== 'http:' || url.host !== allowed.host) { response.writeHead(403).end(); return }
@@ -114,7 +120,7 @@ async function startProxy(allowed) {
   })
   await new Promise((resolve, reject) => { server.once('error', reject); server.listen(0, '127.0.0.1', resolve) })
   return {
-    url: `http://127.0.0.1:${server.address().port}`, seen,
+    url: `http://127.0.0.1:${server.address().port}`, state,
     close: () => new Promise((resolve) => { server.close(() => resolve()); for (const socket of sockets) socket.destroy() }),
   }
 }
@@ -171,46 +177,71 @@ const browserArguments = ({ profile, proxy, file, width, height, url }) => [
   '--disable-crash-reporter', '--hide-scrollbars', '--virtual-time-budget=5000', url,
 ]
 
+const reasonOf = (error) => error instanceof Failure ? error.reason : 'failed'
+
 /**
- * A PNG of each path in the two widths: `{ok: true, files: [{path, width, file}]}`, or `{ok: false, reason}` with
- * 'no-browser', 'no-answer' or 'failed'. It does not throw, and a failed call leaves no picture.
+ * A PNG of each path in the two widths: `{ok: true, files: [{path, width, file}], missing: [path]}`. A path that answers
+ * 400 or more, does not answer or cannot be pictured is `missing` and leaves no picture of either width. With no picture
+ * at all: `{ok: false, reason, missing}` with 'no-answer' or 'failed'. A call that could not begin has no `missing`, and
+ * its reason can be 'no-browser'. It does not throw.
  */
 export async function takePictures({ origin, paths = ['/'], out } = {}, injected = {}) {
   const env = injected.env ?? process.env
-  const deadline = Date.now() + Math.min(injected.timeoutMs ?? TIME_LIMIT_MS, TIME_LIMIT_MS)
   const written = []
   let proxy = null, root = null
   try {
     const target = originOf(origin)
     if (!arePaths(paths)) throw new Failure('failed')
     if (typeof out !== 'string' || !out) throw new Failure('failed')
+    const limit = pictureLimitMs(paths.length)
+    const deadline = Date.now() + Math.min(injected.timeoutMs ?? limit, limit)
+    const pageMs = () => Math.min(injected.pageMs ?? PICTURE_TIME.pageMs, deadline - Date.now())
     const executable = await findBrowser(env, { platform: injected.platform, applications: injected.applications })
     if (!executable) throw new Failure('no-browser')
     const urls = paths.map((value) => new URL(`${target.origin}${value}`))
-    for (const url of urls) if (await ask(url, deadline - Date.now()) >= 400) throw new Failure('failed')
+    // The place of a missing path in `paths`, with why.
+    const lost = new Map()
+    for (const [index, url] of urls.entries()) {
+      try {
+        if (await ask(url, pageMs()) >= 400) throw new Failure('failed')
+      } catch (error) { lost.set(index, reasonOf(error)) }
+    }
     const folder = path.resolve(out)
-    await mkdir(folder, { recursive: true })
-    proxy = await startProxy(target)
-    root = await mkdtemp(path.join(injected.tmpdir ?? os.tmpdir(), 'gusta-pictures-'))
+    if (lost.size < urls.length) {
+      await mkdir(folder, { recursive: true })
+      proxy = await startProxy(target)
+      root = await mkdtemp(path.join(injected.tmpdir ?? os.tmpdir(), 'gusta-pictures-'))
+    }
     const files = []
     for (const [index, url] of urls.entries()) {
-      for (const [width, height] of SIZES) {
-        const file = path.join(folder, `${index}-${width}.png`)
-        const profile = path.join(root, `${index}-${width}`)
-        // An older picture of this name must not count as this one.
-        await rm(file, { force: true })
-        written.push(file)
-        await runBrowser(executable, browserArguments({ profile, proxy: proxy.url, file, width, height, url: url.href }),
-          { env: { ...env, XDG_CONFIG_HOME: path.join(profile, 'config'), XDG_CACHE_HOME: path.join(profile, 'cache') }, folder: profile, ms: deadline - Date.now() })
-        if (proxy.seen.reason) throw new Failure(proxy.seen.reason)
-        if (!(await head(file, PNG.length)).equals(PNG)) throw new Failure('failed')
-        files.push({ path: paths[index], width, file })
+      if (lost.has(index)) continue
+      const taken = [], begun = written.length
+      try {
+        for (const [width, height] of SIZES) {
+          const file = path.join(folder, `${index}-${width}.png`)
+          const profile = path.join(root, `${index}-${width}`)
+          // An older picture of this name must not count as this one.
+          await rm(file, { force: true })
+          written.push(file)
+          const seen = proxy.state.seen = { reason: null }
+          await runBrowser(executable, browserArguments({ profile, proxy: proxy.url, file, width, height, url: url.href }),
+            { env: { ...env, XDG_CONFIG_HOME: path.join(profile, 'config'), XDG_CACHE_HOME: path.join(profile, 'cache') }, folder: profile, ms: pageMs() })
+          if (seen.reason) throw new Failure(seen.reason)
+          if (!(await head(file, PNG.length)).equals(PNG)) throw new Failure('failed')
+          taken.push({ path: paths[index], width, file })
+        }
+        files.push(...taken)
+      } catch (error) {
+        lost.set(index, reasonOf(error))
+        for (const file of written.slice(begun)) await rm(file, { force: true }).catch(() => {})
       }
     }
-    return { ok: true, files }
+    const missing = paths.filter((_, index) => lost.has(index))
+    if (!files.length) return { ok: false, reason: lost.values().next().value, missing }
+    return { ok: true, files, missing }
   } catch (error) {
     for (const file of written) await rm(file, { force: true }).catch(() => {})
-    return { ok: false, reason: error instanceof Failure ? error.reason : 'failed' }
+    return { ok: false, reason: reasonOf(error) }
   } finally {
     await proxy?.close()
     if (root) await rm(root, { recursive: true, force: true, maxRetries: 5 }).catch(() => {})

@@ -223,8 +223,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 승인부터 센다. 프로젝트에 기록은 하나다.
                                                 --language는 소유자가 읽을 글의 언어. 생략하면 이 계정의 표시 언어
   vibe omakase look --port <n> [--paths '/ /a'] [--out <folder>]
-                                                이 기기에서 실행 중인 제품의 화면을 390·1280 너비의 PNG로 찍는다(이 기기의 Chrome·Chromium). 경로는 8개까지
-                                                --out이 없으면 프로젝트 실행 폴더의 looks/port-<n>에 찍는다(같은 포트의 다음 촬영이 바꾼다)
+                                                이 기기에서 실행 중인 제품의 화면을 390·1280 너비의 PNG로 찍는다(이 기기의 Chrome·Chromium). 경로는 12개까지
+                                                못 찍은 경로는 missing에 남고 나머지는 찍는다. --out이 없으면 프로젝트 실행 폴더의 looks/ 아래
+                                                촬영마다 새 폴더에 찍고 8일 지난 폴더를 지운다. GUSTA 작업 폴더 안을 가리키는 --out은 거절한다
   vibe omakase status | next                    기록과 다음 단계 확인 | 다음 단계가 토론·기획·리뷰면 실행하고, 그 밖의 단계는 이름만 알린다
   vibe omakase talk --text <text>               기다리는 제안에 대해 묻거나 바꿀 점을 말한다. 제안의 버전은 status --json에 모두 있다
   vibe omakase approve --version <n>            소유자가 가장 새 버전을 승인한다. 이때부터 만든다
@@ -363,20 +364,38 @@ const omakaseLook = async ({ step: _, json: __, port, paths = '/', out, ...rest 
   if (Object.keys(rest).length || !/^\d+$/.test(port ?? '') || out === '') throw new SkillPackageError(usage)
   const { arePaths, takePictures } = await import('./page-pictures.mjs')
   const pages = paths.split(/\s+/).filter(Boolean)
-  const folder = out ?? await keptLookFolder(Number(port), arePaths(pages), usage)
-  return { schemaVersion: 1, ...await takePictures({ origin: `http://localhost:${Number(port)}`, paths: pages, out: folder }) }
+  if (out !== undefined) await refuseWorkspaceOut(out)
+  const folder = out ?? await newLookFolder(Number(port), arePaths(pages), usage)
+  const taken = await takePictures({ origin: `http://localhost:${Number(port)}`, paths: pages, out: folder })
+  if (out === undefined && !taken.ok) await (await import('node:fs/promises')).rm(folder, { recursive: true, force: true })
+  return { schemaVersion: 1, ...taken }
 }
-// The folder of a look without --out, emptied first: a failed look leaves no older picture that counts as new.
-const keptLookFolder = async (port, valid, usage) => {
+// A workspace of GUSTA goes once its work has landed, with the files that Git ignores in it.
+const refuseWorkspaceOut = async (out) => {
+  const [{ inspectWorkspace }, { worktreeHome }, path] = await Promise.all([import('./workspace.mjs'), import('./work-runtime.mjs'), import('node:path')])
+  const workspace = await inspectWorkspace()
+  if (workspace.git && path.resolve(out).startsWith(worktreeHome(workspace) + path.sep)) {
+    throw new SkillPackageError('--out이 GUSTA 작업 폴더 안입니다. 작업 폴더가 정리되면 사진도 지워집니다. --out을 빼면 프로젝트 실행 폴더에 남습니다.')
+  }
+}
+// Longer than the longest period of an omakase project, so that no proposal that is still open loses a picture.
+const KEPT_LOOK_MS = 8 * 24 * 60 * 60_000
+// The folder of a look without --out, a new one for each call: a picture that an answer names stays, and a failed look
+// shows no older one as new. Older folders of such calls go here; those of the looks of a server (`l<n>`) never do.
+const newLookFolder = async (port, valid, usage) => {
   if (port < 1 || port > 65535 || !valid) throw new SkillPackageError(usage)
-  const [{ inspectWorkspace }, { runtimeRoot }, { mkdir, rm }, path] = await Promise.all([
+  const [{ inspectWorkspace }, { runtimeRoot }, { mkdir, mkdtemp, readdir, rm, stat }, path] = await Promise.all([
     import('./workspace.mjs'), import('./work-runtime.mjs'), import('node:fs/promises'), import('node:path')])
   const workspace = await inspectWorkspace()
   if (!workspace.git) throw new SkillPackageError('Git 프로젝트 밖에서는 --out <folder>로 사진을 둘 폴더를 지정하세요.')
-  const folder = path.join(runtimeRoot(workspace), 'looks', `port-${port}`)
-  await rm(folder, { recursive: true, force: true })
-  await mkdir(folder, { recursive: true, mode: 0o700 })
-  return folder
+  const looks = path.join(runtimeRoot(workspace), 'looks')
+  await mkdir(looks, { recursive: true, mode: 0o700 })
+  for (const name of await readdir(looks)) {
+    if (!/^port-\d+(-|$)/.test(name)) continue
+    const old = path.join(looks, name), made = await stat(old).catch(() => null)
+    if (made && Date.now() - made.mtimeMs > KEPT_LOOK_MS) await rm(old, { recursive: true, force: true })
+  }
+  return mkdtemp(path.join(looks, `port-${port}-`))
 }
 // Keep unrelated providers, servers and orchestration code off short command paths.
 const actions = {

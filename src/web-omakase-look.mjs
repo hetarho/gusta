@@ -36,10 +36,11 @@ export function createLooks({ env, settings = {}, access, deps = {} }) {
   }
 
   return {
-    // Answers { pictures, browserless }. Whatever goes wrong, the answer has no pictures and the look goes on from the code.
+    // Answers { pictures, missed, browserless }. missed: the addresses that could not be shown. Whatever goes wrong, the answer
+    // has no pictures and the look goes on from the code.
     // The product has ended when this answers, also after `signal` aborted.
     async take({ id, root }, { look, runtime, signal }) {
-      const none = { pictures: [], browserless: false }
+      const none = { pictures: [], missed: [], browserless: false }
       let users, served, from, settled = false
       const end = async () => users ? users.invoke(MODULE, 'endLanded', root, { before: served?.before ?? null }) : outside.endLanded(root, { before: served?.before ?? null })
       // A stop can come before there is a process to end, so it is said until the start has given up.
@@ -53,12 +54,11 @@ export function createLooks({ env, settings = {}, access, deps = {} }) {
         try { served = await (users ? users.invoke(MODULE, 'serveLanded', root, options) : outside.serveLanded(root, options)) } finally { settled = true }
         if (!served || signal.aborted) return none
         from = await mkdtemp(path.join(os.tmpdir(), 'gusta-look-'))
-        const shoot = paths => outside.takePictures({ origin: `http://localhost:${served.port}`, paths, out: from }, { env: browserEnv() })
-        let taken = await shoot(served.pages)
-        // One page that is gone must not hide the first one.
-        if (!taken.ok && taken.reason === 'failed' && served.pages.join() !== '/' && !signal.aborted) taken = await shoot(['/'])
-        if (!taken.ok || signal.aborted) return { ...none, browserless: taken.reason === 'no-browser' }
-        return { ...none, pictures: await keep({ id, runtime, look, from, files: taken.files, users }) }
+        const taken = await outside.takePictures({ origin: `http://localhost:${served.port}`, paths: served.pages, out: from }, { env: browserEnv() })
+        if (signal.aborted) return none
+        const missed = taken.missing ?? []
+        if (!taken.ok) return { ...none, missed, browserless: taken.reason === 'no-browser' }
+        return { ...none, missed, pictures: await keep({ id, runtime, look, from, files: taken.files, users }) }
       } catch (error) {
         if (!signal.aborted) process.emitWarning(`The product of an omakase project was not seen: ${oneLine(error)}`)
         return none

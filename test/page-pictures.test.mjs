@@ -1,13 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { execFile } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, symlink, utimes, writeFile } from 'node:fs/promises'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { BROWSER_NAMES, findBrowser, takePictures } from '../src/page-pictures.mjs'
+import { LOOK_SERVE } from '../src/omakase-serve.mjs'
+import { BROWSER_NAMES, findBrowser, MAX_PICTURE_PATHS, pictureLimitMs, takePictures } from '../src/page-pictures.mjs'
 
 const posix = { skip: process.platform === 'win32' }
 const BIN = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
@@ -44,6 +45,7 @@ const tunnel = (authority) => new Promise((resolve) => {
   for (const [name, target] of Object.entries(JSON.parse(process.env.OTHERS || '{}'))) others[name] = await through(target)
   const own = await tunnel(new URL(url).host), foreign = await tunnel('example.invalid:443')
   fs.appendFileSync(log, JSON.stringify({ args, page, others, own, foreign }) + '\\n')
+  if (url.includes('/blank') || url.includes('/narrow') && valueOf('--window-size') === '1280,720') return
   fs.writeFileSync(valueOf('--screenshot'), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]))
 })()
 `
@@ -75,7 +77,7 @@ test('a PNG is written for each path in both widths, and the profile folder is g
   const s = await setup(t)
   const result = await takePictures({ origin: s.origin, paths: ['/', '/a?b=1'], out: s.out }, s.injected)
   assert.deepEqual(result, { ok: true, files: [['/', 390], ['/', 1280], ['/a?b=1', 390], ['/a?b=1', 1280]].map(([page, width], at) =>
-    ({ path: page, width, file: path.join(s.out, `${Math.floor(at / 2)}-${width}.png`) })) })
+    ({ path: page, width, file: path.join(s.out, `${Math.floor(at / 2)}-${width}.png`) })), missing: [] })
   assert.deepEqual((await readdir(s.out)).sort(), ['0-1280.png', '0-390.png', '1-1280.png', '1-390.png'])
   assert.deepEqual(await readdir(s.temporary), [])
   const runs = await s.lines()
@@ -107,20 +109,40 @@ test('a refused origin, a bad path and too many paths are failed, and no browser
     'http://127.0.0.1:3000/a', 'http://user@127.0.0.1:3000', 'http://127.1:3000', 'file:///etc/passwd', undefined]) {
     assert.deepEqual(await takePictures({ origin, out: s.out }, s.injected), { ok: false, reason: 'failed' }, String(origin))
   }
-  for (const paths of [['a'], ['//example.invalid/'], ['/a b'], [''], [], '/', Array(9).fill('/')]) {
+  for (const paths of [['a'], ['//example.invalid/'], ['/a b'], [''], [], '/', Array(13).fill('/')]) {
     assert.deepEqual(await takePictures({ origin: s.origin, paths, out: s.out }, s.injected), { ok: false, reason: 'failed' }, JSON.stringify(paths))
   }
   assert.deepEqual(await takePictures(), { ok: false, reason: 'failed' })
   assert.deepEqual(await s.lines(), [])
 })
 
-test('a status of 400 or more is failed, also after a redirect, and leaves no picture', posix, async (t) => {
+test('a status of 400 or more, also after a redirect, or a picture that fails costs its own address alone', posix, async (t) => {
   const s = await setup(t)
+  const result = await takePictures({ origin: s.origin, paths: ['/missing', '/', '/moved', '/blank', '/narrow', '/a?b=1'], out: s.out }, s.injected)
+  assert.deepEqual([result.ok, result.missing], [true, ['/missing', '/moved', '/blank', '/narrow']])
+  assert.deepEqual(result.files.map((file) => [file.path, file.width]), [['/', 390], ['/', 1280], ['/a?b=1', 390], ['/a?b=1', 1280]])
+  // The phone picture of /narrow was written and goes with the other.
+  assert.deepEqual((await readdir(s.out)).sort(), ['1-1280.png', '1-390.png', '5-1280.png', '5-390.png'])
   for (const page of ['/missing', '/moved']) {
-    assert.deepEqual(await takePictures({ origin: s.origin, paths: ['/', page], out: s.out }, s.injected), { ok: false, reason: 'failed' })
-    assert.deepEqual(await readdir(s.out).catch(() => []), [])
+    assert.deepEqual(await takePictures({ origin: s.origin, paths: [page], out: s.out }, s.injected), { ok: false, reason: 'failed', missing: [page] })
   }
   assert.deepEqual(await readdir(s.temporary), [])
+})
+
+test('a page that does not answer costs its own address, and at the deadline the rest count as missing', posix, async (t) => {
+  const s = await setup(t, { handler: (request, response) => { if (request.url !== '/silent') response.end('page') } })
+  const result = await takePictures({ origin: s.origin, paths: ['/silent', '/'], out: s.out }, { ...s.injected, pageMs: 2000 })
+  assert.deepEqual([result.ok, result.missing, result.files.length], [true, ['/silent'], 2])
+  assert.deepEqual(await takePictures({ origin: s.origin, paths: ['/silent', '/'], out: s.out }, { ...s.injected, timeoutMs: 100 }), { ok: false, reason: 'no-answer', missing: ['/silent', '/'] })
+})
+
+test('12 addresses are taken in both widths, and the time grows with them below the limit of the served product', posix, async (t) => {
+  const s = await setup(t)
+  const paths = Array.from({ length: MAX_PICTURE_PATHS }, (_, at) => at ? `/p?at=${at}` : '/')
+  const result = await takePictures({ origin: s.origin, paths, out: s.out }, s.injected)
+  assert.deepEqual([paths.length, result.files.length, result.missing], [12, 24, []])
+  assert.deepEqual([pictureLimitMs(1), pictureLimitMs(8), pictureLimitMs(12)], [60_000, 60_000, 90_000])
+  assert.ok(LOOK_SERVE.limitMs > LOOK_SERVE.readyMs + pictureLimitMs(MAX_PICTURE_PATHS))
 })
 
 test('a browser that writes no picture is failed, and an older picture does not count', posix, async (t) => {
@@ -128,7 +150,7 @@ test('a browser that writes no picture is failed, and an older picture does not 
   await writeFile(path.join(s.bin, 'chromium'), `#!${process.execPath}\n`)
   await mkdir(s.out, { recursive: true })
   await writeFile(path.join(s.out, '0-390.png'), Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, s.injected), { ok: false, reason: 'failed' })
+  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, s.injected), { ok: false, reason: 'failed', missing: ['/'] })
   assert.deepEqual(await readdir(s.out), [])
 })
 
@@ -138,14 +160,14 @@ test('nothing that answers is no-answer', posix, async (t) => {
     const server = http.createServer()
     server.listen(0, '127.0.0.1', () => { const { port } = server.address(); server.close(() => resolve(port)) })
   })
-  assert.deepEqual(await takePictures({ origin: `http://127.0.0.1:${closed}`, out: s.out }, s.injected), { ok: false, reason: 'no-answer' })
+  assert.deepEqual(await takePictures({ origin: `http://127.0.0.1:${closed}`, out: s.out }, s.injected), { ok: false, reason: 'no-answer', missing: ['/'] })
   const silent = await setup(t, { handler: () => {} })
-  assert.deepEqual(await takePictures({ origin: silent.origin, out: silent.out }, { ...silent.injected, timeoutMs: 100 }), { ok: false, reason: 'no-answer' })
+  assert.deepEqual(await takePictures({ origin: silent.origin, out: silent.out }, { ...silent.injected, timeoutMs: 100 }), { ok: false, reason: 'no-answer', missing: ['/'] })
 })
 
 test('after the time limit every process of the browser and its profile are gone', posix, async (t) => {
   const s = await setup(t, { env: { HANG: '1' } })
-  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, { ...s.injected, timeoutMs: 2000 }), { ok: false, reason: 'no-answer' })
+  assert.deepEqual(await takePictures({ origin: s.origin, out: s.out }, { ...s.injected, timeoutMs: 2000 }), { ok: false, reason: 'no-answer', missing: ['/'] })
   const [{ pids }] = await s.lines()
   // The process that left the group is found by the profile folder, which /proc alone tells.
   const own = process.platform === 'linux' ? pids : pids.slice(0, 2)
@@ -206,24 +228,48 @@ const omakase = (s, cwd) => {
   }
 }
 
-test('vibe omakase look without --out writes into the runtime folder of the project, anew for each look at a port', posix, async (t) => {
+test('vibe omakase look without --out keeps each call in a new folder of the runtime folder and removes the old ones', posix, async (t) => {
   const s = await setup(t)
   const project = path.join(s.root, 'project')
+  const git = (...args) => promisify(execFile)('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { cwd: project })
   await mkdir(project)
-  await promisify(execFile)('git', ['init', '-q'], { cwd: project })
+  await git('init', '-q')
   // The stand-in comes first on PATH, so no installed browser is reached. Git stays on it.
   const run = omakase(s, project), look = ['look', '--port', `0${s.port}`]
-  const folder = path.join(await realpath(project), '.git', 'gusta', 'v1', 'looks', `port-${s.port}`)
+  const looks = path.join(await realpath(project), '.git', 'gusta', 'v1', 'looks')
   const first = await run([...look, '--paths', '/ /a'])
-  assert.deepEqual([first.code, first.files.map((file) => file.file)], [0, ['0-390', '0-1280', '1-390', '1-1280'].map((name) => path.join(folder, `${name}.png`))])
+  const folder = path.dirname(first.files[0].file)
+  assert.equal(path.dirname(folder), looks)
+  assert.ok(path.basename(folder).startsWith(`port-${s.port}-`))
+  assert.deepEqual([first.code, first.missing, first.files.map((file) => path.basename(file.file))], [0, [], ['0-390.png', '0-1280.png', '1-390.png', '1-1280.png']])
   assert.equal((await stat(folder)).mode & 0o777, 0o700)
-  assert.equal((await run(look)).code, 0)
-  assert.deepEqual((await readdir(folder)).sort(), ['0-1280.png', '0-390.png'])
+  const second = await run(look)
+  assert.notEqual(path.dirname(second.files[0].file), folder)
+  assert.equal((await readdir(folder)).length, 4, 'the files of the first stay')
   for (const name of ['GUSTA_VIBE_UNIT', 'GUSTA_CHAT_TASK', 'GUSTA_ROLE']) assert.equal((await run(look, { [name]: '1' })).code, 1, name)
   assert.equal((await run([...look, '--paths', 'a'])).code, 1)
-  assert.equal((await readdir(folder)).length, 2, 'a refused look removes nothing')
-  assert.equal((await run([...look, '--paths', '/missing'])).reason, 'failed')
-  assert.deepEqual(await readdir(folder), [])
+
+  // Nine days old: the folders of such calls go, those of a server and of others stay.
+  const old = new Date(Date.now() - 9 * 86_400_000)
+  for (const name of [path.basename(folder), 'port-4101', 'l1', 'other']) {
+    await mkdir(path.join(looks, name), { recursive: true })
+    await utimes(path.join(looks, name), old, old)
+  }
+  const failed = await run([...look, '--paths', '/missing'])
+  assert.deepEqual([failed.reason, failed.missing], ['failed', ['/missing']])
+  // A new folder without a picture is gone again.
+  assert.deepEqual((await readdir(looks)).sort(), ['l1', 'other', path.basename(path.dirname(second.files[0].file))].sort())
+
+  // A workspace of GUSTA goes with what Git ignores in it.
+  await git('commit', '-q', '--allow-empty', '-m', 'start')
+  const made = await promisify(execFile)(process.execPath, [BIN, 'vibe', 'workfolder', '--name', 'shots', '--json'], { cwd: project })
+  const workspace = JSON.parse(made.stdout).folder
+  const refused = await omakase(s, workspace)([...look, '--out', '.tmp/shots'])
+  assert.deepEqual([refused.code, refused.ok], [1, false])
+  assert.match(refused.error, /--out/)
+  assert.equal((await run([...look, '--out', path.join(workspace, 'shots')])).code, 1)
+  assert.equal((await omakase(s, workspace)(look)).code, 0)
+
   const outside = await omakase(s, s.root)(look)
   assert.equal(outside.code, 1)
   assert.match(outside.error, /--out/)

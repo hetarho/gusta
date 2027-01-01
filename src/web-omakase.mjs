@@ -583,7 +583,7 @@ export async function create(context) {
   // The look at the product begins: the server runs it and takes the pictures. Without them the look goes on from the code.
   const see = (work, record, { id: look }) => carry(work, async signal => {
     const { project } = work, runtime = work.runtime ??= await runtimeOf(project.root)
-    const { pictures, browserless } = await looks.take(project, { look, runtime, signal })
+    const { pictures, missed, browserless } = await looks.take(project, { look, runtime, signal })
     if (signal.aborted) return
     if (browserless && !kept.get(project.id).browserless) {
       keep(project.id, { browserless: true })
@@ -591,7 +591,7 @@ export async function create(context) {
       await services.rooms.tell(project.id, t('This server has no browser for pictures of the product, so the agents judge it from its code. gusta vps doctor names what to install.',
         '이 서버에는 제품 화면을 찍을 브라우저가 없어 에이전트가 코드만 보고 판단합니다. 설치할 것은 gusta vps doctor가 알려 줍니다.'), kept.get(project.id).conversation)
     }
-    const { ok, message } = await change(work, 'look', { id: look, pictures })
+    const { ok, message } = await change(work, 'look', { id: look, pictures, missed })
     // The last part of the period can have begun meanwhile, in which no look begins.
     if (!ok && nextOmakase(await read(project), clock()).step === 'look') throw new Error(message)
   }, 0)

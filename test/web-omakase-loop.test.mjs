@@ -367,26 +367,27 @@ test('a removed project is led no further, and a step that keeps failing ends th
 
 const PNG = Buffer.from('89504e470d0a1a0a', 'hex')
 // A product that is served and a browser that takes a picture of each page. `log` tells the order.
-const camera = (log, { pages = ['/', '/list'], shoot } = {}) => ({
+const camera = (log, { pages = ['/', '/list'], missing = [], shoot } = {}) => ({
   findBrowser: async () => '/browser',
   serveLanded: async () => { log.push('serve'); return { port: 21000, pages, before: ['/there'] } },
   endLanded: async (_, { before }) => { log.push(`end ${before}`) },
   takePictures: shoot ?? (async ({ origin, paths, out }) => {
     log.push(`${origin} ${paths}`)
-    return { ok: true, files: paths.map((page, index) => { const file = path.join(out, `${index}-390.png`); writeFileSync(file, Buffer.concat([PNG, Buffer.from([index])])); return { path: page, width: 390, file } }) }
+    return { ok: true, missing, files: paths.filter(page => !missing.includes(page)).map((page, index) => { const file = path.join(out, `${index}-390.png`); writeFileSync(file, Buffer.concat([PNG, Buffer.from([index])])); return { path: page, width: 390, file } }) }
   }),
 })
 
 test('each landed feature is looked at while the product runs, and its pictures are read by the id of the look', async t => {
-  const log = [], room = await setup(t, { looks: camera(log), leaves: ['f2'], features: ['Timer', 'Sounds'] })
+  const log = [], room = await setup(t, { looks: camera(log, { pages: ['/', '/list', '/gone'], missing: ['/gone'] }), leaves: ['f2'], features: ['Timer', 'Sounds'] })
   const { conversation } = await room.press()
   await room.approve()
   await room.asked()
   // The feature that was left out has none, and the product has ended after its pictures.
-  assert.deepEqual(log, ['serve', 'http://localhost:21000 /,/list', 'end /there'])
+  assert.deepEqual(log, ['serve', 'http://localhost:21000 /,/list,/gone', 'end /there'])
   const { looks: [look], ...record } = await room.read()
   assert.deepEqual([look.id, look.feature, look.seen, look.pictures.map(({ file }) => file), record.looks], ['l1', 'f1', true, ['looks/l1/0-390.png', 'looks/l1/1-390.png'], undefined])
   for (const { file } of look.pictures) assert.ok(existsSync(path.join(room.runtime, file)), file)
+  assert.deepEqual(look.missed, ['/gone'])
 
   // An external session reads the same, and no answer names a file.
   const { omakase } = room.services, shown = await omakase.record(room.id)
@@ -412,14 +413,15 @@ test('without a browser, a serve command or an answer the look goes on unseen, a
   const log = [], ways = { browser: { findBrowser: async () => null, serveLanded: async () => assert.fail('nothing is served without a browser') },
     command: { findBrowser: async () => '/browser', serveLanded: async () => null },
     start: { findBrowser: async () => '/browser', serveLanded: async () => { throw new Error('It ended.') } },
-    answer: camera(log, { pages: ['/'], shoot: async () => ({ ok: false, reason: 'no-answer' }) }) }
+    answer: camera(log, { pages: ['/'], shoot: async () => ({ ok: false, reason: 'no-answer', missing: ['/'] }) }) }
   t.mock.method(process, 'emitWarning', () => {})
   for (const [way, looks] of Object.entries(ways)) await t.test(way, async t => {
     const room = await setup(t, { looks })
     await room.press()
     await room.approve()
     await room.asked()
-    assert.deepEqual((await room.read()).looks.map(({ seen, pictures }) => [seen, pictures]), [[false, []], [false, []]])
+    const missed = way === 'answer' ? ['/'] : []
+    assert.deepEqual((await room.read()).looks.map(({ seen, pictures, missed }) => [seen, pictures, missed]), [[false, [], missed], [false, [], missed]])
     const told = room.journal.since(0, [room.place]).filter(({ data }) => data.type === 'notice' && /no browser/.test(data.text))
     assert.equal(told.length, way === 'browser' ? 1 : 0)
     if (way === 'browser') assert.equal(told[0].conversation, room.services.omakase.now(room.id).conversation)
@@ -459,7 +461,7 @@ test('a feature that a look dropped is not counted as planned', async t => {
 test('the land branch is served by the commands of the architecture, and its worktree goes with what the build changed', async t => {
   const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-serve-'))), git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
   t.after(() => rmSync(root, { recursive: true, force: true }))
-  const server = "require('node:http').createServer((_, res) => res.end(require('node:fs').readFileSync('made'))).listen(process.env.PORT, '127.0.0.1')"
+  const server = "require('node:http').createServer((_, res) => res.end(require('node:fs').readFileSync('made') + [process.argv[2], process.env.DATA_DIR].join())).listen(process.env.PORT, '127.0.0.1')"
   mkdirSync(path.join(root, 'spec/ssot'), { recursive: true })
   writeFileSync(path.join(root, 'spec/SETTINGS.md'), '# SETTINGS\n\n- land: main\n')
   writeFileSync(path.join(root, 'server.cjs'), server)
@@ -469,16 +471,28 @@ test('the land branch is served by the commands of the architecture, and its wor
   assert.equal(await serveLanded(root), null)
 
   const architecture = '- ARCH-2 [o] Serving\n  - build: `echo built > made`\n  - serve: `node server.cjs`\n  - pages: `/` `/list` `list` `/`\n'
-  assert.deepEqual(servingOf(architecture), { build: 'echo built > made', serve: 'node server.cjs', pages: ['/', '/list'] })
+  assert.deepEqual(servingOf(architecture), { build: 'echo built > made', serve: 'node server.cjs', look: null, pages: ['/', '/list'] })
   writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture)
   git('add', '.')
   git('commit', '-q', '-m', 'commands')
   const { port, pages, before } = await serveLanded(root), url = `http://127.0.0.1:${port}/`
   t.after(() => endLanded(root, { before }).catch(() => {}))
-  assert.deepEqual([pages, await (await fetch(url)).text(), git('worktree', 'list').trim().split('\n').length], [['/', '/list'], 'built\n', 2])
+  assert.deepEqual([pages, await (await fetch(url)).text(), git('worktree', 'list').trim().split('\n').length], [['/', '/list'], 'built\n,', 2])
   await endLanded(root, { before })
   await assert.rejects(fetch(url))
   assert.equal(git('worktree', 'list').trim().split('\n').length, 1)
+
+  // The look command serves in place of `serve`, after the build and without the data folder. `/` comes first.
+  const inherited = process.env.DATA_DIR
+  process.env.DATA_DIR = '/the/data'
+  t.after(() => inherited === undefined ? delete process.env.DATA_DIR : process.env.DATA_DIR = inherited)
+  const many = Array.from({ length: 13 }, (_, at) => `\`/p?at=${at}\``).join(' ')
+  writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), `${architecture.replace(/pages: .*/, `pages: ${many} \`//other\` \`/\``)}  - look: \`node server.cjs looked\`\n`)
+  git('commit', '-q', '-am', 'look')
+  const looked = await serveLanded(root)
+  assert.deepEqual([looked.pages.length, looked.pages[0], looked.pages[1]], [12, '/', '/p?at=0'])
+  assert.equal(await (await fetch(`http://127.0.0.1:${looked.port}/`)).text(), 'built\nlooked,')
+  await endLanded(root, { before: looked.before })
 
   // One that never answers leaves nothing either.
   writeFileSync(path.join(root, 'spec/ssot/ARCH.md'), architecture.replace('node server.cjs', 'exit 3'))

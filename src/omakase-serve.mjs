@@ -4,35 +4,40 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import path from 'node:path'
 import { SHOWCASE_STEPS } from './branch-serve.mjs'
+import { MAX_PICTURE_PATHS, isPath } from './page-pictures.mjs'
 import { branchPlan, readSetting, readSettings } from './settings.mjs'
 import { git } from './workspace.mjs'
 
 // readyMs: the longest a build and the first answer may take. limitMs: the longest the product runs, whatever became of the look.
-export const LOOK_SERVE = { readyMs: 8 * 60_000, limitMs: 15 * 60_000, pages: 8 }
+export const LOOK_SERVE = { readyMs: 8 * 60_000, limitMs: 15 * 60_000, pages: MAX_PICTURE_PATHS }
 const CHECK = { refused: null }
 
-// What the architecture says of building and serving the product: { build, serve, pages }, the sub-lines of a decision that
-// the orchestrator has written (SEAT_STEPS of src/yammy-planner.mjs). The first publishing names the same commands.
+// What the architecture says of building, serving and looking at the product: { build, serve, look, pages }, the sub-lines of
+// a decision that the orchestrator has written (SEAT_STEPS of src/yammy-planner.mjs). The first publishing names the same
+// `build` and `serve`. `look` serves the product filled with example data. `/` is the first page where it is listed.
 export function servingOf(architecture) {
   const listed = (name) => [...(new RegExp(`^\\s+- ${name}: (.*)$`, 'm').exec(architecture)?.[1] ?? '').matchAll(/`([^`]+)`/g)].map(([, text]) => text.trim()).filter(Boolean)
-  const [build = null] = listed('build'), [serve = null] = listed('serve')
-  const pages = [...new Set(listed('pages').filter((page) => page.startsWith('/')))].slice(0, LOOK_SERVE.pages)
-  return { build, serve, pages: pages.length ? pages : ['/'] }
+  const [build = null] = listed('build'), [serve = null] = listed('serve'), [look = null] = listed('look')
+  const named = [...new Set(listed('pages').filter(isPath))]
+  const pages = [...named.filter((page) => page === '/'), ...named.filter((page) => page !== '/')].slice(0, LOOK_SERVE.pages)
+  return { build, serve, look, pages: pages.length ? pages : ['/'] }
 }
 
 const treesOf = async (root) => (await git(root, ['worktree', 'list', '--porcelain'])).split('\n').filter((line) => line.startsWith('worktree ')).map((line) => line.slice('worktree '.length))
 const landOf = async (root) => branchPlan((await readSettings({ root })).values).land ?? (await git(root, ['symbolic-ref', '--short', 'HEAD'])).trim()
 
-// Serves the tip of the land branch. Answers { port, pages, before }, or null where the project names no serve command.
+// Serves the tip of the land branch by the `look` command, without one by `serve`, with no DATA_DIR: a look never reads
+// the data of the product. Answers { port, pages, before }, or null where the project names neither command.
 // before: the worktrees there were, for `endLanded`. searchPath: the PATH of the project user's sessions, where there is one.
 export async function serveLanded(root, { takenPorts = [], searchPath = null } = {}) {
-  const branch = await landOf(root), { build, serve, pages } = servingOf(await git(root, ['show', `${branch}:spec/ssot/ARCH.md`]).catch(() => ''))
-  if (!serve) return null
+  const branch = await landOf(root), { build, serve, look, pages } = servingOf(await git(root, ['show', `${branch}:spec/ssot/ARCH.md`]).catch(() => ''))
+  const run = look ?? serve
+  if (!run) return null
   // This runs in a process of its own then.
   if (searchPath) process.env.PATH = searchPath
   const before = await treesOf(root)
   try {
-    const { port } = await SHOWCASE_STEPS.serve({ targetRoot: root, branch, command: build ? `{ ${build}\n} && { ${serve}\n}` : serve, readyTimeoutMs: LOOK_SERVE.readyMs }, { check: CHECK, limitMs: LOOK_SERVE.limitMs, takenPorts })
+    const { port } = await SHOWCASE_STEPS.serve({ targetRoot: root, branch, command: `unset DATA_DIR\n${build ? `{ ${build}\n} && { ${run}\n}` : run}`, readyTimeoutMs: LOOK_SERVE.readyMs }, { check: CHECK, limitMs: LOOK_SERVE.limitMs, takenPorts })
     return { port, pages, before }
   } catch (error) {
     await endLanded(root, { before }).catch(() => {})
