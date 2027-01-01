@@ -15,6 +15,7 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] It holds for every project of the owner, and can be picked again at any time ← recommended: the style belongs to the reader
 - [?] It covers what is written to the owner: answers, proposals of Yammy, questions. The spec, code and commits keep their own rules ← recommended
 - [?] The fixed words of the screens follow later, if at all ← recommended: they are the product's text and are the same for every owner
+- [o] First pick, blind: notes (a headline, short bullets without full sentences, then one plain question) over formal and full, spoken and soft, plain and short ← the owner's pick 270101; to be confirmed on a second message of another kind
 - [x] A learned default alone →~ARCH-39 ← one line of at most 160 characters holds no example, and it is learned from repeated complaints, not from a choice
 
 ## shape
@@ -34,4 +35,4 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] WEB: whether the choice and the present style have a place in the menu
 
 ## open
-- Which of the four sample texts of 270101 does the owner pick? It also tries the form of the choice.
+- Does the notes style hold for a message that explains a cause and asks for a decision, or does the owner want sentences there? The second blind message asks it.
