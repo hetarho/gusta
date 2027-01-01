@@ -40,7 +40,7 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 119 | 119 | - | 0 |
+| ARCH | 121 | 121 | - | 0 |
 | WEB | 130 | 130 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
@@ -59,6 +59,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1029 | Compare the plan with its request in a gap reading | ARCH | - | todo |
 | T1030 | Have planning sessions keep the breadth of the request | ARCH | T1029 | todo |
+| T1031 | Keep and count what became of each Yammy proposal | ARCH | - | todo |
+| T1032 | Set the options of a Yammy proposal side by side in the request to the owner | ARCH | T1031 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,6 +81,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1031 T1032
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
 - gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)

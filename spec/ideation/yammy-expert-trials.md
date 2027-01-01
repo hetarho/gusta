@@ -34,6 +34,6 @@ The owner curates: agents should bring results at the level of experts working t
 - [?] EVAL: how the owner's choice and an AI judge are used in a comparison
 
 ## open
-- How many past choices with at least two options are on record?
+- Where can trial 1 take its pairs from? The choices on record hold one group with two or more options and a selection, counted 270101 ← the trial needs 20 to 30, so the wireframes named in finished plannings must be searched or new pairs made
 - How much time does the owner give to judging in trial 2?
 - What does agy's strongest model answer?
