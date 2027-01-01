@@ -6,6 +6,7 @@ import path from 'node:path'
 import { CONTRACT, RIGHTS_FINISHED, webStateDir } from './web-contract.mjs'
 import { REQUEST, rightsMessage } from './host-request-cli.mjs'
 import { getPackageInfo } from './package-info.mjs'
+import { createDelivery, standing } from './web-delivery.mjs'
 
 // `keep`: finished requests that stay for display, per project. One whose end no session has heard stays too.
 // `startMs`: how often a started service looks whether the server accepts requests yet.
@@ -69,8 +70,6 @@ export async function create(context) {
   const waiters = new Map() // request id → the resolvers of `settled`
   const timers = new Map() // request id → the time its command has left to read the end
   const due = new Set() // ids that the room has to be told
-  const telling = new Set() // `keyOf` of the conversations with a message on its way
-  const retries = new Map() // `keyOf` a conversation → the timer of its next try after a failed turn
   let handing = false, disposed = false, starting
 
   function load() {
@@ -107,7 +106,6 @@ export async function create(context) {
   }
 
   const report = (project, data) => journal.append(ROOM + project, 'rights', { ...data, external: external.has(project) }, data.conversation ?? undefined)
-  const keyOf = (project, conversation) => `${project}/${conversation}`
   const isCommanded = (project, conversation) => Boolean(commanded.get(project)?.includes(conversation))
 
   // An event without a request says only that the mark of the room changed.
@@ -125,13 +123,6 @@ export async function create(context) {
 
   function remark(project, conversation) {
     if (isCommanded(project, conversation)) mark(project, true)
-  }
-
-  // The project's conversation of this id, or else the one used last. A session can name any (ARCH-18).
-  async function standing(project, asked) {
-    if (!conversations) return null
-    const found = await conversations.resolve(ROOM + project, asked).catch(error => { if (error.statusCode !== 404) throw error })
-    return found ?? conversations.last(ROOM + project)
   }
 
   // The version before had one conversation in a room, or several without saying which one was commanded.
@@ -183,7 +174,7 @@ export async function create(context) {
       timers.delete(id)
       due.add(id)
       const request = requests.find(entry => entry.id === id)
-      if (request) tell(request.project, request.conversation)
+      if (request) delivery.tell(request.project, request.conversation)
     }, 2 * REQUEST.pollMs)
     timer.unref?.()
     timers.set(id, timer)
@@ -197,86 +188,20 @@ export async function create(context) {
     due.delete(id)
   }
 
-  // How the turns of a conversation went, by the message each began with. It is read from the journal, so it holds
-  // after a restart too. `had`: messages with a turn that ended well or that the owner stopped. `failed`: the
-  // failed turns of each message since its last good one. A cut turn has no end and counts as neither.
-  function turns(project, conversation) {
-    const had = new Set(), failed = new Map()
-    // An earlier version named no conversation in its events. It had the one in the project folder.
-    const unnamed = conversations?.folder(ROOM + project) ?? null
-    let began = null
-    for (const event of journal.since(0, [ROOM + project])) {
-      const { at, kind, data } = event
-      if (kind !== 'frame' || (event.conversation ?? unnamed) !== conversation) continue
-      if (data?.type === 'start') began = data.text
-      else if (data?.type === 'answer') {
-        if (!data.error) failed.clear()
-        if (!data.error || data.stopped) had.add(began)
-        else failed.set(began, { count: (failed.get(began)?.count ?? 0) + 1, at, resetAt: data.failure?.resetAt })
-      }
-      if (data?.type === 'answer' || data?.type === 'fatal') began = null
-    }
-    return { had, failed }
-  }
-
-  // Infinity: the tries are used up, so the message waits for a turn of its conversation that ends well.
-  function pause(failure) {
-    if (!failure) return 0
-    const delay = RIGHTS.retryMs[failure.count - 1]
-    if (delay === undefined) return Infinity
-    return Math.max(0, Date.parse(failure.at) + delay - clock(), (Date.parse(failure.resetAt) || 0) - clock())
-  }
-
-  function tellLater(project, conversation, ms) {
-    const key = keyOf(project, conversation)
-    clearTimeout(retries.get(key))
-    // A longer timer than this fires at once. `tell` looks again and sets the rest.
-    const timer = setTimeout(() => tell(project, conversation), Math.min(ms, 2 ** 31 - 1))
-    timer.unref?.()
-    retries.set(key, timer)
-  }
-
-  // One message at a time in a conversation. It is heard once a turn with it ended well. Until then it is sent
-  // again when the conversation is idle: at once after a cut turn, and after a pause when the turn failed.
-  async function tell(project, conversation) {
-    const key = keyOf(project, conversation)
-    const waiting = requests.filter(entry => entry.project === project && entry.conversation === conversation && due.has(entry.id))
-    if (!waiting.length || !services.rooms || telling.has(key)) return
-    telling.add(key)
-    let request
-    try {
-      const to = await standing(project, conversation)
-      // The conversation is gone, or the room had none before.
-      if (to !== conversation) return move(waiting, to)
-      const { had, failed } = turns(project, conversation)
-      for (request of waiting) {
-        // The engine trims what it takes.
-        const text = rightsMessage(request).trim()
-        if (had.has(text)) {
-          heard(request.id)
-          continue
-        }
-        const wait = pause(failed.get(text))
-        if (wait === Infinity) continue
-        if (wait) tellLater(project, conversation, wait)
-        // A conversation with a turn going takes no other message.
-        else await services.rooms.send(project, rightsMessage(request), conversation ?? undefined, { fromServer: true })
-        break
-      }
-    } catch (error) {
-      // The project is removed, so there is no session left to tell.
-      if (error.statusCode === 404 && request) heard(request.id)
-      // A conversation that does not open says so on its own stream.
-      else if (error.statusCode !== 409) process.emitWarning(`A rights answer did not reach its conversation: ${error.message}`)
-    } finally { telling.delete(key) }
-  }
+  const delivery = createDelivery({
+    journal, services, clock, retryMs: RIGHTS.retryMs,
+    due: (project, conversation) => requests
+      .filter(entry => entry.project === project && entry.conversation === conversation && due.has(entry.id))
+      .map(entry => ({ id: entry.id, project, conversation, text: rightsMessage(entry) })),
+    heard: ({ id }) => heard(id),
+    move,
+  })
 
   // Finished requests go on in another conversation of their project.
   function move(moving, conversation) {
     const ids = new Set(moving.map(({ id }) => id)), [{ project }] = moving
     commit({ requests: requests.map(entry => ids.has(entry.id) ? { ...entry, conversation } : entry) })
     for (const entry of requests) if (ids.has(entry.id)) report(project, entry)
-    tell(project, conversation)
   }
 
   // Which folder the project has now, or null while it is not listed. A new folder at the same path is
@@ -419,22 +344,11 @@ export async function create(context) {
   // Answers that no session had heard when the server stopped.
   for (const id of untold) expect(id)
   if (given) await interrupt()
-  // `keyOf` the conversations whose last answer has option buttons and proposes nothing to approve.
-  const offering = new Set()
-  const unsubscribe = journal.subscribe(({ stream, kind, data, conversation }) => {
-    if (kind === 'frame' && stream.startsWith(ROOM) && ['start', 'answer', 'fatal'].includes(data?.type)) {
-      const key = keyOf(stream.slice(ROOM.length), conversation)
-      if (data.type === 'answer' && data.choices?.length && !data.approval) offering.add(key)
-      else offering.delete(key)
-    }
+  const unsubscribe = journal.subscribe(({ stream, kind, data }) => {
     if (kind === 'conversations' && stream.startsWith(ROOM)) {
       const project = stream.slice(ROOM.length)
       // One that works goes on by itself, also when its tab is closed: a message that waited, a run.
       if (data.open || !['idle', 'stopped'].includes(data.state)) remark(project, data.id)
-      // `null`: requests from before the room had a conversation.
-      // Option buttons are a question to the owner (WEB-34), but no turn goes on behind them: the answer is told as when idle.
-      const rests = data.state === 'idle' || data.state === 'question' && offering.has(keyOf(project, data.id))
-      if (rests) for (const conversation of [data.id, null]) tell(project, conversation)
     }
     if (stream === 'lobby' && kind === 'frame' && ['answer', 'fatal'].includes(data?.type)) hand()
   })
@@ -473,9 +387,9 @@ export async function create(context) {
       disposed = true
       clearTimeout(starting)
       unsubscribe()
-      for (const timer of [...timers.values(), ...retries.values()]) clearTimeout(timer)
+      delivery.dispose()
+      for (const timer of timers.values()) clearTimeout(timer)
       timers.clear()
-      retries.clear()
       due.clear()
     },
     /** @returns {Promise<RightsRequest>} `allowed` at once when the owner always allows the kind for this project and its room is not marked external */
@@ -484,7 +398,7 @@ export async function create(context) {
       if (typeof reason !== 'string' || !reason.trim()) throw refuse(400, 'Give a reason.')
       if (reason.length > RIGHTS.reasonChars) throw refuse(400, `The reason is longer than ${RIGHTS.reasonChars} characters.`)
       const folder = await renew(project)
-      const place = await standing(project, conversation)
+      const place = await standing(conversations, project, conversation)
       // Nothing waits from here until the request is stored, so a mark set meanwhile counts.
       const allowed = Boolean(folder && !external.has(project) && always.get(project)?.includes(kind))
       return put({
