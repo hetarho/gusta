@@ -355,7 +355,7 @@ test('previews and an account switch cross the local routes to the client, and t
 
   const opened = await announce({ root: app, kind: 'variant', name: 'cart-a', port })
   const previews = (await call('GET', `/api/previews?project=${id}`)).body
-  assert.deepEqual(previews, [opened])
+  assert.deepEqual(previews, [{ ...opened, landing: 'not-applicable', closesOn: 'settlement', replaceable: false }])
   assert.deepEqual((await call('GET', '/api/previews')).body, previews)
   const { hostname, host } = new URL(opened.url)
   assert.equal(opened.url, `http://cart-a--app.localhost:${previewPort}`)

@@ -9,7 +9,10 @@
       "url": "http://cart-a--app.localhost:4601",
       "port": 5173,
       "openedAt": "2030-01-01T00:00:00.000Z",
-      "lastSeenAt": "2030-01-01T00:00:00.000Z"
+      "lastSeenAt": "2030-01-01T00:00:00.000Z",
+      "landing": "not-applicable",
+      "closesOn": "settlement",
+      "replaceable": false
     }
   ],
   "previewEvents": [

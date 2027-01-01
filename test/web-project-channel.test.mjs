@@ -87,7 +87,7 @@ test('a session announces its previews and account changes with its project toke
   const options = { env: { ...whole.env, ...underBothNames({ [PROJECT_ENV.project]: undefined }) } }
   const opened = await announce({ root: other.root, kind: 'variant', name: 'cart-a', port }, options)
   assert.equal(opened.project, app.id)
-  assert.deepEqual(await previewsOf(other.root, options), [opened])
+  assert.deepEqual(await previewsOf(other.root, options), [{ ...opened, landing: 'not-applicable', closesOn: 'settlement', replaceable: false }])
   assert.deepEqual(await previews.list(other.id), [])
   await withdraw({ root: other.root, id: opened.id }, options)
   assert.deepEqual(await previews.list(), [])
