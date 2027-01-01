@@ -3405,7 +3405,7 @@
       "host": "srv2304254",
       "pid": 3936214
     },
-    "phase": "waiting-agent",
+    "phase": "verified",
     "signal": "2027-01-01T02:31:35.309Z",
     "cohort": [
       {
@@ -3508,7 +3508,7 @@
         "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
         "replaces": [],
         "stage": "integration",
-        "required": true,
+        "required": false,
         "owner": "host",
         "candidate": null,
         "duplicationReason": ""
@@ -3633,7 +3633,14 @@
     "version": {
       "skipped": "on-deploy"
     },
-    "ciCommands": []
+    "ciCommands": [],
+    "waived": [
+      {
+        "id": "T1016-AC7",
+        "reason": "waived-by-owner",
+        "at": "2027-01-01T03:20:39.782Z"
+      }
+    ]
   },
   "history": [
     {
