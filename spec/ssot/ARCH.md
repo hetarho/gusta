@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r116 | Development and verification rules for the GUSTA kit.
+> r117 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -822,6 +822,13 @@ gusta-first: [1, 3, 5]
   - The conversation goes the way of every planning: talk, sketch, choice of a wireframe, showcase, changes to it →~ARCH-36.
   - For each proposal the planning agent looks for one want worth proposing. It reads the product purpose, the confirmed principles, the product's present state, the earlier proposals of the run, the proposals that wait and those refused earlier. It proposes none that the run made or left, and none that waits. It proposes a refused one again only with new evidence.
   - `yammy-level` limits what it may look for. Its default is `product`. An improvement without a screen ends in a branch with its measurement before and after in place of a showcase.
+  - Before the coordinator shows the planning agent a showcase with a screen, it looks at pictures of each variant and has what looks wrong repaired. It looks again after every change of a variant. ← many faults of a screen show in a look and not in its code
+    - This holds for every Yammy run, with a host and without one, and for the proposals of an omakase project →~ARCH-59.
+    - The core CLI takes the pictures in the width of a phone and of a desktop, with a Chrome or Chromium of the machine. It opens loopback addresses alone. No session starts a browser itself, and no delegated session asks for pictures.
+    - The coordinator names the files of the newest pictures to the planning agent, which looks at them before it calls the result complete. The orchestrator of an omakase project looks at them before it picks a variant.
+    - Faults that the coordinator sees itself are repaired in at most two rounds for each message of the planning agent. What is left is told to it. ← every round is a session and uses provider quota
+    - Where no picture can be taken, the run goes on from the code. The request to the owner says that the screen was not seen, and why.
+    - A picture is no test and no evidence of one. The ban of E2E runs in a session stays as it is.
   - The planning agent alone judges when the result is complete. The coordinator then asks the owner in the same conversation: what was made, why, where it is seen, and what does not work yet.
   - Each proposal has a conversation of its own. The next one starts when the one before has ended and, where it is complete, the owner was asked. ← the owner uses the whole time given, and one proposal at a time keeps the use of quota even
     - It does not wait for the owner's answer.
@@ -1090,6 +1097,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r117 270101 ARCH-50✎ Only an omakase project had pictures taken of its running product → in every Yammy run the coordinator looks at pictures of a showcase, has faults repaired and looks again, and the planning agent sees the newest pictures.
 - r116 261231 ARCH-59✎ The owner was first asked after the first deployment → approves a proposal that can be talked over before anything is built; the period begins there; after each feature the participants see the running product and the plan may change; the report names the differences; the setup installs the browser and the font for the pictures.
 - r115 261231 ARCH-59✎ Three rounds, ideas with a purpose and a reason, a vote that weighed what can be finished → four rounds with a revision, ideas that name person, present means and advantage, a vote by what would be missed with rejection, and a plan review that blocks a product without a reason to use it.
 - r114 261231 ARCH-15✎ A loop unit and a work worker at high effort → at medium effort.
