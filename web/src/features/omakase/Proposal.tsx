@@ -8,7 +8,7 @@ import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
 import { Sheet } from '../accounts/Sheet';
 import { ConfirmSheet } from '../domain/ConfirmSheet';
-import { dayLabel } from './OmakaseStart';
+import { dayLabel, OthersAtWork, useOthersAtWork, type OmakaseCalls } from './OmakaseStart';
 import { namesOf } from './Stage';
 
 const labels = {
@@ -137,10 +137,11 @@ export function Proposal({ lang, proposal, record, online, send }: VersionProps 
   </>;
 }
 
-export function ProposalActions({ lang, online, external, send, version, answering, hours }: Controls & {
-  version: number; answering: boolean; hours: number;
+export function ProposalActions({ lang, online, external, send, version, answering, hours, calls }: Controls & {
+  version: number; answering: boolean; hours: number; calls: OmakaseCalls;
 }) {
   const [open, setOpen] = useState<'another' | 'away'>();
+  const atWork = useOthersAtWork(calls, online, !external);
   const [text, setText] = useState('');
   const [busy, setBusy] = useState<'approve' | 'another'>();
   const [error, setError] = useState('');
@@ -159,6 +160,7 @@ export function ProposalActions({ lang, online, external, send, version, answeri
   return (
     <div className="omakase-request space-y-2 px-2 pt-1 pb-2.5">
       <p className="px-1 type-caption text-muted">{fill(t(lang, 'proposalAllows'), { time: dayLabel(lang, hours) })}</p>
+      <OthersAtWork lang={lang} count={atWork} />
       {error && !open && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions grid! grid-cols-[1.1fr_1.1fr_0.8fr] gap-2! [&>button]:min-h-(--size-touch)! [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-1! [&>button]:wrap-anywhere">
         <PendingButton type="button" lang={lang} className="primary" pending={busy === 'approve'} disabled={disabled || answering}
@@ -174,6 +176,7 @@ export function ProposalActions({ lang, online, external, send, version, answeri
             <label>{t(lang, 'proposalDirection')}
               <textarea rows={3} readOnly={!!busy} maxLength={OMAKASE_TEXT_LENGTH} value={text} onChange={event => setText(event.target.value)} />
             </label>
+            <OthersAtWork lang={lang} count={atWork} />
             {error && <p role="alert" className="error">{error}</p>}
             <div className="chat-actions">
               <button type="button" disabled={!!busy} onClick={close}>{t(lang, 'cancel')}</button>

@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | todo |
+| T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | doing@270101.omkmany |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

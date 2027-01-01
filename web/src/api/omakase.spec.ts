@@ -26,6 +26,8 @@ it('reads the room of each step, and none for an ordinary room', () => {
 
 it('reads the sheet, the start and a refusal', () => {
   expect(readOmakaseSheet(fixture.sheet)).toEqual(fixture.sheet);
+  expect(readOmakaseSheet({ ...fixture.sheet, atWork: undefined })?.atWork).toBe(0);
+  expect(readOmakaseRefusal({ reason: 'working' })).toBeUndefined();
   expect(readOmakaseStarted(fixture.started)).toEqual(fixture.started);
   expect(readOmakaseRefusal(fixture.refusal)).toEqual(fixture.refusal);
   expect(readOmakaseRefusal({ reason: 'other' })).toBeUndefined();

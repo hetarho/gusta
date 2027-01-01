@@ -17,7 +17,7 @@ import { ConfirmSheet } from '../domain/ConfirmSheet';
 import { dayTimeLabel } from '../notices/day';
 import { Handover, ReportLine, RequestFacts } from './Handover';
 import { reasonOf } from './OmakaseLine';
-import { dayLabel, Period, refusalText, type OmakaseCalls } from './OmakaseStart';
+import { dayLabel, Period, refusalText, OthersAtWork, useOthersAtWork, type OmakaseCalls } from './OmakaseStart';
 import { ApprovedProposal, Proposal, ProposalActions, type ProposalChoice } from './Proposal';
 import { namesOf, useOmakaseRecord } from './Stage';
 
@@ -27,7 +27,7 @@ type Choice = 'take' | 'more' | 'away';
 function refusedText(lang: Language, error: unknown) {
   if (!(error instanceof HttpError)) return t(lang, 'omakaseAnswerLost');
   const refused = readOmakaseRefusal(error.data);
-  if (refused && ['working', 'agents', 'domain'].includes(refused.reason)) return refusalText(lang, refused);
+  if (refused && ['agents', 'domain'].includes(refused.reason)) return refusalText(lang, refused);
   return reasonOf(error) || t(lang, 'actionFailed');
 }
 
@@ -107,10 +107,11 @@ function DecisionsLine({ lang, decisions }: { lang: Language; decisions: Omakase
   );
 }
 
-function MoreSheet({ lang, online, text, setText, send, close }: {
+function MoreSheet({ lang, online, text, setText, send, close, calls }: {
   lang: Language; online: boolean; text: string; setText: (text: string) => void;
-  send: (body: OmakaseBodies['more']) => Promise<Answer>; close: () => void;
+  send: (body: OmakaseBodies['more']) => Promise<Answer>; close: () => void; calls: OmakaseCalls;
 }) {
+  const atWork = useOthersAtWork(calls, online, true);
   const [hours, setHours] = useState(OMAKASE_DEFAULT_HOURS);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -137,6 +138,7 @@ function MoreSheet({ lang, online, text, setText, send, close }: {
         </label>
         <Period lang={lang} choices={OMAKASE_HOURS} value={hours} pick={setHours} disabled={busy} />
         <p className="omakase-allows type-secondary">{t(lang, 'omakaseMoreAllows')}</p>
+        <OthersAtWork lang={lang} count={atWork} />
         {error !== null && <p className="error" role="alert">{error}</p>}
         <div className="chat-actions">
           <button type="button" disabled={busy} onClick={close}>{t(lang, 'cancel')}</button>
@@ -147,8 +149,8 @@ function MoreSheet({ lang, online, text, setText, send, close }: {
   );
 }
 
-function RequestCard({ lang, name, ask, speaker, page, step, online, external, text, setText, send }: {
-  speaker: string; page: number; step: (page: number) => void;
+function RequestCard({ lang, name, ask, speaker, page, step, online, external, text, setText, send, calls }: {
+  speaker: string; page: number; step: (page: number) => void; calls: OmakaseCalls;
   lang: Language; name: string; ask: OmakaseAsk; online: boolean; external: boolean; text: string; setText: (text: string) => void;
   send: <T extends Choice>(answer: T, body: OmakaseBodies[T]) => Promise<Answer>;
 }) {
@@ -185,7 +187,7 @@ function RequestCard({ lang, name, ask, speaker, page, step, online, external, t
         </div>
         {external && <p className="type-secondary text-muted">{t(lang, 'omakaseTrustedOnly')}</p>}
         {open && createPortal(open === 'more'
-          ? <MoreSheet lang={lang} online={online} text={text} setText={setText} send={(body) => send('more', body)} close={close} />
+          ? <MoreSheet calls={calls} lang={lang} online={online} text={text} setText={setText} send={(body) => send('more', body)} close={close} />
           : <ConfirmSheet lang={lang} title={t(lang, 'omakaseAway')} question={t(lang, 'omakaseAwayQuestion')} action={t(lang, 'omakaseAway')}
             online={online} confirm={() => send('away', { yes: true })} close={close} />, document.body)}
       </section>
@@ -208,7 +210,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
   lang: Language; project: string;
   /** null for an ordinary room, and once the owner has taken over. */
   room: OmakaseRoom | null;
-  source: ReturnType<typeof createStore>['omakase']; calls: Pick<OmakaseCalls, 'post'>;
+  source: ReturnType<typeof createStore>['omakase']; calls: OmakaseCalls;
   online: boolean; external: boolean; dev: boolean; home: () => void;
 }): OmakaseParts {
   // Read in every room: only the record tells one that was taken over from an ordinary one, which answers 404.
@@ -279,7 +281,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     return { held, request: {
       waits: true,
       card: <Proposal lang={lang} online={onlineHere} proposal={latest} record={record} send={answer} />,
-      proposal: { version: latest.version, actions: <ProposalActions lang={lang} external={external} online={onlineHere}
+      proposal: { version: latest.version, actions: <ProposalActions calls={calls} lang={lang} external={external} online={onlineHere}
         version={latest.version} answering={record.answering} hours={record.hours} send={answer} /> },
     } };
   }
@@ -295,7 +297,7 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     held,
     request: waits ? {
       waits, page: record.product.name && record.ask?.report ? page : undefined,
-      card: <RequestCard key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
+      card: <RequestCard calls={calls} key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
         speaker={speaker || t(lang, 'handoverSpeaker')} page={page}
         step={(page) => setPlace({ cycle: record.cycle, page })} text={text} setText={setText} send={send} />,
     } : approved ? { waits: false, card: <div className="flex min-w-0 flex-col">

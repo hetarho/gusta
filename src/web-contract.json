@@ -47,7 +47,7 @@
   "omakaseRejections": ["common", "late"],
   "omakaseFeatureStates": ["planned", "working", "landed", "left", "dropped"],
   "omakaseEndReasons": ["period", "error", "foundation", "left-in-row", "nothing-landed", "no-idea", "blocked", "publish"],
-  "omakaseRefusals": { "value": 400, "trusted": 403, "working": 409, "agents": 409, "domain": 409, "changed": 409, "failed": 424 },
+  "omakaseRefusals": { "value": 400, "trusted": 403, "agents": 409, "domain": 409, "changed": 409, "failed": 424 },
   "omakaseAnswers": ["stop", "go-on", "take", "approve", "another", "more", "away"],
   "externalLengths": [30, 60, 240, 480, 1440],
   "externalCodeLength": 8,

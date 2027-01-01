@@ -14,7 +14,7 @@ import { START_WAIT_MS } from './OmakaseStart';
 const NEW_ROOM = 'room:made';
 const SHEET = {
   agents: [{ tool: 'claude', ready: true, reason: null }, { tool: 'codex', ready: true, reason: null }, { tool: 'agy', ready: false, reason: 'signed-out' }],
-  refusal: null as OmakaseRefusal | null, hours: [24, 72, 168], working: null as string | null,
+  refusal: null as OmakaseRefusal | null, hours: [24, 72, 168], atWork: 0,
 };
 let close: (() => Promise<void>) | undefined;
 afterEach(async () => {
@@ -103,7 +103,7 @@ it('stands above the input box, says everything before the press, and sends one 
 
   await act(async () => { app.submit().click(); app.submit().click(); });
   await act(async () => app.submit().click());
-  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: 'A map of sounds', language: 'en' }]);
+  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: 'A map of sounds', language: 'en', press: expect.any(String) }]);
 });
 
 it('sends the Korean chosen in this browser alone, with the period and the direction', async () => {
@@ -112,14 +112,14 @@ it('sends the Korean chosen in this browser alone, with the period and the direc
   await app.press(t('ko', 'omakase'));
   await app.type('소리 지도');
   await act(async () => app.submit().click());
-  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: '소리 지도', language: 'ko' }]);
+  expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: '소리 지도', language: 'ko', press: expect.any(String) }]);
 });
 
 it('opens the new room once the server has answered', async () => {
   const app = await mount();
   await app.press('Yammy Omakase');
   await act(async () => app.submit().click());
-  expect(app.starts[0]!.body).toEqual({ hours: 72, language: 'en' });
+  expect(app.starts[0]!.body).toEqual({ hours: 72, language: 'en', press: expect.any(String) });
   expect(app.store.getState().view?.stream).toBe(lobbyStream);
   await app.starts[0]!.answer({ room: 'made', conversation: app.first });
   expect(app.dialog()).toBeNull();
@@ -128,11 +128,11 @@ it('opens the new room once the server has answered', async () => {
   expect(app.host.querySelector('h1')!.textContent).toBe('Choosing a name');
 });
 
-it.each<[OmakaseRefusal, string | null, Key]>([
-  ['working', null, 'omakaseRefusedUnnamed'], ['agents', null, 'omakaseRefusedAgents'],
-  ['domain', null, 'omakaseRefusedDomain'], ['trusted', null, 'omakaseRefusedTrusted'],
-])('dims the start for %s with the reason, and looks again when asked', async (refusal, working, text) => {
-  const app = await mount({ sheet: { ...SHEET, refusal, working } });
+it.each<[OmakaseRefusal, Key]>([
+  ['agents', 'omakaseRefusedAgents'],
+  ['domain', 'omakaseRefusedDomain'], ['trusted', 'omakaseRefusedTrusted'],
+])('dims the start for %s with the reason, and looks again when asked', async (refusal, text) => {
+  const app = await mount({ sheet: { ...SHEET, refusal } });
   await app.press('Yammy Omakase');
   expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toBe(t('en', text));
   expect(app.submit().disabled).toBe(true);
@@ -143,14 +143,14 @@ it.each<[OmakaseRefusal, string | null, Key]>([
 });
 
 it.each<[OmakaseRefusal, number, string, boolean]>([
-  ['working', 409, 'Sound map', true], ['agents', 409, 'Fewer than two', true], ['domain', 409, 'Settings', true],
+  ['agents', 409, 'Fewer than two', true], ['domain', 409, 'Settings', true],
   ['trusted', 403, 'paired device', true], ['value', 400, 'Change them', false], ['failed', 424, 'Start again', false],
 ])('shows a start refused for %s and keeps the direction, also in a sheet opened again', async (reason, status, words, dimmed) => {
   const app = await mount();
   await app.press('Yammy Omakase');
   await app.type('A map of sounds');
   await act(async () => app.submit().click());
-  await app.starts[0]!.fail(new HttpError(status, { reason, working: reason === 'working' ? 'Sound map' : null }));
+  await app.starts[0]!.fail(new HttpError(status, { reason }));
   expect(app.dialog()!.querySelector('[role="alert"]')!.textContent).toContain(words);
   expect(app.submit().disabled).toBe(dimmed);
   expect(app.direction().value).toBe('A map of sounds');
@@ -165,11 +165,11 @@ it('says that it may have started when no answer comes, and reads again before a
   const app = await mount();
   await app.press('Yammy Omakase');
   await act(async () => app.submit().click());
-  app.now.sheet = { ...SHEET, refusal: 'working' };
+  app.now.sheet = { ...SHEET, refusal: 'agents' };
   await app.starts[0]!.fail(new TypeError('Failed to fetch'));
   expect(app.now.reads).toBe(2);
   expect([...app.dialog()!.querySelectorAll('[role="alert"]')].map((item) => item.textContent))
-    .toEqual([t('en', 'omakaseNoAnswer'), t('en', 'omakaseRefusedUnnamed')]);
+    .toEqual([t('en', 'omakaseNoAnswer'), t('en', 'omakaseRefusedAgents')]);
   expect(app.submit().disabled).toBe(true);
 });
 
@@ -192,6 +192,7 @@ it('waits no longer for a press once the connection is lost or its time is over'
   // The first press was followed by another one: its late answer opens nothing.
   await app.starts[0]!.answer({ room: 'made', conversation: app.first });
   expect(app.dialog()).not.toBeNull();
+  expect((app.starts[1]!.body as { press: string }).press).toBe((app.starts[0]!.body as { press: string }).press);
   await app.starts[1]!.answer({ room: 'made', conversation: app.first });
   expect(app.store.getState().view?.stream).toBe(NEW_ROOM);
 });
@@ -201,4 +202,29 @@ it('has no button in an external session', async () => {
   expect(app.store.getState().view?.stream).toBe(lobbyStream);
   expect(app.host.textContent).toContain('First');
   expect(app.host.querySelector('.omakase-button')).toBeNull();
+});
+
+
+it('shows the other work count without blocking start', async () => {
+  const app = await mount({ sheet: { ...SHEET, atWork: 2 } });
+  await app.press('Yammy Omakase');
+  expect(app.dialog()!.textContent).toContain('Omakase projects at work now: 2.');
+  expect(app.submit().disabled).toBe(false);
+});
+
+it('reuses a lost press across reopening and replaces it when values change', async () => {
+  const app = await mount();
+  await app.press('Yammy Omakase');
+  await app.type('retry direction');
+  await act(async () => app.submit().click());
+  await app.starts[0]!.fail(new TypeError('offline'));
+  await app.press('Cancel');
+  await app.press('Yammy Omakase');
+  await act(async () => app.submit().click());
+  const id = (app.starts[0]!.body as { press: string }).press;
+  expect((app.starts[1]!.body as { press: string }).press).toBe(id);
+  await app.starts[1]!.fail(new TypeError('offline'));
+  await app.press('1 day');
+  await act(async () => app.submit().click());
+  expect((app.starts[2]!.body as { press: string }).press).not.toBe(id);
 });

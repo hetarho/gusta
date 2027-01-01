@@ -18,15 +18,14 @@
       72,
       168
     ],
-    "working": null
+    "atWork": 2
   },
   "started": {
     "room": "0123456789ab",
     "conversation": "c1"
   },
   "refusal": {
-    "reason": "working",
-    "working": null
+    "reason": "agents"
   },
   "rooms": {
     "discussing": {

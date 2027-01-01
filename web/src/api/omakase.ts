@@ -23,7 +23,7 @@ export type OmakaseBodies = {
   more: { hours: number; text: string; language: Language }; away: { yes: true };
 };
 /** `language`: that of the screen at the press. */
-export type OmakaseStart = { hours: number; direction?: string; language: Language };
+export type OmakaseStart = { hours: number; direction?: string; language: Language; press: string };
 
 const roomPath = (path: string, project: string) => path.replace(':id', encodeURIComponent(project));
 /** `GET` reads the sheet, `POST` starts. */
@@ -40,10 +40,9 @@ const ANSWER_ROUTES = {
 export const omakaseAnswerPath = (project: string, answer: OmakaseAnswer) => roomPath(ANSWER_ROUTES[answer].path, project);
 
 export type OmakaseAgent = { tool: string; ready: boolean; reason: string | null };
-/** `working`: the name of the project at work, null without one or while it has none. `refusal` tells the two apart. */
-export type OmakaseSheet = { agents: OmakaseAgent[]; refusal: OmakaseRefusal | null; hours: number[]; working: string | null };
+export type OmakaseSheet = { agents: OmakaseAgent[]; refusal: OmakaseRefusal | null; hours: number[]; atWork: number };
 export type OmakaseStarted = { room: string; conversation: string };
-export type OmakaseRefused = { reason: OmakaseRefusal; working: string | null };
+export type OmakaseRefused = { reason: OmakaseRefusal };
 
 /** `planned` is 0 before the plan. `named` false: the screen's own words stand in place of the room's name. */
 export type OmakaseRoom = {
@@ -122,7 +121,7 @@ const stepOf = (value: unknown) => oneOf<OmakaseStep>(contract.omakaseSteps, val
 const word = (value: unknown) => text(value) || undefined;
 
 export function readOmakaseSheet(data: unknown): OmakaseSheet | undefined {
-  const { agents, refusal, hours, working } = fields(data);
+  const { agents, refusal, hours, atWork } = fields(data);
   if (!Array.isArray(agents)) return undefined;
   return {
     agents: list(agents, (item) => {
@@ -131,7 +130,7 @@ export function readOmakaseSheet(data: unknown): OmakaseSheet | undefined {
     }),
     refusal: refusalOf(refusal) ?? null,
     hours: list(hours, (item) => count(item) || undefined),
-    working: orNull(working),
+    atWork: count(atWork),
   };
 }
 
@@ -142,9 +141,9 @@ export function readOmakaseStarted(data: unknown): OmakaseStarted | undefined {
 
 /** `data`: that of the refused request. */
 export function readOmakaseRefusal(data: unknown): OmakaseRefused | undefined {
-  const { reason, working } = fields(data);
+  const { reason } = fields(data);
   const known = refusalOf(reason);
-  return known && { reason: known, working: orNull(working) };
+  return known && { reason: known };
 }
 
 /** The `omakase` of a room. null: an ordinary room, or one taken over. */

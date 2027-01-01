@@ -1,4 +1,7 @@
 import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import type { Transport } from '../../api/transport';
+import { ProposalActions } from './Proposal';
 import { expect, it, vi } from 'vitest';
 import fixture from '../../api/__fixtures__/omakase.json';
 import { HttpError } from '../../api/transport';
@@ -148,4 +151,32 @@ it('opens the changes and pictures only on demand while work waits, including a 
   await act(async () => { images[0].dispatchEvent(new Event('error')); });
   expect(app.dialog()!.textContent).toContain(t('en', 'lookPictureFailed'));
   expect(app.posts).toEqual([]);
+});
+
+
+it('reads other work on appearance and reconnection, including in Another idea, but never for an external session', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const get = vi.fn(async () => ({ ...fixture.sheet, atWork: 3 })) as unknown as Transport['get'];
+  const calls = { get, post: vi.fn() as unknown as Transport['post'] };
+  const send = vi.fn(async () => ({ ok: true as const, data: {} }));
+  const draw = async (online: boolean, external = false) => act(async () => root.render(
+    <ProposalActions lang="en" online={online} external={external} send={send} version={1} answering={false} hours={72} calls={calls} />));
+  await draw(true);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(host.textContent).toContain('Omakase projects at work now: 3.');
+  await act(async () => [...host.querySelectorAll('button')].find(b => b.textContent === 'Another idea')!.click());
+  expect(document.querySelector('[role="dialog"]')!.textContent).toContain('Omakase projects at work now: 3.');
+  expect(get).toHaveBeenCalledTimes(1);
+  await draw(false);
+  await draw(true);
+  expect(get).toHaveBeenCalledTimes(2);
+  await draw(true, true);
+  await draw(false, true);
+  await draw(true, true);
+  expect(get).toHaveBeenCalledTimes(2);
+  await act(async () => root.unmount());
+  host.remove();
 });

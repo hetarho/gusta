@@ -35,10 +35,31 @@ const REFUSALS = {
 } as const satisfies Record<string, Key>;
 
 /** Why it cannot start, with the next step. */
-export function refusalText(lang: Language, { reason, working }: OmakaseRefused) {
-  if (reason !== 'working') return t(lang, REFUSALS[reason]);
-  return working ? fill(t(lang, 'omakaseRefusedWorking'), { name: working }) : t(lang, 'omakaseRefusedUnnamed');
+export function refusalText(lang: Language, { reason }: OmakaseRefused) {
+  return t(lang, REFUSALS[reason]);
 }
+
+export function OthersAtWork({ lang, count }: { lang: Language; count: number }) {
+  return count > 0 ? <p className="omakase-allows type-secondary">{fill(t(lang, 'omakaseOthersAtWork'), { n: count })}</p> : null;
+}
+
+/** Read only on appearance and reconnection, never on an answer press. */
+export function useOthersAtWork(calls: Pick<OmakaseCalls, 'get'>, online: boolean, enabled: boolean) {
+  const [count, setCount] = useState(0);
+  useEffect(() => {
+    let current = true;
+    if (enabled && online) {
+      setCount(0);
+      void calls.get(omakasePath).then(data => {
+        if (current) setCount(readOmakaseSheet(data)?.atWork ?? 0);
+      }).catch(() => { if (current) setCount(0); });
+    }
+    return () => { current = false; };
+  }, [calls, online, enabled]);
+  return count;
+}
+
+let pendingStart: { values: string; press: string } | null = null;
 
 /** The same press can go through at once after these. The others stand until something else has changed. */
 const canPressAgain = ({ reason }: OmakaseRefused) => reason === 'value' || reason === 'failed';
@@ -90,7 +111,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
   const [hours, setHours] = useState(OMAKASE_DEFAULT_HOURS);
   const [starting, setStarting] = useState(false);
   const [refused, setRefused] = useState<OmakaseRefused | null>(null);
-  const [error, setError] = useState<'omakaseNoAnswer' | 'omakaseStartError' | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
   const lastRead = useRef(0);
   // The press that waits for its answer. A ref, so that a second press before the next drawing sends nothing.
@@ -106,7 +127,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
       if (!latest()) return;
       if (!answer) return setReading('failed');
       setSheet(answer);
-      setRefused(answer.refusal && { reason: answer.refusal, working: answer.working });
+      setRefused(answer.refusal && { reason: answer.refusal });
       setReading('done');
     } catch {
       if (latest()) setReading('failed');
@@ -118,7 +139,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
     if (!mounted.current || waiting.current !== press) return;
     waiting.current = null;
     setStarting(false);
-    setError('omakaseNoAnswer');
+    setError(t(lang, 'omakaseNoAnswer'));
     void check();
   }
 
@@ -130,7 +151,7 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
   useEffect(() => {
     if (!online) {
       if (waiting.current) loseAnswer(waiting.current);
-    } else if (reading !== 'done' || !sheet) void check();
+    } else void check();
   }, [online]);
 
   const choices = sheet?.hours.length ? sheet.hours : OMAKASE_HOURS;
@@ -146,7 +167,11 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
     setRefused(null);
     const limit = setTimeout(() => loseAnswer(press), START_WAIT_MS);
     const words = direction.trim();
-    const body: StartBody = { hours: period, ...(words ? { direction: words } : {}), language: lang };
+    const values = JSON.stringify([period, words, lang]);
+    if (!pendingStart || pendingStart.values !== values) pendingStart = { values, press: crypto.randomUUID() };
+    const id = pendingStart.press;
+    const body: StartBody = { hours: period, ...(words ? { direction: words } : {}), language: lang, press: id };
+    const answered = () => { if (pendingStart?.press === id) pendingStart = null; };
     // An answer that comes late still counts, unless another press followed.
     const settle = () => {
       if (!mounted.current || lastPress.current !== press) return false;
@@ -155,18 +180,23 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
       return true;
     };
     try {
-      const made = readOmakaseStarted(await calls.post(omakasePath, body));
+      const data = await calls.post(omakasePath, body);
+      answered();
+      const made = readOmakaseStarted(data);
       if (!made) loseAnswer(press);
       else if (settle()) started(made);
     } catch (failure) {
       if (!(failure instanceof HttpError)) loseAnswer(press);
-      else if (settle()) {
+      else {
+        answered();
+        if (!settle()) return;
         // A read under way was asked before this answer.
         lastRead.current++;
         setReading('done');
         const reason = readOmakaseRefusal(failure.data);
         setRefused(reason ?? null);
-        setError(reason ? null : 'omakaseStartError');
+        const serverWords = (failure.data as { error?: unknown } | null)?.error;
+        setError(reason ? null : typeof serverWords === 'string' && serverWords.trim() ? serverWords : t(lang, 'omakaseStartError'));
       }
     } finally {
       clearTimeout(limit);
@@ -189,7 +219,8 @@ export function OmakaseDialog({ lang, online, calls, direction, setDirection, st
             readOnly={starting} onChange={({ target }) => setDirection(target.value.slice(0, OMAKASE_TEXT_LENGTH))} />
         </label>
         <p className="omakase-allows type-secondary">{t(lang, 'omakaseAllows')}</p>
-        {error && <p className="error" role="alert">{t(lang, error)}</p>}
+        <OthersAtWork lang={lang} count={sheet?.atWork ?? 0} />
+        {error && <p className="error" role="alert">{error}</p>}
         {refused && <p className="error" role="alert">{refusalText(lang, refused)}</p>}
         {reading === 'failed' && <p className="error" role="alert">{t(lang, 'omakaseReadError')}</p>}
         <div className="chat-actions">
