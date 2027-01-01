@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r117 | Development and verification rules for the GUSTA kit.
+> r118 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -261,7 +261,7 @@ gusta-first: [1, 3, 5]
   - Project sessions, meaning a room's coordinator and every session it starts, and preview servers run as a second user. It has no administrator rights and no membership that equals them. It cannot read or write the service user's files or the owner's folder. ← text inside a project and requests from the public must not reach administrator rights
   - The first run creates both users. Started as root, `gusta hyper` creates them and continues as the service user. ← an agent tool refuses its unattended mode as root
   - On Linux the server starts no project session without the two users. A development run that its caller declares is the exception: there sessions run under the caller's account, and root never runs one. ← a server set up half-way must not give a project its owner's rights
-  - A project session reaches the server only through its project channel: its rights request →=WEB-18, its previews →=WEB-6 and its account events →=ARCH-16. The channel opens nothing of another project. The server never runs text from a request as a command.
+  - A project session reaches the server only through its project channel: its rights request →=WEB-18, its previews →=WEB-6, its account events →=ARCH-16 and its letters →=WEB-74. Of another project the channel gives only its name and folder and, for a letter between the two, how it stands and the answer. The server never runs text from a request or a letter as a command.
   - Whatever of GUSTA the server runs or loads as the second user comes from a copy of the server's running version that root alone can change and every user can read. At each start the server brings that copy to its running version before it starts or continues a project session. This holds after an upgrade and after a return to the previous version →=ARCH-19. ← a version installed in the service user's home is closed to the second user
   - Both users use the same signed-in accounts →=ARCH-16: the server shares a tool's sign-in with the second user and nothing else of the account's profile. ← the rest of a profile holds settings that would give a project a way to administrator rights
     - A tool whose sign-in cannot be shared apart from its profile keeps two sign-ins for an account: one of the service user for the lobby and one of the second user for project sessions. Nothing of that account is shared between the two users. ← sharing its whole profile would share those settings
@@ -672,6 +672,7 @@ gusta-first: [1, 3, 5]
     | the always-on host | public addresses, Live, domains and external access |
     | the screen | pairing of devices and the notifications pushed to them |
     | the always-on host | the server's users, requests for rights and containers →=ARCH-18 |
+    | the always-on host | letters between the projects of one server →=WEB-74 |
     | the always-on host | the server's own upgrade and promotion, with the owner's added screens and theme |
     | the always-on host | the update of an agent tool that stayed behind |
     | the screen | the lobby, its assignment of projects and its memory |
@@ -867,7 +868,9 @@ gusta-first: [1, 3, 5]
     - a message of the owner is advice →=WEB-70 and takes nothing over
     - no question to the owner ends a proposal
   - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
-  - The server is the author of one message alone: the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50. It counts neither as the owner's word nor as the planning agent's.
+  - The server is the author of these messages alone. They count neither as the owner's word nor as the planning agent's:
+    - the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50
+    - the message that gives an allowed letter to the receiving project, and the one that tells the sender its end →=WEB-74
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
   - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
     - It settles nothing →=ARCH-38: every wireframe and variant stays until the owner chooses, and the planning record does not pass the stage that a choice ends.
@@ -1097,6 +1100,7 @@ gusta-first: [1, 3, 5]
   - A path that an open task lists under `touches:` gives no warning.
 
 ## chg
+- r118 270101 ARCH-18✎ ARCH-43✎ ARCH-51✎ The project channel opened nothing of another project → it also carries letters between projects, and gives the name and folder of the others. Letters stay with the always-on host. The server was the author of one message → also of the two that carry a letter and its end.
 - r117 270101 ARCH-50✎ Only an omakase project had pictures taken of its running product → in every Yammy run the coordinator looks at pictures of a showcase, has faults repaired and looks again, and the planning agent sees the newest pictures.
 - r116 261231 ARCH-59✎ The owner was first asked after the first deployment → approves a proposal that can be talked over before anything is built; the period begins there; after each feature the participants see the running product and the plan may change; the report names the differences; the setup installs the browser and the font for the pictures.
 - r115 261231 ARCH-59✎ Three rounds, ideas with a purpose and a reason, a vote that weighed what can be finished → four rounds with a revision, ideas that name person, present means and advantage, a vote by what would be missed with rejection, and a plan review that blocks a product without a reason to use it.

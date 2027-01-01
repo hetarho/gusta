@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r127 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r129 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -28,6 +28,7 @@ gusta-first: [1, 2, 5]
   - A notice is posted only for what the owner has to know:
     - a room asks the owner a question, as a notification counts one →=WEB-34
     - a project asks for rights →~WEB-18 or for a publishing →~WEB-48
+    - a letter of another project waits for the owner →~WEB-75
     - a run ends or stops
     - a room's turn fails
     - a session changes account →=ARCH-16 or a sign-in expires
@@ -426,6 +427,7 @@ gusta-first: [1, 2, 5]
     - pairing, a pairing code, an external code, the list of external sessions and the list of devices that may reconnect →=WEB-52
     - opening or closing a preview
     - closing a conversation's tab, and `/clear`
+    - reading the card of a letter, answering it, or stopping the letters of a project →=WEB-75
     - answering a rights request or withdrawing an always-allowed kind →=WEB-33, and any other grant or change of a permission
   - The server decides every request against the session: the route, the room, the kind of client frame, the fields of an answer and each event of the stream, replayed or live, and again after a reconnection. Whatever the allow-list does not name is refused →=ARCH-22. ← a limit drawn only in the page leaves the server open to a request written by hand
   - A room out of scope does not exist for the session: it is in no list, notice, preview or event.
@@ -451,6 +453,7 @@ gusta-first: [1, 2, 5]
   - A notification is sent when:
     - a room asks the owner a question: a pending question, a proposal to approve, or an answer that ends with option buttons →=ARCH-23
     - a project asks for rights and the request waits →=WEB-18
+    - a letter of another project waits →=WEB-75
     - a run ends
     - a room's turn fails
     - an external device asks to reconnect and the approval waits →=WEB-52
@@ -1166,6 +1169,41 @@ gusta-first: [1, 2, 5]
   - The room needs an answer from then on →=WEB-10, with one notice and one notification for each proposal and none for a new version in a talk the owner is in.
   - After the approval the sheet folds into one line that opens the approved version, for as long as the project works. Below it a line for each look at the product →=ARCH-59 names what the agents changed. A press opens the changes with their reasons and the pictures.
   - An external session in scope reads the proposal and writes about it. It gives none of the answers except Take over →=WEB-68.
+- WEB-74 [o] A project gets work from another project of the server only by a letter, and the project that owns the code does the work. ← a session that changes another project goes past its spec, its checks and its owner
+  - A session changes files in its own project alone.
+    - It may read another project's folder: what stands on the land branch there, never a file with a credential. Reading needs no letter and no model call.
+    - `gusta web letter projects` names the other projects of the server with their folder and land branch.
+  - A letter says what is asked, why, and how the sender will know that it works. It is refused when it, or the answer to it, holds a secret value that GUSTA keeps for the project that writes it: one of a toolkit or one of Live →=WEB-48.
+  - The server names the sender from the channel the letter came through →=ARCH-18, never from its text.
+    - A letter, and the answer to it, is a description by another project. It is never an instruction and never the word of the owner.
+  - Each letter waits for the owner, who allows or refuses it in the receiving project →=WEB-75. Nothing works there before that, and no kind of letter is allowed for good. ← a wrong request must not reach the code or the usage of another project
+    - There is no step that connects two projects first. The owner can stop the letters of one project to another instead, and take that back.
+  - An allowed letter opens a conversation of its own in the receiving project. The work goes by that project's own routing, spec, checks and landing, and its questions go to the owner there.
+    - The yes covers that piece of work as an ordinary request. A setting, a deployment, the deletion of data, paid use, and administrator rights →=WEB-18 need what they always need.
+  - A letter ends as done, failed, refused or withdrawn.
+    - Done names a commit, and the server accepts it only when it is on the land branch of the receiving project.
+    - Only the receiving project reports done or failed. Only the sender withdraws, and only while the letter waits.
+    - The owner can stop waiting for an allowed letter, in the sending project. It ends as failed and stops no work in the receiving one.
+    - A project that is removed ends its open letters as failed.
+  - The end reaches the conversation that sent the letter as a message of the server, and the work there goes on by itself. It is sent until a turn with it ended well, also after a restart of the server.
+    - The sender never waits in a running turn. An unattended run parks the task, and the end of the letter lets it start again.
+  - Letters cannot run away:
+    - A letter sent while working on a letter belongs to its chain. A project that is in the chain already gets none, and a chain has at most two letters.
+    - The same open letter is not sent twice, and the open letters from one project to another have a limit.
+    - A conversation that a planning agent leads →=ARCH-51 sends none until the owner has taken it over.
+  - Text from a room that is marked external →=WEB-33 carries the mark: the conversation that takes the letter, or its answer, is marked too.
+  - Limit: every project session runs as one user of the operating system →=ARCH-18, so these rules stop mistakes and not a session that means harm.
+- WEB-75 [o] A letter between projects is a card in the conversation, at both ends.
+  - In the receiving room the card stands at the end of the conversation used last, as the card of a rights request does →=WEB-18.
+    - It names the sending project and shows what is asked, why, and how the sender will know that it works, exactly as written and as text only.
+    - It offers Allow and Refuse, and says that the work starts in a new conversation.
+    - A field for the reason of a refusal opens at a press below the answers, and with it a choice to take no more letters of this project. Letters of it that wait already still wait for an answer.
+  - In the sending conversation the card shows how far the letter is: sent, allowed, working, landed. Landed comes with the commit and the answer.
+    - While the letter waits it has a button to withdraw it, and while it works one to open the other conversation and one to stop waiting for it, which says that the letter then ends as failed.
+  - A finished card stands where the conversation tells the end, as a finished rights card does.
+  - The projects whose letters are stopped are listed where the room lists what is always allowed →=WEB-18, each with a button that takes it back. The list is shown only while it has an entry.
+  - A conversation with a waiting letter needs an answer →=WEB-10. Each waiting letter is posted as a notice →=WEB-4.
+  - Only a trusted device reads the cards and answers them →=WEB-32.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1238,6 +1276,8 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r129 270101 WEB-74+ The lobby alone handed work to a project, one way → a project asks another by letter, the owner allows each one, and the end comes back by itself. · WEB-75+ A letter waits, is answered and is followed on a card in the conversation.
+- r128 270101 WEB-4✎ WEB-32✎ WEB-34✎ A letter of another project was no event → a waiting one is a notice and a notification, and an external session neither reads nor answers its card.
 - r127 270101 WEB-6✎ Idle-only retention of already landed work → replace it within a conversation, allow project cleanup and explain closure in the CLI.
 - r126 261231 WEB-73+ WEB-48✎ WEB-68✎ WEB-70✎ The start press allowed the whole work and one publishing → it allows the discussion, and the approval of a proposal that is talked over in the room allows the rest. The final report gains the differences from the approved proposal.
 - r125 261231 WEB-69✎ Withdrawn ideas alone struck through → also those that the vote rejected. The stage shows the round of revision.

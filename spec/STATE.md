@@ -32,15 +32,15 @@ gusta-registered: true
 | owner-screens-wider | open@261228 |
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
-| project-letters | open@270101 |
+| project-letters-later | open@270101 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 117 | 117 | - | 0 |
-| WEB | 127 | 127 | - | 0 |
+| ARCH | 118 | 118 | - | 0 |
+| WEB | 129 | 129 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -56,6 +56,12 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T1021 | One module delivers a server message to a conversation until a turn heard it | WEB ARCH | - | todo |
+| T1022 | The server keeps letters between projects and guards who may send and answer | WEB ARCH | T1021 | todo |
+| T1023 | An allowed letter starts work in its own conversation and its end returns to the sender | WEB ARCH | T1022 | todo |
+| T1024 | A project session sends, follows and ends letters with `gusta web letter` | WEB ARCH | T1023 | todo |
+| T1025 | The web client knows the letters of a room | WEB | T1023 | todo |
+| T1026 | Letters are cards in the conversation at both ends | WEB | T1025 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -76,6 +82,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
 - gusta-implement-task T771 (Status tabs, inbox levels and no session reports: starts at the owner's go-ahead. Lanes without an outer dep: core-status T771 T772 T773; report-readers T774 T775; inbox-core T776 T777 T778; settings-text T779 T780; web-chrome T784 T785 T794 T786. Then T781, web-backend T782 T783, web-views T787 T788, kit-text T789 T790 T791 T795 T796 T797, and T792, T793 last. After landing the owner asks for the grading of the saved inbox lines)
