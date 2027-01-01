@@ -420,6 +420,18 @@ it('gives a Yammy tab a fill, an edge and a word of its colour, and a planning a
   expect(rules.indexOf('\n  .planner-message {')).toBeGreaterThan(rules.lastIndexOf('\n  .owner-message {'));
 });
 
+it('lights a waiting omakase row without changing its border width', () => {
+  const selector = '.room-row[data-mark="omakase"][data-waits="true"]';
+  const lit = bodies(selector);
+  expect(rules.indexOf(selector)).toBeGreaterThan(rules.indexOf('.room-row[data-mark="omakase"] {'));
+  expect(lit).toContain('border-color: var(--tone-yammy)');
+  expect(lit).toContain('inset 0 0 0 .5px var(--tone-yammy)');
+  expect(lit).toContain('0 0 1.25rem -.25rem');
+  expect(lit).toContain('var(--tone-yammy-fill) 80%');
+  expect(bodies('.room-wait-pill')).toContain('whitespace-nowrap');
+  expect(bodies('.room-question')).toContain('1.05rem');
+});
+
 it.each(names)('%s: draws the whole room of an omakase project in the Yammy colour, and its text stays readable (WEB-68)', (name) => {
   const room = '.conversation[data-mark="omakase"]';
   const own = declared(bodies(room));

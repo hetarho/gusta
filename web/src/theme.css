@@ -786,6 +786,21 @@
   .room-row[data-mark="omakase"] { @apply border; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
   .room-row[data-mark="omakase"]:is(:hover, :focus-visible) { border-color: var(--tone-yammy); }
   .room-row[data-mark="omakase"] small { color: var(--tone-yammy); }
+  .room-row[data-mark="omakase"][data-waits="true"] {
+    --room-wait-fill: color-mix(in srgb, var(--tone-yammy-fill) 80%, var(--tone-yammy));
+    border-color: var(--tone-yammy);
+    background-color: var(--room-wait-fill);
+    box-shadow: inset 0 0 0 .5px var(--tone-yammy), 0 0 1.25rem -.25rem color-mix(in srgb, var(--tone-yammy) 55%, transparent);
+  }
+  .room-row[data-mark="omakase"][data-waits="true"] small { color: var(--color-ink); }
+  .room-row[data-waits="true"] .room-mark { position: relative; }
+  .room-question {
+    position: absolute; right: -.25rem; bottom: -.25rem; display: grid; place-items: center;
+    width: 1.05rem; height: 1.05rem; border-radius: 50%;
+    color: var(--color-on-accent); background: var(--color-warning); box-shadow: 0 0 0 2px var(--room-wait-fill);
+    font-size: .7rem; font-weight: bold;
+  }
+  .room-wait-pill { @apply shrink-0 whitespace-nowrap rounded-full px-3 py-1 type-caption font-bold; color: var(--tone-yammy-fill); background: var(--tone-yammy); }
   .conversation-heading[data-mark="omakase"] { @apply border-b; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
   /* The word stands under the name, so the switch keeps the width that it has in any room. */
   .conversation-heading[data-mark="omakase"] .heading-name { @apply flex-col items-start justify-center gap-0; }
