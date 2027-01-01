@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1049 | A hosted product keeps its data over a new publishing | WEB ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -78,7 +77,6 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1049
 - gusta-implement-task T1043 (an omakase run that ends with a product of production quality: lane omakase-bar T1043 to T1048 in order; T1049 is independent)
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
