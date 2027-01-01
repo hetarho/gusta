@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| style | srv2304254 | autopilot | 2027-01-01T21:36Z | 2027-01-01T21:38Z | T1039 | gusta-session-start-style-d33d7ec2 | 3bd403e7c6cd | 42a4990a18c6b2d4a9405436 |
+| style | srv2304254 | autopilot | 2027-01-01T21:36Z | 2027-01-01T21:41Z | - | gusta-session-start-style-d33d7ec2 | 3bd403e7c6cd | 42a4990a18c6b2d4a9405436 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -104,8 +104,10 @@ gusta-kind: sessions
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T1038 | style | gusta-session-start-style-d33d7ec2 | f317a3896d60 | 2027-01-01T21:38Z |
+| T1039 | style | gusta-session-start-style-d33d7ec2 | 3bd403e7c6cd | 2027-01-01T21:41Z |
 
 ## log
+- 270101 T1039 done
 - 270101 T1038 done
 - 270101 ideation writing-style-choice converted: ARCH r123, WEB r134, T1039-T1042
 - 270101 sketch writing-style-choice start
@@ -125,4 +127,3 @@ gusta-kind: sessions
 - 270101 T1036 done
 - 270101 T1031 done
 - 270101 sketch omakase-many: ARCH-59 ARCH-43 WEB-68 -> T1033 T1034
-- 270101 ideation omakase-waiting-row converted
