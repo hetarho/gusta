@@ -21,10 +21,10 @@ import { git } from './workspace.mjs'
 // leave: the orchestrator of an omakase project found no way.
 export const STOP_REASONS = ['owner', 'time-limit', 'usage-limit', 'error', 'repeat', 'question', 'leave']
 const PICK_KINDS = ['sketch', 'showcase']
-// refused: the newest refused proposals. text: characters of a title or a reason. earlier: ended proposals kept beside the
+// refused: the newest refused proposals. outcomes: the newest ended proposals whose outcome is kept. text: characters of a title or a reason. earlier: ended proposals kept beside the
 // working and the waiting ones and those of the working series, which all stay. nextMs: the least time left for a next
 // proposal. stuck: proposals in a row that ended by a question or by repeated talk, after which the run ends.
-export const YAMMY_RUN = { refused: 200, text: 160, earlier: 20, nextMs: 20 * 60 * 1000, stuck: 3 }
+export const YAMMY_RUN = { refused: 200, outcomes: 200, text: 160, earlier: 20, nextMs: 20 * 60 * 1000, stuck: 3 }
 // The reasons of a stopped proposal that end its run too, as a proposal that found nothing does (ARCH-50).
 const ENDS_RUN = ['usage-limit', 'error', 'time-limit']
 const STUCK_REASONS = ['question', 'repeat']
@@ -40,11 +40,12 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 // planning agent wrote there. topics: the names of the plannings and comparisons worked on in those, { conversation, slug, omakase? }.
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
 // of the last proposal that found nothing. `omakase` on a proposal and on its series: the step of an omakase project that it
-// carries out, foundation, repair, release or the id of a feature (ARCH-59). interval: the value last seen by run-due, and when it was first seen.
-const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], emptyTip: null, interval: null })
+// carries out, foundation, repair, release or the id of a feature (ARCH-59). outcomes: what became of each ended proposal
+// (ARCH-68), the one started last first, without any text of the talk. interval: the value last seen by run-due, and when it was first seen.
+const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], outcomes: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
-const waits = (run) => run?.state === 'complete' && !run.closed && !run.takenAt && !run.refused
+const waits = (run) => run?.state === 'complete' && !run.closed && !run.takenAt && !run.refused && !run.adopted
 const all = (state) => [state.run, ...state.earlier].filter(Boolean)
 const waiting = (state) => all(state).filter(waits)
 // The proposals that work, the oldest first. Two only in a file of the version before.
@@ -78,12 +79,72 @@ export function proposedBefore(state, id) {
   }
 }
 
+export const OUTCOMES = ['adopted', 'changed', 'refused', 'closed', 'waiting', 'undecided', 'notAsked', 'unknown']
+// The later of adoption and refusal wins. `before`: the outcome so far, 'unknown' also for a proposal older than the record
+// that the owner had taken over.
+function outcomeOf(run, before) {
+  if (run.adopted) return run.adopted
+  if (run.refused) return 'refused'
+  // The owner is asked about a complete proposal alone, also when they wrote while it worked.
+  if (run.state !== 'complete') return 'notAsked'
+  if (run.takenAt) return before === 'unknown' ? 'unknown' : 'undecided'
+  return run.closed ? 'closed' : 'waiting'
+}
+const keptOutcome = (state, run) => state.outcomes.find((entry) => entry.run === run.id)
+const outcomeSoFar = (state, run) => keptOutcome(state, run)?.outcome ?? (run.takenAt ? 'unknown' : null)
+function entryOf(state, run, before, at) {
+  const kept = keptOutcome(state, run), outcome = outcomeOf(run, before)
+  const level = (run.series && run.series === state.series?.id ? state.series.level : run.level) ?? kept?.level ?? null
+  return { run: run.id, title: run.title ?? kept?.title ?? null, level, state: run.state, reason: run.reason ?? null, startedAt: run.startedAt ?? null,
+    endedAt: run.endedAt ?? null, answeredAt: run.takenAt ?? null, outcome, at: kept && kept.outcome === outcome ? kept.at : at }
+}
+// Newest first and no more than the record keeps. A proposal that waits leaves last.
+function newest(entries) {
+  entries.sort((a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? '')))
+  while (entries.length > YAMMY_RUN.outcomes) {
+    const index = entries.findLastIndex((entry) => entry.outcome !== 'waiting')
+    entries.splice(index < 0 ? entries.length - 1 : index, 1)
+  }
+  return entries
+}
+// Makes `change` to a proposal and keeps what became of it. An orchestrator's proposal has no part in this record.
+function record(state, run, at, change) {
+  const before = outcomeSoFar(state, run)
+  change?.()
+  if (run.omakase || run.state === 'working') return
+  const entry = entryOf(state, run, before, iso(at)), kept = keptOutcome(state, run)
+  if (kept) Object.assign(kept, entry)
+  else state.outcomes = newest([entry, ...state.outcomes])
+}
+// The record, with the proposals that are older than it. Nothing is written.
+export function outcomesOf(state) {
+  const older = all(state).filter((run) => run.state !== 'working' && !run.omakase && !keptOutcome(state, run))
+    .map((run) => entryOf(state, run, outcomeSoFar(state, run), null))
+  const proposals = newest([...state.outcomes, ...older])
+  return { proposals, counts: Object.fromEntries(OUTCOMES.map((outcome) => [outcome, proposals.filter((entry) => entry.outcome === outcome).length])) }
+}
+const span = (from, to) => {
+  const seconds = Math.round((Date.parse(to) - Date.parse(from)) / 1000)
+  if (!Number.isFinite(seconds)) return 'unknown'
+  const minutes = Math.floor(Math.max(seconds, 0) / 60)
+  return minutes >= 60 ? `${Math.floor(minutes / 60)}h${minutes % 60}m` : minutes ? `${minutes}m` : `${Math.max(seconds, 0)}s`
+}
+export function renderOutcomes({ proposals, counts }, rows = YAMMY_RUN.earlier) {
+  // Without a first message: a dash where the owner has said nothing, unknown where their word is on record without its time.
+  const silent = ['closed', 'waiting', 'notAsked']
+  const lines = proposals.slice(0, rows).map((entry) => [entry.startedAt?.slice(0, 16) ?? 'unknown', entry.title ?? '-', entry.level ?? 'unknown',
+    entry.reason ? `${entry.state} (${entry.reason})` : entry.state, entry.outcome, `작업 ${span(entry.startedAt, entry.endedAt)}`,
+    `첫 글 ${entry.answeredAt ? span(entry.endedAt, entry.answeredAt) : silent.includes(entry.outcome) ? '-' : 'unknown'}`].join(' | '))
+  return [...lines, `${proposals.length}건: ${OUTCOMES.map((outcome) => `${outcome} ${counts[outcome]}`).join(', ')}`, ''].join('\n')
+}
+
 function endSeries(state, at, reason) {
   if (state.series?.state === 'working') Object.assign(state.series, { state: 'ended', reason, endedAt: iso(at) })
 }
 function end(state, run, ended, at, fields = {}) {
   Object.assign(run, { state: ended, endedAt: iso(at), ...fields })
   if (!run.next?.delivered) run.next = null
+  record(state, run, at)
   if (run.series && run.series === state.series?.id && (run.omakase || ended === 'empty' || ENDS_RUN.includes(run.reason))) endSeries(state, at, run.reason)
 }
 
@@ -176,6 +237,7 @@ export async function refuseHeldRecord(runtime, text, env = process.env) {
 }
 
 const REFUSED = {
+  orchestrated: '오마카세 프로젝트의 제안은 오케스트레이터가 채택하므로 기록하지 않습니다.',
   working: '이미 Yammy가 작업 중입니다. 끝난 뒤에 시작하거나 run-stop --reason owner --all로 실행을 멈추세요.',
   late: '남은 시간이 20분보다 적어 다음 제안을 시작하지 않고 실행을 끝냈습니다.',
   stuck: '질문이나 되풀이된 대화로 끝난 제안이 세 번 이어져 실행을 끝냈습니다.',
@@ -231,15 +293,18 @@ function onProposal(state, input, act) {
 
 // What stays of an ended proposal beside the last one. With its works: the caller may stop them only after the next started.
 const inShort = (run) => {
-  const { id, series, number, omakase, conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told } = run
-  return { id, series, number, ...(omakase ? { omakase } : {}), want: wantOf(run), conversation, startedAt, endedAt, state, reason, title, closed, takenAt, refused, works, asked, settled, told }
+  const { id, series, number, omakase, conversation, level, startedAt, endedAt, state, reason, title, closed, takenAt, refused, adopted, works, asked, settled, told } = run
+  return { id, series, number, ...(omakase ? { omakase } : {}), want: wantOf(run), conversation, level, startedAt, endedAt, state, reason, title, closed, takenAt, refused, adopted, works, asked, settled, told }
 }
 // Makes the record of a new proposal the last one.
 function propose(state, at, fields) {
   if (state.run) {
     const series = state.series?.state === 'working' ? state.series.id : null
-    state.earlier = all(state).map((run) => run.state === 'working' ? run : inShort(run))
+    const before = all(state)
+    state.earlier = before.map((run) => run.state === 'working' ? run : inShort(run))
       .filter((run, index) => run.state === 'working' || waits(run) || (series && run.series === series) || index < YAMMY_RUN.earlier)
+    // One older than the record stays countable once it leaves.
+    for (const run of before) if (!state.earlier.some(({ id }) => id === run.id) && !keptOutcome(state, run)) record(state, run, at)
   }
   state.run = { id: randomUUID(), ...fields, startedAt: iso(at), state: 'working', reason: null, detail: null, endedAt: null, title: null,
     closed: false, takenAt: null, refused: false, works: [], next: null, talk: [] }
@@ -357,11 +422,11 @@ const CHANGES = {
     }
     const taken = run?.state === 'working'
     if (taken) end(state, run, 'taken', at)
-    if (run) run.takenAt ??= iso(at)
+    if (run) record(state, run, at, () => { run.takenAt ??= iso(at) })
     return { ok: true, taken, run }
   },
-  close: (state, input) => onProposal(state, input, (run) => {
-    run.closed = true
+  close: (state, input, at) => onProposal(state, input, (run) => {
+    record(state, run, at, () => { run.closed = true })
     return { ok: true, run }
   }),
   refuse: (state, input, at) => onProposal(state, input, (run) => {
@@ -370,7 +435,18 @@ const CHANGES = {
     const title = short(input.title) || run.title
     if (!title) fail('거절한 제안의 제목을 --title로 지정하세요.')
     if (!run.refused) state.refused = [...state.refused, { run: run.id, title, reason: short(input.reason), at: iso(at) }].slice(-YAMMY_RUN.refused)
-    run.refused = true
+    record(state, run, at, () => Object.assign(run, { refused: true, adopted: null }))
+    const entry = keptOutcome(state, run)
+    if (entry) entry.title ??= title
+    return { ok: true, run }
+  }),
+  // The owner adopted the proposal, as it is or with changes (ARCH-68).
+  adopt: (state, input, at) => onProposal(state, input, (run) => {
+    if (run.omakase) return refuse('orchestrated', run)
+    // A run without a conversation holds none: the take-over alone says that the owner has written.
+    if (heldByPlanner(state, input.caller) || heldByPlanner(state, run.conversation) || !run.takenAt) return refuse('held', run)
+    record(state, run, at, () => Object.assign(run, { adopted: input.changed ? 'changed' : 'adopted', refused: false }))
+    state.refused = state.refused.filter((entry) => entry.run !== run.id)
     return { ok: true, run }
   }),
   async due(state, { interval }, at, facts) {
@@ -513,8 +589,8 @@ function accountFacts({ settings, runtime }, { now, catalog }) {
 
 const TARGET = ['id', 'conversation']
 // The options of each step. --target, --remote and --json go with every one.
-const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [],
-  'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-refuse': [...TARGET, 'title', 'reason'] }
+const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [], 'run-outcomes': [],
+  'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
 const RUN_ONLY = [...new Set(Object.values(STEPS).flat())].filter((name) => !['hours', 'level', 'reason'].includes(name))
 export const isRunStep = (step) => String(step ?? '').startsWith('run-')
 // The steps for saved candidates share the option list of `vibe yammy`.
@@ -549,6 +625,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
       picks: read.picks, held: read.held, refused: read.refused.length,
       interval: { value: values['yammy-interval'], ...await dueness(read, values['yammy-interval'], now(), facts) } })
   }
+  if (step === 'run-outcomes') return receipt({ ok: true, ...outcomesOf(await readYammyRun(context.runtime, { now })) })
   const caller = conversationIn(env)
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })
