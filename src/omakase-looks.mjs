@@ -44,8 +44,7 @@ export function beginLook(record, { id, feature }, pictures, at) {
 // `reason` of a feature, `order` for another order of those that stay, `concept` for `purpose`, `vision` or `without`, which
 // may be left out. most: { ahead, begun }. t: the words of the decisions in the owner's language.
 export function reshape(record, look, input, { at, most, t }) {
-  const { features, dropped = [], order = '', concept = '', needs } = input
-  if (!Array.isArray(needs) || needs.length) return 'needs'
+  const { features, dropped = [], order = '', concept = '' } = input
   if (APPROVED.some((key) => input[key] !== undefined && input[key] !== record.plan[key])) return 'approved'
   if (!Array.isArray(features) || !Array.isArray(dropped) || !features.every((entry) => isText(entry?.title) && isText(entry.want))) return 'reshape'
   const mine = record.features.filter(({ cycle }) => cycle === record.cycle), planned = mine.filter(({ state }) => state === 'planned')

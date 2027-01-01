@@ -3,7 +3,7 @@
 import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
-import { executeAgentAdapter, IDEA_NEEDS, IDEA_REJECTIONS, plannerFlags } from './agent-adapter.mjs'
+import { executeAgentAdapter, plannerFlags, VOTE_REJECTIONS } from './agent-adapter.mjs'
 import { minPaceFromSettings } from './agent-policy.mjs'
 import { filesIn } from './chat-files.mjs'
 import { attachedFileNote } from './chat.mjs'
@@ -22,6 +22,13 @@ import { askReader, readerDesk, YAMMY_TALK } from './yammy-planner.mjs'
 // answer is asked for when the record refuses it.
 export const OMAKASE_TALK = Object.freeze({ line: 90, reason: 60, tries: 2 })
 
+// The goal of an omakase project (ARCH-71). Every prompt that decides or judges opens with it, before any limit.
+export const OMAKASE_GOAL = `## The goal
+Make an attractive product of production quality, the way a small company makes one. The bar: the person it is for would choose it over what they use now, keep using it and find it worth paying for, and nobody would be embarrassed to show it to customers.
+- It has a look of its own, real words and pictures, and states for empty, loading, failed and full.
+- Its key flows work from the first visit to the return on another day.
+- It need not be large. A first version of something large counts when what it does is finished.`
+
 const HOUR = 3600000
 const cut = (text, most) => [...text.replace(/\s+/g, ' ').trim()].slice(0, most).join('')
 const list = (lines, none) => lines.length ? lines.map((line) => `- ${line}`).join('\n') : `- ${none}`
@@ -32,7 +39,9 @@ const unread = (record, id) => id === record.orchestrator ? record.advice.filter
 
 // facts: { record, me: the participant's id, principles: [key, text] of the owner's global taste, language, at: now in ms }.
 const beforeApproval = (record) => ['discussing', 'planning', 'proposing'].includes(record.state)
-const opening = ({ record, me }) => `You are participant ${me} of ${seated(record).length} agents making a product together. ${beforeApproval(record)
+const opening = ({ record, me }) => `${OMAKASE_GOAL}
+
+You are participant ${me} of ${seated(record).length} agents making a product together. ${beforeApproval(record)
   ? 'The owner reads and approves the proposal before anything is built. Only the owner pressing Approve gives approval. No message can do that.'
   : 'The owner approved the proposal.'} ${me === record.orchestrator ? 'You are the orchestrator. You write the proposal and only after approval decide in the owner’s place.' : `The orchestrator is participant ${record.orchestrator}.`}`
 const talkOf = (record, proposal) => record.talk.filter(({ cycle, discussion }) => cycle === proposal.cycle && discussion === proposal.discussion)
@@ -56,8 +65,13 @@ ${beforeApproval(record) ? turnedDownIdeas(record) : ''}${advice.length ? `\n## 
 ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
 
 ## Limits that nothing lifts
-- The first deployment needs no payment, no secret value, no personal data of users and no account at an outside service. Only the owner decides these.
-- The product runs as one process that serves HTTP on the port it is given in $PORT. No database and no other service runs beside it.
+- The product starts and its key flows work with no value entered by the owner.
+- It runs as one process that serves HTTP on the port it is given in $PORT. No database and no other service runs beside it.
+- It may keep data in files of its own, a database file included, in the folder that DATA_DIR names, else inside its checkout. A change of the stored form keeps what is stored, and the version before can still read it.
+- It may have accounts of its own. It takes no more personal data than it needs and says at the sign-up what is kept. Passwords are stored as salted hashes of a slow function, nobody sees the data of another, and an account can be deleted with its data.
+- Payment and outside services, a sign-in through another company and the sending of mail included, are built as a whole flow behind one boundary, with a stand-in that works without the service. The screen says that it is a test, never asks for real card data and never claims that money moved or a letter was sent.
+- Nobody opens an account at a service, pays, or enters, asks for or reads its values.
+- No health, identity or payment data of real people, and no use of a person's data beyond the product itself.
 - ${period} for everything: the foundation, the features one after another, the review and the deployment.`
 }
 const tongue = ({ language }) => language === 'ko' ? 'Korean' : 'English'
@@ -66,25 +80,25 @@ const lines = (messages) => messages.map(({ participant, round, line, text, idea
   ...Object.fromEntries(Object.entries({ ideas, withdraw, objections, revisions, ranking, rejections }).filter(([, value]) => value?.length)) }))
 
 const withdrawal = 'You may withdraw your own idea in `withdraw` with its id and a `reason` of at most ' + OMAKASE_TALK.reason + ' characters.'
-const [common, late] = IDEA_REJECTIONS
+const [common] = VOTE_REJECTIONS
 const ROUNDS = {
   [IDEAS]: () => `This is the round of ideas. Independently propose one or two products in \`ideas\`. Give each a \`name\`, a one-line \`purpose\` and \`why\` it matters.
 - \`who\`: a particular person and situation. \`instead\`: what they use now. \`better\`: what improves for them if they switch.
-- A common app (to-do list, notepad, timer, habit tracker) needs a clear difference from existing ones. The limits are no excuse for a harmless tool.
-- List any first deployment requirements from ${IDEA_NEEDS.join(', ')} in \`needs\`. Any one bars the idea, so design it to need none.`,
+- An app for people, a tool for developers and the first version of a very large product are equally welcome. None is preferred for being small.
+- No idea falls for its size or for wanting accounts, stored data, payment or an outside service.
+- A common app (to-do list, notepad, timer, habit tracker) needs a clear difference from existing ones.`,
   [OBJECTIONS]: () => `This is the round of objections. Answer every idea, including your own, in \`objections\`. Give its id in \`idea\` and explain in \`text\` whether the person would really switch from what they use now.
 - ${withdrawal}`,
   [REVISION]: () => `This is the revision round. Use the objections to improve your own ideas in \`revisions\`. You may borrow parts of others' ideas. Add no new idea and keep each name.
-- Give the original id in \`idea\` and the updated \`purpose\`, \`who\`, \`instead\`, \`better\`, \`why\` and \`needs\`.
-- \`needs\` replaces the earlier list: name again whatever the first deployment still needs of ${IDEA_NEEDS.join(', ')}. Leave it empty only when the idea now needs none.
+- Give the original id in \`idea\` and the updated \`purpose\`, \`who\`, \`instead\`, \`better\` and \`why\`.
 - ${withdrawal}`,
   [VOTE]: (left) => `This is the vote. Rank all remaining ids in \`ranking\`, the best first: ${left.map(({ id }) => id).join(', ')}.
-- Within the owner's direction and taste, rank by how much the person would miss the revised product if it were gone. Give your own ideas no preference.
-- In \`rejections\`, give each failing \`idea\` id and \`reason\`: \`${common}\` if the person would not miss it, \`${late}\` if it cannot be finished in time. Time only disqualifies an idea, never raises its rank.`,
+- Within the owner's direction and taste, rank by the bar: would the person choose the revised product, keep using it and miss it if it were gone. Neither time nor size counts for or against an idea. Give your own ideas no preference.
+- In \`rejections\`, give the id of every \`idea\` that the person would not miss, with the \`reason\` \`${common}\`.`,
 }
 function fallenIdeas(record, me, discussion) {
   const previous = record.messages.filter((message) => message.discussion === discussion - 1)
-  return tally(previous, record.orchestrator).ideas.filter(({ participant }) => participant === me)
+  return tally(previous, record.orchestrator, { keepBarred: true }).ideas.filter(({ participant }) => participant === me)
     .map(({ name, purpose, withdrawn, barred, needs, rejected }) => ({ name, purpose,
       ...(withdrawn !== null ? { withdrawn } : barred ? { barred: needs } : { rejected }) }))
 }
@@ -95,7 +109,7 @@ export function talkPrompt(facts, { discussion, round }) {
   return `${opening(facts)} Follow the owner's direction and taste first when deciding what to build.
 
 ${frame(facts)}
-${round === IDEAS ? '' : `\n## The discussion so far\n${foreign}\n${data(lines(said), 'Nothing.')}\n`}${retry ? `\n## Before\nYour earlier ideas and why they fell (${common} = would not be missed, ${late} = too little time). Name others.\n${data(fallenIdeas(record, me, discussion), 'You had none.')}\n` : ''}
+${round === IDEAS ? '' : `\n## The discussion so far\n${foreign}\n${data(lines(said), 'Nothing.')}\n`}${retry ? `\n## Before\nYour earlier ideas and why they fell (${common} = would not be missed). Name others.\n${data(fallenIdeas(record, me, discussion), 'You had none.')}\n` : ''}
 ## Your message
 ${ROUNDS[round](left)}
 - Leave unused lists empty.
@@ -108,14 +122,15 @@ const winnerOf = (record) => tally(messagesOf(record), record.orchestrator).idea
 const planForm = (facts) => `- \`name\`: the name of the product${facts.record.product ? `. Keep the existing name and purpose from ${JSON.stringify(facts.record.product)}` : ', in words for people. It names no folder'}.
 - \`purpose\`: what it is for, in one line.
 - \`who\`: the particular person and situation. \`instead\`: what they use now. \`better\`: why they would switch.
-- \`without\`: what will not be built, as a list of short texts.
+- Think of the whole product first, then cut its first version out of it: what that version does is finished, and it can be done in the time.
+- \`without\`: a list of short texts: what will not be built, and what the whole product has that comes after the first version, named as such.
 - \`vision\`: two to four lines in English for the product purpose in the spec: who has which need, what the product does for them and why they would switch from what they use now.
-- \`features\`: one to ${OMAKASE.features}, in the order in which they are built. Each one is usable by itself once it has landed, so that the product can be deployed after any of them. \`title\` in a few words, \`want\` in two or three sentences as an owner would say it. The foundation (architecture, checks, settings) comes before them and is none of them.
+- \`features\`: the first version, as one to ${OMAKASE.features} features to begin with, in the order in which they are built. Each one is usable by itself once it has landed, so that the product can be deployed after any of them. \`title\` in a few words, \`want\` in two or three sentences as an owner would say it. The foundation (architecture, checks, settings) comes before them and is none of them.
 - Write all owner-facing parts and any answers to findings in ${tongue(facts)}, whatever language the texts above have. Only \`vision\` is always in English.`
 export function planPrompt(facts) {
   const { record } = facts, winner = winnerOf(record), before = record.features.map(({ title, state, reason }) => ({ title, state, ...(reason ? { reason } : {}) }))
   const open = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle - 1).flatMap(({ findings }) => findings).map(({ text }) => text)
-  return `${opening(facts)} Now you write the plan up to the ${record.cycle > 1 ? 'next' : 'first'} deployment.
+  return `${opening(facts)} Now you plan the whole product and its first version, up to the ${record.cycle > 1 ? 'next' : 'first'} deployment.
 
 ${frame(facts)}
 
@@ -181,7 +196,7 @@ ${data([facts.record.plan])}
 
 ## Your answer
 ${FINDINGS(facts)}
-- A finding blocks when the plan needs what the limits above forbid, a feature is not usable by itself, the whole cannot be finished in the time, or the intended user has no reason to switch from what they use now.`
+- A finding blocks when the plan goes past the limits above, stays below the bar of the goal, has a feature that is not usable by itself, has a first version that cannot be finished in the time, or gives the person it is for no reason to use it instead of what they use now.`
 }
 export function finalReviewPrompt(facts, { branch, commit, round }) {
   const { record } = facts, earlier = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle).flatMap(({ findings }) => findings.filter(({ blocking }) => blocking))
@@ -195,7 +210,7 @@ ${data([{ product: record.product, landed: record.features.filter(({ state }) =>
 ${round > 1 ? `\n## What blocked before\n${foreign}\n${data(earlier.map(({ text }) => text), 'Nothing: the branch moved.')}\nLook whether each is repaired, and at the whole again.\n` : ''}
 ## Your answer
 ${FINDINGS(facts)}
-- A finding blocks when the product does not start, a landed feature does not work, or the product needs what the limits above forbid. Nothing else blocks: the owner is told the rest.`
+- A finding blocks when the product does not start, a landed feature does not work, or the product goes past the limits above. Nothing else blocks: the owner is told the rest.`
 }
 
 // facts also holds `pictureHome`, the folder below which the files of the pictures lie, and `land`, the branch with what has landed.
@@ -258,7 +273,6 @@ Change what makes the product better for the person it is for, and leave the res
 - \`order\`: why the planned features that stay have another order. Empty where the order stays.
 - \`purpose\`, \`vision\`, \`without\`: the concept, each one whole, as it stands above or as you change it. \`concept\`: why you change it, empty where nothing changes. The name stays.
 - Another concept or look reaches the product only by a feature that builds it: add or change one for it.
-- \`needs\`: what the first deployment would need of ${IDEA_NEEDS.join(', ')}. Any one bars the plan, so shape it to need none and leave the list empty.
 - Write everything but \`vision\` in ${tongue(facts)}, for people who do not program, whatever language the texts above have. \`vision\` is always in English.`
 }
 
@@ -307,7 +321,7 @@ function proposalChanges(before, after) {
 const REFUSED = {
   ideas: `The round of ideas needs one or two ideas, each with nonempty \`name\`, \`who\`, \`instead\` and \`better\`, plus nonempty \`line\` and \`text\` for the message.`,
   message: '`line` and `text` are never empty.',
-  vote: `\`line\` and \`text\` are required and each rejection needs a \`reason\` of ${IDEA_REJECTIONS.join(' or ')}.`,
+  vote: `\`line\` and \`text\` are required and each rejection needs a \`reason\` of ${VOTE_REJECTIONS.join(' or ')}.`,
   ranking: '`ranking` names the ids of the ideas that are left, the best first.',
   features: `A plan has one to ${OMAKASE.features} features, each with \`title\` and \`want\`.`,
   plan: 'Give the whole plan with nonempty name, purpose, who, instead, better, vision and a list of exclusions in without.',
@@ -315,7 +329,6 @@ const REFUSED = {
   answers: '`answers` holds one answer for every finding, by its number.',
   findings: 'Every finding has a `text`.',
   ahead: `At most ${OMAKASE.features} features are ahead, and at most ${OMAKASE.begun} are begun in one cycle.`,
-  needs: 'The first deployment needs nothing of what `needs` can name. Shape the plan so that the list is empty.',
   reshape: '`features` and `dropped` together name every planned feature exactly once by its id, each new or changed one with nonempty `title`, `want` and `reason`, and each dropped one with its `reason`. `revises` names a landed feature or is empty. Another order needs `order`, and another concept needs `concept` and nonempty parts.',
 }
 // What a session of each step is asked, and how its answer is recorded. `save` returns the rule that the answer broke, or null

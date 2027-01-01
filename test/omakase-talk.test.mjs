@@ -8,6 +8,7 @@ import { executeAgentAdapter, providerArguments, providerEnvironment, validateAg
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { changeOmakase, completeReport, readOmakase, REVISION, ROUND_ORDER, tally, VOTE } from '../src/omakase.mjs'
+import { OMAKASE_GOAL } from '../src/omakase-talk.mjs'
 import { recordLimit } from '../src/provider-limits.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
@@ -20,15 +21,15 @@ const unreadable = () => Object.assign(new SkillPackageError('no JSON'), { forma
 const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', who: 'tea drinkers', instead: 'a watch', better: 'no guessing', without: ['sync'], vision: ['People forget their tea.'], answers: [],
   features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })), ...more })
 
-const ideaCase = { purpose: 'p', who: 'a cook timing tea', instead: 'a clock', better: 'hands free', why: 'w', needs: [] }
-const ideaOf = (tool, needs = []) => ({ name: `idea-of-${tool}`, ...ideaCase, needs })
+const ideaCase = { purpose: 'p', who: 'a cook timing tea', instead: 'a clock', better: 'hands free', why: 'w' }
+const ideaOf = (tool) => ({ name: `idea-of-${tool}`, ...ideaCase })
 const message = (fields) => ({ line: 'l', text: 't', withdraw: [], objections: [], ideas: [], revisions: [], ranking: [], rejections: [], ...fields })
 
 // The answer that leaves the rest of the plan of a reshape prompt as it is.
 const rows = (prompt, title) => prompt.split(`## ${title}\n`)[1].split('\n\n')[0].split('\n').filter((line) => line.startsWith('- {')).map((line) => JSON.parse(line.slice(2)))
 function kept(prompt) {
   const [{ purpose, vision, without }] = rows(prompt, 'The product as planned now')
-  return { features: rows(prompt, 'The features').filter(({ state }) => state === 'planned').map(({ id, title, want }) => ({ feature: id, title, want, revises: '', reason: '' })), dropped: [], order: '', purpose, vision, without, concept: '', needs: [] }
+  return { features: rows(prompt, 'The features').filter(({ state }) => state === 'planned').map(({ id, title, want }) => ({ feature: id, title, want, revises: '', reason: '' })), dropped: [], order: '', purpose, vision, without, concept: '' }
 }
 // Lands the feature `id`, with the look after it skipped so that the next step is due.
 async function land(p, id) {
@@ -61,7 +62,17 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
   p.read = () => readOmakase(runtime, { now })
   p.change = (step, input) => changeOmakase(runtime, step, input, { now })
   // The sessions of one `next`, and its answer.
-  p.next = async () => { calls.length = 0; return p.run('next') }
+  // Every session that decides or judges opens with the goal, before the limits.
+  p.next = async () => {
+    calls.length = 0
+    const result = await p.run('next')
+    for (const { role, prompt } of calls) {
+      if (role === 'omakase-report') continue
+      assert.ok(prompt.startsWith(`${OMAKASE_GOAL}\n\n`), role)
+      assert.ok(prompt.indexOf('## Limits that nothing lifts') > OMAKASE_GOAL.length, role)
+    }
+    return result
+  }
   assert.equal((await p.run('start', { hours: '72', language: saved, ...(direction ? { direction } : {}) })).ok, true)
   return p
 }
@@ -75,8 +86,10 @@ test('the round of ideas shows nobody the ideas of the others, and the later rou
   assert.deepEqual([first.did.step, first.did.round, first.next.round, asked(p)], ['message', 1, 2, ['agy', 'claude', 'codex']])
   for (const { prompt, role, timeoutMs } of p.calls) {
     assert.deepEqual([role, timeoutMs, /idea-of|line of/.test(prompt)], ['omakase-talk', 15 * 60000, false])
-    for (const part of ['"something calm"', 'design/calm: Keep lists still.', 'no payment, no secret value, no personal data of users and no account', 'one process', '$PORT', 'in Korean',
-      'particular person and situation', 'what they use now', 'what improves', 'to-do list', 'notepad', 'timer', 'habit tracker', 'clear difference', 'harmless tool']) assert.ok(prompt.includes(part), part)
+    for (const part of ['"something calm"', 'design/calm: Keep lists still.', 'production quality', 'find it worth paying for', 'no value entered by the owner', 'one process', '$PORT', 'No database and no other service runs beside it', 'a database file included', 'DATA_DIR', 'accounts of its own', 'a stand-in that works without the service', 'in Korean',
+      'first version of a very large product are equally welcome', 'No idea falls for its size',
+      'particular person and situation', 'what they use now', 'what improves', 'to-do list', 'notepad', 'timer', 'habit tracker', 'clear difference']) assert.ok(prompt.includes(part), part)
+    assert.doesNotMatch(prompt, /`needs`|personal data of users|account at an outside service/)
   }
   await p.next()
   for (const { prompt } of p.calls) for (const name of ['claude', 'codex', 'agy']) assert.ok(prompt.includes(`idea-of-${name}`) && prompt.includes(`line of ${name}`))
@@ -89,14 +102,15 @@ test('the round of ideas shows nobody the ideas of the others, and the later rou
     assert.equal(prompt.match(/"round":[12]/g).length, 6)
     assert.match(prompt, /objections.*improve your own.*borrow parts.*no new idea.*keep each name/)
     assert.match(prompt, /withdraw your own/)
-    assert.match(prompt, /`needs` replaces the earlier list.*payment, secret, personal-data, account/)
+    assert.doesNotMatch(prompt, /`needs`/)
   }
   p.reply = () => undefined
   const vote = await p.next()
   for (const { prompt } of p.calls) {
     assert.equal(prompt.match(/"revisions":.*updated benefit/g).length, 3)
-    assert.match(prompt, /owner's direction and taste.*would miss/)
-    assert.match(prompt, /common.*would not miss.*late.*finished in time.*never raises/)
+    assert.match(prompt, /owner's direction and taste.*by the bar.*miss it.*Neither time nor size/)
+    assert.match(prompt, /would not miss.*`reason` `common`/)
+    assert.doesNotMatch(prompt, /`late`/)
   }
   assert.deepEqual([vote.record.state, vote.next.step, vote.record.messages.length], ['planning', 'plan', 12])
   await p.next()
@@ -189,25 +203,28 @@ test('the round goes on without an answer that cannot be read while two others a
   assert.deepEqual([(await none.next()).record.end.reason, (await none.read()).end.detail], ['error', 'no JSON'])
 })
 
-test('a barred idea is not ranked, and a second discussion without an idea ends the work', async (t) => {
-  const p = await project(t), barred = (tool, needs) => message({ ideas: [ideaOf(tool, needs)] })
-  p.reply = ({ tool }) => tool === 'claude' ? barred(tool, ['payment']) : undefined
+test('an idea that wants payment or an account is taken and ranked, and a second discussion without an idea ends the work', async (t) => {
+  const p = await project(t)
+  p.reply = ({ tool }) => tool === 'claude' ? message({ ideas: [{ ...ideaOf(tool), purpose: 'a paid account', needs: ['payment', 'account'] }] }) : undefined
   await p.next()
   p.reply = () => undefined
   await p.next()
   await p.next()
-  const { record } = await p.next(), { ideas, winner } = tally(record.messages, record.orchestrator)
-  const out = ideas.find(({ barred }) => barred)
-  assert.deepEqual([out.name, out.points, winner === out.id], ['idea-of-claude', 0, false])
-  assert.ok(p.calls.every(({ prompt }) => !prompt.match(/the best first: (.*)\./)[1].includes(out.id)))
+  const { record } = await p.next()
+  const wanting = record.messages.flatMap(({ ideas }) => ideas).find(({ name }) => name === 'idea-of-claude')
+  assert.equal('needs' in wanting, false)
+  assert.ok(p.calls.every(({ prompt }) => prompt.match(/the best first: (.*)\./)[1].includes(wanting.id)))
 
   const none = await project(t)
-  none.reply = ({ tool }) => barred(tool, ['secret'])
-  assert.deepEqual([(await none.next()).next.discussion, (await none.read()).state], [2, 'discussing'])
-  const last = await none.next()
-  // Each one sees its own earlier idea, and nobody those of the others.
-  for (const { tool, prompt } of none.calls) assert.deepEqual(prompt.match(/idea-of-\w+/g), [`idea-of-${tool}`])
-  assert.equal(last.record.end.reason, 'no-idea')
+  const ids = () => none.read().then((record) => tally(record.messages, record.orchestrator).ideas.map(({ id }) => id))
+  for (let discussion = 1; discussion <= 2; discussion++) {
+    for (const round of ROUND_ORDER.slice(0, -1)) assert.equal((await none.next()).did.round, round)
+    const all = await ids()
+    none.reply = () => message({ ranking: all.slice(-3), rejections: all.map((idea) => ({ idea, reason: 'common' })) })
+    await none.next()
+    none.reply = () => undefined
+  }
+  assert.equal((await none.read()).end.reason, 'no-idea')
 })
 
 test('refusals name missing fields once, while a bad revision is silently dropped', async (t) => {
@@ -237,16 +254,20 @@ test('refusals name missing fields once, while a bad revision is silently droppe
 
 test('the next discussion explains only the participant’s own losses', async (t) => {
   const p = await project(t)
-  p.reply = ({ tool }) => message({ ideas: [ideaOf(tool, tool === 'agy' ? ['payment'] : [])] })
   const first = await p.next()
   const ids = Object.fromEntries(first.record.messages.map(({ participant, ideas }) => [participant, ideas[0].id]))
   p.reply = () => undefined
   await p.next()
   p.reply = ({ tool }) => tool === 'claude' ? message({ withdraw: [{ idea: ids.p1, reason: 'too similar' }] }) : undefined
   await p.next()
-  p.reply = () => message({ ranking: [ids.p2], rejections: [{ idea: ids.p2, reason: 'late' }] })
+  p.reply = () => message({ ranking: [ids.p2], rejections: [ids.p2, ids.p3].map((idea) => ({ idea, reason: 'common' })) })
   assert.equal((await p.next()).next.discussion, 2)
   p.reply = () => undefined
+  // A record from before stores what barred an idea and a rejection for its size: both are still told.
+  const file = path.join(p.runtime, 'omakase.json'), stored = JSON.parse(await readFile(file, 'utf8'))
+  stored.messages.flatMap(({ ideas }) => ideas).find(({ id }) => id === ids.p3).needs = ['payment']
+  for (const { rejections } of stored.messages) for (const entry of rejections) if (entry.idea === ids.p2) entry.reason = 'late'
+  await writeFile(file, JSON.stringify(stored))
   await p.next()
   const reasons = { claude: '"withdrawn":"too similar"', codex: '"rejected":"late"', agy: '"barred":["payment"]' }
   for (const { tool, prompt } of p.calls) {
@@ -266,11 +287,12 @@ test('a plan of more than five features is refused and asked for once more, and 
   assert.deepEqual([asked(p), planned.next.step, planned.record.plan.features.length], [['claude', 'claude'], 'plan-review', 2])
   assert.match(p.calls[1].prompt, /Your last answer was refused: A plan has one to 5 features/)
   assert.ok(p.calls[0].prompt.includes('"larger type"') && p.calls[0].prompt.includes('idea-of-codex'))
+  assert.match(p.calls[0].prompt, /plan the whole product and its first version[^]*`without`.*comes after the first version, named as such[^]*one to 5 features to begin with/)
   assert.ok(planned.record.advice[0].readAt)
   p.reply = () => undefined
   assert.equal((await p.next()).next.step, 'settle-plan')
   assert.deepEqual([asked(p), p.calls[0].role], [['agy', 'codex'], 'omakase-review'])
-  assert.match(p.calls[0].prompt, /finding blocks.*no reason to switch/)
+  assert.match(p.calls[0].prompt, /finding blocks.*past the limits above.*below the bar.*not usable by itself.*first version that cannot be finished.*no reason to use it instead/)
   const settled = await p.next()
   assert.match(p.calls[0].prompt, /lacks a reason to switch.*change the plan/)
   assert.ok(p.calls[0].prompt.includes('note of codex') && !p.calls[0].prompt.includes('larger type'))
@@ -421,7 +443,7 @@ test('the looks give every session the pictures, what was approved and the time 
   }
   assert.equal(words.record.advice[0].readAt, null)
   let tries = 0
-  p.reply = ({ prompt }) => ({ ...kept(prompt), needs: tries++ ? [] : ['account'], dropped: [{ feature: 'f3', reason: 'not missed' }], features: kept(prompt).features.slice(0, 1) })
+  p.reply = ({ prompt }) => ({ ...kept(prompt), dropped: [{ feature: 'f3', reason: tries++ ? 'not missed' : '' }], features: kept(prompt).features.slice(0, 1) })
   const { record, next } = await p.next()
   assert.deepEqual([p.calls.length, /last answer was refused/.test(p.calls[1].prompt), next.step, next.id], [2, true, 'feature', 'f2'])
   assert.ok(['make it larger', 'sight of claude', 'sight of codex'].every((part) => p.calls[0].prompt.includes(part)))
@@ -697,9 +719,9 @@ test('an answer that cannot be read is asked for once more in a review and never
 })
 
 test('the reading sessions have a strict answer, the mark and the limits of the planning agent', () => {
-  const talk = message({ ideas: [ideaOf('a', ['payment'])], ranking: ['i1'] })
+  const talk = message({ ideas: [ideaOf('a')], ranking: ['i1'] })
   assert.deepEqual(validateAgentResult('omakase-talk', talk), talk)
-  assert.throws(() => validateAgentResult('omakase-talk', { ...talk, ideas: [{ ...talk.ideas[0], needs: ['luck'] }] }), /ideas/)
+  assert.throws(() => validateAgentResult('omakase-talk', { ...talk, rejections: [{ idea: 'i1', reason: 'late' }] }), /rejections/)
   assert.throws(() => validateAgentResult('omakase-plan', { ...plan(1), features: null }), /features/)
   const answer = { text: 'Here.', changed: true, plan: proposal() }
   assert.deepEqual(validateAgentResult('omakase-answer', answer), answer)
@@ -711,7 +733,7 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, differences: [{ line: 'x', why: 'x', features: [1] }] }), /differences/)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
   assert.throws(() => validateAgentResult('omakase-look', { line: 'x' }), /text/)
-  assert.throws(() => validateAgentResult('omakase-reshape', { features: [], needs: ['luck'] }), /needs/)
+  assert.throws(() => validateAgentResult('omakase-reshape', { features: [] }), /dropped/)
   const files = { schema: 's.json', result: 'r.json' }
   for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']) {
     assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')

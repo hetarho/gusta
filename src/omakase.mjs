@@ -4,7 +4,7 @@
 import { randomUUID } from 'node:crypto'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
-import { IDEA_REJECTIONS } from './agent-adapter.mjs'
+import { IDEA_REJECTIONS, VOTE_REJECTIONS } from './agent-adapter.mjs'
 import { agentCatalog, familyTier, modelFamily, SIGNED_OUT_FOR_PROJECTS } from './agent-catalog.mjs'
 import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { MIN_PACE } from './agent-route.mjs'
@@ -135,8 +135,9 @@ function rejectionOf(id, author, votes) {
 
 // The ideas of the last discussion in `messages` as they stand, with their points, and the winner's id: null while no idea
 // is left. Only its author revises or withdraws an idea. `rejected` counts over the votes in `messages`, so the final state
-// needs a complete vote. A rejected idea keeps its points, so that those of the others stay.
-export function tally(messages, orchestrator) {
+// needs a complete vote. A rejected idea keeps its points, so that those of the others stay. `needs` is stored in records
+// from before only: it bars an idea where the discussion is finished (`keepBarred`), and nobody in a vote that is open.
+export function tally(messages, orchestrator, { keepBarred = false } = {}) {
   const last = Math.max(0, ...messages.map(({ discussion = 1 }) => discussion)), said = messages.filter(({ discussion = 1 }) => discussion === last)
   const votes = said.filter(({ round }) => round === VOTE)
   const ideas = said.flatMap(({ participant, ideas = [] }) => ideas.map((idea) => {
@@ -145,7 +146,7 @@ export function tally(messages, orchestrator) {
       .flatMap(({ withdraw = [] }) => withdraw).find((entry) => entry.idea === idea.id)
     const now = own.filter(({ round }) => round === REVISION).flatMap(({ revisions = [] }) => revisions)
       .filter((revision) => revision.idea === idea.id && holds(revision)).reduce(revised, { who: '', instead: '', better: '', ...idea })
-    return { ...now, participant, withdrawn: withdrawn ? withdrawn.reason ?? '' : null, barred: Boolean(now.needs?.length), rejected: rejectionOf(idea.id, participant, votes), points: 0 }
+    return { ...now, participant, withdrawn: withdrawn ? withdrawn.reason ?? '' : null, barred: keepBarred && Boolean(now.needs?.length), rejected: rejectionOf(idea.id, participant, votes), points: 0 }
   }))
   const left = ideas.filter(({ withdrawn, barred }) => withdrawn === null && !barred)
   const rankingOf = ({ ranking = [] }) => [...new Set(ranking)].filter((id) => left.some((idea) => idea.id === id))
@@ -155,6 +156,12 @@ export function tally(messages, orchestrator) {
   return { ideas, winner: left.filter(({ rejected }) => !rejected).sort((a, b) => b.points - a.points || place(a) - place(b))[0]?.id ?? null }
 }
 
+// Whether the vote of `discussion` is over: it has its winner, another followed it, or it left no idea, also when more was
+// given after that.
+export const discussionFinished = (record, discussion = record.discussion) => discussion < record.discussion || record.winner !== null ||
+  record.end?.reason === 'no-idea' || record.cycle > 1 && !['discussing', 'resting'].includes(record.state)
+// A vote that is settled now barred nobody, so that the record drops what would bar an idea once it is read as finished.
+const unbar = (record) => messagesOf(record).forEach(({ ideas = [], revisions = [] }) => [...ideas, ...revisions].forEach((entry) => delete entry.needs))
 // Those of the discussion that runs, or that settled the winner.
 export const messagesOf = (record) => record.messages.filter(({ discussion }) => discussion === record.discussion)
 // The rounds and reviews that go on without a participant, whose answers there could not be read.
@@ -219,11 +226,15 @@ function settleDiscussion(record) {
   if (open?.round === IDEAS) return
   const { winner } = tally(messagesOf(record), record.orchestrator)
   if (winner) {
-    if (!open) Object.assign(record, { state: 'planning', winner })
-    // Every idea is withdrawn, barred or rejected. A round that has begun is still heard to its end.
+    if (!open) {
+      unbar(record)
+      Object.assign(record, { state: 'planning', winner })
+    }
+    // Every idea is withdrawn or rejected. A round that has begun is still heard to its end.
   } else if (!begun) {
     // The last discussion whose idea the owner turned down: the limit counts from there.
     const before = record.proposals.findLast(({ turnedDown }) => turnedDown)?.discussion ?? 0
+    unbar(record)
     if (record.discussion - before < OMAKASE.discussions) record.discussion += 1
     else finish(record, 'no-idea', Date.parse(record.changedAt))
   }
@@ -312,7 +323,6 @@ const REFUSED = {
   features: `기능은 한 번에 1개 이상 ${OMAKASE.features}개 이하로 계획합니다.`,
   ahead: `남은 기능은 ${OMAKASE.features}개까지, 한 회차에 시작하는 기능은 ${OMAKASE.begun}개까지입니다.`,
   approved: '소유자가 승인한 사람과 상황, 지금 쓰는 것, 더 나은 점은 바꿀 수 없습니다.',
-  needs: '첫 배포에 결제, 비밀 값, 개인정보, 외부 계정이 필요한 계획은 받지 않습니다.',
   reshape: '남은 기능을 빠짐없이 한 번씩 적고, 바꾼 것마다 이유를 적으세요.',
   value: `값이 빠졌거나 맞지 않습니다. 기간은 ${OMAKASE.hours.join('|')}시간, 글은 ${OMAKASE.text}자 이하, 언어는 ${LANGUAGES.join(' 또는 ')}입니다.`,
 }
@@ -369,16 +379,16 @@ const DUE = {
     if (!seated(record).some(({ id }) => id === participant)) return refuse('participant')
     if (input.round !== open.round || (input.discussion ?? 1) !== open.discussion || !open.missing.includes(participant)) return refuse('recorded')
     const named = open.round !== IDEAS || ideas.length >= 1 && ideas.length <= OMAKASE.ideas && ideas.every(({ name, who, instead, better }) => [name, who, instead, better].every(isText))
-    const reasoned = open.round !== VOTE || rejections.every(({ reason }) => IDEA_REJECTIONS.includes(reason))
+    const reasoned = open.round !== VOTE || rejections.every(({ reason }) => VOTE_REJECTIONS.includes(reason))
     if (!isText(line) || !isText(text) || !named || !reasoned) return refuse('value')
     const count = record.messages.reduce((sum, message) => sum + message.ideas.length, 0), known = tally(messagesOf(record), record.orchestrator).ideas
     const isKnown = (id) => known.some((idea) => idea.id === id), isOwn = (id) => known.some((idea) => idea.id === id && idea.participant === participant)
     record.messages.push({ id: newId('m', record.messages), discussion: open.discussion, round: open.round, participant, line, text,
-      ideas: open.round === IDEAS ? ideas.map(({ name, purpose = '', who, instead, better, why = '', needs = [] }, index) => ({ id: `i${count + index + 1}`, name, purpose, who, instead, better, why, needs })) : [],
+      ideas: open.round === IDEAS ? ideas.map(({ name, purpose = '', who, instead, better, why = '' }, index) => ({ id: `i${count + index + 1}`, name, purpose, who, instead, better, why })) : [],
       withdraw: open.round === OBJECTIONS || open.round === REVISION ? withdraw.filter(({ idea }) => isOwn(idea)).map(({ idea, reason = '' }) => ({ idea, reason })) : [],
       objections: open.round === OBJECTIONS ? objections.filter(({ idea }) => isKnown(idea)).map(({ idea, text }) => ({ idea, text })) : [],
       revisions: open.round === REVISION ? revisions.filter((revision) => isOwn(revision.idea) && holds(revision))
-        .map(({ idea, purpose = '', who, instead, better, why = '', needs }) => ({ idea, purpose, who, instead, better, why, ...(Array.isArray(needs) ? { needs } : {}) })) : [],
+        .map(({ idea, purpose = '', who, instead, better, why = '' }) => ({ idea, purpose, who, instead, better, why })) : [],
       ranking: open.round === VOTE ? ranking.filter(isKnown) : [],
       rejections: open.round === VOTE ? onePerIdea(rejections.filter(({ idea }) => isKnown(idea) && !isOwn(idea))).map(({ idea, reason }) => ({ idea, reason })) : [], at: iso(at) })
     return OK

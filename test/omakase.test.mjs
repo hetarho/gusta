@@ -5,7 +5,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fixture } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE_REPORT, omakaseLanguage, REVISION, ROUND_ORDER, omakaseRoutes, readOmakase, tally } from '../src/omakase.mjs'
+import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMAKASE_REPORT, omakaseLanguage, REVISION, ROUND_ORDER, omakaseRoutes, readOmakase, tally, discussionFinished } from '../src/omakase.mjs'
+import { turnsOf } from '../src/web-omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
@@ -58,14 +59,16 @@ test('the vote gives the most points, and the ranking of the orchestrator settle
   assert.equal(tally(tied, 'p2').winner, 'a')
 })
 
-test('a withdrawn and a barred idea get no points, and one idea left wins without any', () => {
+test('a withdrawn idea, and a barred one of a finished discussion, get no points, and one idea left wins without any', () => {
   const withdrawn = [...IDEAS, said('p2', 2, { withdraw: [{ idea: 'b', reason: 'too large' }, { idea: 'a', reason: 'not its own' }] })]
   const voted = [...withdrawn, said('p1', 3, { ranking: ['b', 'c', 'c', 'a'] })]
   assert.deepEqual(points(voted), { a: 1, b: 0, c: 2 })
   assert.equal(tally(voted, 'p1').ideas.find(({ id }) => id === 'b').withdrawn, 'too large')
   const barred = [said('p1', 1, { ideas: [idea('a', ['payment']), idea('d')] })]
-  assert.equal(tally(barred, 'p1').winner, 'd')
-  assert.equal(tally([said('p1', 1, { ideas: [idea('a', ['secret'])] })], 'p1').winner, null)
+  assert.equal(tally(barred, 'p1', { keepBarred: true }).winner, 'd')
+  assert.equal(tally([said('p1', 1, { ideas: [idea('a', ['secret'])] })], 'p1', { keepBarred: true }).winner, null)
+  // In a vote that is still open nothing bars an idea.
+  assert.deepEqual(tally(barred, 'p1').ideas.map(({ barred }) => barred), [false, false])
 })
 
 test('an idea is out when more than half of the other voters reject it, and never wins', () => {
@@ -258,13 +261,19 @@ test('one that leaves gives its seat on, and what it wrote stays', async (t) => 
   await p.no('participant', 'replace', { participant: 'p3' })
 })
 
+// A discussion without an idea: each author withdraws its own.
+async function empty(p) {
+  await p.say()
+  const { discussion, messages } = await p.read()
+  const own = Object.fromEntries(messages.filter((message) => message.discussion === discussion && message.ideas.length).map(({ participant, ideas }) => [participant, ideas[0].id]))
+  await p.say((id) => ({ withdraw: [{ idea: own[id], reason: 'weak' }] }))
+}
+
 test('a discussion that leaves no idea runs once more and then ends the work', async (t) => {
   const p = await project(t)
-  await p.say(() => ({ ideas: [named('shop', { needs: ['payment'] })] }))
+  await empty(p)
   assert.deepEqual([(await p.next()).discussion, (await p.next()).round], [2, 1])
-  await p.say()
-  const own = Object.fromEntries((await p.read()).messages.filter(({ discussion }) => discussion === 2).map(({ participant, ideas }) => [participant, ideas[0].id]))
-  await p.say((id) => ({ withdraw: [{ idea: own[id], reason: 'weak' }] }))
+  await empty(p)
   const record = await p.read()
   assert.deepEqual([record.state, record.end.reason, record.end.deployed], ['asking', 'no-idea', false])
   assert.equal(record.messages.flatMap(({ ideas }) => ideas).length, 6)
@@ -272,23 +281,25 @@ test('a discussion that leaves no idea runs once more and then ends the work', a
 
 test('in the revision only the author changes an idea, and may withdraw it', async (t) => {
   const p = await project(t)
-  await p.say((id) => ({ ideas: [named(`idea of ${id}`, { purpose: 'first', why: 'why', needs: id === 'p2' ? ['account'] : [] })] }))
+  await p.say((id) => ({ ideas: [named(`idea of ${id}`, { purpose: 'first', why: 'why', ...(id === 'p2' ? { needs: ['account'] } : {}) })] }))
   await p.say((id) => ({ withdraw: id === 'p3' ? [{ idea: 'i3', reason: 'first' }] : [] }))
   const change = (id, more) => ({ idea: id, purpose: '', who: 'new who', instead: 'new instead', better: 'new better', why: '', ...more })
   await p.say((id) => ({
     p1: { revisions: [change('i1', { name: 'other', better: ' ' }), change('i2'), change('i9')] },
-    p2: { revisions: [change('i2', { purpose: 'second', needs: [] })], rejections: [{ idea: 'i1', reason: 'late' }] },
+    p2: { revisions: [change('i2', { purpose: 'second' })], rejections: [{ idea: 'i1', reason: 'common' }] },
     p3: { revisions: [change('i3', { needs: ['payment'] })], withdraw: [{ idea: 'i3', reason: 'second' }, { idea: 'i1', reason: 'not its own' }] },
   })[id])
   const record = await p.read(), [one, two, three] = tally(record.messages, 'p1').ideas
   assert.deepEqual([one.name, one.who, one.better, one.withdrawn], ['idea of p1', 'who', 'better', null])
   assert.deepEqual([two.id, two.name, two.purpose, two.who, two.why, two.barred], ['i2', 'idea of p2', 'second', 'new who', 'why', false])
-  assert.deepEqual([three.withdrawn, three.barred], ['first', true])
+  assert.deepEqual([three.withdrawn, three.barred], ['first', false])
+  // Nothing that was passed as `needs` is kept.
+  assert.doesNotMatch(JSON.stringify(record.messages), /"needs"/)
   assert.deepEqual(record.messages.filter(({ round }) => round === REVISION).map(({ revisions, rejections }) => [revisions.map(({ idea }) => idea), rejections]), [[[], []], [['i2'], []], [['i3'], []]])
   const { discussion, round } = await p.next(), vote = { participant: 'p1', discussion, round, line: 'line', text: 'text' }
-  await p.no('value', 'message', { ...vote, rejections: [{ idea: 'i2', reason: 'dull' }] })
-  const kept = (await p.ok('message', { ...vote, rejections: [{ idea: 'i1', reason: 'late' }, { idea: 'i2', reason: 'late' }, { idea: 'i2', reason: 'common' }] })).messages.at(-1)
-  assert.deepEqual(kept.rejections, [{ idea: 'i2', reason: 'late' }])
+  for (const reason of ['dull', 'late']) await p.no('value', 'message', { ...vote, rejections: [{ idea: 'i2', reason }] })
+  const kept = (await p.ok('message', { ...vote, rejections: [{ idea: 'i1', reason: 'common' }, { idea: 'i2', reason: 'common' }] })).messages.at(-1)
+  assert.deepEqual(kept.rejections, [{ idea: 'i2', reason: 'common' }])
 })
 
 test('a vote that leaves no idea begins a second discussion, and a second such vote ends the work', async (t) => {
@@ -315,6 +326,41 @@ test('a finished discussion of three rounds stays readable', async (t) => {
   assert.deepEqual([older.winner, winner, older.state], [record.winner, record.winner, 'building'])
   assert.deepEqual([ideas[0].who, ideas[0].instead, ideas[0].better, ideas[0].rejected], ['', '', '', null])
   assert.equal(await p.step(), 'feature')
+})
+
+test('a record from before reads as before, and a vote that was open bars nobody', async (t) => {
+  const en = (english) => english
+  const edit = async (p, change) => {
+    const record = JSON.parse(await readFile(p.file, 'utf8'))
+    change(record)
+    await writeFile(p.file, JSON.stringify(record))
+  }
+  const ideasOf = (record) => record.messages.flatMap(({ ideas }) => ideas)
+
+  const open = await project(t)
+  await open.say()
+  await edit(open, (record) => { ideasOf(record)[0].needs = ['payment'] })
+  await open.say()
+  await open.say()
+  await open.say(() => ({ ranking: ['i1', 'i2', 'i3'] }))
+  const voted = await open.read()
+  assert.deepEqual([voted.winner, voted.state, discussionFinished(voted)], ['i1', 'planning', true])
+  assert.doesNotMatch(turnsOf(voted, open.clock.at, en).map(({ answer }) => answer).join(), /needs/)
+
+  const done = await project(t)
+  await done.build(1)
+  await edit(done, (record) => {
+    ideasOf(record).find(({ id }) => id === 'i2').needs = ['payment']
+    for (const message of record.messages.filter(({ round }) => round === ROUND_ORDER.at(-1))) {
+      if (message.participant !== 'p3') message.rejections = [{ idea: 'i3', reason: 'late' }]
+    }
+  })
+  const finished = await done.read()
+  const { ideas } = tally(finished.messages, finished.orchestrator, { keepBarred: discussionFinished(finished, 1) })
+  assert.deepEqual(ideas.map(({ barred, rejected }) => [barred, rejected]), [[false, null], [true, null], [false, 'late']])
+  const answers = turnsOf(finished, done.clock.at, en).map(({ answer }) => answer).join('\n')
+  assert.match(answers, /out, because it needs payment/)
+  assert.match(answers, /rejected\./)
 })
 
 test('the answers of the owner hold only in their states', async (t) => {
@@ -446,9 +492,9 @@ test('an approval holds for the newest version alone, and the chosen period begi
 })
 
 test('another idea starts a new discussion that keeps what was turned down, and the limit counts anew', async (t) => {
-  const p = await project(t), barred = () => ({ ideas: [named('shop', { needs: ['payment'] })] })
+  const p = await project(t)
   await p.no('state', 'another')
-  await p.say(barred)
+  await empty(p)
   await p.discuss()
   await p.propose()
   await p.ok('talk', { text: 'Not for me' })
@@ -457,7 +503,7 @@ test('another idea starts a new discussion that keeps what was turned down, and 
   const turned = await p.ok('another', { text: ' Something for music ' })
   assert.deepEqual(turned.proposals[0].turnedDown, { at: new Date(p.clock.at).toISOString(), text: 'Something for music' })
   assert.deepEqual([turned.state, turned.discussion, turned.plan, turned.winner, turned.deadline], ['discussing', 3, null, null, new Date(p.clock.at + 24 * HOUR).toISOString()])
-  await p.say(barred)
+  await empty(p)
   assert.deepEqual([(await p.next()).discussion, (await p.next()).round], [4, 1])
   await p.discuss()
   // The new plan is reviewed too, and one whose review failed is passed over.
@@ -472,8 +518,8 @@ test('another idea starts a new discussion that keeps what was turned down, and 
   assert.equal(await p.step(), 'none')
   await p.no('changed', 'approve', { version: 1 })
   assert.equal((await p.ok('another')).proposals[1].turnedDown.text, null)
-  await p.say(barred)
-  await p.say(barred)
+  await empty(p)
+  await empty(p)
   assert.equal((await p.read()).end.reason, 'no-idea')
 })
 
@@ -715,7 +761,7 @@ test('a landed feature brings a look before the next one or the review, and one 
   await p.ok('skip', { participant: 'p3' })
   assert.deepEqual(await p.next(), { state: 'building', step: 'reshape', id: 'l1', feature: 'f1' })
   const stay = (await p.read()).features.slice(1).map(({ id, title, want }) => ({ feature: id, title, want }))
-  const settled = await p.ok('reshape', { id: 'l1', needs: [], features: stay })
+  const settled = await p.ok('reshape', { id: 'l1', features: stay })
   assert.deepEqual([settled.looks[0].state, settled.looks[0].changes, settled.decisions], ['done', [], []])
   assert.deepEqual(await p.next(), { state: 'building', step: 'feature', id: 'f2' })
   await p.feature('left', 'no way')
@@ -732,8 +778,7 @@ test('the rest of the plan changes with a decision and a reason for each change'
   const approved = (await p.read()).proposals[0].plan, id = await p.look()
   const features = [{ feature: 'f3', title: 'F3', want: 'want' }, { feature: 'f2', title: 'Calm', want: 'softer', reason: 'too loud' },
     { feature: '', title: 'New', want: 'more', revises: '', reason: 'missed' }, { feature: '', title: 'Again', want: 'larger', revises: 'f1', reason: 'too small' }]
-  const input = { id, needs: [], features, dropped: [{ feature: 'f4', reason: 'nobody needs it' }], order: 'first things first', purpose: 'Calm tea', concept: 'calmer', who: undefined }
-  await p.no('needs', 'reshape', { ...input, needs: ['payment'] })
+  const input = { id, features, dropped: [{ feature: 'f4', reason: 'nobody needs it' }], order: 'first things first', purpose: 'Calm tea', concept: 'calmer', who: undefined }
   await p.no('approved', 'reshape', { ...input, who: 'others' })
   for (const broken of [{ order: '' }, { concept: '' }, { dropped: [] }, { dropped: [{ feature: 'f4', reason: '' }] }, { purpose: ' ' }, { vision: [] }, { features: features.slice(1) },
     { features: features.map((entry) => ({ ...entry, reason: '' })) }, { features: features.map((entry) => ({ ...entry, revises: 'f2' })) }]) await p.no('reshape', 'reshape', { ...input, ...broken })
@@ -754,17 +799,17 @@ test('five features are ahead at most, ten are begun in a cycle, and without any
   const fresh = (count) => Array.from({ length: count }, (_, index) => ({ feature: '', title: `N${index}`, want: 'want', reason: 'better' }))
   const ahead = async () => (await p.read()).features.filter(({ state }) => state === 'planned').map(({ id, title, want }) => ({ feature: id, title, want }))
   let id = await p.look()
-  await p.no('ahead', 'reshape', { id, needs: [], features: [...await ahead(), ...fresh(2)] })
-  await p.ok('reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
+  await p.no('ahead', 'reshape', { id, features: [...await ahead(), ...fresh(2)] })
+  await p.ok('reshape', { id, features: [...await ahead(), ...fresh(1)] })
   for (let begun = 2; begun <= 5; begun++) {
     id = await p.look()
-    await p.ok('reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
+    await p.ok('reshape', { id, features: [...await ahead(), ...fresh(1)] })
   }
   id = await p.look()
-  await p.no('ahead', 'reshape', { id, needs: [], features: [...await ahead(), ...fresh(1)] })
-  await p.ok('reshape', { id, needs: [], features: await ahead() })
+  await p.no('ahead', 'reshape', { id, features: [...await ahead(), ...fresh(1)] })
+  await p.ok('reshape', { id, features: await ahead() })
   id = await p.look()
-  const { state } = await p.ok('reshape', { id, needs: [], features: [], dropped: (await ahead()).map(({ feature }) => ({ feature, reason: 'enough' })) })
+  const { state } = await p.ok('reshape', { id, features: [], dropped: (await ahead()).map(({ feature }) => ({ feature, reason: 'enough' })) })
   assert.deepEqual([state, await p.step()], ['checking', 'final-review'])
 })
 
@@ -774,7 +819,7 @@ test('in the last part of the period no look begins, one that has begun is finis
   const id = await p.look()
   p.clock.at = last
   assert.equal(await p.step(), 'reshape')
-  await p.ok('reshape', { id, needs: [], features: [{ feature: 'f2', title: 'F2', want: 'want' }] })
+  await p.ok('reshape', { id, features: [{ feature: 'f2', title: 'F2', want: 'want' }] })
   assert.equal(await p.step(), 'final-review')
   const late = await project(t)
   await late.build(1)

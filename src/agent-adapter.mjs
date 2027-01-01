@@ -67,19 +67,18 @@ RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTION
 // The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs, src/omakase-report.mjs): a message of the
 // discussion, the plan, an answer to the owner, a review, a look at the product, the rest of the plan after it and the report
 // at the handover.
-// needs: what bars an idea.
-export const IDEA_NEEDS = ['payment', 'secret', 'personal-data', 'account']
-// Why the vote rejects an idea: the person would not miss it, or it cannot be finished in the time.
-export const IDEA_REJECTIONS = ['common', 'late']
+// Why a vote rejects an idea: the person would not miss it. `late` is only read, in records from before.
+export const VOTE_REJECTIONS = ['common']
+export const IDEA_REJECTIONS = [...VOTE_REJECTIONS, 'late']
 const listOf = (items) => ({ type: 'array', items })
-const IDEA_CASE = { purpose: string, who: string, instead: string, better: string, why: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) }
+const IDEA_CASE = { purpose: string, who: string, instead: string, better: string, why: string }
 // The orchestrator in the planning agent's seat (src/yammy-planner.mjs): `leave` in place of `empty` and `ask`.
 export const SEAT_ACTIONS = ['say', 'complete', 'leave']
 RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, action: { type: 'string', enum: SEAT_ACTIONS },
   decisions: listOf(object({ about: string, choice: string, reason: string })) })
 RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: listOf(object({ name: string, ...IDEA_CASE })),
   withdraw: listOf(object({ idea: string, reason: string })), objections: listOf(object({ idea: string, text: string })), revisions: listOf(object({ idea: string, ...IDEA_CASE })),
-  ranking: listOf(string), rejections: listOf(object({ idea: string, reason: { type: 'string', enum: IDEA_REJECTIONS } })) })
+  ranking: listOf(string), rejections: listOf(object({ idea: string, reason: { type: 'string', enum: VOTE_REJECTIONS } })) })
 const proposalParts = { name: string, purpose: string, who: string, instead: string, better: string, vision: listOf(string),
   features: listOf(object({ title: string, want: string })), without: listOf(string) }
 RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, plan: { anyOf: [object(proposalParts), { type: 'null' }] } })
@@ -87,7 +86,7 @@ RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(obje
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
 RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string })
 RESULT_SCHEMAS['omakase-reshape'] = object({ features: listOf(object({ feature: string, title: string, want: string, revises: string, reason: string })), dropped: listOf(object({ feature: string, reason: string })), order: string,
-  purpose: string, vision: listOf(string), without: listOf(string), concept: string, needs: listOf({ type: 'string', enum: IDEA_NEEDS }) })
+  purpose: string, vision: listOf(string), without: listOf(string), concept: string })
 const REPORT_PAIR = object({ line: string, detail: string })
 RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR,
   differences: listOf(object({ line: string, why: string, features: listOf(string) })) })
