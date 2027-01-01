@@ -798,7 +798,7 @@
     position: absolute; right: -.25rem; bottom: -.25rem; display: grid; place-items: center;
     width: 1.05rem; height: 1.05rem; border-radius: 50%;
     color: var(--color-on-accent); background: var(--color-warning); box-shadow: 0 0 0 2px var(--room-wait-fill);
-    font-size: .7rem; font-weight: bold;
+    font-size: var(--type-caption); font-weight: bold;
   }
   .room-wait-pill { @apply shrink-0 whitespace-nowrap rounded-full px-3 py-1 type-caption font-bold; color: var(--tone-yammy-fill); background: var(--tone-yammy); }
   .conversation-heading[data-mark="omakase"] { @apply border-b; border-color: color-mix(in srgb, var(--tone-yammy) 50%, transparent); background-color: var(--tone-yammy-fill); }
