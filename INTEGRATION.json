@@ -6483,6 +6483,8 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {},
+  "releaseNotes": {
+    "T1029": "`vibe task gaps`에 `--request-file`을 주면 태스크와 결정이 요청 글보다 좁게 덮는 곳도 함께 알려 줍니다."
+  },
   "codeNotes": {}
 }
