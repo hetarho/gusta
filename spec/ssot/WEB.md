@@ -134,7 +134,7 @@ gusta-first: [1, 2, 5]
     - A turn whose rights request ended as interrupted →=WEB-18 is told so and checks the outcome before it gives a request again.
 - WEB-10 [o] Home is the room list: the lobby pinned first, then rooms that need an answer, working rooms, rooms with unread results and idle rooms.
   - A room's state is the most urgent one among its conversations: needs an answer, then stopped, then working, then idle. An unread result of any of them makes the room unread. A closed conversation →=WEB-39 counts too.
-    - Exception: the room of an omakase project counts fewer of them →=WEB-68.
+    - Exception: in the room of an omakase project not every result makes it unread →=WEB-68. Its state still counts every conversation.
   - Within each of these groups the room with the latest last chat stands first. Rooms without a chat stand last in their group.
   - A room's last chat is the newest message among all its conversations, closed ones included, the owner's or the answer. Opening an empty conversation is no chat.
   - Every room row shows the time of its last chat in the form of the past conversations' rows →=WEB-40, or says in words that there is no conversation yet. The time is always shown whole: the status beside it is shortened first.
