@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:33Z | T1032 | gusta-session-start-yamexp-be5432d0 | 1351c4d25c77 | 19db370ce8f34b2776092f8d |
+| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:33Z | - | gusta-session-start-yamexp-be5432d0 | 1351c4d25c77 | 19db370ce8f34b2776092f8d |
 | omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:31Z | T1035 | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 0d1ee975c85c5dbf3ec93583 |
 | omkmany | srv2304254 | autopilot | 2027-01-01T12:28Z | 2027-01-01T12:28Z | - | gusta-session-start-omkmany-4b3c0a77 | 39d0a4285d78 | 667df3db1c5613bb53feabbc |
 
@@ -110,8 +110,10 @@ gusta-kind: sessions
 | T1031 | yamexp | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 2027-01-01T12:27Z |
 | T1036 | omarow | gusta-session-start-omarow-186e72b9 | d3b25c35dbc1 | 2027-01-01T12:29Z |
 | T1037 | yamexp | gusta-session-start-yamexp-be5432d0 | 8f230f1ba4e5 | 2027-01-01T12:31Z |
+| T1032 | yamexp | gusta-session-start-yamexp-be5432d0 | 1351c4d25c77 | 2027-01-01T12:33Z |
 
 ## log
+- 270101 T1032 done
 - 270101 T1037 done
 - 270101 T1036 done
 - 270101 T1031 done
@@ -131,4 +133,3 @@ gusta-kind: sessions
 - 270101 ended the reservation of letters at 2027-01-01T04:32Z
 - 270101 T1026 done
 - 270101 T1025 done
-- 270101 T1027 done
