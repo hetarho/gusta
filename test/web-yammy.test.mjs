@@ -155,6 +155,9 @@ test('a run goes from the start over talk, pick and showcase to one request with
   assert.deepEqual(said.filter((_, index) => index !== 8), [[PLANNER, 'Plan a login page.'], ['coordinator', 'Done 1.'], [PLANNER, 'I pick wireframe b, build the showcase.'], ['coordinator', 'Done 2.'],
     [PLANNER, 'Variant one it is.'], ['coordinator', 'Done 3.'], [PLANNER, 'Take the one that is not there.'], ['coordinator', 'Done 4.'], ['coordinator', `A showcase was made, please check it: ${link}`]])
   assert.equal(said[8][0], SERVER)
+  assert.match(said[8][1], /every showcase variant.*unfinished/)
+  assert.match(said[8][1], /two or more options.*display order.*best use case, trade-off and what was seen or measured.*provisional pick.*reason/)
+  assert.match(said[8][1], /expected effects as expected.*no real difference or objection/)
   assert.match(said[8][1], new RegExp(`^GUSTA server: the Yammy run ${run.id} is complete: A login page\\.`))
   assert.deepEqual(run.talk.map(({ by, text }) => [by, text]).slice(0, 2), [['planner', 'Plan a login page.'], ['coordinator', 'Done 1.']])
   assert.deepEqual(room.notices(), [['question', 'question', `A showcase was made, please check it: ${link}`]])
@@ -174,6 +177,7 @@ test('an improvement without a screen asks for the branch and the measurement', 
   await yammy.start(room.id)
   await room.told()
   assert.match(room.prompts()[1], /There is no showcase: name the branch and its measurement/)
+  assert.match(room.prompts()[1], /one result in the entire run.*what changes for the owner.*strongest reason against adoption/)
   assert.deepEqual(room.notices(), [['question', 'question', 'The branch has the measurement.']])
 })
 

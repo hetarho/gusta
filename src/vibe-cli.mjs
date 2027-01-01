@@ -26,6 +26,8 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe yammy run-take                           소유자가 그 대화에 글을 썼다: 기획 에이전트는 떠나고 돌아오지 않는다
   vibe yammy run-close                          기다리는 제안의 탭을 닫음(거절이 아님)
   vibe yammy run-refuse --reason <text> [--title <text>]                            소유자가 제안을 거절함
+  vibe yammy run-adopt [--changed]              소유자가 완성된 제안을 채택함(--changed: 고쳐 달라고 한 것을 반영한 뒤)
+  vibe yammy run-outcomes [--json]              제안별 결과·작업 시간·첫 글까지의 시간과 결과별 개수
                                                 run-stop부터는 [--id <run>|--conversation <id>]로 실행을 고른다. 없으면 이 세션의 대화, 그것도 없으면 마지막 실행
                                                 (run-stop --reason owner·run-take는 그때 작업 중인 제안. 이전 버전의 실행 둘이 남아 있으면 거절)
   vibe yammy journal --file <name.jsonl>          실험 기록(JSONL)을 원격 사본 refs/gusta/journal/<name>과 맞춘다: 이 기기의 새 줄은 올리고 없는 줄은 받는다
@@ -345,7 +347,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all', 'changed'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
 // command starts.
 const checkChoices = async (options) => {
@@ -561,6 +563,8 @@ export async function runVibeCLI(args, { check } = {}) {
         : (await import('./spec-context.mjs')).renderBrief(options.full || options.deep ? result : (await import('./brief-delivery.mjs')).deliveryBrief(result)))
     } else if (action === 'sketch' && !options.json) {
       process.stdout.write((await import('./vibe-sketch.mjs')).renderSketch(options.step, result))
+    } else if (action === 'yammy' && options.step === 'run-outcomes' && !options.json && result.ok) {
+      process.stdout.write((await import('./yammy-run.mjs')).renderOutcomes(result))
     } else if (action === 'settings' && !options.json) {
       const { out, note } = (await import('./settings.mjs')).renderSettings(result)
       process.stdout.write(out)
