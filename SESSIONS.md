@@ -90,6 +90,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270101 gate 3a9d2c47 failed on T1017/T1018, left to pvclose: test/web-e2e.test.mjs:358 and test/web-project-channel.test.mjs:90 expect previews without closesOn, landing, replaceable (fails alone too)
 - 270101 fix previews: two exact-list tests and the client fixture expect the fields T1018 added
 - 270101 yammypic landed: T1015 T1016 T1019 T1020 on develop
 - 270101 ended the reservation of yammypic at 2027-01-01T01:51Z
@@ -109,4 +110,3 @@ gusta-kind: sessions
 - 270101 T1012 done
 - 261231 T1010 done
 - 261231 T1008 done
-- 261231 T1007 done
