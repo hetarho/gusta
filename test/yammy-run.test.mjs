@@ -9,7 +9,7 @@ import { vibeSettings } from '../src/settings.mjs'
 import { changeOmakase, readOmakase } from '../src/omakase.mjs'
 import { limitsFile } from '../src/provider-limits.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { YAMMY_RUN, changeYammyRun, proposalsOf, readYammyRun, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
+import { YAMMY_RUN, changeYammyRun, proposalsOf, readYammyRun, renderOutcomes, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const HOUR = 3600000
@@ -708,4 +708,92 @@ test('a limit on every account keeps an omakase proposal until it can go on, and
   const other = await project(t)
   await other.run('start')
   assert.deepEqual([(await other.run('stop', { reason: 'usage-limit' })).run.state, (await changeOmakase(other.runtime, 'stop', {}, { now })).reason], ['stopped', 'no-record'])
+})
+
+const outcomes = async (call) => (await call('outcomes'))
+const row = ({ title, outcome, level }) => [title, outcome, level]
+
+test('each ended proposal keeps its outcome, and the later of adoption and refusal wins', async (t) => {
+  const { run, call, clock, runtime, now, file } = await project(t), owner = { GUSTA_CONVERSATION: ONE }
+  const start = clock.at
+  await run('start', { conversation: ONE })
+  assert.deepEqual((await outcomes(call)).proposals, [], 'a working proposal is not listed')
+  assert.equal((await run('adopt', {}, owner)).reason, 'no-proposal')
+  clock.at += 10 * 60000
+  await run('finish', { state: 'complete', title: 'Login' })
+  assert.deepEqual((await outcomes(call)).proposals.map(row), [['Login', 'waiting', 'design']])
+  assert.equal((await run('adopt', {}, owner)).reason, 'held')
+  assert.equal((await run('adopt', { conversation: ONE })).reason, 'held', "the proposal's own conversation")
+  clock.at += 5 * 60000
+  await run('take', {}, owner)
+  assert.deepEqual((await outcomes(call)).proposals.map((entry) => [entry.outcome, entry.startedAt, entry.endedAt, entry.answeredAt]),
+    [['undecided', new Date(start).toISOString(), new Date(start + 10 * 60000).toISOString(), new Date(start + 15 * 60000).toISOString()]])
+  assert.equal((await run('adopt', {}, owner)).ok, true)
+  assert.equal((await outcomes(call)).counts.adopted, 1)
+  const refused = async () => (await readYammyRun(runtime, { now })).refused.length
+  await run('refuse', { reason: 'no' }, owner)
+  assert.deepEqual([(await outcomes(call)).counts.refused, await refused()], [1, 1])
+  await run('adopt', { changed: true }, owner)
+  await run('close', {}, owner)
+  const { counts, proposals } = await outcomes(call)
+  assert.deepEqual([counts.changed, counts.adopted, counts.refused, await refused()], [1, 0, 0, 0])
+  assert.equal(JSON.stringify(proposals).includes('want'), false)
+  assert.match(renderOutcomes({ counts, proposals }), /Login \| design \| complete \| changed \| 작업 10m \| 첫 글 5m\n1건: .*changed 1/)
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).schemaVersion, 1)
+})
+
+test('a proposal that ended before the request counts as not asked, and one taken over while it worked as undecided', async (t) => {
+  const { run, call, clock } = await project(t)
+  await run('start', { conversation: ONE })
+  await run('stop', { reason: 'error' })
+  clock.at += 1000
+  await run('start', { conversation: TWO })
+  await run('take', {}, { GUSTA_CONVERSATION: TWO })
+  const { proposals, counts } = await outcomes(call)
+  assert.deepEqual(proposals.map(({ outcome }) => outcome), ['undecided', 'notAsked'])
+  assert.deepEqual([counts.unknown, counts.waiting], [0, 0])
+  assert.match(renderOutcomes({ proposals, counts }), /- \| design \| stopped \(error\) \| notAsked \| 작업 0s \| 첫 글 -/)
+})
+
+test('proposals of the version before are read, the taken ones as unknown until the owner decides', async (t) => {
+  const { run, call, clock, runtime, file } = await project(t)
+  const at = new Date(clock.at).toISOString(), done = { state: 'complete', endedAt: at }
+  await oldFile({ runtime, file }, [oldRun(clock, 'taken', ONE, { ...done, takenAt: at }), oldRun(clock, 'refused', null, { ...done, takenAt: at, refused: true }),
+    oldRun(clock, 'closed', null, { ...done, closed: true }), oldRun(clock, 'waiting', TWO, done)])
+  const read = async () => Object.fromEntries((await outcomes(call)).proposals.map((entry) => [entry.run, entry.outcome]))
+  assert.deepEqual(await read(), { taken: 'unknown', refused: 'refused', closed: 'closed', waiting: 'waiting' })
+  await run('take', { id: 'taken' })
+  await run('close', { id: 'taken' })
+  assert.equal((await read()).taken, 'unknown')
+  assert.equal((await run('adopt', { id: 'taken' })).ok, true)
+  await run('take', { id: 'waiting' })
+  assert.deepEqual(await read(), { taken: 'adopted', refused: 'refused', closed: 'closed', waiting: 'undecided' })
+})
+
+test('ended proposals stay countable up to the limit, and a waiting one leaves last', async (t) => {
+  const { run, call, clock, runtime, now, file } = await project(t)
+  await run('start', { conversation: conversationOf(1) })
+  await run('finish', { state: 'complete', title: 'first' })
+  for (let number = 2; number <= YAMMY_RUN.earlier + 3; number++) {
+    clock.at += 1000
+    await run('start', { conversation: conversationOf(number) })
+    await run('finish', { state: 'empty' })
+  }
+  assert.equal((await outcomes(call)).proposals.length, YAMMY_RUN.earlier + 3)
+  const state = JSON.parse(await readFile(file, 'utf8'))
+  const filler = state.outcomes[0]
+  state.outcomes = [...Array.from({ length: YAMMY_RUN.outcomes - state.outcomes.length }, (_, i) => ({ ...filler, run: `r${i}` })), ...state.outcomes]
+  await writeFile(file, JSON.stringify(state))
+  clock.at += 1000
+  await run('start', { conversation: TWO })
+  await run('finish', { state: 'empty' })
+  const kept = (await readYammyRun(runtime, { now })).outcomes
+  assert.deepEqual([kept.length, kept.some(({ title }) => title === 'first')], [YAMMY_RUN.outcomes, true])
+})
+
+test('an omakase proposal is neither adopted by the owner nor listed', async (t) => {
+  const { run, call, runtime, clock, file } = await project(t)
+  await oldFile({ runtime, file }, [oldRun(clock, 'made', null, { state: 'complete', omakase: 'foundation' })])
+  assert.equal((await run('adopt', { id: 'made' })).reason, 'orchestrated')
+  assert.deepEqual((await outcomes(call)).proposals, [])
 })
