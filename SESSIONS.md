@@ -101,6 +101,7 @@ gusta-kind: sessions
 | T1016 | yammypic | gusta-session-start-yammypic-0fc87567 | ce9a094ee66c | 2027-01-01T00:55Z |
 
 ## log
+- 270101 sketch project-letters start
 - 270101 T1016 done
 - 270101 T1015 done
 - 270101 sketch yammy-pictures: ARCH-50 r117, T1015 T1016 planned
@@ -120,4 +121,3 @@ gusta-kind: sessions
 - 261231 sketch omakase-owner-approval start
 - 261231 T1003: the owner released the hold of the check that could not be compared; its tests pass on d3fc6ee11 and an independent review approved
 - 261231 T1003 done
-- 261231 ended the reservation of omkworth at 2026-12-31T20:01Z
