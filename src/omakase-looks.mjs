@@ -30,26 +30,37 @@ export function lookDue(record, features, mayBegin) {
   return mayBegin ? { id: `l${record.looks.length + 1}`, feature: last.id } : null
 }
 
-const isPicture = (id) => (picture) => isText(picture?.path) && picture.path.startsWith('/') && Number.isInteger(picture.width) && isText(picture.file)
+const isAddress = (address) => isText(address) && address.startsWith('/')
+const isPicture = (id) => (picture) => isAddress(picture?.path) && Number.isInteger(picture.width) && isText(picture.file)
   && path.posix.dirname(picture.file) === `looks/${id}` && /^[\w-]+\.png$/.test(path.posix.basename(picture.file))
 // The look begins with its pictures, whose files are relative to the runtime folder. Without one the product was not seen.
-export function beginLook(record, { id, feature }, pictures, at) {
-  if (!Array.isArray(pictures) || !pictures.every(isPicture(id))) return 'value'
-  record.looks.push({ id, feature, at: iso(at), seen: pictures.length > 0, pictures: pictures.map(({ path, width, file }) => ({ path, width, file })), words: [], changes: [], state: 'open', failures: 0 })
+// missed: the addresses that could not be shown.
+export function beginLook(record, { id, feature }, { pictures, missed }, at) {
+  if (!Array.isArray(pictures) || !pictures.every(isPicture(id)) || !Array.isArray(missed) || !missed.every(isAddress)) return 'value'
+  record.looks.push({ id, feature, at: iso(at), seen: pictures.length > 0, pictures: pictures.map(({ path, width, file }) => ({ path, width, file })), missed: [...missed], words: [], changes: [], state: 'open', failures: 0 })
   return null
+}
+
+// What those who spoke at a look said of the bar (ARCH-71): how many judged, how many said that the product reaches it,
+// whether those are more than half, and what stands in the way by the others. An entry without `ready` judged nothing.
+export function judgement(words) {
+  const judged = words.filter(({ ready }) => typeof ready === 'boolean'), ready = judged.filter((word) => word.ready).length
+  return { judged: judged.length, ready, reached: ready * 2 > judged.length, gaps: judged.filter((word) => !word.ready).map(({ gap }) => gap) }
 }
 
 // The rest of the plan as the orchestrator settles it. features: all that are ahead from now on, in their order, a planned one
 // by its id in `feature` and a new one without. dropped: the planned ones that are not built. Each change needs its reason:
 // `reason` of a feature, `order` for another order of those that stay, `concept` for `purpose`, `vision` or `without`, which
-// may be left out. most: { ahead, begun }. t: the words of the decisions in the owner's language.
+// may be left out. most: { ahead }. t: the words of the decisions in the owner's language.
 export function reshape(record, look, input, { at, most, t }) {
   const { features, dropped = [], order = '', concept = '' } = input
   if (APPROVED.some((key) => input[key] !== undefined && input[key] !== record.plan[key])) return 'approved'
   if (!Array.isArray(features) || !Array.isArray(dropped) || !features.every((entry) => isText(entry?.title) && isText(entry.want))) return 'reshape'
   const mine = record.features.filter(({ cycle }) => cycle === record.cycle), planned = mine.filter(({ state }) => state === 'planned')
-  const begun = mine.filter(({ state }) => ['working', 'landed', 'left'].includes(state)).length
-  if (features.length > most.ahead || begun + features.length > most.begun) return 'ahead'
+  if (features.length > most.ahead) return 'ahead'
+  // The building ends only where most of those who judged say that the product reaches the bar.
+  const { judged, reached } = judgement(look.words)
+  if (!features.length && judged && !reached) return 'bar'
 
   const known = (id) => planned.find((feature) => feature.id === id), landed = (id) => record.features.find((feature) => feature.id === id && feature.state === 'landed')
   const isEdited = ({ feature, title, want }) => known(feature).title !== title.trim() || known(feature).want !== want.trim()

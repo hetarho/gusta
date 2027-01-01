@@ -8,6 +8,7 @@ import { executeAgentAdapter, providerArguments, providerEnvironment, validateAg
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { changeOmakase, completeReport, readOmakase, REVISION, ROUND_ORDER, tally, VOTE } from '../src/omakase.mjs'
+import { reportPrompt } from '../src/omakase-report.mjs'
 import { OMAKASE_GOAL } from '../src/omakase-talk.mjs'
 import { recordLimit } from '../src/provider-limits.mjs'
 import { vibeSettings } from '../src/settings.mjs'
@@ -47,7 +48,7 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: START }, now = () => clock.at, calls = [], p = { root, runtime, clock, calls, reply }
   const usual = ({ tool, role, prompt }) => role === 'omakase-plan' ? plan(3, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) })
     : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false }] }
-      : role === 'omakase-look' ? { line: `sight of ${tool}`, text: 'I would change little.' } : role === 'omakase-reshape' ? kept(prompt)
+      : role === 'omakase-look' ? { line: `sight of ${tool}`, text: 'I would change little.', ready: true, gap: '' } : role === 'omakase-reshape' ? kept(prompt)
       : message({ line: `line of ${tool}`, ideas: /round of ideas/.test(prompt) ? [ideaOf(tool)] : [],
         ranking: /This is the vote/.test(prompt) ? prompt.match(/the best first: (.*)\./)[1].split(', ') : [] })
   const deps = { now, env: {}, catalog: async (policy) => buildCatalog(tools, policy.tools), ranking: async () => null, isolate, language: async () => display, flags: async () => [],
@@ -557,6 +558,88 @@ test('an older record without a language keeps the language of the display and g
   assert.deepEqual([language, [...new Set(tongues(p))], 'language' in await p.read()], ['en', ['Korean'], false])
 })
 
+test('an early end is refused in words and asked again, and a second failure builds what is planned', async (t) => {
+  const p = await landedOne(t)
+  await p.next()
+  p.reply = ({ tool }) => ({ line: 'l', text: 't', ready: false, gap: `gap of ${tool}` })
+  const words = await p.next()
+  for (const { prompt } of p.calls) for (const part of ['`ready`', '`gap`', 'what stands most in the way']) assert.ok(prompt.includes(part), part)
+  assert.deepEqual(words.record.looks[0].words.map(({ ready, gap }) => [ready, gap.startsWith('gap of ')]), [[false, true], [false, true], [false, true]])
+  p.reply = ({ prompt }) => ({ ...kept(prompt), features: [], dropped: kept(prompt).features.map(({ feature }) => ({ feature, reason: 'enough' })) })
+  const { record, next } = await p.next()
+  const [{ prompt }, again] = p.calls
+  for (const part of ['0 of 3 who judged say that it does', 'gap of claude', 'gap of codex', 'gap of agy', 'the largest first', 'Polish that the person would not notice is no reason to go on', 'The list is not empty']) assert.ok(prompt.includes(part), part)
+  assert.doesNotMatch(prompt, /No change at all|An empty list ends/)
+  assert.match(again.prompt, /last answer was refused: The building cannot end yet/)
+  assert.deepEqual([p.calls.length, record.looks[0].state, next.step, next.id], [4, 'skipped', 'feature', 'f2'])
+})
+
+test('the look, the reshape and the final review name what could not be shown, and the review gets the newest pictures', async (t) => {
+  const p = await landedOne(t)
+  await p.change('look', { id: 'l1', pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }], missed: ['/gone'] })
+  await mkdir(path.join(p.runtime, 'looks/l1'), { recursive: true })
+  await writeFile(path.join(p.runtime, 'looks/l1/0-390.png'), 'picture')
+  const named = () => p.calls.forEach(({ prompt }) => assert.match(prompt, /could not be shown:\n- "\/gone"/))
+  await p.next()
+  named()
+  await p.next()
+  named()
+  assert.match(p.calls[0].prompt, /3 of 3 who judged say that it does[^]*No change at all[^]*An empty list ends the building/)
+  // The later looks have no picture, so the review gets those of the first.
+  for (const id of ['f2', 'f3']) await land(p, id)
+  let copied
+  p.reply = async ({ tool, role, prompt }) => {
+    if (role !== 'omakase-review') return undefined
+    const [{ file }] = rows(prompt, 'The key screens')
+    if (tool === 'agy') assert.equal(await readFile(copied = file, 'utf8'), 'picture')
+    else assert.equal(file, path.join(p.runtime, 'looks/l1/0-390.png'))
+    return { findings: [{ text: 'does not start', blocking: true }] }
+  }
+  const all = ['a key flow cannot be finished', 'the look that the spec settles is not carried through', 'a screen is plainly unfinished']
+  await p.next()
+  await assert.rejects(readFile(copied), { code: 'ENOENT' })
+  named()
+  for (const { prompt } of p.calls) {
+    for (const part of [...all, 'does not start', 'a landed feature does not work', 'goes past the limits above', 'taken after the feature f1 landed']) assert.ok(prompt.includes(part), part)
+    assert.doesNotMatch(prompt, /before the last repair/)
+  }
+  await p.change('repair')
+  await p.next()
+  for (const { prompt } of p.calls) assert.ok(all.every((part) => prompt.includes(part)) && prompt.includes('from before the last repair'))
+  await p.change('repair')
+  await p.next()
+  for (const { prompt } of p.calls) {
+    assert.match(prompt, /review after the last repair\. A finding now blocks only when the product does not start, a landed feature does not work, or the product goes past the limits above/)
+    assert.ok(all.every((part) => !prompt.includes(part)))
+  }
+})
+
+test('a review without any picture is told so', async (t) => {
+  const p = await landedOne(t)
+  await skipLook(p.change, 'l1')
+  for (const id of ['f2', 'f3']) await land(p, id)
+  await p.next()
+  assert.ok(p.calls.length && p.calls.every(({ role, prompt }) => role === 'omakase-review' && prompt.includes('There is no picture of the product')))
+})
+
+test('the report is told how the last look judged the bar', async (t) => {
+  const of = async (said) => {
+    const p = await landedOne(t)
+    await p.change('look', { id: 'l1' })
+    for (const [index, ready] of said.entries()) assert.equal((await p.change('look-words', { id: 'l1', participant: `p${index + 1}`, line: 'l', text: 't', ready, gap: `gap ${index + 1}` })).ok, true)
+    await p.change('error', {})
+    return reportPrompt(await p.read(), 'en').split('## The bar of production quality\n')[1].split('\n## ')[0]
+  }
+  assert.match(await of([true, true, false]), /The product reached the bar: 2 of 3[^]*after "F1" landed/)
+  assert.doesNotMatch(await of([true, true, false]), /gap 3/)
+  assert.match(await of([true, false, false]), /did not reach the bar: 1 of 3[^]*"gap 2"[^]*"gap 3"/)
+  assert.match(await of([]), /Nobody judged/)
+  const p = await built(t)
+  await p.change('error', {})
+  await p.next()
+  assert.match(p.calls[0].prompt, /stand-in and that the real service was never tried/)
+})
+
 // ---- The report at the handover
 
 const LEGACY_REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
@@ -733,6 +816,8 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, differences: [{ line: 'x', why: 'x', features: [1] }] }), /differences/)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, why: { line: 'x' } }), /why/)
   assert.throws(() => validateAgentResult('omakase-look', { line: 'x' }), /text/)
+  assert.throws(() => validateAgentResult('omakase-look', { line: 'x', text: 'x', ready: 'yes', gap: '' }), /ready/)
+  assert.throws(() => validateAgentResult('omakase-look', { line: 'x', text: 'x', ready: true }), /gap/)
   assert.throws(() => validateAgentResult('omakase-reshape', { features: [] }), /dropped/)
   const files = { schema: 's.json', result: 'r.json' }
   for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']) {

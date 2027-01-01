@@ -3,6 +3,7 @@
 import { executeAgentAdapter, plannerFlags } from './agent-adapter.mjs'
 import { minPaceFromSettings } from './agent-policy.mjs'
 import { guardText } from './chat.mjs'
+import { judgement } from './omakase-looks.mjs'
 import { changeOmakase, completeReport, missingOf, OMAKASE_REPORT, omakaseLanguage, omakaseRoutes, openRoutes, tally } from './omakase.mjs'
 import { OMAKASE_TALK } from './omakase-talk.mjs'
 import { readLimits } from './provider-limits.mjs'
@@ -29,11 +30,19 @@ function reportSources(record) {
   const reshapes = looks.flatMap(({ changes }) => changes.map(({ kind, feature, decision }) => ({
     kind, title: featuresById.get(feature)?.title, ...decisions.get(decision),
   })))
-  return { approved, reshapes, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
+  // What the last look of the cycle said of the bar, and the feature that it followed.
+  const last = looks.at(-1), bar = { ...judgement(last?.words ?? []), after: featuresById.get(last?.feature)?.title }
+  return { approved, reshapes, bar, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
+}
+
+const barLines = ({ judged, ready, reached, gaps, after }) => {
+  if (!judged) return '- Nobody judged whether the product reaches the bar.'
+  const count = `${ready} of ${judged} who judged at the last look, after ${JSON.stringify(after)} landed, said that it does.`
+  return reached ? `- The product reached the bar: ${count}` : `- The product did not reach the bar: ${count}\nWhat stood most in the way then:\n${list(gaps, 'Nothing was named.')}`
 }
 
 // record: the omakase record at its end. language: `ko` or `en`.
-export function reportPrompt(record, language, { approved, reshapes, seen, landed } = reportSources(record)) {
+export function reportPrompt(record, language, { approved, reshapes, bar, seen, landed } = reportSources(record)) {
   const { product, end, cycle } = record, tongue = language === 'ko' ? 'Korean' : 'English'
   const told = ({ title, want }) => ({ title, want })
   const left = record.features.filter((feature) => feature.cycle === cycle && feature.state !== 'landed')
@@ -62,6 +71,9 @@ ${list(left.map(({ title, state, reason }) => ({ title, state: state === 'droppe
 ## What does not work yet, by the last review
 ${list(missingOf(record), 'Nothing is known.')}
 
+## The bar of production quality
+${barLines(bar)}
+
 ## Why this product was chosen
 These are intentions from before the work. They show no result.
 ${list([...(record.direction ? [{ direction: record.direction }] : []), ...(chosen ? [{ idea: chosen.name, purpose: chosen.purpose, why: chosen.why }] : [])], 'No reason is on record beyond the purpose of the product.')}
@@ -78,6 +90,9 @@ Then give \`differences\`, a list of what actually differs from the approved pro
 - Write exactly one sentence in each \`line\`, \`detail\` and difference \`why\`, in one line of plain text, ${OMAKASE_TALK.line} characters at most. A longer one is not taken.
 - Write in ${tongue}, whatever language the texts above have, for someone who knows no programming.
 - Say that something works only when it landed and the last review does not name it as broken. Never present a plan, an omission or a problem as working. When little or nothing landed, or nothing was deployed, say so plainly.
+- Where the product did not reach the bar, say so and what is still in the way. Where nobody judged it, never say that it reached it.
+- Where what is above shows that something stands in for payment or an outside service, say that it is a stand-in and that the real service was never tried. Name no other stand-in.
+- Put the stand-ins and what is still in the way into the sentences of the five answers, and into \`differences\` where they differ from the approved proposal.
 - No use of the product is on record. Speak of value, appeal and users as what is possible or meant. Invent no figure, no reaction of a user and no fact that is not above.`
 }
 

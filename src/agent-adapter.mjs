@@ -84,7 +84,7 @@ const proposalParts = { name: string, purpose: string, who: string, instead: str
 RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, plan: { anyOf: [object(proposalParts), { type: 'null' }] } })
 RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(object({ finding: string, answer: string })) })
 RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
-RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string })
+RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string, ready: { type: 'boolean' }, gap: string })
 RESULT_SCHEMAS['omakase-reshape'] = object({ features: listOf(object({ feature: string, title: string, want: string, revises: string, reason: string })), dropped: listOf(object({ feature: string, reason: string })), order: string,
   purpose: string, vision: listOf(string), without: listOf(string), concept: string })
 const REPORT_PAIR = object({ line: string, detail: string })

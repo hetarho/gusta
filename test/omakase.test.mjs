@@ -751,8 +751,9 @@ test('a landed feature brings a look before the next one or the review, and one 
   await p.no('not-next', 'look', { id: 'l9' })
   const picture = (file, more) => ({ path: '/', width: 390, file, ...more })
   for (const bad of [picture('/etc/x.png'), picture('looks/l1/../x.png'), picture('looks/l2/0.png'), picture('looks/l1/0.png', { width: '390' })]) await p.no('value', 'look', { id: 'l1', pictures: [bad] })
-  const { looks: [seen] } = await p.ok('look', { id: 'l1', pictures: [picture('looks/l1/0-390.png')] })
-  assert.deepEqual([seen.seen, seen.feature, seen.pictures], [true, 'f1', [picture('looks/l1/0-390.png')]])
+  for (const missed of [null, '/gone', ['gone'], ['']]) await p.no('value', 'look', { id: 'l1', missed })
+  const { looks: [seen] } = await p.ok('look', { id: 'l1', pictures: [picture('looks/l1/0-390.png')], missed: ['/gone?tab=2'] })
+  assert.deepEqual([seen.seen, seen.feature, seen.pictures, seen.missed], [true, 'f1', [picture('looks/l1/0-390.png')], ['/gone?tab=2']])
   assert.deepEqual(await p.next(), { state: 'building', step: 'look-words', id: 'l1', feature: 'f1', missing: ['p1', 'p2', 'p3'] })
   await p.no('value', 'look-words', { id: 'l1', participant: 'p1', line: '', text: 'x' })
   await p.ok('look-words', { id: 'l1', participant: 'p1', line: 'line', text: 'text' })
@@ -769,7 +770,7 @@ test('a landed feature brings a look before the next one or the review, and one 
   await p.land()
   assert.deepEqual([await p.step(), (await p.next()).id], ['look', 'l2'])
   const { looks } = await p.skipLook()
-  assert.deepEqual([looks[1].seen, looks[1].state, await p.step()], [false, 'skipped', 'final-review'])
+  assert.deepEqual([looks[1].seen, looks[1].missed, looks[1].state, await p.step()], [false, [], 'skipped', 'final-review'])
 })
 
 test('the rest of the plan changes with a decision and a reason for each change', async (t) => {
@@ -793,7 +794,7 @@ test('the rest of the plan changes with a decision and a reason for each change'
   assert.equal((await p.next()).id, 'f3')
 })
 
-test('five features are ahead at most, ten are begun in a cycle, and without any the review follows', async (t) => {
+test('five features are ahead at most, and no count of begun ones refuses one', async (t) => {
   const p = await project(t, THREE, 168)
   await p.build(5)
   const fresh = (count) => Array.from({ length: count }, (_, index) => ({ feature: '', title: `N${index}`, want: 'want', reason: 'better' }))
@@ -801,16 +802,50 @@ test('five features are ahead at most, ten are begun in a cycle, and without any
   let id = await p.look()
   await p.no('ahead', 'reshape', { id, features: [...await ahead(), ...fresh(2)] })
   await p.ok('reshape', { id, features: [...await ahead(), ...fresh(1)] })
-  for (let begun = 2; begun <= 5; begun++) {
+  for (let begun = 2; begun <= 12; begun++) {
     id = await p.look()
     await p.ok('reshape', { id, features: [...await ahead(), ...fresh(1)] })
   }
   id = await p.look()
-  await p.no('ahead', 'reshape', { id, features: [...await ahead(), ...fresh(1)] })
-  await p.ok('reshape', { id, features: await ahead() })
-  id = await p.look()
   const { state } = await p.ok('reshape', { id, features: [], dropped: (await ahead()).map(({ feature }) => ({ feature, reason: 'enough' })) })
   assert.deepEqual([state, await p.step()], ['checking', 'final-review'])
+})
+
+test('the building ends only where most of those who judged say that the product reaches the bar', async (t) => {
+  // said: what each participant says. null: it is skipped. undefined: a message from before `ready`.
+  const judged = async (said, count = 2) => {
+    const p = await project(t)
+    await p.build(count)
+    await p.land()
+    const { id } = await p.next()
+    await p.ok('look', { id })
+    for (const [index, ready] of said.entries()) {
+      const participant = `p${index + 1}`, words = { id, participant, line: 'line', text: 'text' }
+      if (ready === null) await p.ok('skip', { participant })
+      else await p.ok('look-words', { ...words, ...(ready === undefined ? {} : { ready, gap: 'no way back ' }) })
+    }
+    const dropped = count > 1 ? [{ feature: 'f2', reason: 'enough' }] : []
+    return { p, end: { id, features: [], dropped } }
+  }
+  for (const said of [[false, false, false], [true, false, false], [true, false, null], [false, undefined, undefined]]) {
+    const { p, end } = await judged(said)
+    await p.no('bar', 'reshape', end)
+  }
+  for (const said of [[true, true, false], [true, null, null], [undefined, undefined, undefined], [null, null, null]]) {
+    const { p, end } = await judged(said)
+    assert.equal((await p.ok('reshape', end)).state, 'checking', String(said))
+  }
+  const { p, end: { id } } = await judged([true, false])
+  assert.deepEqual((await p.read()).looks[0].words.map(({ ready, gap }) => [ready, gap]), [[true, ''], [false, 'no way back']])
+  await p.no('value', 'look-words', { id, participant: 'p3', line: 'line', text: 'text', ready: false, gap: ' ' })
+  await p.no('value', 'look-words', { id, participant: 'p3', line: 'line', text: 'text', ready: false })
+  // A look that fails twice leaves what is planned, and with nothing planned the review follows.
+  for (const [count, step] of [[2, 'feature'], [1, 'final-review']]) {
+    const refused = await judged([false, false, false], count)
+    await refused.p.no('bar', 'reshape', refused.end)
+    for (let time = 0; time < OMAKASE.lookFailures; time++) await refused.p.ok('look-failed', { id: refused.end.id })
+    assert.equal(await refused.p.step(), step)
+  }
 })
 
 test('in the last part of the period no look begins, one that has begun is finished, and an older record gets none for what had landed', async (t) => {

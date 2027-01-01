@@ -20,10 +20,10 @@ import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
-// of the period in which no feature and no look starts. begun: the features that one cycle may begin. lookFailures: how often a
+// of the period in which no feature and no look starts. lookFailures: how often a
 // session of one look may fail before the work goes on without it. text: characters of the owner's direction, advice or words about a proposal.
 // proposalHours: the time to a proposal, from the start, `more` or `another`.
-export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5, begun: 10, lookFailures: 2,
+export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5, lookFailures: 2,
   leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000, proposalHours: 24 })
 // `proposing`, where the work waits for the owner's approval, is none of these.
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
@@ -321,7 +321,8 @@ const REFUSED = {
   recorded: '이미 기록했습니다. 다시 묻지 않습니다.',
   participant: '지금 토론에 참여하는 에이전트가 아니거나 같은 모델이 이미 참여하고 있습니다.',
   features: `기능은 한 번에 1개 이상 ${OMAKASE.features}개 이하로 계획합니다.`,
-  ahead: `남은 기능은 ${OMAKASE.features}개까지, 한 회차에 시작하는 기능은 ${OMAKASE.begun}개까지입니다.`,
+  ahead: `남은 기능은 ${OMAKASE.features}개까지입니다.`,
+  bar: '참가자의 절반 넘게 제품이 기준에 닿았다고 하기 전에는 남은 기능 없이 만들기를 끝낼 수 없습니다. 가장 크게 가로막는 것을 푸는 기능을 남기세요.',
   approved: '소유자가 승인한 사람과 상황, 지금 쓰는 것, 더 나은 점은 바꿀 수 없습니다.',
   reshape: '남은 기능을 빠짐없이 한 번씩 적고, 바꾼 것마다 이유를 적으세요.',
   value: `값이 빠졌거나 맞지 않습니다. 기간은 ${OMAKASE.hours.join('|')}시간, 글은 ${OMAKASE.text}자 이하, 언어는 ${LANGUAGES.join(' 또는 ')}입니다.`,
@@ -429,22 +430,23 @@ const DUE = {
     return done
   },
   // The three steps of a look take its `id`, as `next` named it. pictures: [{ path, width, file }], empty where none was taken.
-  look(record, { id, pictures = [] }, at) {
+  look(record, { id, pictures = [], missed = [] }, at) {
     const due = currentLook(record, at)
-    return id !== due.id ? refuse('not-next') : outcome(beginLook(record, due, pictures, at))
+    return id !== due.id ? refuse('not-next') : outcome(beginLook(record, due, { pictures, missed }, at))
   },
-  'look-words'(record, { id, participant, line, text }, at) {
+  'look-words'(record, { id, participant, line, text, ready, gap }, at) {
     const look = currentLook(record, at)
     if (id !== look.id) return refuse('not-next')
-    if (!isText(line) || !isText(text)) return refuse('value')
+    if (!isText(line) || !isText(text) || ready === false && !isText(gap)) return refuse('value')
     if (!lookStep(record, look).missing.includes(participant)) return refuse(seated(record).some((seat) => seat.id === participant) ? 'recorded' : 'participant')
-    look.words.push({ participant, line: line.trim(), text: text.trim(), at: iso(at) })
+    const judged = typeof ready === 'boolean' ? { ready, gap: ready ? '' : gap.trim() } : {}
+    look.words.push({ participant, line: line.trim(), text: text.trim(), ...judged, at: iso(at) })
     return OK
   },
   // `language`: that of the decisions, which the owner reads.
   reshape(record, { id, language, ...input }, at) {
     const look = currentLook(record, at), t = translator([language, record.language].find(isOmakaseLanguage) ?? 'en')
-    return id !== look.id ? refuse('not-next') : outcome(reshape(record, look, input, { at, most: { ahead: OMAKASE.features, begun: OMAKASE.begun }, t }))
+    return id !== look.id ? refuse('not-next') : outcome(reshape(record, look, input, { at, most: { ahead: OMAKASE.features }, t }))
   },
   'final-review': (record, input, at) => review(record, 'final', input, at),
   // A repair ended, whether or not it landed: the review looks again.
