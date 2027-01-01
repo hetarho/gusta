@@ -3369,6 +3369,22 @@
         "verificationCommands": []
       },
       "reason": "merged"
+    },
+    "524ec7657c057e3bbaed8c38": {
+      "id": "524ec7657c057e3bbaed8c38",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "pvclose",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-pvclose-4f4bd09d",
+      "head": "6e449ffffe434f0105bbd40cd2fea4ddeb0918f2",
+      "land": "develop",
+      "status": "working",
+      "at": "2027-01-01T00:58:13.683Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
