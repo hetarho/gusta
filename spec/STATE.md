@@ -40,8 +40,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 121 | 121 | - | 0 |
-| WEB | 131 | 131 | - | 0 |
+| ARCH | 122 | 122 | - | 0 |
+| WEB | 132 | 132 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -59,6 +59,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1031 | Keep and count what became of each Yammy proposal | ARCH | - | todo |
 | T1032 | Set the options of a Yammy proposal side by side in the request to the owner | ARCH | T1031 | todo |
+| T1033 | Let any number of omakase projects work at the same time | ARCH WEB | - | todo |
+| T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | todo |
 | T1035 | Light the dot of an omakase room only for answers to the owner | WEB | - | todo |
 | T1036 | Light the row of an omakase room that waits for the owner | WEB | - | todo |
 
@@ -84,6 +86,7 @@ gusta-registered: true
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1031 T1032
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
+- gusta-implement-task T1033 (any number of omakase projects at the same time: T1033 first, then T1034)
 - gusta-implement-task T1021 (letters between projects: lane letters-core T1021 T1022 T1023 T1024 in order; lane letters-web T1025 T1026 after T1023)
 - gusta-implement-task T1015 (pictures in every Yammy run: T1015 first, then T1016)
 - gusta-implement-task T950 (work named by its conversation: T950 first, then T951, T952; T953 T955 T954 after T951)
