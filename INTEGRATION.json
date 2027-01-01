@@ -3482,10 +3482,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-omkmany-4b3c0a77",
-      "head": "39d0a4285d78e37bbeada4c54c5785dd5e064092",
+      "head": "073114cfeb743b5e3aaf37a33f91c23effee7385",
       "land": "develop",
-      "status": "paused",
-      "at": "2027-01-01T12:29:24.676Z",
+      "status": "working",
+      "at": "2027-01-01T12:34:45.976Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "held-wait"
