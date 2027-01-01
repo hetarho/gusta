@@ -102,13 +102,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1031 | yamexp | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 2027-01-01T12:27Z |
-| T1036 | omarow | gusta-session-start-omarow-186e72b9 | d3b25c35dbc1 | 2027-01-01T12:29Z |
-| T1037 | yamexp | gusta-session-start-yamexp-be5432d0 | 8f230f1ba4e5 | 2027-01-01T12:31Z |
-| T1032 | yamexp | gusta-session-start-yamexp-be5432d0 | 1351c4d25c77 | 2027-01-01T12:33Z |
-| T1035 | omarow | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 2027-01-01T12:34Z |
-| T1033 | omkmany | gusta-session-start-omkmany-4b3c0a77 | 9330b4878d4e | 2027-01-01T13:04Z |
-| T1034 | omkmany | gusta-session-start-omkmany-4b3c0a77 | f021052f92fc | 2027-01-01T13:26Z |
 
 ## log
 - 270101 gusta-create-task T1038 from WEB-53 r133
