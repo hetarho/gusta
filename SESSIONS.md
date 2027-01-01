@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:34Z | - | gusta-session-start-yamexp-be5432d0 | 41b49d33fe67 | 19db370ce8f34b2776092f8d |
 | omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:34Z | - | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 0d1ee975c85c5dbf3ec93583 |
 | omkmany | srv2304254 | autopilot | 2027-01-01T12:28Z | 2027-01-01T12:28Z | - | gusta-session-start-omkmany-4b3c0a77 | 39d0a4285d78 | 667df3db1c5613bb53feabbc |
 
@@ -96,7 +95,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| yamexp | 2027-01-01T12:25Z | yammy-choice | T1031 T1032 T1037 |
 | omarow | 2027-01-01T12:27Z | - | T1035 T1036 |
 | omkmany | 2027-01-01T12:28Z | omkmany | T1033 T1034 |
 
@@ -114,6 +112,7 @@ gusta-kind: sessions
 | T1035 | omarow | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 2027-01-01T12:34Z |
 
 ## log
+- 270101 ended the reservation of yamexp at 2027-01-01T12:34Z
 - 270101 T1035 done
 - 270101 T1032 done
 - 270101 T1037 done
@@ -133,4 +132,3 @@ gusta-kind: sessions
 - 270101 ended the reservation of letters at 2027-01-01T04:53Z
 - 270101 T1028 done
 - 270101 ended the reservation of letters at 2027-01-01T04:32Z
-- 270101 T1026 done
