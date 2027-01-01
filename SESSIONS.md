@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | yammypic | srv2304254 | autopilot | 2027-01-01T00:50Z | 2027-01-01T00:57Z | - | gusta-session-start-yammypic-0fc87567 | 6e449ffffe43 | 33b33bba64b7a2f5b5341063 |
-| pvclose | srv2304254 | autopilot | 2027-01-01T00:59Z | 2027-01-01T01:09Z | T1018 | gusta-session-start-pvclose-4f4bd09d | 804bbd1e47a7 | 524ec7657c057e3bbaed8c38 |
+| pvclose | srv2304254 | autopilot | 2027-01-01T00:59Z | 2027-01-01T01:12Z | - | gusta-session-start-pvclose-4f4bd09d | ad3ce06c3f7a | 524ec7657c057e3bbaed8c38 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -103,8 +103,10 @@ gusta-kind: sessions
 | T1015 | yammypic | gusta-session-start-yammypic-0fc87567 | ab0906962860 | 2027-01-01T00:53Z |
 | T1016 | yammypic | gusta-session-start-yammypic-0fc87567 | ce9a094ee66c | 2027-01-01T00:55Z |
 | T1017 | pvclose | gusta-session-start-pvclose-4f4bd09d | 8372bb4c9864 | 2027-01-01T01:07Z |
+| T1018 | pvclose | gusta-session-start-pvclose-4f4bd09d | ad3ce06c3f7a | 2027-01-01T01:12Z |
 
 ## log
+- 270101 T1018 done
 - 270101 T1017 done
 - 270101 sketch project-letters start
 - 270101 T1016 done
@@ -124,4 +126,3 @@ gusta-kind: sessions
 - 261231 T1004 done
 - 261231 sketch omakase-owner-approval: VISION-3 r3, ARCH-59 r116, WEB-73 r126, T1004-T1013
 - 261231 sketch omakase-owner-approval start
-- 261231 T1003: the owner released the hold of the check that could not be compared; its tests pass on d3fc6ee11 and an independent review approved
