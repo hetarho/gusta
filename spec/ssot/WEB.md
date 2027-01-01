@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r131 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r132 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1082,7 +1082,10 @@ gusta-first: [1, 2, 5]
       - For these three texts the server falls back to its display language if the recorded language is missing or unreadable, then to English if neither is available. A language lookup failure never prevents closing a proposal or saving advice.
       - This applies only to new writing in Omakase. Ordinary Yammy messages and past writing stay as they are.
   - The sheet says what the press allows: a new project and the provider quota of the discussion. It says that a proposal follows, that nothing is built before the owner approves it, and that the period begins there.
-  - The start is refused with the reason and the next step while an omakase project works, fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
+  - The start, an approval and Give more are refused with the reason and the next step while fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
+  - While other omakase projects work →=ARCH-59, a notice says how many, that they share the provider quota, and that each can get less done in its period. ← the owner decides, and only needs to know the cost
+    - It stands beside what the press allows, at each press that begins work: the start, Approve, Another idea →=WEB-73 and Give more →=WEB-70.
+    - It is no warning to confirm: it asks nothing and holds back no press. The count is the one read when the sheet or the answers of the proposal appeared. When it cannot be read, the press works without the notice.
   - Only a trusted device starts one, approves its proposal, asks for another idea, gives it more or puts it away. An external session does not. ← the press publishes
     - An external session with the room in its scope →=WEB-32 reads the work, gives advice, stops it, lets it go on and takes it over. It is not told the tools and the models of the participants →~WEB-67.
   - The room opens at once, before anything is decided, and is called by words that say its name is being chosen. The settled name replaces them everywhere. The folder keeps its first name.
@@ -1287,6 +1290,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r132 270101 WEB-68✎ A start was refused while another omakase project worked → it is allowed, and a notice at each press that begins work says how many others work.
 - r131 270101 WEB-68✎ WEB-10✎ A waiting omakase room differed on home by its status text alone → its row is lit with a question mark and a pill. Every result lit its unread dot → only one of a conversation that is not the agents' own.
 - r130 270101 WEB-57✎ 21 → 22 subcommands refuse without a server, with `letter` in the host group and among the answers to a session.
 - r129 270101 WEB-74+ The lobby alone handed work to a project, one way → a project asks another by letter, the owner allows each one, and the end comes back by itself. · WEB-75+ A letter waits, is answered and is followed on a card in the conversation.
