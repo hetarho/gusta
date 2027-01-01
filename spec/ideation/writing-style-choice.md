@@ -15,7 +15,11 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] It holds for every project of the owner, and can be picked again at any time ← recommended: the style belongs to the reader
 - [?] It covers what is written to the owner: answers, proposals of Yammy, questions. The spec, code and commits keep their own rules ← recommended
 - [?] The fixed words of the screens follow later, if at all ← recommended: they are the product's text and are the same for every owner
-- [o] First pick, blind: notes (a headline, short bullets without full sentences, then one plain question) over formal and full, spoken and soft, plain and short ← the owner's pick 270101; to be confirmed on a second message of another kind
+- [o] First pick, blind: notes (a headline, short bullets without full sentences, then one plain question) over formal and full, spoken and soft, plain and short ← the owner's pick 270101
+- [o] Second pick, blind, on a message that explains a cause and asks for a decision: short full sentences for the explanation, bullets only for the options set side by side, one question at the end; over notes throughout and over spoken and soft ← the owner's pick 270101
+- [o] So the style is one rule with two forms: explain in short formal sentences, set side by side in bullets. One sample would have missed it: the choice shows a report and a decision ← the two picks differ
+- [?] The guide travels the way of the learned defaults, as its own entry with an example longer than one line ← recommended: every session GUSTA starts carries those already →~ARCH-39
+- [?] A guide with the picked text as its example keeps the form on both models tried, claude-opus-5-6 and gpt-6.3-astra, three messages each ← read by the coordinator; the owner's blind judgement is open
 - [x] A learned default alone →~ARCH-39 ← one line of at most 160 characters holds no example, and it is learned from repeated complaints, not from a choice
 
 ## shape
@@ -35,4 +39,4 @@ Core value: the owner sets by reading, not by describing, how every session writ
 - [?] WEB: whether the choice and the present style have a place in the menu
 
 ## open
-- Does the notes style hold for a message that explains a cause and asks for a decision, or does the owner want sentences there? The second blind message asks it.
+- Which model writes more comfortably under the same guide? The owner judges two unnamed sets of 270101; a Gemini set follows.
