@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1018 | Explain showcase lifetimes in preview list and support project stop --landed | WEB ARCH | T1017 | todo |
+| T1018 | Explain showcase lifetimes in preview list and support project stop --landed | WEB ARCH | T1017 | doing@270101.pvclose |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

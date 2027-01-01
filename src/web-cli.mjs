@@ -114,17 +114,24 @@ async function projectFolder(folder) {
 }
 
 // `preview list` and `preview stop` for the owner: they only ask the running server.
-async function serverPreviews([step, ...args], { t, load = loadModule, env = process.env, stdout = process.stdout }) {
+async function serverPreviews([step, ...args], { t, load = loadModule, env = process.env, stdout = process.stdout, now }) {
   let parsed
-  try { parsed = parseArgs({ args, options: { target: { type: 'string' }, json: { type: 'boolean' } }, allowPositionals: step === 'stop' }) }
+  try { parsed = parseArgs({ args, options: { target: { type: 'string' }, json: { type: 'boolean' }, ...(step === 'stop' && { landed: { type: 'boolean' } }) }, allowPositionals: step === 'stop' }) }
   catch (error) { throw new SkillPackageError(error.message) }
   const { values, positionals: [wanted] } = parsed
   const root = await projectFolder(values.target ?? process.cwd())
   if (!root) throw new SkillPackageError(t('Run this in a project folder.', '프로젝트 폴더에서 실행하세요.'))
-  const { previewsOf, withdraw } = await load('./publish-preview-sources.mjs')
-  const previews = await previewsOf(root, { env })
+  const { previewList, previewsOf, stopLanded, withdraw } = await load('./publish-preview-sources.mjs')
   const print = (value, text) => { stdout.write(`${values.json ? JSON.stringify(value) : text}\n`) }
-  if (step === 'list') return print(previews, previews.map(({ id, kind, name, url }) => `${id}  ${kind}  ${name}  ${url}`).join('\n') || t('No open previews.', '열린 미리보기가 없습니다.'))
+  if (values.landed) {
+    const { text, ...result } = await stopLanded(root, [wanted], t, { env })
+    return print(result, text)
+  }
+  const previews = await previewsOf(root, { env })
+  if (step === 'list') {
+    const list = previewList(previews, t, now)
+    return print(list.previews, list.text)
+  }
   const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
   if (!found) throw new SkillPackageError(t(`This project has no open preview ${wanted ?? ''}.`, `이 프로젝트에 열린 미리보기 ${wanted ?? ''}가 없습니다.`))
   if (!await withdraw({ root, id: found.id }, { env })) throw new SkillPackageError(t(`The server did not close ${wanted}.`, `서버가 ${wanted}를 닫지 못했습니다.`))

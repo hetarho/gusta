@@ -230,7 +230,7 @@ test('a preview answers every caller on every machine as it did before the core 
   }
   const now = async (step, { dev, ...caller }) => {
     let seen, handed
-    const load = async file => file === './publish-preview-sources.mjs' ? { previewsOf: async () => { seen = 'asks the server'; return [] } }
+    const load = async file => file === './publish-preview-sources.mjs' ? { ...await import('../src/publish-preview-sources.mjs'), previewsOf: async () => { seen = 'asks the server'; return [] } }
       : { previewCLI: (command, args, { check }) => { handed = check; return [file, 'previewCLI', command, args] } }
     const inTerminal = async () => { seen = 'is handed over'; return 0 }
     const args = ['preview', step, '--target', project]
@@ -326,14 +326,14 @@ test('the service user lists and stops the previews of a project without running
   const open = { id: 'p1', kind: 'branch', name: 'topic', url: 'http://p1.test/' }, asked = []
   const load = async file => {
     assert.equal(file, './publish-preview-sources.mjs')
-    return { previewsOf: async root => { asked.push(root); return [open] }, withdraw: async which => { asked.push(which); return {} } }
+    return { ...await import('../src/publish-preview-sources.mjs'), previewsOf: async root => { asked.push(root); return [open] }, withdraw: async which => { asked.push(which); return {} } }
   }
   const call = async (command, args) => ({ code: args.at(-1).endsWith('-work') ? 1 : 0, stderr: '', stdout: { getent: 'gusta:x:990:990::/home/gusta:/bin/bash', stat: '0 41ed', cat: '990' }[command] ?? '' })
   let text = ''
   const preview = (...rest) => webCLI(['preview', ...rest], { load, env: {}, stdout: { write: chunk => { text += chunk } }, serviceUser: { call, uid: 990, platform: 'linux' } })
   await preview('list', '--target', path.join(main, 'src'))
   await preview('stop', 'topic', '--target', tree)
-  assert.match(text, /^p1  branch  topic  http:\/\/p1\.test\/\n.*topic\n$/)
+  assert.match(text, /^p1  branch  topic  http:\/\/p1\.test\/  .+ · .+\n.*topic\n$/)
   assert.deepEqual(asked, [main, main, { root: main, id: 'p1' }])
   await assert.rejects(preview('stop', 'other', '--target', main), /other/)
 })

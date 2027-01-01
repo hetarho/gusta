@@ -680,7 +680,19 @@ import { ENV } from './env-names.mjs'
  *   (WEB-6). The registry keeps it with the entry. No view carries it. A new branch closes the earlier landed branch
  *   previews of the same conversation, unless `keepPrevious` is true. That is never kept.
  * @property {(id: string) => Promise<void>} close
- * @property {(project?: string) => Promise<object[]>} list
+ * @property {(project?: string) => Promise<PreviewRow[]>} list closes what has to close first
+ * @property {(asked: {project: string}) => Promise<{closed: string[]}>} closeLanded closes the project's branch previews whose
+ *   work has landed, whichever conversation opened them, and never the land branch's own. `closed` holds their ids.
+ *
+ * @typedef {object} PreviewRow an open preview as the list shows it, with what closes it next (WEB-6)
+ * @property {string} id
+ * @property {'branch' | 'variant' | 'sketch'} kind
+ * @property {string} name
+ * @property {string} url
+ * @property {'landed' | 'ahead' | 'unknown' | 'land-branch' | 'not-applicable'} landing
+ * @property {'idle' | 'landing' | 'unknown' | 'settlement'} closesOn
+ * @property {string} [idleUntil] ISO time: when it closes if nobody opens it. Only with closesOn `idle`.
+ * @property {boolean} replaceable the next branch showcase of its conversation closes it
  *
  * @typedef {object} WebContext passed to every service module
  * @property {NodeJS.ProcessEnv} env

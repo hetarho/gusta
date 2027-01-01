@@ -6,7 +6,7 @@ import { parseArgs } from 'node:util'
 import { BRANCH_SERVE, freePort as portBeside, nameOf, serveSteps } from './branch-serve.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { serverFile } from './web-contract.mjs'
-import { announce, announceFailure, mainRoot, previewsOf, withdraw } from './publish-preview-sources.mjs'
+import { announce, announceFailure, mainRoot, previewList, previewsOf, stopLanded, withdraw } from './publish-preview-sources.mjs'
 import { atomicJSON, controlTransaction, processAlive, readJSON } from './loop-control.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { probeView } from './vibe-ab.mjs'
@@ -89,8 +89,9 @@ async function start({ values, root, workspace, env, t, removeTree, steps: { tip
   })
 }
 
-async function stop({ positionals: [wanted], root, env, t }) {
-  if (!wanted) fail(t('Name a preview: gusta web preview stop <id|branch>', '미리보기를 지정하세요: gusta web preview stop <id|branch>'))
+async function stop({ values, positionals: [wanted], root, env, t }) {
+  if (values.landed) return stopLanded(root, [wanted, values.branch], t, { env })
+  if (!wanted) fail(t('Name a preview: gusta web preview stop <id|branch|--landed>', '미리보기를 지정하세요: gusta web preview stop <id|branch|--landed>'))
   const previews = await previewsOf(root, { env })
   const found = previews.find(({ id }) => id === wanted) ?? previews.find(({ kind, name }) => kind === 'branch' && name === wanted)
   if (!found) fail(t(`This project has no open preview ${wanted}.`, `이 프로젝트에 열린 미리보기 ${wanted}가 없습니다.`))
@@ -98,28 +99,31 @@ async function stop({ positionals: [wanted], root, env, t }) {
   return found
 }
 
+// `json`: what --json prints, where it is not the result itself.
 const COMMANDS = {
   start: { run: start, text: ({ url }) => url },
-  stop: { run: stop, text: ({ name }, t) => t(`Closed: ${name}`, `닫음: ${name}`) },
+  stop: { run: stop, json: ({ text, ...result }) => result, text: ({ text, name }, t) => text ?? t(`Closed: ${name}`, `닫음: ${name}`) },
   list: {
-    run: ({ root, env }) => previewsOf(root, { env }),
-    text: (previews, t) => previews.map(({ id, kind, name, url }) => `${id}  ${kind}  ${name}  ${url}`).join('\n') || t('No open previews.', '열린 미리보기가 없습니다.'),
+    run: async ({ root, env, t, now }) => previewList(await previewsOf(root, { env }), t, now),
+    json: ({ previews }) => previews,
+    text: ({ text }) => text,
   },
 }
 
 // `check` is the answer of `previewRoute` (src/web-cli.mjs) on who may start one. `removeTree` stands in for the removal of a
-// failed start's worktree.
-export async function previewCLI(_command, [step, ...args], { env = process.env, stdout = process.stdout, removeTree, check } = {}) {
+// failed start's worktree, and `now` for the time the list counts from.
+export async function previewCLI(_command, [step, ...args], { env = process.env, stdout = process.stdout, removeTree, check, now } = {}) {
   const t = translator(await readUiLanguage())
   if (!Object.hasOwn(COMMANDS, step ?? '')) fail(t('Use: gusta web preview <start|stop|list>', '사용법: gusta web preview <start|stop|list>'))
   let parsed
-  try { parsed = parseArgs({ args, options: OPTIONS, allowPositionals: step === 'stop' }) }
+  try { parsed = parseArgs({ args, options: { ...OPTIONS, ...(step === 'stop' && { landed: { type: 'boolean' } }) }, allowPositionals: step === 'stop' }) }
   catch (error) { fail(error.message) }
   const { values, positionals } = parsed
   // A start alone serves, and it needs the answer before Git runs in the project. The others only ask the registry.
   const steps = step === 'start' ? serveSteps(check) : undefined
   const workspace = await inspectWorkspace({ targetRoot: values.target })
   if (!workspace.git?.head) fail(t('Run this in a project folder with a commit.', '커밋이 있는 프로젝트 폴더에서 실행하세요.'))
-  const result = await COMMANDS[step].run({ values, positionals, workspace, root: mainRoot(workspace), env, t, removeTree, steps })
-  stdout.write(`${values.json ? JSON.stringify(result) : COMMANDS[step].text(result, t)}\n`)
+  const { run, text, json = result => result } = COMMANDS[step]
+  const result = await run({ values, positionals, workspace, root: mainRoot(workspace), env, t, removeTree, steps, now })
+  stdout.write(`${values.json ? JSON.stringify(json(result)) : text(result, t)}\n`)
 }

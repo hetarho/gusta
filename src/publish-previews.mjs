@@ -4,6 +4,8 @@
 //     conversation = the one whose session opens it: the line of its closing stands there (WEB-6)
 //     keepPrevious = true: this open closes none of the conversation's earlier landed showcases
 //   {close: {id} | {project, kind?, name?}}
+//   {closeLanded: {project}}  closes the project's finished branch showcases and answers {closed: [ids]}. A key of its own: a
+//     server that does not know it refuses, where it would read an unknown filter of `close` as the whole project
 //   {failed: {project, name, reason, kind?}}
 // Project route: GET /project/preview and POST with the same bodies. The project is the token's and stop takes a pid only.
 // Events on stream `system`, kind `previews`: {opened: preview}, {failed: {project, name, reason}} and
@@ -39,6 +41,7 @@ export const PREVIEW_IDLE_MS = 24 * 60 * 60 * 1000
 const WHY = { branchGone: 'its branch is gone', landed: 'its branch landed', serverGone: 'server gone', idle: 'not opened for 24 hours', replaced: 'the conversation opened another showcase' }
 // Why the room reads that a preview closed when it was asked to: by the owner, or by the session that served it.
 const ASKED = 'closed on request'
+const ASKED_LANDED = 'closed on request after landing'
 const ROOM = 'room:'
 // What the owner reads of a preview: a sketch, or a showcase for a variant and for a branch's working screen (WEB-6).
 const shownWord = kind => kind === 'sketch' ? 'sketch' : 'showcase'
@@ -421,14 +424,30 @@ export async function create({ env, root, settings: initial, journal, services, 
   // itself stays as the reference to compare with. `branch`: what `branchOf` reads now.
   const isRetirable = (entry, branch) => entry.kind === 'branch' && branch?.state === 'landed' && !branch.isLand
 
+  // Those of `candidates` that are finished as Git reads them now.
+  async function finishedOf(candidates) {
+    const checked = await Promise.all(candidates.map(async entry => ({ entry, branch: await branchOf(entry) })))
+    // An entry opened again during the check is a new object.
+    return checked.filter(({ entry, branch }) => entries.get(entry.id) === entry && isRetirable(entry, branch)).map(({ entry }) => entry)
+  }
+
+  // What the list says of an entry that stands after a check: whether its work landed, and what closes it next. `idleUntil`
+  // only where idling closes it, `replaceable` when a later showcase of its conversation does. `branch`: what that check read.
+  function closingOf(entry, branch) {
+    const answer = (landing, closesOn, more) => ({ landing, closesOn, replaceable: isRetirable(entry, branch) && Boolean(entry.conversation), ...more })
+    if (entry.kind !== 'branch') return answer('not-applicable', 'settlement')
+    if (branch?.state === 'ahead') return answer('ahead', 'landing')
+    // `closes` has closed any landed one that is not idling towards its end.
+    if (branch?.state !== 'landed') return answer(branch?.isLand ? 'land-branch' : 'unknown', 'unknown')
+    return answer(branch.isLand ? 'land-branch' : 'landed', 'idle', { idleUntil: new Date(Date.parse(entry.lastSeenAt) + PREVIEW_IDLE_MS).toISOString() })
+  }
+
   // Closes those of `earlier` that are finished and adds them to `closed`. The opening they give way to stands, so a
   // failure here never fails it.
   async function retire(earlier, closed) {
     try {
-      const checked = await Promise.all(earlier.map(async entry => ({ entry, branch: await branchOf(entry) })))
-      // An entry opened again during the check is a new object.
-      const finished = checked.filter(({ entry, branch }) => entries.get(entry.id) === entry && isRetirable(entry, branch))
-      for (const { entry } of finished) noteClosed(closed, [entry], WHY.replaced, end(entry, 'closed'))
+      const finished = await finishedOf(earlier)
+      for (const entry of finished) noteClosed(closed, [entry], WHY.replaced, end(entry, 'closed'))
       if (finished.length) await save()
     } catch (error) { process.emitWarning(`The earlier showcases were not closed (${error.code ?? error.message}).`) }
   }
@@ -438,6 +457,7 @@ export async function create({ env, root, settings: initial, journal, services, 
 
   // `alive: false` leaves out the check that a server still answers. `settle`: see choicesOf.
   // `closed`: what closes is added to it and the caller tells it. Without one it is told here.
+  // Returns entry → what `branchOf` read of it.
   async function prune(keep = () => false, { alive = true, settle = false, closed: gathered } = {}) {
     const all = [...entries.values()].filter(entry => !keep(entry))
     const [checked, choices] = await Promise.all([Promise.all(all.map(async entry => {
@@ -469,6 +489,7 @@ export async function create({ env, root, settings: initial, journal, services, 
     }
     if (!gathered) tellClosed(closed)
     if (changed || closed.size) await save()
+    return new Map(checked.map(({ entry, branch }) => [entry, branch]))
   }
 
   // Tells each conversation that opened some of them once, in one line, which of its sketches and showcases closed and why, when
@@ -488,12 +509,12 @@ export async function create({ env, root, settings: initial, journal, services, 
   }
 
   // Closes the entries someone asked to close.
-  async function closeAsked(asked) {
+  async function closeAsked(asked, why = ASKED) {
     const closed = new Map()
     const stopping = asked.filter(entry => entries.get(entry.id) === entry).map(entry => {
       remove(entry, 'closed')
       const stopped = stopProcess(entry)
-      closed.set(entry.project, [...closed.get(entry.project) ?? [], { entries: [entry], why: ASKED, done: dropTreeOf(entry, stopped) }])
+      closed.set(entry.project, [...closed.get(entry.project) ?? [], { entries: [entry], why, done: dropTreeOf(entry, stopped) }])
       return stopped
     })
     tellClosed(closed)
@@ -635,8 +656,9 @@ export async function create({ env, root, settings: initial, journal, services, 
     },
 
     async list(project) {
-      await prune()
-      return [...entries.values()].filter(entry => !project || entry.project === project).map(view)
+      const branches = await prune()
+      return [...entries.values()].filter(entry => !project || entry.project === project)
+        .map(entry => ({ ...view(entry), ...closingOf(entry, branches.get(entry)) }))
     },
 
     // The registry as it is, for a reader that must change nothing: no check, so nothing closes and no room is told.
@@ -653,6 +675,16 @@ export async function create({ env, root, settings: initial, journal, services, 
       const found = [...entries.values()].filter(entry => wanted.every(([key, value]) => entry[key] === value))
       await closeAsked(found)
       return { closed: found.map(entry => entry.id) }
+    },
+
+    // Every branch showcase of the project whose work has landed, whichever conversation opened it, also none.
+    async closeLanded({ project: asked } = {}) {
+      if (!isText(asked)) throw refusal(400, 'Name the project whose landed showcases close.')
+      const project = services.projects ? (await services.projects.find(asked))?.id : asked
+      if (!project) throw refusal(404, `This server has no project ${asked}.`)
+      const finished = await finishedOf([...entries.values()].filter(entry => entry.kind === 'branch' && entry.project === project))
+      await closeAsked(finished, ASKED_LANDED)
+      return { closed: finished.map(({ id }) => id) }
     },
 
     // `kind` says which the owner reads that it was. A sender that names none failed to open one or the other.
@@ -726,8 +758,9 @@ export function routes(context, service) {
   const change = (body, options) => {
     if (body?.open) return service.open(body.open, options)
     if (body?.close) return service.closeMatching(body.close)
+    if (body?.closeLanded) return service.closeLanded(body.closeLanded)
     if (body?.failed) return service.failed(body.failed)
-    throw refusal(400, 'Send one of open, close or failed.')
+    throw refusal(400, 'Send one of open, close, closeLanded or failed.')
   }
   // The project is the token's, whatever the body names. A stop command would run with the server's rights.
   const own = (body, project) => {
@@ -735,6 +768,7 @@ export function routes(context, service) {
     return {
       open: body?.open && { ...body.open, project, stop: pid === undefined ? undefined : { pid } },
       close: body?.close && { ...body.close, project },
+      closeLanded: body?.closeLanded && { project },
       failed: body?.failed && { ...body.failed, project },
     }
   }

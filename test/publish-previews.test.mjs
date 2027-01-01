@@ -78,19 +78,22 @@ function machine(t, settings = {}) {
 // Opened by a session of the conversation c1, unless `extra` says otherwise.
 const branch = (name, port, extra) => ({ project: 'aaa', kind: 'branch', name, port, conversation: 'c1', ...extra })
 const names = async service => (await service.list()).map(({ name }) => name)
+// What the list adds to what an open returns.
+const closing = ({ landing, closesOn, idleUntil, replaceable }) => ({ landing, closesOn, replaceable, ...(idleUntil && { idleUntil }) })
+const opened = ({ landing, closesOn, idleUntil, replaceable, ...row }) => row
 const closed = world => world.events.filter(({ data }) => data.closed).map(({ data: { closed: { project, name, reason } } }) => [project, name, reason])
 
 test('an address is built from the name and project and survives a restart and a new port', async t => {
   const { start } = machine(t)
   const first = await start()
-  const opened = await first.service.open(branch('feat/New Cart', 5001))
-  assert.equal(opened.url, 'https://feat-new-cart--shop.preview.example.com')
+  const before = await first.service.open(branch('feat/New Cart', 5001))
+  assert.equal(before.url, 'https://feat-new-cart--shop.preview.example.com')
   await first.dispose()
   const { service } = await start()
-  assert.deepEqual(await service.list('aaa'), [opened])
-  assert.deepEqual(service.route('feat-new-cart--shop'), { id: opened.id, port: 5001 })
+  assert.deepEqual((await service.list('aaa')).map(opened), [before])
+  assert.deepEqual(service.route('feat-new-cart--shop'), { id: before.id, port: 5001 })
   const again = await service.open(branch('feat/New Cart', 5002))
-  assert.deepEqual([again.id, again.url, again.port], [opened.id, opened.url, 5002])
+  assert.deepEqual([again.id, again.url, again.port], [before.id, before.url, 5002])
   assert.deepEqual(await service.list('bbb'), [])
 })
 
@@ -654,17 +657,17 @@ test('the project routes take the project from the token, whatever the body or q
   const theirs = await service.open({ ...branch('theirs', 5002), project: 'bbb' })
   const { list, post } = projectChannel(context, service, 'aaa')
 
-  const opened = await post({ open: { ...branch('mine', 5001), project: 'bbb', channel: false } })
-  assert.equal(opened.project, 'aaa')
-  assert.deepEqual(await list('project=bbb'), [opened])
+  const mine = await post({ open: { ...branch('mine', 5001), project: 'bbb', channel: false } })
+  assert.equal(mine.project, 'aaa')
+  assert.deepEqual((await list('project=bbb')).map(opened), [mine])
   for (const close of [{ id: theirs.id }, { id: theirs.id, project: 'bbb' }, { project: 'bbb', name: 'theirs' }]) {
     assert.deepEqual(await post({ close }), { closed: [] })
   }
   await post({ failed: { project: 'bbb', name: 'mine', reason: 'no answer' } })
   assert.equal(world.events.at(-1).data.failed.project, 'aaa')
   await assert.rejects(post({ open: branch('over', 5002) }), { statusCode: 409 })
-  assert.deepEqual(await service.list('bbb'), [theirs])
-  assert.deepEqual(await post({ close: { id: opened.id } }), { closed: [opened.id] })
+  assert.deepEqual((await service.list('bbb')).map(opened), [theirs])
+  assert.deepEqual(await post({ close: { id: mine.id } }), { closed: [mine.id] })
   for (const body of [undefined, {}]) await assert.rejects(post(body), { statusCode: 400 })
 })
 
@@ -1218,6 +1221,80 @@ test('a showcase served again while the landing is read stays, under its newest 
   assert.ok(again)
   assert.deepEqual((await names(service)).sort(), ['moved', 'next', 'old'])
   assert.deepEqual(closed(world), [])
+})
+
+test('the list says of each preview whether its work landed and what closes it', async t => {
+  const { world, start, landed } = branches(t)
+  world.branches.set('empty', landed).set('unnamed', landed).set('unknown', { state: 'unknown', empty: false })
+  const { service } = await start()
+  for (const input of [branch('empty', 5002), branch('unnamed', 5003, { conversation: undefined }), branch('working', 5004, { keepPrevious: true }),
+    branch('unknown', 5005, { keepPrevious: true }), { ...branch('home', 5006), kind: 'sketch' }, { ...branch('cart-a', 5007), kind: 'variant' }]) await service.open(input)
+  const rows = async () => Object.fromEntries((await service.list('aaa')).map(row => [row.name, closing(row)]))
+  world.time = PREVIEW_IDLE_MS - 13 * 3_600_000
+  const idleUntil = new Date(PREVIEW_IDLE_MS).toISOString()
+  assert.deepEqual(await rows(), {
+    empty: { landing: 'landed', closesOn: 'idle', replaceable: true, idleUntil },
+    unnamed: { landing: 'landed', closesOn: 'idle', replaceable: false, idleUntil },
+    working: { landing: 'ahead', closesOn: 'landing', replaceable: false },
+    unknown: { landing: 'unknown', closesOn: 'unknown', replaceable: false },
+    home: { landing: 'not-applicable', closesOn: 'settlement', replaceable: false },
+    'cart-a': { landing: 'not-applicable', closesOn: 'settlement', replaceable: false },
+  })
+  const all = await service.list('aaa')
+  assert.doesNotMatch(JSON.stringify(all), /conversation|c1/)
+  // Its address was used: the time counts from there again.
+  service.touch(all.find(({ name }) => name === 'empty').id)
+  assert.equal((await rows()).empty.idleUntil, new Date(world.time + PREVIEW_IDLE_MS).toISOString())
+  // The registry read without a check says nothing of it.
+  assert.ok(service.standing('aaa').every(row => !('landing' in row)))
+})
+
+test('both routes close every landed showcase of their project, unnamed ones too, and nothing else', async t => {
+  const { world, context, start, landed } = branches(t)
+  const { service } = await start(), table = routes(context, service)
+  const post = (route, body) => table.find(entry => entry.method === 'POST' && entry.path === route).handler({ params: {}, query: new URLSearchParams(), project: 'aaa', body })
+  for (const [route, body] of [['/local/preview', { closeLanded: { project: 'aaa' } }], ['/project/preview', { closeLanded: { project: 'bbb' } }]]) {
+    for (const name of ['one', 'two', 'unnamed', 'elsewhere']) world.branches.set(name, landed)
+    world.branches.set('unknown', { state: 'unknown', empty: false })
+    world.told.length = world.toldIn.length = world.trees.length = 0
+    world.pids.add(71)
+    const keep = { keepPrevious: true }, going = []
+    let port = 5001
+    for (const input of [branch('one', port++, { ...keep, stop: { pid: 71 } }), branch('two', port++, { ...keep, conversation: 'c2' }), branch('unnamed', port++, { ...keep, conversation: undefined })]) going.push((await service.open(input)).id)
+    for (const input of [branch('elsewhere', port++, { project: 'bbb' }), branch('working', port++, keep), branch('unknown', port++, keep),
+      { ...branch('home', port++), kind: 'sketch' }, { ...branch('cart-a', port++), kind: 'variant' }]) await service.open(input)
+    assert.deepEqual(await post(route, body), { closed: going })
+    assert.deepEqual((await names(service)).sort(), ['cart-a', 'elsewhere', 'home', 'unknown', 'working'])
+    assert.deepEqual(world.signals.splice(0), [[-71, 'SIGTERM']])
+    await settled(() => world.told.length === 2)
+    assert.deepEqual(world.told.map(([, line], at) => [world.toldIn[at], line]).sort(), [['c1', 'Closed: showcase one — closed on request after landing.'], ['c2', 'Closed: showcase two — closed on request after landing.']])
+    assert.deepEqual([...world.trees].sort(), ['one', 'two', 'unnamed'])
+    assert.deepEqual(await post(route, body), { closed: [] })
+    assert.equal(service.route('one--shop'), undefined)
+  }
+  for (const closeLanded of [true, { project: '' }]) await assert.rejects(post('/local/preview', { closeLanded }), { statusCode: 400 })
+  await assert.rejects(post('/local/preview', { closeLanded: { project: 'nope' } }), { statusCode: 404 })
+})
+
+test('with real branches the land branch is listed as such and stays when the landed ones close with their worktrees', async t => {
+  const { root, git, commit, serve } = await repository(t)
+  const { world, context, start } = machine(t)
+  context.services.projects.find = shop(root)
+  git('branch', 'empty')
+  git('checkout', '-q', '-b', 'working'); commit('working'); git('checkout', '-q', 'trunk')
+  const empty = await serve('empty', 5001), working = await serve('working', 5002)
+  const { service } = await start()
+  for (const [name, port] of [['trunk', 5003], ['empty', 5001], ['working', 5002]]) await service.open(branch(name, port, { keepPrevious: true }))
+  const idleUntil = new Date(PREVIEW_IDLE_MS).toISOString()
+  assert.deepEqual((await service.list('aaa')).map(row => [row.name, closing(row)]), [
+    ['trunk', { landing: 'land-branch', closesOn: 'idle', replaceable: false, idleUntil }],
+    ['empty', { landing: 'landed', closesOn: 'idle', replaceable: true, idleUntil }],
+    ['working', { landing: 'ahead', closesOn: 'landing', replaceable: false }],
+  ])
+  assert.equal((await service.closeLanded({ project: 'aaa' })).closed.length, 1)
+  await settled(() => world.told.length && !left(empty).length)
+  assert.deepEqual([await names(service), left(working).length], [['trunk', 'working'], 2])
+  assert.ok(git('branch', '--list', 'empty').includes('empty'))
 })
 
 // openSaved over the registry: each serve is a server of its own, on the next free port of the machine.

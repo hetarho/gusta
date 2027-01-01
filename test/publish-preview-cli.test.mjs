@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
 import { access, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
 import { Readable } from 'node:stream'
@@ -198,12 +199,104 @@ test('list and stop work by id and by branch', async t => {
   const { open, run } = await setup(t)
   for (const wanted of ['feat/cart', 'id-feat/cart']) {
     await run('start', '--branch', 'feat/cart', '--command', SERVER)
-    assert.equal(await run('list'), 'id-feat/cart  branch  feat/cart  http://feat/cart.localhost')
+    assert.equal(await run('list'), 'id-feat/cart  branch  feat/cart  http://feat/cart.localhost  landing unknown · closing condition unknown')
     await run('stop', wanted)
     assert.equal(open.size, 0)
   }
   assert.deepEqual(JSON.parse(await run('list', '--json')), [])
   await assert.rejects(run('stop', 'feat/cart'), /feat\/cart/)
+})
+
+// The two commands that list and stop, the project user's and the service user's, against one server that answers both routes.
+// `reply` is the server's answer to a POST, and `asked` what it was sent.
+async function bothPaths(t) {
+  const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'gusta-preview-both-'))), root = path.join(dir, 'shop')
+  const world = { root, rows: [], asked: [], reply: [200, { closed: [] }] }
+  const server = http.createServer(async (req, res) => {
+    const text = Buffer.concat(await req.toArray()).toString()
+    if (text) world.asked.push([req.url, JSON.parse(text)])
+    const [status, value] = text ? world.reply : [200, world.rows]
+    res.writeHead(status).end(JSON.stringify(value))
+  })
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(async () => { server.closeAllConnections(); server.close(); await rm(dir, { recursive: true, force: true }) })
+  await mkdir(root)
+  await git(root, 'init', '-q', '-b', 'main')
+  await git(root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'one')
+  const local = { ...process.env, XDG_STATE_HOME: path.join(dir, 'state') }
+  for (const name of Object.values(PROJECT_ENV).flatMap(envNames)) delete local[name]
+  const { port } = server.address()
+  await mkdir(path.dirname(serverFile(local)), { recursive: true })
+  await writeFile(serverFile(local), JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString(), control: { host: '127.0.0.1', port }, localToken: 'token' }))
+  const session = { ...local, [PROJECT_ENV.token]: 'token', [PROJECT_ENV.control]: `http://127.0.0.1:${port}`, [PROJECT_ENV.project]: projectId(root) }
+  const call = async (command, args) => ({ code: args.at(-1).endsWith('-work') ? 1 : 0, stderr: '', stdout: { getent: 'gusta:x:990:990::/home/gusta:/bin/bash', stat: '0 41ed', cat: '990' }[command] ?? '' })
+  const pathOf = (route, body, run) => ({ route, body, run: async (...args) => {
+    let text = ''
+    await run([...args, '--target', root], { now: world.now, stdout: { write: chunk => { text += chunk } } })
+    return text.trimEnd()
+  } })
+  world.paths = [
+    pathOf('/local/preview', { closeLanded: { project: projectId(root) } }, (args, deps) => previewCLI('preview', args, { ...deps, env: local })),
+    pathOf('/project/preview', { closeLanded: {} }, (args, deps) => previewCLI('preview', args, { ...deps, env: session })),
+    pathOf('/local/preview', { closeLanded: { project: projectId(root) } }, (args, deps) => webCLI(['preview', ...args], { ...deps, env: local, serviceUser: { call, uid: 990, platform: 'linux' } })),
+  ]
+  return world
+}
+
+test('every list shows landing and closing on each row, in both languages, and the same in JSON', async t => {
+  const world = await bothPaths(t), hour = 3_600_000
+  t.after(() => setUiLanguage('en'))
+  world.now = Date.parse('2027-01-01T00:00:00Z')
+  const row = (name, more, kind = 'branch') => ({ id: `id-${name}`, kind, name, url: `http://${name}.test`, ...more })
+  const idle = ms => ({ closesOn: 'idle', idleUntil: new Date(world.now + ms).toISOString() })
+  const older = row('older')
+  world.rows = [
+    row('empty', { landing: 'landed', ...idle(12 * hour + 1), replaceable: true }),
+    row('unnamed', { landing: 'landed', ...idle(hour), replaceable: false }),
+    row('trunk', { landing: 'land-branch', ...idle(24 * hour), replaceable: false }),
+    row('working', { landing: 'ahead', closesOn: 'landing', replaceable: false }),
+    row('unread', { landing: 'unknown', closesOn: 'unknown', replaceable: false }),
+    row('home', { landing: 'not-applicable', closesOn: 'settlement', replaceable: false }, 'sketch'),
+    older,
+  ]
+  const said = {
+    en: ['landed · closes in 13 hours · closes on the next showcase in this conversation', 'landed · closes in 1 hour', 'land branch · closes in 24 hours', 'not landed · closes when it lands',
+      'landing unknown · closing condition unknown', 'landing does not apply · closes when the comparison ends', 'landing unknown · closing condition unknown'],
+    ko: ['반영됨 · 13시간 뒤 닫힘 · 같은 대화에서 새 쇼케이스를 열면 닫힘', '반영됨 · 1시간 뒤 닫힘', '기준 브랜치 · 24시간 뒤 닫힘', '미반영 · 반영 시 닫힘',
+      '확인 불가 · 닫힘 조건 미확인', '해당 없음 · 비교 종료 시 닫힘', '확인 불가 · 닫힘 조건 미확인'],
+  }
+  for (const [language, lines] of Object.entries(said)) {
+    await setUiLanguage(language)
+    const expected = world.rows.map(({ id, kind, name, url }, at) => `${id}  ${kind}  ${name}  ${url}  ${lines[at]}`).join('\n')
+    for (const { run } of world.paths) {
+      assert.equal(await run('list'), expected)
+      assert.deepEqual(JSON.parse(await run('list', '--json')), [...world.rows.slice(0, -1), { ...older, landing: 'unknown', closesOn: 'unknown', replaceable: false }])
+    }
+  }
+})
+
+test('stop --landed asks the server alone to choose, says how many closed, and reports every failure', async t => {
+  const world = await bothPaths(t)
+  await setUiLanguage('en')
+  for (const { route, body, run } of world.paths) {
+    world.asked.length = 0
+    world.reply = [200, { closed: ['p1', 'p2'] }]
+    assert.equal(await run('stop', '--landed'), 'Landed showcases closed: 2')
+    assert.equal(await run('stop', '--landed', '--json'), '{"closed":["p1","p2"]}')
+    world.reply = [200, { closed: [] }]
+    assert.equal(await run('stop', '--landed'), 'Landed showcases closed: 0')
+    assert.equal(await run('stop', '--landed', '--json'), '{"closed":[]}')
+    assert.deepEqual(world.asked, Array(4).fill([route, body]))
+    world.asked.length = 0
+    await assert.rejects(run('stop', 'topic', '--landed'), /takes no id or branch/)
+    await assert.rejects(run('stop', '--landed', '--branch', 'topic'))
+    await assert.rejects(run('list', '--landed'))
+    assert.deepEqual(world.asked, [])
+    world.reply = [500, { error: 'disk full' }]
+    await assert.rejects(run('stop', '--landed'), /disk full/)
+    // A server of an earlier version refuses the request, and an answer without the closed ids is no success either.
+    for (world.reply of [[400, { error: 'Send one of open, close or failed.' }], [200, {}]]) await assert.rejects(run('stop', '--landed'), /older than this command/)
+  }
 })
 
 test('start refuses without a command, a known branch or a running server', async t => {
@@ -213,7 +306,7 @@ test('start refuses without a command, a known branch or a running server', asyn
   await assert.rejects(run('start', '--branch', 'nope', '--command', SERVER), /nope/)
   assert.deepEqual(bodies.map(body => Object.keys(body)), [['failed']])
   await assert.rejects(run('restart'), /gusta web preview <start\|stop\|list>/)
-  await assert.rejects(run('stop'), /gusta web preview stop <id\|branch>/)
+  await assert.rejects(run('stop'), /gusta web preview stop <id\|branch\|--landed>/)
   await assert.rejects(previewCLI('preview', ['start', '--branch', 'feat/cart', '--command', SERVER, '--target', root], { env: { ...env, XDG_STATE_HOME: path.join(root, 'none') }, ...PASSED }), { code: 'WEB_NOT_RUNNING' })
 })
 
@@ -269,7 +362,7 @@ test('through the entry a start serves for each caller the route passes, and for
     })
     return text.trimEnd()
   }
-  const line = 'id-feat/cart  branch  feat/cart  http://feat/cart.localhost'
+  const line = 'id-feat/cart  branch  feat/cart  http://feat/cart.localhost  landing unknown · closing condition unknown'
   const passed = {
     'the project user of a host': { uid: 991, call: host },
     'the project user of a machine with that account alone': { uid: 991, call: machine('gusta-work') },
