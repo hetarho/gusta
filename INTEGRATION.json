@@ -3483,10 +3483,11 @@
       "branch": "gusta-session-start-omkmany-4b3c0a77",
       "head": "39d0a4285d78e37bbeada4c54c5785dd5e064092",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T12:28:50.700Z",
+      "status": "paused",
+      "at": "2027-01-01T12:29:24.676Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "held-wait"
     }
   },
   "gate": {
