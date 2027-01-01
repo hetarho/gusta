@@ -33,6 +33,7 @@ gusta-registered: true
 | vps-place-picture | open@261228 |
 | split-shared-files | open@261229 |
 | project-letters-later | open@270101 |
+| yammy-expert-trials | open@270101 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
