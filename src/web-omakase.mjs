@@ -40,6 +40,8 @@ export const OMAKASE_LOOP = { lookMs: 5000, waitMs: 5000, heldMs: 30_000, tries:
 // What a step answers in place of a time: nothing is left to lead.
 const END = null
 const TIMER_MS = 2 ** 31 - 1
+// How long a start that succeeded answers its `press` again, and the key of the chain that all starts share.
+const PRESS_MS = 3_600_000, STARTS = Symbol('starts')
 
 const NAME_LENGTH = 40
 // The recorded language of the work (WEB-68), and English where the display language in its place cannot be read.
@@ -68,7 +70,7 @@ function roomOf(record, at) {
   return { step: stepOf(record, due), landed: inCycle(record, 'landed').length, planned: inCycle(record).filter(({ state }) => state !== 'dropped').length, deadline: record.deadline, state: due.state,
     named: Boolean(settledName(record)), waitUntil: due.until ?? null }
 }
-// The states in which the owner is asked and no work goes on, so that another project can start.
+// The states in which the owner is asked and no work goes on, so that the project does not count as working.
 const ASKS = ['proposing', 'asking']
 // Whether the end is still to come: what the owner writes goes to the orchestrator, and nothing else is told.
 const beforeEnd = state => state !== 'asking'
@@ -196,8 +198,10 @@ export async function create(context) {
   let kept = load()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
-  // The start under way.
-  let starting = null
+  // Project id, or STARTS → the end of the newest answer or start with that key, see `begins`.
+  const chains = new Map()
+  // The starts that have no record yet, and `press` → { done, until } of those that name one.
+  const making = new Set(), presses = new Map()
   // Project id → the loop that leads it: { project, runtime, session, building, cut, written, refusal, ends, gone, over, wake, stirred }.
   // `session`: aborts the sessions of the core. `building`: the proposal that works. `cut`: the conversation of the one that Stop
   // ended. `written`: the turns that stand in the first conversation. `refusal`: why the last request to publish was refused.
@@ -259,7 +263,6 @@ export async function create(context) {
       value: () => message ?? t(`The period is ${CONTRACT.omakaseHours.join(', ')} hours, and the direction can contain up to ${CONTRACT.omakaseTextLength} characters.`,
         `기간은 ${CONTRACT.omakaseHours.join(', ')}시간 중 하나이고, 방향은 ${CONTRACT.omakaseTextLength}자까지 쓸 수 있습니다.`),
       trusted: () => message ?? t('Only a trusted device starts Yammy Omakase, approves its proposal, asks for another idea, gives it more or puts it away.', '오마카세를 시작하거나, 제안을 승인하거나, 다른 아이디어를 청하거나, 더 맡기거나, 치우는 일은 신뢰하는 기기에서만 할 수 있습니다.'),
-      working: () => t('An omakase project already works on this server.', '이 서버에서 이미 오마카세 프로젝트가 진행 중입니다.'),
       agents: () => t(`Fewer than ${OMAKASE.least} agents can run now.`, `지금 실행할 수 있는 에이전트가 ${OMAKASE.least}명보다 적습니다.`),
       domain: () => t('No preview domain is connected.', '연결된 미리보기 도메인이 없습니다.'),
       changed: () => message,
@@ -270,17 +273,19 @@ export async function create(context) {
 
   const refuseLanguage = async () => refusal('value', translator(await readUiLanguage())('The language is ko or en.', '언어는 ko 또는 en이어야 합니다.'))
 
-  // The omakase project at work, from its start until its proposal waits and from the approval until the end: { name }, null
-  // for none. The name is null until
-  // it is settled. One whose record cannot be read counts, since two must never work at once.
+  // How many projects work, each from its start until its proposal waits and from the approval until the end. It is a notice
+  // alone: a project whose record cannot be read counts, and no number refuses anything.
   async function atWork() {
-    if (!kept.size) return null
+    // As they are now: a start is counted by `making` until its project is kept.
+    const ids = new Set(kept.keys())
+    let count = making.size
+    if (!ids.size) return count
     for (const project of await services.projects.list()) {
-      if (!kept.has(project.id)) continue
+      if (!ids.has(project.id)) continue
       const room = await refresh(project).catch(() => ({}))
-      if (room && !ASKS.includes(room.state)) return { name: known.get(project.id)?.name ?? null }
+      if (room && !ASKS.includes(room.state)) count++
     }
-    return null
+    return count
   }
 
   // The allowed tools as the start sheet shows them, and who would discuss now, chosen by the core.
@@ -313,20 +318,15 @@ export async function create(context) {
   const connected = () => Boolean(services.previews?.productAddress?.('x'))
   const enough = participants => participants.length >= OMAKASE.least
 
-  async function alone() {
-    const working = await atWork()
-    if (working) throw await refusal('working', null, { working: working.name })
-  }
   // What a start, an approval and a further cycle need. Answers who would take part now.
   async function able() {
-    await alone()
     if (!connected()) throw await refusal('domain')
     const { participants } = await seats()
     if (!enough(participants)) throw await refusal('agents')
     return participants
   }
 
-  async function begin({ hours, direction, language }, at) {
+  async function begin({ hours, direction, language }, at, stored) {
     const participants = await able()
     let made, conversation
     try {
@@ -338,6 +338,7 @@ export async function create(context) {
       ;({ id: conversation } = await services.rooms.newConversation(made.project.id))
       await refresh(made.project)
       save(new Map(kept).set(made.project.id, { conversation, consent: null }))
+      stored()
     } catch (error) {
       if (made) await takeBack(made)
       const t = translator(await readUiLanguage())
@@ -536,7 +537,7 @@ export async function create(context) {
     if (due.state === 'asking' && !record.end) return 1
     // The work has ended, and with it what the press allowed. While a proposal waits nothing is allowed yet, unless its approval
     // is on its way.
-    if ((due.state === 'asking' || due.state === 'proposing' && !starting) && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
+    if ((due.state === 'asking' || due.state === 'proposing' && !chains.has(id)) && kept.get(id).consent) keep(id, { consent: null, reviewed: null })
     await writeDown(work, record).catch(error => process.emitWarning(`What the agents of an omakase project wrote is not in its conversation: ${oneLine(error)}`))
     if (due.state === 'proposing') {
       await notifyProposal(work.project, record)
@@ -782,9 +783,7 @@ export async function create(context) {
     stir(project)
     return answered(project)
   }
-  // The work begins again with a discussion, so no other may go on meanwhile.
   async function anotherNow(project, text) {
-    await alone()
     // An answer that is being written is not wanted any more.
     const session = works.get(project.id)?.session, { ok, message } = await changeOf(project, 'another', { text })
     if (!ok) throw await refusal('failed', message)
@@ -797,10 +796,15 @@ export async function create(context) {
   async function goFurther(project, { hours, text, language }) {
     const { id } = project, t = translator(await readUiLanguage())
     await able()
+    const not = why => refusal('failed', t(`The work was not given more: ${why}`, `더 맡기지 못했습니다: ${why}`))
+    const unasked = () => not(t('the owner is not asked now.', '지금은 답을 기다리는 상태가 아닙니다.'))
+    // The loop of a project whose work goes on does not end, so it is not waited for.
+    const now = await read(project)
+    if (!now || nextOmakase(now, clock()).state !== 'asking') throw await unasked()
     // It is still telling the owner of the request.
     await works.get(id)?.done
-    const before = await read(project), not = why => refusal('failed', t(`The work was not given more: ${why}`, `더 맡기지 못했습니다: ${why}`))
-    if (before?.state !== 'asking') throw await not(t('the owner is not asked now.', '지금은 답을 기다리는 상태가 아닙니다.'))
+    const before = await read(project)
+    if (before?.state !== 'asking') throw await unasked()
     language ??= await omakaseLanguage(before)
     keep(id, { consent: null, reviewed: null })
     const begun = await changeOf(project, 'more', { hours, text, language }).catch(error => ({ ok: false, message: oneLine(error) }))
@@ -814,28 +818,46 @@ export async function create(context) {
     return answer
   }
   const seatOf = record => record.participants.find(({ id }) => id === record.orchestrator)
-  // One start, approval, other idea or further cycle at a time, since two projects must never work at once.
-  async function begins(work) {
-    if (starting) throw await refusal('working', null, { working: null })
-    starting = work()
-    try { return await starting } finally { starting = null }
+  // Runs `work` after what came before it with this key, also when that failed. The answers to one project are handled one
+  // after the other, and so are the starts: two folders are never registered at the same moment.
+  function begins(key, work) {
+    const done = (chains.get(key) ?? Promise.resolve()).then(work), ended = done.then(() => {}, () => {})
+    chains.set(key, ended)
+    void ended.then(() => { if (chains.get(key) === ended) chains.delete(key) })
+    return done
+  }
+  // One start for each `press`, whose requests share what it answers. A failed one is forgotten.
+  function startOnce(press, make) {
+    for (const [key, { until }] of presses) if (until <= clock()) presses.delete(key)
+    if (presses.has(press)) return presses.get(press).done
+    const start = Symbol(), stored = () => making.delete(start)
+    making.add(start)
+    const done = begins(STARTS, () => make(stored)).finally(stored)
+    if (press !== undefined) {
+      const held = { done, until: Infinity }
+      presses.set(press, held)
+      done.then(() => { held.until = clock() + PRESS_MS }, () => presses.delete(press))
+    }
+    return done
   }
 
   const service = {
     // What the start sheet shows, see `GET /api/omakase` in web-contract.mjs.
     async sheet() {
-      const [working, { agents, participants }] = await Promise.all([starting ? { name: null } : atWork(), seats()])
-      return { agents, refusal: working ? 'working' : !connected() ? 'domain' : !enough(participants) ? 'agents' : null,
-        hours: CONTRACT.omakaseHours, working: working?.name ?? null }
+      const [count, { agents, participants }] = await Promise.all([atWork(), seats()])
+      return { agents, refusal: !connected() ? 'domain' : !enough(participants) ? 'agents' : null, hours: CONTRACT.omakaseHours, atWork: count }
     },
     // The owner's press on a trusted device. Answers { room, conversation }. `external`: any other caller, who is refused.
-    async start({ hours, direction = '', language } = {}, { external = false } = {}) {
+    async start({ hours, direction = '', language, press } = {}, { external = false } = {}) {
       const at = new Date(clock()).toISOString()
       if (external) throw await refusal('trusted')
       const text = typeof direction === 'string' ? direction.trim() : null
       if (!CONTRACT.omakaseHours.includes(hours) || text === null || [...text].length > CONTRACT.omakaseTextLength) throw await refusal('value')
       if (language !== undefined && !isOmakaseLanguage(language)) throw await refuseLanguage()
-      return begins(() => begin({ hours, direction: text || null, language }, at))
+      if (press !== undefined && !(typeof press === 'string' && press && [...press].length <= 64)) {
+        throw await refusal('value', translator(await readUiLanguage())('The press is a text of 1 to 64 characters.', '누름 값은 1자에서 64자까지의 글이어야 합니다.'))
+      }
+      return startOnce(press, stored => begin({ hours, direction: text || null, language }, at, stored))
     },
     // The record of a room for the stage, the card and the decisions, an OmakaseRecord. After a take-over too, and of a
     // project that a command made one.
@@ -853,7 +875,7 @@ export async function create(context) {
       return { type: 'image/png', body }
     },
     // Whether the end of the project is still to come. Until then what the owner writes goes to the orchestrator, and the owner
-    // is told of nothing but the proposal (WEB-68). Not `atWork`: a proposal that waits holds back no other start.
+    // is told of nothing but the proposal (WEB-68). Not as `atWork` counts: this holds while a proposal waits too.
     works(id) {
       const room = this.now(id)
       return Boolean(room) && beforeEnd(room.state)
@@ -901,35 +923,40 @@ export async function create(context) {
       const at = new Date(clock()).toISOString()
       if (external) throw await refusal('trusted')
       if (!Number.isInteger(version)) throw await refusal('value', translator(await readUiLanguage())('Name the version of the proposal.', '승인할 제안의 버전이 필요합니다.'))
-      const project = await projectOf(id)
-      return begins(() => approveNow(project, version, at))
+      return begins(id, async () => approveNow(await projectOf(id), version, at))
     },
     // The idea is turned down, with or without a direction for the next one.
     async another(id, { text = '' } = {}, { external = false } = {}) {
       if (external) throw await refusal('trusted')
       if (typeof text !== 'string') throw await refusal('value', translator(await readUiLanguage())('The direction is a text.', '방향은 글이어야 합니다.'))
-      const project = await projectOf(id), said = text.trim()
-      await readable(project.root, said)
-      return begins(() => anotherNow(project, said || null))
+      return begins(id, async () => {
+        const project = await projectOf(id), said = text.trim()
+        await readable(project.root, said)
+        return anotherNow(project, said || null)
+      })
     },
     // The room is an ordinary one from here on. A turn that works ends by itself, and what has not landed stays on its branches.
     async take(id, { external = false } = {}) {
-      const project = await projectOf(id)
-      await markFor(id, external)
-      await changeOf(project, 'take')
-      dropReport(id)
-      keep(id, { consent: null, reviewed: null })
-      if (works.has(id)) await end(works.get(id))
-      await services.rooms.takeTabs(id)
-      return answered(project)
+      return begins(id, async () => {
+        const project = await projectOf(id)
+        await markFor(id, external)
+        await changeOf(project, 'take')
+        dropReport(id)
+        keep(id, { consent: null, reviewed: null })
+        if (works.has(id)) await end(works.get(id))
+        await services.rooms.takeTabs(id)
+        return answered(project)
+      })
     },
     async more(id, { hours, text, language } = {}, { external = false } = {}) {
       if (external) throw await refusal('trusted')
       if (language !== undefined && !isOmakaseLanguage(language)) throw await refuseLanguage()
-      const project = await projectOf(id), said = typeof text === 'string' ? text.trim() : ''
-      if (!CONTRACT.omakaseHours.includes(hours) || !said) throw await refusal('value')
-      await readable(project.root, said)
-      return begins(() => goFurther(project, { hours, text: said, language }))
+      return begins(id, async () => {
+        const project = await projectOf(id), said = typeof text === 'string' ? text.trim() : ''
+        if (!CONTRACT.omakaseHours.includes(hours) || !said) throw await refusal('value')
+        await readable(project.root, said)
+        return goFurther(project, { hours, text: said, language })
+      })
     },
     // The language of what is written from now on (WEB-68), also while the work rests. Work without a recorded one,
     // or that has ended, stays as it is. Answers { changed }.
@@ -943,21 +970,23 @@ export async function create(context) {
     // The project leaves the list as any removed one (WEB-7). Its folder, with the record, and its conversations stay.
     async away(id, { yes } = {}, { external = false } = {}) {
       if (external) throw await refusal('trusted')
-      const project = await projectOf(id), t = translator(await readUiLanguage())
-      if (yes !== true) throw await refusal('value', t('Putting the project away needs a yes.', '프로젝트를 치우려면 확인이 필요합니다.'))
-      const work = await halt(project)
-      // Its work runs end with it.
-      await within(work?.building?.catch(() => {}))
-      const { ok, message } = await changeOf(project, 'away'), record = await read(project)
-      const not = why => refusal('failed', t(`The project was not put away: ${why}`, `프로젝트를 치우지 못했습니다: ${why}`))
-      if (!ok && record?.state !== 'away') throw await not(message)
-      dropReport(id)
-      // An answer about a proposal that waited: the stop above ends nothing there.
-      work?.session?.abort()
-      keep(id, { consent: null, reviewed: null })
-      const answer = await shown(project, record)
-      try { await services.projects.remove(id) } catch (error) { throw await not(oneLine(error)) }
-      return answer
+      return begins(id, async () => {
+        const project = await projectOf(id), t = translator(await readUiLanguage())
+        if (yes !== true) throw await refusal('value', t('Putting the project away needs a yes.', '프로젝트를 치우려면 확인이 필요합니다.'))
+        const work = await halt(project)
+        // Its work runs end with it.
+        await within(work?.building?.catch(() => {}))
+        const { ok, message } = await changeOf(project, 'away'), record = await read(project)
+        const not = why => refusal('failed', t(`The project was not put away: ${why}`, `프로젝트를 치우지 못했습니다: ${why}`))
+        if (!ok && record?.state !== 'away') throw await not(message)
+        dropReport(id)
+        // An answer about a proposal that waited: the stop above ends nothing there.
+        work?.session?.abort()
+        keep(id, { consent: null, reviewed: null })
+        const answer = await shown(project, record)
+        try { await services.projects.remove(id) } catch (error) { throw await not(oneLine(error)) }
+        return answer
+      })
     },
     // The settled name of a project, null while it has none and for every other project.
     nameOf: id => known.get(id)?.name ?? null,
@@ -1026,11 +1055,11 @@ export async function create(context) {
       save(next)
       void looks.forget(id).catch(error => process.emitWarning(`The pictures of a removed omakase project stay: ${oneLine(error)}`))
     },
-    // A start that is under way ends first: it leaves a whole project or none. The next server goes on with the work.
+    // The starts and answers under way end first: a start leaves a whole project or none. The next server goes on with the work.
     async dispose() {
       disposed = true
       for (const id of [...reports.keys()]) dropReport(id)
-      await starting?.catch(() => {})
+      await Promise.all(chains.values())
       await Promise.all([...works.values()].map(end))
     },
   }

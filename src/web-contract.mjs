@@ -190,12 +190,15 @@ import { ENV } from './env-names.mjs'
  *   `report`: what the orchestrator wrote at the handover, as the core saved it. It is there only once all of it is, so it can
  *   follow in a later event of the same request, and an older record has none
  *
- *   `GET /api/omakase` answers `{ agents: [{ tool, ready, reason }], refusal, hours, working }` for the start sheet:
- *   `refusal`: why a start would be refused now, or null. `hours`: the periods offered. `working`: the name of the project
- *   at work, null without one or while it has none.
- *   `POST /api/omakase` with `{ hours, direction?, language? }` starts one and answers `{ room, conversation }`. `hours`: one
- *   of CONTRACT.omakaseHours. `direction`: CONTRACT.omakaseTextLength characters at most. `language`: `ko` or `en`, that of
- *   the screen. Without it the server's display language counts.
+ *   `GET /api/omakase` answers `{ agents: [{ tool, ready, reason }], refusal, hours, atWork }` for the start sheet:
+ *   `refusal`: why a start would be refused now, or null. `hours`: the periods offered. `atWork`: the number of projects that
+ *   count as working, a notice alone. A start counts from its request on, and not one whose proposal waits, whose owner is
+ *   asked at the end, or that was taken over or put away. Any number of them can work at once.
+ *   `POST /api/omakase` with `{ hours, direction?, language?, press? }` starts one and answers `{ room, conversation }`.
+ *   `hours`: one of CONTRACT.omakaseHours. `direction`: CONTRACT.omakaseTextLength characters at most. `language`: `ko` or
+ *   `en`, that of the screen. Without it the server's display language counts. `press`: 1 to 64 characters that name one
+ *   press of the owner. Requests with the same one share one answer, also a refusal, and make one project: for an hour after
+ *   a success the first room is answered, whatever the other values say. After a failure it can start again.
  *   `POST /api/rooms/:id/omakase/<one of CONTRACT.omakaseAnswers>` answers the record as `GET` gives it. `more` takes
  *   `{ hours, text, language? }` and needs its text, of the same length at most. Without `language` the recorded one stays.
  *   `away` takes `{ yes: true }`. `approve` takes `{ version }`, the one the device shows, and `another` `{ text? }`, while
@@ -203,7 +206,7 @@ import { ENV } from './env-names.mjs'
  *   `POST /api/rooms/:id/omakase/language` with `{ language }` sets the language of what is written from then on and answers
  *   `{ changed }`: false when it is the recorded one already, and for work without a recorded one or that has ended.
  *   A refusal carries `reason`, a key of CONTRACT.omakaseRefusals with its status. `trusted` is checked first and answers
- *   without any state. `working` also carries `working`, the name or null. `changed`, for
+ *   without any state. `changed`, for
  *   an approval of an older version or before the owner's message has its answer, also carries `record`, the newest one.
  *   An external session does not start one, approve, ask for another idea, give more, put away or set the language. What it reads of the record names no
  *   tool, account, model or effort, and its act marks the room (WEB-33).

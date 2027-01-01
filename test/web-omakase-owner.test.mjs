@@ -460,14 +460,15 @@ test('Take over before the plan leaves the room under the name of its folder', a
 test('More begins a cycle without a consent, up to a proposal, and the text is its direction', async t => {
   const room = await setup(t), { services } = room
   await room.start()
-  await assert.rejects(room.press('moreOmakase', { hours: 24, text: 'More themes.' }), error => error.data.reason === 'working' && error.data.working === 'Tea Timer')
+  // The work goes on, so the owner is not asked.
+  await assert.rejects(room.press('moreOmakase', { hours: 24, text: 'More themes.' }), error => error.data.reason === 'failed')
   await room.asks()
   for (const body of [{}, { hours: 24 }, { hours: 24, text: ' ' }, { hours: 5, text: 'x' }, { hours: 24, text: 'x'.repeat(2001) }]) await assert.rejects(room.press('moreOmakase', body), error => error.data.reason === 'value')
   const asked = room.asked.length, before = Date.now(), HOUR = 3600000
   // Two presses at once are one cycle.
   const presses = await Promise.allSettled([1, 2].map(() => room.press('moreOmakase', { hours: 72, text: 'More themes.' })))
   const answer = presses.find(({ status }) => status === 'fulfilled'), second = presses.find(({ status }) => status === 'rejected')
-  assert.deepEqual([answer.value.state, answer.value.cycle, answer.value.ask, second.reason.data], ['planning', 2, null, { reason: 'working', working: null }])
+  assert.deepEqual([answer.value.state, answer.value.cycle, answer.value.ask, second.reason.data], ['planning', 2, null, { reason: 'failed' }])
   assert.equal(room.kept().consent, null)
   assert.notEqual(services.rooms.state(room.id), 'question')
   const approved = await room.approve(), { consent } = room.kept()

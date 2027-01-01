@@ -14,7 +14,7 @@ import { CONTRACT, projectId, SERVICES, webStateDir } from '../src/web-contract.
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { callLocal } from '../src/web-cli.mjs'
-import { create, routes } from '../src/web-omakase.mjs'
+import { create, OMAKASE_LOOP, routes } from '../src/web-omakase.mjs'
 import * as projectsModule from '../src/web-projects.mjs'
 import * as roomsModule from '../src/web-rooms.mjs'
 import { createWebServer } from '../src/web-server.mjs'
@@ -68,7 +68,7 @@ const refusedWith = (reason, more = {}) => error => {
 test('a start makes one local repository with GUSTA for every participant, registers it and answers its room', async t => {
   const { root, state, services, journal, sheet, press, file, folders } = await setup(t)
   assert.deepEqual(await sheet({}), { agents: ['claude', 'codex', 'agy'].map(tool => ({ tool, ready: tool !== 'agy', reason: tool === 'agy' ? 'not-installed' : null })),
-    refusal: null, hours: [24, 72, 168], working: null })
+    refusal: null, hours: [24, 72, 168], atWork: 0 })
   const pressed = state.at
   const { room, conversation } = await press({ hours: 24, direction: '  A tool for bakers  ' })
   const [name] = await folders(), target = path.join(root, name)
@@ -100,44 +100,156 @@ test('a start makes one local repository with GUSTA for every participant, regis
   assert.deepEqual(services.omakase.now(room), { step: 'discussing', landed: 0, planned: 0, deadline: record.deadline, state: 'discussing', named: false, waitUntil: null, conversation })
 })
 
-test('a second start is refused until the owner is asked, and two presses at once make one project', async t => {
-  const { state, services, press, sheet, folders } = await setup(t)
-  const [first, second] = await Promise.allSettled([press(), press()])
-  assert.equal(first.status, 'fulfilled')
-  refusedWith('working', { working: null })(second.reason)
-  await assert.rejects(press(), refusedWith('working', { working: null }))
-  const [{ id, root }] = await services.projects.list(), runtime = await limitsRuntime(root), now = () => state.at
-  // Also while it rests.
-  await changeOmakase(runtime, 'stop', {}, { now })
-  assert.equal((await sheet({})).refusal, 'working')
-  assert.equal((await folders()).length, 1)
-  // The period is over, so the owner is asked.
-  await rewrite(runtime, { deadline: new Date(state.at - 1).toISOString() })
-  assert.equal((await sheet({})).refusal, null)
-  const { room } = await press()
-  assert.notEqual(room, id)
+const recordOf = async ({ root }) => limitsRuntime(root)
+// A record in place of the one that the start began, and the name it settled.
+async function replan(runtime, now, { name, ...options } = {}) {
+  await fs.rm(omakaseFile(runtime))
+  await plannedOmakase(runtime, now, options)
+  if (name) await rewrite(runtime, { product: { name, purpose: 'Purpose' } })
+}
+
+test('any number of projects work at once, and the sheet tells how many', async t => {
+  const { state, services, press, sheet, folders } = await setup(t), { omakase } = services, now = () => state.at
+  const count = async () => { const { refusal, atWork } = await sheet({}); return [refusal, atWork] }
+  const first = press()
+  // A start counts from its request on.
+  assert.deepEqual(await count(), [null, 1])
+  const { room } = await first
+  assert.deepEqual(await count(), [null, 1])
+  const { room: second } = await press()
+  assert.notEqual(second, room)
+  assert.deepEqual([await count(), (await folders()).length], [[null, 2], 2])
+  const [one, two] = await Promise.all([room, second].map(async id => recordOf(await services.projects.find(id))))
+  // One that rests and one that waits for a limit work too.
+  await changeOmakase(one, 'stop', {}, { now })
+  await changeOmakase(two, 'wait', { until: new Date(state.at + HOUR).toISOString() }, { now })
+  assert.deepEqual(await count(), [null, 2])
+  const { room: third } = await press()
+  assert.equal((await count())[1], 3)
+  // Its proposal waits.
+  await replan(one, now, { approved: false })
+  assert.equal((await count())[1], 2)
+  // Its owner is asked at the end.
+  await rewrite(two, { deadline: new Date(state.at - 1).toISOString() })
+  assert.equal((await count())[1], 1)
+  await omakase.take(third)
+  assert.equal((await count())[1], 0)
+  // One whose record cannot be read counts, and refuses nothing.
+  writeFileSync(omakaseFile(one), '{')
+  assert.deepEqual(await count(), [null, 1])
+  await press()
+  assert.equal((await count())[1], 2)
   // A removed project works no longer, and nothing it was allowed stays.
-  await services.projects.remove(room)
-  assert.equal(services.omakase.now(room), null)
-  assert.equal((await sheet({})).refusal, null)
+  await services.projects.remove(third)
+  assert.equal(omakase.now(third), null)
 })
 
-test('while a proposal waits another project can start, and an approval beside that one is refused with its name', async t => {
-  const { state, services, press, sheet } = await setup(t), { omakase } = services, now = () => state.at
-  const { room } = await press(), [{ root }] = await services.projects.list(), runtime = await limitsRuntime(root)
-  await fs.rm(omakaseFile(runtime))
-  await plannedOmakase(runtime, now, { approved: false })
-  assert.equal((await sheet({})).refusal, null)
-  const { room: second } = await press(), other = (await services.projects.list()).find(({ id }) => id === second), beside = await limitsRuntime(other.root)
-  await fs.rm(omakaseFile(beside))
-  await plannedOmakase(beside, now)
-  await rewrite(beside, { product: { name: 'Bread Clock', purpose: 'Times bread' } })
-  const before = readFileSync(omakaseFile(runtime), 'utf8')
-  for (const act of [() => omakase.approve(room, { version: 1 }), () => omakase.another(room)]) await assert.rejects(act(), refusedWith('working', { working: 'Bread Clock' }))
-  assert.equal(readFileSync(omakaseFile(runtime), 'utf8'), before)
+test('the requests of one press make one project and share its answer', async t => {
+  const { context, state, services, press, folders } = await setup(t, { deps: { changeKit: async () => ({}) } })
+  let rooms = 0
+  services.rooms = { newConversation: async () => ({ id: `c${++rooms}` }), close: async () => {}, dispose: async () => {} }
+  const once = (press_, body = {}) => press({ hours: 72, press: press_, ...body })
+  // The core takes no start of a time to come, and the hour below passes on the server's clock.
+  state.at -= 2 * HOUR
+  const many = async () => (await folders()).length
+  for (const wrong of ['', 'x'.repeat(65), 1, null, ['a']]) await assert.rejects(once(wrong), refusedWith('value'))
+  const [first, again] = await Promise.all([once('a'), once('a')])
+  assert.deepEqual([again, await many()], [first, 1])
+  assert.deepEqual([await once('a', { hours: 24, direction: 'Other' }), await many()], [first, 1])
+  // Different ones, and none, make one each.
+  const others = await Promise.all([once('b'), press(), press()])
+  assert.deepEqual([new Set([first, ...others].map(({ room }) => room)).size, await many()], [4, 4])
+  // A refusal is shared, and after it the same press starts again.
+  state.base = null
+  const refused = await Promise.allSettled([once('c'), once('c')])
+  assert.deepEqual(refused.map(({ reason }) => reason.data.reason), ['domain', 'domain'])
+  assert.equal(refused[0].reason, refused[1].reason)
+  state.base = 'preview.example'
+  context.deps.changeKit = async () => { throw new Error('disk full') }
+  await assert.rejects(once('c'), refusedWith('failed'))
+  context.deps.changeKit = async () => ({})
+  assert.equal((await once('c')).conversation, 'c5')
+  // An hour after it succeeded it is forgotten.
+  state.at += HOUR - 1
+  assert.deepEqual(await once('a'), first)
+  state.at += 1
+  assert.notEqual((await once('a')).room, first.room)
+})
 
-  // Nor without what a start needs. The proposal stays.
-  await changeOmakase(beside, 'take', {}, { now })
+test('the answers to one project are handled one after the other, and those to others do not wait', async t => {
+  const { context, state, services, press } = await setup(t), { omakase } = services, now = () => state.at
+  const rooms = [(await press()).room, (await press()).room]
+  const runtimes = await Promise.all(rooms.map(async id => recordOf(await services.projects.find(id))))
+  for (const runtime of runtimes) await replan(runtime, now, { approved: false })
+  const { agentCatalog } = context.deps
+  let open, reach, held = false
+  const opened = new Promise(resolve => { open = resolve }), reached = new Promise(resolve => { reach = resolve })
+  context.deps.agentCatalog = async (...args) => {
+    if (!held) { held = true; reach(); await opened }
+    return agentCatalog(...args)
+  }
+  const slow = Promise.allSettled([1, 2].map(() => omakase.approve(rooms[0], { version: 1 })))
+  await reached
+  assert.equal((await omakase.approve(rooms[1], { version: 1 })).state, 'building')
+  assert.equal((await readOmakase(runtimes[0], { now })).state, 'proposing')
+  open()
+  const [first, second] = await slow
+  assert.deepEqual([first.value.state, second.reason.data.reason], ['building', 'failed'])
+  const kept = JSON.parse(readFileSync(path.join(webStateDir(context.env), 'omakase-consents.json'), 'utf8'))
+  assert.deepEqual(rooms.map(id => kept[id].consent.cycle), [1, 1])
+})
+
+test('two projects are led at once, and what happens to one leaves the others as they were', async t => {
+  const pace = { ...OMAKASE_LOOP }
+  Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 1, heldMs: 10 })
+  const { context, state, services, press, file } = await setup(t, { deps: { askOmakase: async () => ({ ok: true }) } }), { omakase } = services, now = () => state.at
+  t.after(() => Object.assign(OMAKASE_LOOP, pace))
+  const rooms = []
+  for (let n = 0; n < 3; n++) rooms.push((await press()).room)
+  const [kept, stopped, broken] = rooms
+  const runtimes = new Map(await Promise.all(rooms.map(async id => [id, await recordOf(await services.projects.find(id))])))
+  for (const runtime of runtimes.values()) await replan(runtime, now, { features: 1, approved: false })
+  const runs = new Map(), proposed = [], failing = new Set(), run = id => ({ conversation: `run-${id}` })
+  services.yammy = {
+    now: id => runs.has(id) ? run(id) : null,
+    stop: async id => { runs.get(id)?.resolve({ state: 'stopped', reason: 'owner', ...run(id) }); return true },
+    propose: ({ id }, { omakase: name }) => {
+      proposed.push([id, name])
+      if (failing.has(id)) return Promise.reject(new Error('the disk is full'))
+      return new Promise((resolve, reject) => runs.set(id, { resolve, reject })).finally(() => runs.delete(id))
+    },
+  }
+  const until = async found => { for (let n = 0; !await found(); n++) { assert.ok(n < 1500, JSON.stringify(proposed)); await new Promise(resolve => setTimeout(resolve, 10)) } }
+  for (const id of rooms) await omakase.approve(id, { version: 1 })
+  // All of them work at the same time.
+  await until(() => runs.size === 3)
+  const mine = () => [readFileSync(omakaseFile(runtimes.get(kept)), 'utf8'), JSON.parse(readFileSync(file, 'utf8'))[kept], runs.get(kept)]
+  const before = mine()
+  assert.equal(before[1].consent.cycle, 1)
+  assert.equal((await omakase.stop(stopped)).state, 'resting')
+  await until(() => !runs.has(stopped))
+  assert.deepEqual(mine(), before)
+  assert.equal((await omakase.take(stopped)).state, 'taken')
+  assert.deepEqual(mine(), before)
+  failing.add(broken)
+  runs.get(broken).reject(new Error('the disk is full'))
+  await until(() => omakase.now(broken).state === 'asking')
+  assert.deepEqual(mine(), before)
+  // And it goes on to its own next step.
+  await changeOmakase(runtimes.get(kept), 'foundation', { state: 'working' }, { now })
+  await changeOmakase(runtimes.get(kept), 'foundation', { state: 'landed' }, { now })
+  runs.get(kept).resolve({ state: 'complete', ...run(kept) })
+  await until(() => proposed.some(([id, name]) => id === kept && name === 'f1'))
+  assert.deepEqual(proposed.filter(([id]) => id === kept).map(([, name]) => name), ['foundation', 'f1'])
+})
+
+test('a proposal that waits is approved beside another project, and the approval needs a domain and two agents', async t => {
+  const { state, services, press, sheet } = await setup(t), { omakase } = services, now = () => state.at
+  const { room } = await press(), runtime = await recordOf(await services.projects.find(room))
+  await replan(runtime, now, { approved: false })
+  const { room: second } = await press()
+  await replan(await recordOf(await services.projects.find(second)), now, { name: 'Bread Clock' })
+  const before = readFileSync(omakaseFile(runtime), 'utf8')
   state.base = null
   await assert.rejects(omakase.approve(room, { version: 1 }), refusedWith('domain'))
   state.base = 'preview.example'
@@ -147,7 +259,7 @@ test('while a proposal waits another project can start, and an approval beside t
   state.tools = tools
   assert.equal(readFileSync(omakaseFile(runtime), 'utf8'), before)
   assert.equal((await omakase.approve(room, { version: 1 })).state, 'building')
-  assert.equal((await sheet({})).refusal, 'working')
+  assert.equal((await sheet({})).atWork, 2)
 })
 
 test('a start is refused without two agents, without a domain, from an external session and for a wrong value, and leaves nothing', async t => {
@@ -212,7 +324,6 @@ test('the settled name replaces the first one everywhere, also after a restart, 
   services.omakase = undefined
   services.omakase = await create(context)
   await look()
-  await assert.rejects(press(), refusedWith('working', { working: shown }))
   // Taken over, it is an ordinary room that keeps its name.
   await changeOmakase(runtime, 'take', {}, { now })
   await services.omakase.refresh({ id: room, root })
