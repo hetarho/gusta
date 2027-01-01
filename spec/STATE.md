@@ -60,6 +60,7 @@ gusta-registered: true
 | T1032 | Set the options of a Yammy proposal side by side in the request to the owner | ARCH | T1031 | todo |
 | T1035 | Light the dot of an omakase room only for answers to the owner | WEB | - | todo |
 | T1036 | Light the row of an omakase room that waits for the owner | WEB | - | todo |
+| T1037 | Fix review findings of T1031 | ARCH | - | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -80,6 +81,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1037
 - gusta-implement-task T1035 T1036
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1032
