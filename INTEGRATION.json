@@ -3403,10 +3403,10 @@
     "deadline": "2027-01-01T08:50:34.687Z",
     "executor": {
       "host": "srv2304254",
-      "pid": 447603
+      "pid": 1364796
     },
-    "phase": "failed",
-    "signal": "2027-01-01T01:36:41.268Z",
+    "phase": "checking",
+    "signal": "2027-01-01T01:36:46.233Z",
     "cohort": [
       {
         "id": "33b33bba64b7a2f5b5341063",
@@ -3441,7 +3441,7 @@
         "publication": "merge"
       }
     ],
-    "candidate": "917ce4a8b32342cf640f1985b86fc50b51b7e906",
+    "candidate": "7c2475b1a556138da6c80ac5a5cc2149ea0c2b55",
     "checks": [
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
@@ -3485,28 +3485,7 @@
         }
       }
     ],
-    "agentChecks": [
-      {
-        "id": "T1016-AC7",
-        "scenario": "서버의 실제 Chrome으로 제공 중인 페이지를 두 너비에서 촬영한다.",
-        "steps": [
-          "통합 후보에서 페이지를 제공한다.",
-          "서버의 실제 Chrome으로 vibe omakase look을 한 번 실행한다.",
-          "390px와 1280px PNG를 각각 열어 페이지 잘림을 확인한다."
-        ],
-        "expected": "두 사진 모두 페이지가 잘리지 않는다. 하나라도 잘리면 실패로 기록하고 별도 수정 태스크로 넘긴다.",
-        "observed": "단위 세션에서는 실행하지 않았다.",
-        "evidence": [],
-        "status": "not-run",
-        "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
-        "replaces": [],
-        "stage": "integration",
-        "required": true,
-        "owner": "host",
-        "candidate": null,
-        "duplicationReason": ""
-      }
-    ],
+    "agentChecks": [],
     "rounds": [
       {
         "candidate": "6e449ffffe434f0105bbd40cd2fea4ddeb0918f2",
@@ -3621,7 +3600,29 @@
             }
           }
         ],
-        "at": "2027-01-01T01:32:14.927Z"
+        "at": "2027-01-01T01:32:14.927Z",
+        "agentChecks": [
+          {
+            "id": "T1016-AC7",
+            "scenario": "서버의 실제 Chrome으로 제공 중인 페이지를 두 너비에서 촬영한다.",
+            "steps": [
+              "통합 후보에서 페이지를 제공한다.",
+              "서버의 실제 Chrome으로 vibe omakase look을 한 번 실행한다.",
+              "390px와 1280px PNG를 각각 열어 페이지 잘림을 확인한다."
+            ],
+            "expected": "두 사진 모두 페이지가 잘리지 않는다. 하나라도 잘리면 실패로 기록하고 별도 수정 태스크로 넘긴다.",
+            "observed": "단위 세션에서는 실행하지 않았다.",
+            "evidence": [],
+            "status": "not-run",
+            "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
+            "replaces": [],
+            "stage": "integration",
+            "required": true,
+            "owner": "host",
+            "candidate": null,
+            "duplicationReason": ""
+          }
+        ]
       }
     ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-f99d9fd6-51df-4a24-b2ce-2949fc97aaf6",
