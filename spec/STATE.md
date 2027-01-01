@@ -34,6 +34,7 @@ gusta-registered: true
 | split-shared-files | open@261229 |
 | project-letters-later | open@270101 |
 | yammy-expert-trials | open@270101 |
+| omakase-real-product | open@270101 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
