@@ -97,17 +97,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1004 | omkappr | gusta-session-start-omkappr-3d61f360 | dced8bf4cfb6 | 2026-12-31T22:46Z |
-| T1005 | omkappr | gusta-session-start-omkappr-3d61f360 | d5d5b3025e5c | 2026-12-31T22:52Z |
-| T1009 | omkappr | gusta-session-start-omkappr-3d61f360 | 5822780888b2 | 2026-12-31T23:04Z |
-| T1011 | omkappr | gusta-session-start-omkappr-3d61f360 | c69a8d111b3c | 2026-12-31T23:13Z |
-| T1014 | omkappr | gusta-session-start-omkappr-3d61f360 | 4abcf7041564 | 2026-12-31T23:21Z |
-| T1006 | omkappr | gusta-session-start-omkappr-3d61f360 | a82016b13f6f | 2026-12-31T23:25Z |
-| T1007 | omkappr | gusta-session-start-omkappr-3d61f360 | a5538d5ed658 | 2026-12-31T23:40Z |
-| T1008 | omkappr | gusta-session-start-omkappr-3d61f360 | 91d09c15b4d1 | 2026-12-31T23:50Z |
-| T1010 | omkappr | gusta-session-start-omkappr-3d61f360 | c3d6d66162d8 | 2026-12-31T23:59Z |
-| T1012 | omkappr | gusta-session-start-omkappr-3d61f360 | bcab1c32a8a2 | 2027-01-01T00:04Z |
-| T1013 | omkappr | gusta-session-start-omkappr-3d61f360 | 14871c9b335f | 2027-01-01T00:07Z |
 
 ## log
 - 270101 T1013 done
