@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1040 | Lead the blind choice of a writing style in the conversation | ARCH | T1039 | todo |
 | T1041 | Serve the waiting and the kept writing style to a room | WEB | T1039 | todo |
 | T1042 | Show the card and the row of the writing style | WEB | T1041 T1038 | todo |
 
@@ -80,7 +79,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1040 T1041
+- gusta-implement-task T1041
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
 - gusta-implement-task T1033 (any number of omakase projects at the same time: T1033 first, then T1034)
