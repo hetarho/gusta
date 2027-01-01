@@ -742,7 +742,7 @@ test('each ended proposal keeps its outcome, and the later of adoption and refus
   assert.equal(JSON.parse(await readFile(file, 'utf8')).schemaVersion, 1)
 })
 
-test('a proposal that ended before the request counts as not asked, and one taken over while it worked as undecided', async (t) => {
+test('a proposal that ended before the request counts as not asked, also one taken over while it worked', async (t) => {
   const { run, call, clock } = await project(t)
   await run('start', { conversation: ONE })
   await run('stop', { reason: 'error' })
@@ -750,9 +750,21 @@ test('a proposal that ended before the request counts as not asked, and one take
   await run('start', { conversation: TWO })
   await run('take', {}, { GUSTA_CONVERSATION: TWO })
   const { proposals, counts } = await outcomes(call)
-  assert.deepEqual(proposals.map(({ outcome }) => outcome), ['undecided', 'notAsked'])
-  assert.deepEqual([counts.unknown, counts.waiting], [0, 0])
+  assert.deepEqual(proposals.map(({ outcome }) => outcome), ['notAsked', 'notAsked'])
+  assert.deepEqual([counts.unknown, counts.waiting, counts.undecided], [0, 0, 0])
   assert.match(renderOutcomes({ proposals, counts }), /- \| design \| stopped \(error\) \| notAsked \| 작업 0s \| 첫 글 -/)
+})
+
+test('a proposal without a conversation is adopted only after the owner has written', async (t) => {
+  const { run, call } = await project(t)
+  await run('start')
+  await run('finish', { state: 'complete', title: 'Login' })
+  const { run: { id } } = await call('status')
+  assert.equal((await run('adopt', { id })).reason, 'held')
+  assert.equal((await outcomes(call)).counts.waiting, 1)
+  await run('take', { id })
+  assert.equal((await run('adopt', { id })).ok, true)
+  assert.equal((await outcomes(call)).counts.adopted, 1)
 })
 
 test('proposals of the version before are read, the taken ones as unknown until the owner decides', async (t) => {

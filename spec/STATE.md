@@ -62,7 +62,7 @@ gusta-registered: true
 | T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | todo |
 | T1035 | Light the dot of an omakase room only for answers to the owner | WEB | - | todo |
 | T1036 | Light the row of an omakase room that waits for the owner | WEB | - | todo |
-| T1037 | Fix review findings of T1031 | ARCH | - | todo |
+| T1037 | Fix review findings of T1031 | ARCH | - | doing@270101.yamexp |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

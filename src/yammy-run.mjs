@@ -85,8 +85,10 @@ export const OUTCOMES = ['adopted', 'changed', 'refused', 'closed', 'waiting', '
 function outcomeOf(run, before) {
   if (run.adopted) return run.adopted
   if (run.refused) return 'refused'
+  // The owner is asked about a complete proposal alone, also when they wrote while it worked.
+  if (run.state !== 'complete') return 'notAsked'
   if (run.takenAt) return before === 'unknown' ? 'unknown' : 'undecided'
-  return run.closed ? 'closed' : run.state === 'complete' ? 'waiting' : 'notAsked'
+  return run.closed ? 'closed' : 'waiting'
 }
 const keptOutcome = (state, run) => state.outcomes.find((entry) => entry.run === run.id)
 const outcomeSoFar = (state, run) => keptOutcome(state, run)?.outcome ?? (run.takenAt ? 'unknown' : null)
@@ -441,7 +443,8 @@ const CHANGES = {
   // The owner adopted the proposal, as it is or with changes (ARCH-68).
   adopt: (state, input, at) => onProposal(state, input, (run) => {
     if (run.omakase) return refuse('orchestrated', run)
-    if (heldByPlanner(state, input.caller) || heldByPlanner(state, run.conversation)) return refuse('held', run)
+    // A run without a conversation holds none: the take-over alone says that the owner has written.
+    if (heldByPlanner(state, input.caller) || heldByPlanner(state, run.conversation) || !run.takenAt) return refuse('held', run)
     record(state, run, at, () => Object.assign(run, { adopted: input.changed ? 'changed' : 'adopted', refused: false }))
     state.refused = state.refused.filter((entry) => entry.run !== run.id)
     return { ok: true, run }
