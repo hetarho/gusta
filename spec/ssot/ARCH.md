@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r121 | Development and verification rules for the GUSTA kit.
+> r122 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -678,7 +678,7 @@ gusta-first: [1, 3, 5]
     | the screen | the lobby, its assignment of projects and its memory |
     | the always-on host | the hourly removal as a timer →=ARCH-33 |
     | the always-on host | the interval of Yammy as a timer →=ARCH-50 |
-    | the always-on host | the start of an omakase project, its way from one conversation to the next and its first publishing →=ARCH-59 |
+    | the always-on host | the start of an omakase project, the count of those at work on the server, its way from one conversation to the next and its first publishing →=ARCH-59 |
     | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
@@ -987,7 +987,7 @@ gusta-first: [1, 3, 5]
       - The owner has four answers: approve the version shown, ask for another idea with or without a direction, take the project over →~WEB-70, or put it away. An approval of a version that is no longer the newest is refused.
       - Another idea starts a new discussion that knows the ideas turned down and the owner's words. The limit of two discussions without an idea counts anew.
       - Only the owner's own press approves. No session, message, passing of time or advice stands for it. ← a sentence in a talk can be meant as praise
-      - While the proposal waits, no session runs except the one that answers the owner. The project does not count as working and holds back no other start.
+      - While the proposal waits, no session runs except the one that answers the owner. The project does not count as working.
     - Step 3: A first proposal lays the foundation: the architecture, the checks and the settings of the project.
     - Step 4: Each feature is one Yammy proposal →=ARCH-50, one after another.
       - After each feature that landed the participants look at the real product: it runs from the land branch, and pictures of its pages in the width of a phone and of a desktop are taken. Each one says in one message what it sees and what it would change.
@@ -1041,7 +1041,11 @@ gusta-first: [1, 3, 5]
     - The report gets one attempt within the period. A limit ends this attempt without waiting or changing the orchestrator's seat. An expired period, failure or invalid answer leaves the facts alone. ← the owner must be able to answer even if the writer cannot finish
     - The core keeps a complete report with the current end. `vibe omakase status --json` gives it as optional `record.end.report`. Its keys are `what`, `why`, `value`, `appeal` and `audience`, each with nonempty plain text `line` and `detail`. A report since r116 also has `differences`, a list of `line` and `why` that can be empty, and `seen`, whether the product was seen in that cycle. An older one is complete without the two.
     - Give more starts with no report. A report that arrives after the owner answers the card is discarded. Reading or restarting never rewrites a report, translates it or fills one in for a project that already ended.
-  - One omakase project works at a time on a server. It counts as working from its start until the proposal waits for the owner, and from the approval until the owner is asked at the end, also while it rests or waits. An approval while another one works is refused and names it, and the proposal stays. A second start is refused and names the first, by the words that its name is being chosen where it has none yet.
+  - Any number of omakase projects work at the same time on a server, and none waits for another to end. ← the owner decides how many to start, and can leave it at one
+    - One counts as working from its start until the proposal waits for the owner, and from the approval until the owner is asked at the end, also while it rests or waits.
+    - A start, an approval, another idea and Give more are never refused because others work. Where at least one works, the owner is told so before the press →=WEB-68.
+    - They share the accounts and their limits. No project has a reserved part or goes before another, and the period of each goes on while it waits for a limit.
+    - A start that is sent again because its answer was lost makes no second project, for one hour and while the server runs. Two answers to one project are handled one after the other.
   - No interval and no Yammy now →~ARCH-50 starts a run in the project until the owner has taken it over.
   - The sessions of the discussion, the plan and the reviews only read, under the rule of the planning agent →=ARCH-31.
   - The project writes its spec in English and addresses the owner in the owner's language, as in any project →~ARCH-35. A later change of the omakase language leaves the project's `cfg.lang` alone.
@@ -1120,6 +1124,7 @@ gusta-first: [1, 3, 5]
   - An omakase project →~ARCH-59 keeps its own reports.
 
 ## chg
+- r122 270101 ARCH-43✎ The closed table also names the count of omakase projects at work on a server. · ARCH-59✎ One omakase project worked at a time on a server, and a second start or approval was refused → any number work at the same time, and the owner is told when others work.
 - r121 270101 ARCH-68✎ A proposal that ended before the owner was asked had no outcome → it counts as not asked. Omakase proposals were not named → they stay out of this record.
 - r120 270101 ARCH-68+ Nothing told whether the owner adopted a Yammy proposal → each proposal keeps its outcome and times, and one command counts them. · ARCH-69+ The request said what was made and where → it also sets the options side by side with what each gives up.
 - r119 270101 ARCH-67+ ARCH-46✎ A gap reading compared the task with its decisions only → with the request given, it also lists where the plan covers less than the request's words. A plan covers all that its request covers, or records the narrowing as a choice.
