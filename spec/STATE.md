@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1052 | Fix final gate failure | ARCH | - | todo |
+| T1052 | Fix final gate failure | ARCH | - | doing@270101.omkq |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

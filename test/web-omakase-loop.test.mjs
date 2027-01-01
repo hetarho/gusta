@@ -198,7 +198,7 @@ test('the steps go from the discussion to the review, each feature in a marked c
 
   // Every device followed the steps, and the settled name replaced the first one.
   const events = room.rooms().filter(({ omakase }) => omakase), steps = events.map(({ omakase }) => omakase.step)
-  assert.deepEqual(steps.filter((step, index) => step !== steps[index - 1]), ['discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'asking'])
+  assert.deepEqual(steps.filter((step, index) => step !== steps[index - 1]), ['discussing', 'planning', 'proposing', 'foundation', 'design', 'building', 'checking', 'publishing', 'asking'])
   assert.deepEqual([...new Set(events.map(({ name, omakase }) => `${name} ${omakase.named}`))], [`${room.project.name} false`, 'Tea Timer true'])
   assert.ok(events.some(({ state, omakase }) => state === 'working' && omakase.step === 'discussing'))
   assert.deepEqual([events.at(-1).omakase.landed, events.at(-1).omakase.planned, (await room.services.rooms.list())[0].omakase.state], [2, 3, 'asking'])
