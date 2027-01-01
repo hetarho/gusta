@@ -56,7 +56,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1023 | An allowed letter starts work in its own conversation and its end returns to the sender | WEB ARCH | T1022 | todo |
+| T1023 | An allowed letter starts work in its own conversation and its end returns to the sender | WEB ARCH | T1022 | doing@270101.letters |
 | T1024 | A project session sends, follows and ends letters with `gusta web letter` | WEB ARCH | T1023 | todo |
 | T1025 | The web client knows the letters of a room | WEB | T1023 | todo |
 | T1026 | Letters are cards in the conversation at both ends | WEB | T1025 | todo |

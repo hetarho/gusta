@@ -89,7 +89,8 @@ export function create(context) {
   // Project id → the conversations with something waiting outside their engine. It outlasts the engines and the room.
   // The key is the conversation the caller named, or null. The value is the one it stands in, null while the room has none.
   // `yammy`: the request of a Yammy run to the owner (ARCH-50). `omakase`: that of an omakase project (WEB-70).
-  const flags = { rights: new Map(), live: new Map(), yammy: new Map(), omakase: new Map() }
+  // `letter`: the letters of other projects (WEB-75).
+  const flags = { rights: new Map(), live: new Map(), letter: new Map(), yammy: new Map(), omakase: new Map() }
   // Project id → the state of its GUSTA as read last (WEB-46), null while it is not known. It outlasts the room too.
   const kits = new Map()
   // The version whose code runs. The file on disk can be another one after an update that waits for a restart.
@@ -1873,6 +1874,7 @@ export function create(context) {
     // A hand-over (WEB-2). Only its own conversation holds it back. One that stopped opens again. It counts as the owner's.
     // `author`: PLANNER for a message of the planning agent, with its id as `message`, see `plan`.
     // `fromServer`: the server's own message, such as how a rights request ended. The owner wrote nothing, so a Yammy run there goes on (ARCH-51). No route takes them from a client.
+    // With `author`: SERVER it is stored as the server's. It starts a turn or is refused, and never waits.
     send: (id, text, conversation, { author, message, fromServer = false, handover = false, attachments } = {}) => author === PLANNER ? plan(id, text, conversation, { message }) : underway({ talk: null }, async way => {
       const command = text.trimStart().startsWith('/')
       if (attachments && command) return { ok: false, refused: true, status: 'Send attachments with a message.' }
@@ -1913,7 +1915,7 @@ export function create(context) {
           if (!free()) return { ok: false, ...view(room, talk) }
         }
         if (ready()) return deliver(room, talk, session, { type: 'send', text }, {
-          ...own, onAccepted: () => renewFiles(room, talk, text, !fromServer, attachments),
+          ...own, ...(author === SERVER && { author }), onAccepted: () => renewFiles(room, talk, text, !fromServer, attachments),
         }, fromServer ? undefined : () => conversations.used(room.place, talk.id, at), handover && Boolean(attachments))
         checked = await checkAgain(room, talk)
       }
@@ -2070,7 +2072,7 @@ export function create(context) {
       for (const key of [...shown.keys()]) if (key.startsWith(`${id}/`)) shown.delete(key)
       asking.delete(id)
       for (const known of [kits, kitRead]) known.delete(id)
-      for (const name of ['live', 'omakase']) flags[name].delete(id)
+      for (const name of ['live', 'omakase', 'letter']) flags[name].delete(id)
       // Before the mark of the room ends, which an ending letter keeps (WEB-74).
       context.services.letters?.forget(id)
       await context.services.rights?.forget(id)

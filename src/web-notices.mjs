@@ -38,6 +38,7 @@ function endText({ finished, inbox, leftParked, checks, next }) {
 // `side` is named for an account with two sign-ins, so the owner knows which one to renew.
 const signInText = ({ tool, account, side }) => `${tool}: ${label(account)}${side ? ` (${side})` : ''} — sign in again from the accounts view`
 const rightsText = ({ kind, reason }) => summary(`${kind}: ${reason.trim().split(/[\r\n]/, 1)[0]}`)
+const letterText = ({ from, what }) => summary(`${from.name}: ${what.trim().split(/[\r\n]/, 1)[0]}`)
 // Their texts come masked from the live service. The commands of a request are never put in a notice.
 const publishText = ({ commit, subject }) => summary(`Waits for your press: ${commit.slice(0, 12)} ${subject ?? ''}`)
 const failedText = (commit, reason) => summary(`Publishing ${commit ? `${commit.slice(0, 12)} ` : ''}failed: ${reason}`)
@@ -100,6 +101,16 @@ export function create(context) {
     asked.add(id)
     return starts
   }
+  // `<stream>/<letter id>` of the letters seen so far: one that the room could not take waits again, which is not told twice.
+  const letters = new Set()
+  // The letter of another project that now waits for the owner of this room (WEB-75), or null.
+  function arrived({ stream, data }) {
+    const key = `${stream}/${data?.id}`
+    if (!data?.id || letters.has(key)) return null
+    letters.add(key)
+    const project = stream.slice(5), letter = services.letters?.get(project, data.id)
+    return letter?.state === 'waiting' && letter.to.project === project ? letter : null
+  }
   // `<project id>/<run id>` of each loop run and each Yammy run whose end was told.
   const endedRuns = new Set()
   for (const event of journal.since(0)) {
@@ -123,6 +134,7 @@ export function create(context) {
       for (const entry of rejected.values()) if (event.data.at === entry.at && event.data.summary === signInText(entry)) entry.told = true
     }
     if (event.stream.startsWith('room:') && event.kind === 'publish') follow(event)
+    if (event.kind === 'letter' && event.data?.id) letters.add(`${event.stream}/${event.data.id}`)
     if (event.stream.startsWith('room:') && event.kind === 'frame') {
       const state = stateOf(event)
       const frame = event.data ?? {}
@@ -227,7 +239,8 @@ export function create(context) {
     return Boolean(project && services.omakase?.works(project.id ?? project))
   }
   // `planned`: the event is `quiet`, or belongs to a Yammy run, which has one notice of its own at its end (WEB-64).
-  async function handle(event, planned) {
+  // `letter`: what `arrived` gave for the event. An omakase project tells of it too: only the owner can answer it.
+  async function handle(event, planned, letter) {
     if (event.stream === 'system') {
       const data = event.data ?? {}
       if (event.kind === 'accounts') endRejected(data)
@@ -261,6 +274,7 @@ export function create(context) {
       await postRoom(id, 'rights', rightsText(event.data), event.at, { conversation: event.conversation, alert: 'rights' })
       return
     }
+    if (letter) return postRoom(id, 'letter', letterText(letter), event.at, { conversation: letter.to.conversation, alert: 'letter' })
     // The publish notices carry no alert: WEB-34 names what a device is notified of.
     if (event.kind === 'publish') {
       if (follow(event) && !planned) await postRoom(id, 'publish-request', publishText(event.data), event.at, { conversation: event.conversation })
@@ -323,7 +337,9 @@ export function create(context) {
   // Asked at the event: when its turn in the queue comes, the run can have ended.
   const unsubscribe = journal.subscribe(event => {
     const planned = quiet(event) || event.kind === 'frame' && event.stream.startsWith('room:') && Boolean(services.yammy?.speaks(event.stream.slice(5), event.conversation))
-    enqueue(() => handle(event, planned))
+    // Read at the event too: the owner can have answered it since.
+    const letter = event.kind === 'letter' ? arrived(event) : null
+    enqueue(() => handle(event, planned, letter))
   })
   const signInCheck = setInterval(() => {
     if (services.accounts && rejected.size) enqueue(async () => { for (const entry of [...rejected.values()]) await signedInAgain(entry) })

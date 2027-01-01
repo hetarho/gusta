@@ -112,6 +112,10 @@ test('each event the owner must know of is sent once, in the language of the dev
     ['Asks you a question', '질문이 있습니다', () => { frame({ type: 'start' }); frame({ type: 'answer', approval: { summary: SECRET }, text: SECRET }) }],
     ['Asks you a question', '질문이 있습니다', () => { frame({ type: 'start' }); frame({ type: 'answer', choices: [SECRET, 'B'], text: SECRET }) }],
     ['Asks for administrator rights', '관리자 권한을 요청했습니다', () => context.journal.append(room, 'rights', { id: 'r', kind: 'other', reason: SECRET, state: 'waiting' })],
+    ['A letter of another project waits', '다른 프로젝트의 편지가 기다립니다', () => {
+      context.services.letters = { get: () => ({ from: { name: SECRET }, to: { project: project.id, conversation: null }, what: SECRET, state: 'waiting' }) }
+      context.journal.append(room, 'letter', { project: project.id, id: 'l' })
+    }],
     ['A run ended', '실행이 끝났습니다', () => frame({ type: 'run', state: 'ended', summary: { choice: 'c', saved: [{ title: SECRET }] } })],
     ['A turn failed', '턴이 실패했습니다', () => { frame({ type: 'start' }); frame({ type: 'answer', error: true, text: SECRET }) }],
   ]

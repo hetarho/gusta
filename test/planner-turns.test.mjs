@@ -11,8 +11,9 @@ import { REQUEST } from '../src/host-request-cli.mjs'
 import { create as createRights } from '../src/host-rights.mjs'
 import { allowFrame, filterEvent } from '../src/publish-external-allow.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
-import { projectId } from '../src/web-contract.mjs'
+import { projectId, webStateDir } from '../src/web-contract.mjs'
 import { createJournal } from '../src/web-journal.mjs'
+import { create as createLetters, endMessage } from '../src/web-letters.mjs'
 import { create } from '../src/web-rooms.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
@@ -413,6 +414,33 @@ test('the end of a rights request reaches the conversation without taking the ru
   await say('mine')
   await answers(5)
   assert.equal((await state()).run.state, 'taken')
+})
+
+test('a letter and its end reach the engines once, as the server\'s messages and never as the owner\'s', async t => {
+  const room = setup(t), { context, id } = room, { projects } = context.services
+  // The one project of the fixture stands on both sides: the sender is another name of it.
+  const sender = { id: 'other', name: 'other', root: room.root }, [own] = await projects.list()
+  projects.list = async () => [own, sender]
+  projects.find = async key => [own, sender].find(project => project.id === key)
+  context.deps = { ...context.deps, heldSecrets: async () => [], liveStore: { holdsSecret: () => false } }
+  const rooms = context.services.rooms = room.start(), letters = context.services.letters = createLetters(context)
+  t.after(() => letters.dispose())
+  const { id: asking } = await rooms.newConversation('other')
+  const sent = await letters.send('other', { to: id, what: 'Add it.', why: 'Needed.', done: 'It opens.', conversation: asking })
+  assert.equal(rooms.state(id), 'question')
+  const { letters: [allowed] } = await letters.answer(id, sent.id, { answer: 'allow' })
+  await room.answers(1)
+  assert.equal(room.frames('start')[0].author, 'server')
+  // Carriage returns and terminal codes do not reach the journal, and the end is still found there.
+  await letters.end(id, sent.id, { ok: false, text: 'First.\r\n\u001b[31mSecond.\u202e' })
+  const ofSender = type => context.journal.since(0, ['room:other']).filter(({ kind, data }) => kind === 'frame' && data.type === type)
+  await room.until(() => ofSender('answer').length === 1)
+  await delay(200)
+  assert.deepEqual([ofSender('start').length, ofSender('start')[0].data.author, ofSender('start')[0].conversation], [1, 'server', asking])
+  const ended = JSON.parse(readFileSync(path.join(webStateDir(context.env), 'letters.json'), 'utf8')).letters[0]
+  assert.deepEqual([ended.heard, ofSender('start')[0].data.text], [true, endMessage(ended)])
+  assert.ok(room.lines().every(line => !line.includes('User: Letter')) && room.lines().some(line => line.includes('Server: Letter')))
+  assert.deepEqual((await room.turns(allowed.to.work))[0].parts[0].authors, ['server'])
 })
 
 test('without a run the owner\'s message reaches the engine and the coordinator as before', async t => {

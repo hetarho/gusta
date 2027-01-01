@@ -8,9 +8,9 @@ import { createVapidKeys, readSubscription, sendPush } from './web-push.mjs'
 
 // What the notice service marks a notice with → what a locked screen may show of it, per language of a device.
 const TEXTS = {
-  en: { question: 'Asks you a question', proposal: 'Proposes what to build', rights: 'Asks for administrator rights', ended: 'A run ended', failed: 'A turn failed',
+  en: { question: 'Asks you a question', proposal: 'Proposes what to build', rights: 'Asks for administrator rights', letter: 'A letter of another project waits', ended: 'A run ended', failed: 'A turn failed',
     external: 'External access', reconnect: 'An external device asks to reconnect' },
-  ko: { question: '질문이 있습니다', proposal: '만들 것을 제안했습니다', rights: '관리자 권한을 요청했습니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다',
+  ko: { question: '질문이 있습니다', proposal: '만들 것을 제안했습니다', rights: '관리자 권한을 요청했습니다', letter: '다른 프로젝트의 편지가 기다립니다', ended: '실행이 끝났습니다', failed: '턴이 실패했습니다',
     external: '외부 접속', reconnect: '외부 기기가 다시 연결을 요청합니다' },
 }
 // The topic of a reconnect notification and the place it opens: one name, so a later one replaces the earlier one.

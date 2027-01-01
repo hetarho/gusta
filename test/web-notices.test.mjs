@@ -83,6 +83,26 @@ test('only a rights request that starts waiting posts a notice', async () => {
   await service.dispose()
 })
 
+test('a letter that starts waiting posts one notice in its room, in an omakase project too', async () => {
+  const { context, journal } = twoConversations()
+  const letter = { id: 'l', from: { project: 'b', name: 'B' }, to: { project: 'a', name: 'A', conversation: SECOND }, what: '\r\nAdd an export\r\nwith a test', state: 'waiting' }
+  Object.assign(context.services, { letters: { get: () => letter }, omakase: { works: () => true } })
+  const tell = () => { for (const project of ['b', 'a']) journal.append(`room:${project}`, 'letter', { project, id: 'l' }) }
+  const service = create(context)
+  tell()
+  // The owner answers before the notice is written, and the room gives the letter back.
+  for (const state of ['working', 'waiting', 'refused']) { letter.state = state; tell() }
+  journal.append('room:a', 'letter', { project: 'a', id: null })
+  const expected = [{ project: { id: 'a', name: 'A' }, conversation: { id: SECOND, title: 'Two' }, kind: 'letter', summary: 'B: Add an export', links: { room: '/rooms/a' }, at: 'now', alert: 'letter' }]
+  assert.deepEqual((await service.list()).map(({ data }) => data), expected)
+  await service.dispose()
+  const restarted = create(context)
+  letter.state = 'waiting'
+  tell()
+  assert.deepEqual((await restarted.list()).map(({ data }) => data), expected)
+  await restarted.dispose()
+})
+
 test('a publish request that starts waiting and a publishing that failed or keeps ending post a notice', async () => {
   const events = [], listeners = new Set()
   const journal = {
