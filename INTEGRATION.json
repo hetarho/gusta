@@ -3436,11 +3436,12 @@
       "branch": "gusta-session-start-yamexp-be5432d0",
       "head": "41b49d33fe6708b4395e2963c2806c3c683a91d0",
       "land": "develop",
-      "status": "paused",
+      "status": "landed",
       "at": "2027-01-01T12:34:30.890Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "merged",
+      "landed": "4a297377cc52aca0e489c852460e014b23fbed5f"
     },
     "b07b4edc655f2eca34ad3c8c": {
       "id": "b07b4edc655f2eca34ad3c8c",
@@ -3453,11 +3454,12 @@
       "branch": "gusta-chat-72192847",
       "head": "d495710552c8e56e70b2f34fb932b128b0cd5652",
       "land": "develop",
-      "status": "paused",
+      "status": "landed",
       "at": "2027-01-01T12:25:29.012Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "merged",
+      "landed": "4a297377cc52aca0e489c852460e014b23fbed5f"
     },
     "0d1ee975c85c5dbf3ec93583": {
       "id": "0d1ee975c85c5dbf3ec93583",
@@ -3470,11 +3472,12 @@
       "branch": "gusta-session-start-omarow-186e72b9",
       "head": "b2b48a8c5ecff47f396bc2b34c2ebe8bdfd46665",
       "land": "develop",
-      "status": "paused",
+      "status": "landed",
       "at": "2027-01-01T12:35:37.094Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "merged",
+      "landed": "4a297377cc52aca0e489c852460e014b23fbed5f"
     },
     "667df3db1c5613bb53feabbc": {
       "id": "667df3db1c5613bb53feabbc",
@@ -3487,175 +3490,178 @@
       "branch": "gusta-session-start-omkmany-4b3c0a77",
       "head": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
       "land": "develop",
-      "status": "paused",
+      "status": "landed",
       "at": "2027-01-01T13:29:03.189Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "merged",
+      "landed": "4a297377cc52aca0e489c852460e014b23fbed5f"
     }
   },
-  "gate": {
-    "token": "32929539-e991-4438-b97e-0b40485a47a4",
-    "owner": "omkmany",
-    "ownerId": "667df3db1c5613bb53feabbc",
-    "via": "merge",
-    "land": "develop",
-    "base": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
-    "closing": {
-      "branch": "develop-next",
-      "tip": "0805d5164ec6db3429662eb174e3e2b942da4ef9"
-    },
-    "at": "2027-01-01T13:29:03.189Z",
-    "deadline": "2027-01-01T20:28:27.389Z",
-    "executor": {
-      "host": "srv2304254",
-      "pid": 3516668
-    },
-    "phase": "verified",
-    "signal": "2027-01-01T13:42:27.035Z",
-    "cohort": [
-      {
-        "id": "19db370ce8f34b2776092f8d",
-        "tag": "yamexp",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-session-start-yamexp-be5432d0",
-        "head": "41b49d33fe6708b4395e2963c2806c3c683a91d0",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      },
-      {
-        "id": "b07b4edc655f2eca34ad3c8c",
-        "tag": "omaroom",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-chat-72192847",
-        "head": "d495710552c8e56e70b2f34fb932b128b0cd5652",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      },
-      {
-        "id": "0d1ee975c85c5dbf3ec93583",
-        "tag": "omarow",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-session-start-omarow-186e72b9",
-        "head": "b2b48a8c5ecff47f396bc2b34c2ebe8bdfd46665",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      },
-      {
-        "id": "667df3db1c5613bb53feabbc",
-        "tag": "omkmany",
-        "host": "srv2304254",
-        "device": "srv2304254",
-        "branch": "gusta-session-start-omkmany-4b3c0a77",
-        "head": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
-        "agentChecks": [],
-        "verificationCommands": [],
-        "publication": "merge"
-      }
-    ],
-    "candidate": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
-    "checks": [
-      {
-        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-        "schemaVersion": 1,
-        "ok": true,
-        "exitCode": 0,
-        "cached": false,
-        "timedOut": false,
-        "cancelled": false,
-        "stale": false,
-        "ms": 795865,
-        "scope": {
-          "TIER": "batch",
-          "DIFF_BASE": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
-          "TASK": "",
-          "TASKS": ""
-        },
-        "stage": "alpha",
-        "commit": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
-        "tree": "f39334da49a86e7f053a7760c2a6afb0d5ce8955",
-        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-215e3fb8-e2b1-4e6f-ab1d-10a686fcaaf5.log",
-        "tail": [
-          "> node ./bin/gusta.mjs validate --allow-empty",
-          "",
-          "Validated 24 skills",
-          "",
-          "> @haeram/gusta@0.43.1 pack:check",
-          "> node ./scripts/assert-pack.mjs",
-          "",
-          "npm 패키지 검증 완료: 473개 파일, 10,984,499 bytes"
-        ],
-        "failedTests": [],
-        "cleanup": {
-          "scope": "process-group",
-          "signalled": false,
-          "escalated": false
-        }
-      }
-    ],
-    "agentChecks": [],
-    "rounds": [
-      {
-        "candidate": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
-        "checks": [
-          {
-            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-            "schemaVersion": 1,
-            "ok": true,
-            "exitCode": 0,
-            "cached": false,
-            "timedOut": false,
-            "cancelled": false,
-            "stale": false,
-            "ms": 795865,
-            "scope": {
-              "TIER": "batch",
-              "DIFF_BASE": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
-              "TASK": "",
-              "TASKS": ""
-            },
-            "stage": "alpha",
-            "commit": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
-            "tree": "f39334da49a86e7f053a7760c2a6afb0d5ce8955",
-            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-215e3fb8-e2b1-4e6f-ab1d-10a686fcaaf5.log",
-            "tail": [
-              "> node ./bin/gusta.mjs validate --allow-empty",
-              "",
-              "Validated 24 skills",
-              "",
-              "> @haeram/gusta@0.43.1 pack:check",
-              "> node ./scripts/assert-pack.mjs",
-              "",
-              "npm 패키지 검증 완료: 473개 파일, 10,984,499 bytes"
-            ],
-            "failedTests": [],
-            "cleanup": {
-              "scope": "process-group",
-              "signalled": false,
-              "escalated": false
-            }
-          }
-        ],
-        "at": "2027-01-01T13:42:27.035Z"
-      }
-    ],
-    "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-32929539-e991-4438-b97e-0b40485a47a4",
-    "branch": "integration/32929539-e991-4438-b97e-0b40485a47a4",
-    "version": {
-      "skipped": "on-deploy"
-    },
-    "ciCommands": [],
-    "landings": [
-      "d9e4bfb8488bd4ea146ed09ea55222c07c2812e1"
-    ]
-  },
+  "gate": null,
   "history": [
+    {
+      "token": "32929539-e991-4438-b97e-0b40485a47a4",
+      "owner": "omkmany",
+      "ownerId": "667df3db1c5613bb53feabbc",
+      "via": "merge",
+      "land": "develop",
+      "base": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
+      "closing": {
+        "branch": "develop-next",
+        "tip": "0805d5164ec6db3429662eb174e3e2b942da4ef9"
+      },
+      "at": "2027-01-01T13:42:32.200Z",
+      "deadline": "2027-01-01T20:28:27.389Z",
+      "executor": {
+        "host": "srv2304254",
+        "pid": 3516668
+      },
+      "phase": "landed",
+      "signal": "2027-01-01T13:42:27.035Z",
+      "cohort": [
+        {
+          "id": "19db370ce8f34b2776092f8d",
+          "tag": "yamexp",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-session-start-yamexp-be5432d0",
+          "head": "41b49d33fe6708b4395e2963c2806c3c683a91d0",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        },
+        {
+          "id": "b07b4edc655f2eca34ad3c8c",
+          "tag": "omaroom",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-chat-72192847",
+          "head": "d495710552c8e56e70b2f34fb932b128b0cd5652",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        },
+        {
+          "id": "0d1ee975c85c5dbf3ec93583",
+          "tag": "omarow",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-session-start-omarow-186e72b9",
+          "head": "b2b48a8c5ecff47f396bc2b34c2ebe8bdfd46665",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        },
+        {
+          "id": "667df3db1c5613bb53feabbc",
+          "tag": "omkmany",
+          "host": "srv2304254",
+          "device": "srv2304254",
+          "branch": "gusta-session-start-omkmany-4b3c0a77",
+          "head": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+          "agentChecks": [],
+          "verificationCommands": [],
+          "publication": "merge"
+        }
+      ],
+      "candidate": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+      "checks": [
+        {
+          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+          "schemaVersion": 1,
+          "ok": true,
+          "exitCode": 0,
+          "cached": false,
+          "timedOut": false,
+          "cancelled": false,
+          "stale": false,
+          "ms": 795865,
+          "scope": {
+            "TIER": "batch",
+            "DIFF_BASE": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
+            "TASK": "",
+            "TASKS": ""
+          },
+          "stage": "alpha",
+          "commit": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+          "tree": "f39334da49a86e7f053a7760c2a6afb0d5ce8955",
+          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-215e3fb8-e2b1-4e6f-ab1d-10a686fcaaf5.log",
+          "tail": [
+            "> node ./bin/gusta.mjs validate --allow-empty",
+            "",
+            "Validated 24 skills",
+            "",
+            "> @haeram/gusta@0.43.1 pack:check",
+            "> node ./scripts/assert-pack.mjs",
+            "",
+            "npm 패키지 검증 완료: 473개 파일, 10,984,499 bytes"
+          ],
+          "failedTests": [],
+          "cleanup": {
+            "scope": "process-group",
+            "signalled": false,
+            "escalated": false
+          }
+        }
+      ],
+      "agentChecks": [],
+      "rounds": [
+        {
+          "candidate": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+          "checks": [
+            {
+              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+              "schemaVersion": 1,
+              "ok": true,
+              "exitCode": 0,
+              "cached": false,
+              "timedOut": false,
+              "cancelled": false,
+              "stale": false,
+              "ms": 795865,
+              "scope": {
+                "TIER": "batch",
+                "DIFF_BASE": "45ff0c874c58b22f8fc97dcac7948c8253d91731",
+                "TASK": "",
+                "TASKS": ""
+              },
+              "stage": "alpha",
+              "commit": "0805d5164ec6db3429662eb174e3e2b942da4ef9",
+              "tree": "f39334da49a86e7f053a7760c2a6afb0d5ce8955",
+              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-215e3fb8-e2b1-4e6f-ab1d-10a686fcaaf5.log",
+              "tail": [
+                "> node ./bin/gusta.mjs validate --allow-empty",
+                "",
+                "Validated 24 skills",
+                "",
+                "> @haeram/gusta@0.43.1 pack:check",
+                "> node ./scripts/assert-pack.mjs",
+                "",
+                "npm 패키지 검증 완료: 473개 파일, 10,984,499 bytes"
+              ],
+              "failedTests": [],
+              "cleanup": {
+                "scope": "process-group",
+                "signalled": false,
+                "escalated": false
+              }
+            }
+          ],
+          "at": "2027-01-01T13:42:27.035Z"
+        }
+      ],
+      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-32929539-e991-4438-b97e-0b40485a47a4",
+      "branch": "integration/32929539-e991-4438-b97e-0b40485a47a4",
+      "version": {
+        "skipped": "on-deploy"
+      },
+      "ciCommands": [],
+      "landings": [
+        "d9e4bfb8488bd4ea146ed09ea55222c07c2812e1"
+      ],
+      "landed": "4a297377cc52aca0e489c852460e014b23fbed5f"
+    },
     {
       "token": "a0923d45-3148-4318-ad32-b8fc4727cb7c",
       "owner": "omkmany",
@@ -6505,135 +6511,6 @@
         "08aacdf87ed99dc8ae89dcfb88efc11b1afe09fe"
       ],
       "landed": "08aacdf87ed99dc8ae89dcfb88efc11b1afe09fe"
-    },
-    {
-      "token": "77994b20-bf81-407d-8f8f-105dad02369f",
-      "owner": "chat-894b23e6",
-      "ownerId": "9e7b50b79f5251d485e4fda7",
-      "via": "merge",
-      "land": "develop",
-      "base": "d3fdbdc89ec307e5bb162f2356a2f5c7a6074c8d",
-      "closing": {
-        "branch": "develop-next",
-        "tip": "07e1fc283393562831d9d8f119a5005840aaacc6"
-      },
-      "at": "2026-12-31T11:43:20.014Z",
-      "deadline": "2026-12-31T12:27:53.215Z",
-      "executor": {
-        "host": "srv2304254",
-        "pid": 3606435
-      },
-      "phase": "landed",
-      "signal": "2026-12-31T11:43:13.478Z",
-      "cohort": [
-        {
-          "id": "9e7b50b79f5251d485e4fda7",
-          "tag": "chat-894b23e6",
-          "host": "srv2304254",
-          "device": "srv2304254",
-          "branch": "gusta-chat-894b23e6-2",
-          "head": "07e1fc283393562831d9d8f119a5005840aaacc6",
-          "agentChecks": [],
-          "verificationCommands": [],
-          "publication": "merge"
-        }
-      ],
-      "candidate": "b16063b9f06e24002c0fd3a60ceaa32c6eb84ce2",
-      "checks": [
-        {
-          "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-          "schemaVersion": 1,
-          "ok": true,
-          "exitCode": 0,
-          "cached": false,
-          "timedOut": false,
-          "cancelled": false,
-          "stale": false,
-          "ms": 904964,
-          "scope": {
-            "TIER": "batch",
-            "DIFF_BASE": "d3fdbdc89ec307e5bb162f2356a2f5c7a6074c8d",
-            "TASK": "",
-            "TASKS": ""
-          },
-          "stage": "alpha",
-          "commit": "b16063b9f06e24002c0fd3a60ceaa32c6eb84ce2",
-          "tree": "b5ce4c2540c42be1d7b412b6a24aae88f0c73cb6",
-          "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-56cb58eb-6073-4f36-a08a-2d0735da91b6.log",
-          "tail": [
-            "> node ./bin/gusta.mjs validate --allow-empty",
-            "",
-            "Validated 24 skills",
-            "",
-            "> @haeram/gusta@0.40.0 pack:check",
-            "> node ./scripts/assert-pack.mjs",
-            "",
-            "npm 패키지 검증 완료: 464개 파일, 10,759,801 bytes"
-          ],
-          "failedTests": [],
-          "cleanup": {
-            "scope": "process-group",
-            "signalled": false,
-            "escalated": false
-          }
-        }
-      ],
-      "agentChecks": [],
-      "rounds": [
-        {
-          "candidate": "b16063b9f06e24002c0fd3a60ceaa32c6eb84ce2",
-          "checks": [
-            {
-              "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
-              "schemaVersion": 1,
-              "ok": true,
-              "exitCode": 0,
-              "cached": false,
-              "timedOut": false,
-              "cancelled": false,
-              "stale": false,
-              "ms": 904964,
-              "scope": {
-                "TIER": "batch",
-                "DIFF_BASE": "d3fdbdc89ec307e5bb162f2356a2f5c7a6074c8d",
-                "TASK": "",
-                "TASKS": ""
-              },
-              "stage": "alpha",
-              "commit": "b16063b9f06e24002c0fd3a60ceaa32c6eb84ce2",
-              "tree": "b5ce4c2540c42be1d7b412b6a24aae88f0c73cb6",
-              "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-56cb58eb-6073-4f36-a08a-2d0735da91b6.log",
-              "tail": [
-                "> node ./bin/gusta.mjs validate --allow-empty",
-                "",
-                "Validated 24 skills",
-                "",
-                "> @haeram/gusta@0.40.0 pack:check",
-                "> node ./scripts/assert-pack.mjs",
-                "",
-                "npm 패키지 검증 완료: 464개 파일, 10,759,801 bytes"
-              ],
-              "failedTests": [],
-              "cleanup": {
-                "scope": "process-group",
-                "signalled": false,
-                "escalated": false
-              }
-            }
-          ],
-          "at": "2026-12-31T11:43:13.478Z"
-        }
-      ],
-      "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-77994b20-bf81-407d-8f8f-105dad02369f",
-      "branch": "integration/77994b20-bf81-407d-8f8f-105dad02369f",
-      "version": {
-        "skipped": "on-deploy"
-      },
-      "ciCommands": [],
-      "landings": [
-        "9665bbd26bfefa0c93fa7641cb186bf0a17aa72e"
-      ],
-      "landed": "9665bbd26bfefa0c93fa7641cb186bf0a17aa72e"
     }
   ],
   "lastPlanning": {
