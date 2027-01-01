@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r118 | Development and verification rules for the GUSTA kit.
+> r119 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -744,8 +744,9 @@ gusta-first: [1, 3, 5]
   - `vibe task gaps` starts one read-only session for each task it is given, with a question fixed in the CLI. ← asked before implementation, such a session named one of them in 5 of 6 readings and a conflict between a second task and a decision in 6 of 6 (measured 261228)
     - It asks which decisions the task leaves to its implementer that something outside the task observes: another module, a later task, stored data or a user.
     - It asks where the task and a decision that the task cites say different things.
-    - The session gets the path of the task and reads the cited decisions and the code itself.
-    - It answers with two lists, open decisions and conflicts. An open decision names what is undecided, the options, the option the reader would take and who would notice another one.
+    - Given the request that the tasks were planned from, it asks where the tasks and their decisions together cover less than the request's words →=ARCH-67. ← when the task and its decision narrow the request in the same way, comparing those two shows nothing
+    - The session gets the path of the task and reads the cited decisions and the code itself. With a request it gets the request's text and the paths of the other tasks of the same command too, so that a part another task covers is not listed.
+    - It answers with three lists: open decisions, conflicts and narrowed words. An open decision names what is undecided, the options, the option the reader would take and who would notice another one. A narrowed word names the request's words, what the plan says instead and a case that is lost. Without a request that list is empty.
     - It starts as a gap reading does →~ARCH-15. An explicit pin on the command wins.
   - A gap reading on Claude gets the tools that read files and no shell, and it starts outside the tool's plan mode. ← in plan mode the tool answers a request for its smallest class with the balanced one (measured 261224, 261228)
     - On Codex and agy it starts as every reader does →~ARCH-31.
@@ -753,9 +754,10 @@ gusta-first: [1, 3, 5]
   - The planner settles every listed item before the task is handed on. ← with the task's stored fields and what one save replaces written in it, 5 of 5 first commits passed, 3 of them from the smallest class (measured 261224)
     - A choice is written into the task's impl notes. A decision that stays with the implementer is written there too, with the reason.
     - A conflict with a decision goes to gusta-update-ssot. The task is not reworded to hide it.
+    - A narrowed word is widened in the decision and the task, or recorded as a choice →=ARCH-67.
   - A gap reading never stops planning. ← a planning session must not wait on a session that cannot answer
     - One that fails, runs out of time or returns nothing is reported for its task. It is not repeated, and the task stays as written.
-    - A failed reading does not fail the command. A task ID that names no open task is refused before any session starts.
+    - A failed reading does not fail the command. A task ID that names no open task, or a request file that cannot be read or is empty, is refused before any session starts. A refusal is no reading, so the corrected command may run.
   - A task that the CLI writes by itself gets no gap reading: a repair and a review fix follow a failed check or a finding, not a plan.
   - Limit: a reading lists 5 to 15 items for a task, also for a task whose every implementation passed. Nobody judged how many of those matter.
 
@@ -1098,8 +1100,13 @@ gusta-first: [1, 3, 5]
   - The warning asks the planner to repair or remove the decision before a session gets it. No mark is added for the session that implements. ← measured 261231: under a general warning 5 of 20 trials passed and under a mark at the decision 3 of 20, so a session follows a wrong decision also when it is told of it
   - A path counts only when it is in backticks, has a folder, and its first folder is tracked by Git. ← on this project that rule gave no false report
   - A path that an open task lists under `touches:` gives no warning.
+- ARCH-67 [o] A plan covers everything that the words of its request cover. ← measured 270101: in 3 of 3 runs planning wrote "datetimes" where the request said "values", later sessions kept to the decision, and plain dates were left out. The same tools without planning left nothing out in 6 of 6 runs
+  - The decision and the acceptance lines name the things, conditions and limits of the request as broadly as the request does. Where the code already takes several kinds of the thing, the acceptance names each kind.
+  - Planning may cover less only as a visible choice: in a conversation the owner is asked, and unattended work records a `decided` line with the request's words and what was left out. Either way the task's impl notes name the choice. ← a gap reading sees the task and not the inbox
+  - This holds without a gap reading as well: the planner compares the request with the plan before the planning commit. ← a single small task gets no gap reading, and a further session for it costs more than it is worth
 
 ## chg
+- r119 270101 ARCH-67+ ARCH-46✎ A gap reading compared the task with its decisions only → with the request given, it also lists where the plan covers less than the request's words. A plan covers all that its request covers, or records the narrowing as a choice.
 - r118 270101 ARCH-18✎ ARCH-43✎ ARCH-51✎ The project channel opened nothing of another project → it also carries letters between projects, and gives the name and folder of the others. Letters stay with the always-on host. The server was the author of one message → also of the two that carry a letter and its end.
 - r117 270101 ARCH-50✎ Only an omakase project had pictures taken of its running product → in every Yammy run the coordinator looks at pictures of a showcase, has faults repaired and looks again, and the planning agent sees the newest pictures.
 - r116 261231 ARCH-59✎ The owner was first asked after the first deployment → approves a proposal that can be talked over before anything is built; the period begins there; after each feature the participants see the running product and the plan may change; the report names the differences; the setup installs the browser and the font for the pictures.
