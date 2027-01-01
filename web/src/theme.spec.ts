@@ -492,6 +492,15 @@ it('keeps the first letters of a room\'s name in the header, and its views scrol
   expect(rule('.conversation-heading .room-tabs button')).toMatch(/ min-w-\(--size-target\) .*whitespace-nowrap/);
 });
 
+it('makes no size again in an omakase room, where the finger\'s size would name itself and be lost (WEB-68)', () => {
+  const again = rules.split(':root, .conversation[data-mark="omakase"] {').slice(1).map((after) => after.split('}')[0]).join('\n');
+  expect(again).toContain('--glass-mid:');
+  expect(again).not.toMatch(/--(?:size-|name-least)/);
+  expect(rules).toMatch(/\n {2}:root \{[^}]*--size-touch: max\(2\.75rem, var\(--size-target\)\);/);
+  // The word stands under the name and takes none of the switch's width.
+  expect(bodies('.conversation-heading[data-mark="omakase"] .heading-name')).toContain('flex-col');
+});
+
 it('gives the switch a second header line where larger text leaves no room for one view beside the name (WEB-10)', () => {
   expect(rules).toContain('container: shell / inline-size;');
   const [, limit, second] = /@container shell \(width < (\d+)rem\) \{\n([^]*?)\n {2}\}/.exec(rules)!;
