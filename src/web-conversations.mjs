@@ -343,8 +343,9 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       return times.sort().at(-1) ?? null
     },
 
-    lastResult(place) {
-      return Math.max(0, ...[...known.get(place)?.values() ?? []].map(({ result }) => result ?? 0)) || null
+    // `leftOut`: the conversations, by ID, whose results do not count.
+    lastResult(place, leftOut = () => false) {
+      return Math.max(0, ...[...known.get(place)?.values() ?? []].map(({ id, result }) => leftOut(id) ? 0 : result ?? 0)) || null
     },
 
     async read(place, id, { before } = {}) {

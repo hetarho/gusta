@@ -919,7 +919,7 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
       .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || (b.id ?? 0) - (a.id ?? 0));
     set({ notices, unreadNotices: noticeMarks ? notices.filter((notice) => !noticeIsRead(noticeMarks!, notice)) : [] });
     // A notice of a project is a result of its room.
-    for (const { id, project } of incoming) if (project) raiseResult(roomStream(project.id), id);
+    for (const { id, project, omakase } of incoming) if (project && !omakase) raiseResult(roomStream(project.id), id);
     showResults();
   }
 
@@ -2005,7 +2005,10 @@ export function createStore(transport: Transport, storage?: Pick<Storage, 'getIt
     const record = readConversationRecord(data);
     if (!record || (data as { removed?: unknown }).removed) return;
     raiseLastChat(stream, record);
-    if (raiseResult(stream, record.result)) showResults();
+    // What the agents of an omakase project write among themselves is no result for its owner (WEB-68).
+    const omakase = state.rooms.find(({ id }) => roomStream(id) === stream)?.omakase;
+    const agents = omakase && (record.id === omakase.conversation || record.mark);
+    if (!agents && raiseResult(stream, record.result)) showResults();
     const place = state.places[stream];
     if (!place) return;
     const tab = place.order.includes(record.id) || place.opening.includes(record.id);

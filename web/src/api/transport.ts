@@ -36,6 +36,8 @@ export type Notice = {
   id?: number;
   at?: string;
   kind?: string;
+  /** A notice of the work of an omakase project: it is no result of its room. */
+  omakase?: boolean;
   links?: { room?: string | null; report?: string; previews?: (string | { url: string; name?: string })[] };
 };
 export type Connection = 'connecting' | 'online' | 'lost';

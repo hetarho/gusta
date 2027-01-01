@@ -1775,7 +1775,12 @@ export function create(context) {
       const chats = await Promise.all(all.map(({ id }) => conversations.lastChat(placeOf(id)).catch(() => null)))
       // One that was added since the start. Its state follows as an event.
       for (const project of all) if (!kits.has(project.id)) refreshKit(project)
-      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, ...yammyFields(id), lastChat: chats[index], result: conversations.lastResult(placeOf(id)) }))
+      // What the agents of an omakase project wrote among themselves is no result for its owner (WEB-68).
+      const resultOf = id => {
+        const place = placeOf(id), omakase = context.services.omakase?.now(id)
+        return conversations.lastResult(place, omakase ? talk => talk === omakase.conversation || conversations.marked(place, talk) : undefined)
+      }
+      return all.map(({ id, name }, index) => ({ id, name, ...roomView(id), kit: kits.get(id) ?? null, ...yammyFields(id), lastChat: chats[index], result: resultOf(id) }))
     },
     async kit(id) { return refreshKit(await projectOf(id)) },
     // A held room starts nothing, so what does not work now does not begin to before `change` has ended.

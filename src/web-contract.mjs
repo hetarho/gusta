@@ -652,6 +652,9 @@ import { ENV } from './env-names.mjs'
  * (src/loop-control.mjs). It answers nothing and posts one `done` notice for a run, whose data holds the id as `run`. 400 refuses
  * a body without these, and 404 a conversation that the token's project does not have.
  *
+ * The data of a `notice` that a Yammy run or the work of an omakase project posts (WEB-68) has `omakase: true` when its room
+ * was that of an omakase project then. Such a notice is no result of the room.
+ *
  * @typedef {object} LiveValue one environment value of a product, with its value only when it is open
  * @property {string} name
  * @property {boolean} saved whether a value is entered. An empty text counts.

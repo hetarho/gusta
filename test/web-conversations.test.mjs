@@ -584,6 +584,8 @@ test('the last result of a place is its newest ended turn or run, of closed conv
   assert.deepEqual([service.lastResult('lobby'), service.lastResult(ROOM)], [ended, null])
   const restarted = serve().service
   assert.equal(restarted.lastResult('lobby'), ended)
+  assert.equal(restarted.lastResult('lobby', id => id === open), second, 'without a left out one')
+  assert.equal(restarted.lastResult('lobby', () => true), null)
   // Both write what they announce, so they end before the folder is removed.
   await Promise.all([service.dispose(), restarted.dispose()])
 })

@@ -165,7 +165,7 @@ export function create(context) {
   // `run`: the id of a loop run that ended. Its text holds every fact and is not shortened.
   // `alert` marks what a device is notified of (WEB-34). A notice without it stays in the lobby only.
   // `language`: that of the notification in place of each device's own.
-  async function post(project, kind, text, at, { conversation, alert, failed = false, accounts = false, run, language } = {}) {
+  async function post(project, kind, text, at, { conversation, alert, failed = false, accounts = false, run, language, omakase = false } = {}) {
     const id = project?.id
     const links = { room: roomLink(id), ...(accounts && { accounts }) }
     if (id && !failed && services.previews) {
@@ -173,7 +173,7 @@ export function create(context) {
       const urls = previews.map(preview => preview.url).filter(Boolean)
       if (urls.length) links.previews = urls
     }
-    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: run ? text : summary(text), links, at, ...(alert && { alert }), ...(run && { run }), ...(language && { language }) })
+    journal.append('lobby', 'notice', { project: project ? { id: project.id, name: project.name } : null, ...await about(project, conversation), kind, summary: run ? text : summary(text), links, at, ...(alert && { alert }), ...(run && { run }), ...(language && { language }), ...(omakase && { omakase }) })
   }
 
   // A notice of what a room waits for or what its hosted product did: it links to the room alone.
@@ -380,7 +380,7 @@ export function create(context) {
       if (!room) return
       enqueue(async () => {
         if (endedRuns.has(key)) return
-        await post(name ? { ...room, name } : room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? alert : 'ended', run, ...(asks && { language }) })
+        await post(name ? { ...room, name } : room, asks ? 'question' : 'done', summary(text), new Date((context.clock ?? Date.now)()).toISOString(), { conversation, alert: asks ? alert : 'ended', run, ...(asks && { language }), omakase: Boolean(services.omakase?.now(room.id)) })
         endedRuns.add(key)
       })
       await queue

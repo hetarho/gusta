@@ -4068,3 +4068,34 @@ it.each([
   expect(page.store.getState().lang).toBe('ko');
   expect(page.sent).toEqual([]);
 });
+
+it('lights the dot of an omakase room only for answers to the owner', async () => {
+  const omakase = { ...omakaseFixture.rooms.discussing, conversation: conversationId(1) };
+  const { store, event } = await chattedRooms(twoRooms().map((room): Room => ({ ...room, omakase: omakase as Room['omakase'] })));
+  const told = (room: string, id: number, result: number, mark: 'yammy' | null = null) => event('conversations', room,
+    { id: conversationId(id), title: 'Hello', state: 'idle', status: '', open: true, at: chatAt(4), result, mark });
+  told('first', 1, 5);
+  told('first', 2, 6, 'yammy');
+  expect(store.getState().unread.first).toBe(false);
+  told('first', 3, 7);
+  expect(store.getState().unread).toEqual({ first: true, second: false });
+  const notice = (id: number, omakase?: true) => ({ id, stream: 'lobby', kind: 'notice', data: { project: { id: 'second', name: 'Second' }, summary: String(id), omakase } }) as ServerEvent;
+  const { store: noticed, emit } = await noticedRooms();
+  emit(notice(8, true));
+  expect(noticed.getState()).toMatchObject({ unread: { second: false }, unreadNotices: [{ summary: '8' }] });
+  emit(notice(9));
+  expect(noticed.getState().unread.second).toBe(true);
+});
+
+async function noticedRooms() {
+  let emit!: Parameters<Transport['events']>[2];
+  const store = createStore({
+    get: async <T,>(path: string) => (path === '/api/session' ? { paired: true } : path === '/api/rooms' ? twoRooms() : []) as T,
+    post: async <T,>() => ({}) as T,
+    del: async () => { throw new HttpError(404, null); },
+    events: (_streams, _id, onEvent, onState) => { emit = onEvent; onState('online'); return () => {}; },
+  });
+  await store.start();
+  await settled();
+  return { store, emit };
+}
