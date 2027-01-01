@@ -105,6 +105,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270101 sketch omakase-real-product start
 - 270101 T1042 done
 - 270101 T1041 done
 - 270101 T1040 done
@@ -124,4 +125,3 @@ gusta-kind: sessions
 - 270101 ended the reservation of yamexp at 2027-01-01T12:34Z
 - 270101 T1035 done
 - 270101 T1032 done
-- 270101 T1037 done
