@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkmany | srv2304254 | autopilot | 2027-01-01T13:23Z | 2027-01-01T13:23Z | T1034 | gusta-session-start-omkmany-4b3c0a77 | 249b738aed69 | 667df3db1c5613bb53feabbc |
+| omkmany | srv2304254 | autopilot | 2027-01-01T13:23Z | 2027-01-01T13:26Z | - | gusta-session-start-omkmany-4b3c0a77 | f021052f92fc | 667df3db1c5613bb53feabbc |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -108,8 +108,10 @@ gusta-kind: sessions
 | T1032 | yamexp | gusta-session-start-yamexp-be5432d0 | 1351c4d25c77 | 2027-01-01T12:33Z |
 | T1035 | omarow | gusta-session-start-omarow-186e72b9 | d758572ffb0c | 2027-01-01T12:34Z |
 | T1033 | omkmany | gusta-session-start-omkmany-4b3c0a77 | 9330b4878d4e | 2027-01-01T13:04Z |
+| T1034 | omkmany | gusta-session-start-omkmany-4b3c0a77 | f021052f92fc | 2027-01-01T13:26Z |
 
 ## log
+- 270101 T1034 done
 - 270101 fix tests: a random id read as a conversation, and a supervisor that outlived its closed run
 - 270101 ended the reservation of omkmany at 2027-01-01T13:19Z
 - 270101 T1033 done
@@ -129,4 +131,3 @@ gusta-kind: sessions
 - 270101 design omakase room: header, view switch and request buttons keep the sizes of any room
 - 270101 sketch yammy-expert-trials: ARCH-68 ARCH-69, T1031 T1032, trials saved as open
 - 270101 sketch yammy-expert-trials start
-- 270101 T1030 done
