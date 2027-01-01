@@ -103,11 +103,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1038 | style | gusta-session-start-style-d33d7ec2 | f317a3896d60 | 2027-01-01T21:38Z |
-| T1039 | style | gusta-session-start-style-d33d7ec2 | 3bd403e7c6cd | 2027-01-01T21:41Z |
-| T1040 | style | gusta-session-start-style-d33d7ec2 | ea34e897ceb8 | 2027-01-01T21:44Z |
-| T1041 | style | gusta-session-start-style-d33d7ec2 | 12a91370917c | 2027-01-01T21:48Z |
-| T1042 | style | gusta-session-start-style-d33d7ec2 | bbc1d7132ce7 | 2027-01-01T21:52Z |
 
 ## log
 - 270101 T1042 done
