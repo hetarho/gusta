@@ -44,6 +44,14 @@ async function project(t, answers, { agents = 'codex', efforts = '-', probes = {
   return { root, runtime, clock, calls, answers, call, next, id: run.id, read: async () => (await readYammyRun(runtime, { now: deps.now })).run }
 }
 
+function checkShowcaseJudgment(prompt, decision) {
+  const judgment = prompt.split('## How you judge')[1].split('## ')[0]
+  assert.ok(judgment.includes(`open the latest pictures named by the coordinator before you ${decision}`))
+  assert.match(judgment, /neither files nor a reason, ask it once for the pictures, then go on/)
+  assert.match(judgment, /cannot open a file, say so and why/)
+  assert.match(judgment, /You start no browser/)
+}
+
 test('the prompt holds the purpose, the principles, the scope, the focus, the time, the refused proposals and the last answer', () => {
   const at = Date.parse('2030-01-01T00:00:00Z'), long = 'x'.repeat(YAMMY_TALK.maxBytes + 500)
   const run = { level: 'ux', focus: 'the start screen', deadline: new Date(at + 90 * 60000).toISOString() }
@@ -52,7 +60,8 @@ test('the prompt holds the purpose, the principles, the scope, the focus, the ti
     talk: [{ by: 'planner', text: 'first want' }, { by: 'coordinator', text: `old ${long}` }, { by: 'planner', text: 'second' }, { by: 'coordinator', text: `last ${long} end` }] })
   for (const part of ['VISION-1 [o] Owners compare proposals.', 'design/calm: Keep lists still.', 'Level `ux`', 'No new feature', 'An improvement without a screen ends in a branch with its measurement',
     'the start screen', '90 minutes are left', 'A darker theme. The owner\'s reason: too close to a tracker', 'again only with new evidence', `last ${long} end`,
-    'read the present state of the product', 'go on without it', 'a deploy', 'You start no browser']) assert.ok(prompt.includes(part), part)
+    'read the present state of the product', 'go on without it', 'a deploy']) assert.ok(prompt.includes(part), part)
+  checkShowcaseJudgment(prompt, 'call it complete')
   // An older answer is cut, the last one is whole.
   assert.ok(!prompt.includes(`old ${long}`) && prompt.includes('[…cut]'))
   const first = plannerPrompt({ run: { ...run, focus: null }, at })
@@ -362,6 +371,7 @@ test('the orchestrator is told its feature, the plan, its decisions and the unre
   assert.equal((await p.next()).next.text, 'I want a timer.')
   const { job } = p.calls[0]
   assert.equal(job.role, 'omakase-seat')
+  checkShowcaseJudgment(job.prompt, 'pick a variant')
   for (const part of ['This one feature of the plan and no other: {"title":"Title 1","want":"want 1"}', '"title":"Title 2"', '"choice":"one column"', '"larger type"', 'is final', 'You adopt a proposal',
     'You never approve a rights request', 'a remote repository', 'an environment value', 'a matter of personal data or security', 'design/calm']) assert.ok(job.prompt.includes(part), part)
   assert.doesNotMatch(job.prompt, /`(ask|empty)`/)

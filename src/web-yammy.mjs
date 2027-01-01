@@ -436,7 +436,7 @@ export function create(context) {
   }
   const requestLine = (entry, run, showcases) => [
     `GUSTA server: the Yammy run ${run.id} is complete: ${run.title}. The planning agent has left.`,
-    'Write the request to the owner now, in the owner\'s language, and do nothing else. It is the last message of this proposal. Say what was made, why, where it is seen and what does not work yet. Ask the owner to look at it, without option buttons.',
+    'Write the request to the owner now, in the owner\'s language, and do nothing else. It is the last message of this proposal. Say what was made, why, where it is seen and what does not work yet. If a screen was not seen, say which one and why. Name any states that were not seen. Ask the owner to look at it, without option buttons.',
     showcases.length ? `A showcase was made: put this link into the message as it stands: ${showcases.map(topic => linked(entry, topic)).join(', ')}`
       : 'There is no showcase: name the branch and its measurement before and after instead of a link.',
   ].join('\n')

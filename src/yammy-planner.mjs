@@ -50,6 +50,10 @@ function talkText(talk) {
   return talk.map(({ by, text }, index) => `### ${by === 'planner' ? 'You' : 'Coordinator'}${index === last ? ' (its last answer, whole)' : ''}\n${index === last ? text : cut(text, YAMMY_TALK.maxBytes)}`).join('\n\n')
 }
 
+const showcaseJudgment = (decision) => `For a showcase with a screen, open the latest pictures named by the coordinator before you ${decision}. Open only the pictures it names.
+  - If the coordinator gives neither files nor a reason, ask it once for the pictures, then go on. If you cannot open a file, say so and why.
+  - Judge from the pictures you could see, the address and the branch diff. You start no browser.`
+
 // The prompt of one session. purpose: the decided VISION lines. principles: [key, text] of the confirmed taste.
 // run: the record of the proposal. refused: the proposals the owner refused, with the reason. earlier: those the run made
 // before this one, { title, end }. waiting: the titles of the other waiting proposals. talk: every message so far,
@@ -96,7 +100,7 @@ Propose a refused one again only with new evidence, and name that evidence in yo
 - You never state a taste, a default or a choice of the owner as theirs.
 
 ## How you judge
-- Judge a showcase from its address, from its screenshots when the coordinator names their files, and from the diff of its branch. Look at a picture only when the coordinator names its file. You start no browser.
+- ${showcaseJudgment('call it complete')}
 - You alone judge when the result is complete: it works, it serves the want, and what does not work yet is known.
 
 ## Your answer
@@ -168,7 +172,8 @@ ${hours} hours are left for everything up to the deployment. No feature starts i
 - You never state a taste, a default or a choice of the owner as theirs. What you decide is yours.
 
 ## How you judge
-- Read the spec under spec/ and the code in this folder. Judge a showcase from its address, from its screenshots when the coordinator names their files, and from the diff of its branch. Look at a picture only when the coordinator names its file. You start no browser.
+- Read the spec under spec/ and the code in this folder.
+- ${showcaseJudgment('pick a variant')}
 
 ## Your answer
 - \`action\`:

@@ -1,14 +1,14 @@
 {
   "schemaVersion": 1,
   "packageName": "@haeram/gusta",
-  "packageVersion": "0.41.2",
+  "packageVersion": "0.42.0",
   "agents": [
     "claude",
     "shared"
   ],
   "agentVersions": {
-    "claude": "0.41.2",
-    "shared": "0.41.2"
+    "claude": "0.42.0",
+    "shared": "0.42.0"
   },
   "files": {
     ".agents/gusta/gusta-config/agents/openai.yaml": {
@@ -264,7 +264,7 @@
       "sha256": "2536aa515323292c912a544a88f372205026241f9a77845e07fd2b490da2e307"
     },
     ".agents/gusta/gusta-sketch/references/yammy.md": {
-      "sha256": "79a2460c37b74f46880f50e39c033a69fbd7289fba50e521e51f95d67231b22e"
+      "sha256": "348bb0af2d9a87df0181251f4b24b8e9391e7190c7624ad79d84bb57d7f71e8c"
     },
     ".agents/gusta/gusta-sketch/SKILL.md": {
       "sha256": "97b75d76fe406ab4c3474c2401cd9a73118583c88de162a731183b603871c759"
@@ -327,7 +327,7 @@
       "sha256": "cc6ea19c34f189b54064928d837790c465a93a2bd03e420bdf42af8982645424"
     },
     ".agents/skills/gusta-yammy/SKILL.md": {
-      "sha256": "79a1b4178a7942e66d9fa0a1247f601000e1d238855882198a8a1cc9d5df556e"
+      "sha256": "af947903fcb3d99226e75e2875ddf8f89fe1ad3aec36a3ed8acbeb6707fe4aeb"
     },
     ".agents/skills/gusta/agents/gusta.png": {
       "sha256": "8b244d606f3f508b7713766c5f8cae5d116b8e07e2f493f731ca24e6f0058314"
@@ -537,7 +537,7 @@
       "sha256": "2536aa515323292c912a544a88f372205026241f9a77845e07fd2b490da2e307"
     },
     ".claude/skills/gusta-sketch/references/yammy.md": {
-      "sha256": "79a2460c37b74f46880f50e39c033a69fbd7289fba50e521e51f95d67231b22e"
+      "sha256": "348bb0af2d9a87df0181251f4b24b8e9391e7190c7624ad79d84bb57d7f71e8c"
     },
     ".claude/skills/gusta-sketch/SKILL.md": {
       "sha256": "9940fbba5543fc1db5c33d16f246d48bef48354164db1e9d915697d129199e38"
@@ -585,7 +585,7 @@
       "sha256": "78d3ccdf46d99b727614d005dacafe6b31c9e8b93779e64c1b5e7d220f9e33de"
     },
     ".claude/skills/gusta-yammy/SKILL.md": {
-      "sha256": "50d600fd2dfdfd6586605f637f29111b7ba064b20708cfb7c82f3de82a6bc9c7"
+      "sha256": "55a46be4b8b9a968edb195902462258bffe0794f83c366f09385804c2418aa67"
     },
     ".claude/skills/gusta/references/taste.md": {
       "sha256": "325aa043815768f0db3fd67d57893ac70292165be4a085739dcde81404c1e239"
