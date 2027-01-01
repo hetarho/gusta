@@ -3422,6 +3422,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
+    },
+    "19db370ce8f34b2776092f8d": {
+      "id": "19db370ce8f34b2776092f8d",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "yamexp",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-yamexp-be5432d0",
+      "head": "9b5a42e2b189676178cc5bf8f957636e365c5e12",
+      "land": "develop",
+      "status": "working",
+      "at": "2027-01-01T12:25:02.347Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": {
