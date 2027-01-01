@@ -54,7 +54,7 @@ export function create(context) {
   }
 
   async function status() {
-    const { host, state } = await stored()
+    const { host, state } = await runs.steady(stored)
     const { action, failed, steps } = runs
     if (action === 'connect') return { host, state: 'connecting', steps }
     if (action === 'disconnect') return { host, state: host === '-' ? 'none' : state, steps }

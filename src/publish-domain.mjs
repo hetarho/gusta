@@ -135,6 +135,15 @@ export function createRuns({ services, subject, publish }) {
     signal: stopping.signal,
     queue,
 
+    // What `read` finds, read again when a run began or ended meanwhile: one answer could mix what was there before and after it.
+    async steady(read) {
+      for (;;) {
+        const before = { action, steps }
+        const found = await read()
+        if (before.action === action && before.steps === steps) return found
+      }
+    },
+
     // `prepare` may refuse; the job it returns runs on its own.
     async begin(next, prepare) {
       if (stopping.signal.aborted) throw refusal(409, 'The server is stopping.')
@@ -233,7 +242,7 @@ export function create({ env, settings: started, journal, services, deps: inject
   }
 
   async function status() {
-    const { base, state } = await stored()
+    const { base, state } = await runs.steady(stored)
     if (runs.action === 'connect') return { base, state: 'connecting' }
     if (runs.action === 'disconnect') return { base, state: base === '-' ? 'none' : state }
     return { base, state: runs.failed ? 'failed' : state }

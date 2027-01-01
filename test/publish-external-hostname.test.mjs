@@ -284,6 +284,25 @@ test('one of the two connections changes at a time', async () => {
   assert.equal((await settled(domain)).state, 'connected')
 })
 
+test('a status read that the end of a connection overtakes still says connected', async () => {
+  for (const part of ['externalHost', 'domain']) {
+    let finish, answerRead
+    const all = machine({ answers: { waitCertificate: () => new Promise(resolve => { finish = () => resolve({ ok: true }) }) } })
+    const service = part === 'domain' ? domainModule.create(all.context) : all.start()
+    await service.connect(part === 'domain' ? { base: BASE, token: PREVIEW_TOKEN } : { host: HOST, token: TOKEN })
+    while (!finish) await tick()
+    // The settings are read before the run writes the name, and the answer arrives after the run.
+    const { settings } = all.context.deps[part], read = settings.read
+    settings.read = async () => { settings.read = read; const early = await read(); await new Promise(resolve => { answerRead = resolve }); return early }
+    const status = service.status()
+    while (!answerRead) await tick()
+    finish()
+    await settled(service)
+    answerRead()
+    assert.equal((await status).state, 'connected', part)
+  }
+})
+
 test('a server that stops undoes a connection in progress and leaves the listener closed', async () => {
   const { world, start } = machine({ answers: { waitCertificate: (input, { sleep }) => sleep(60_000) } })
   const service = start()

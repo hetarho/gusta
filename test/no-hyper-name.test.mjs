@@ -53,7 +53,7 @@ const ALLOWED = [
   { until: RELEASE, why: 'what the web client keeps in a browser: its keys and the field of a history entry (WEB-59)',
     allows: /hyper:(?:theme|language|conversations-read|notices-read|upgrade-closed|reloaded-for|handover)(?![\w:-])|hyper:(?:shown|seen):|\bhyperView\b/,
     files: web('public/theme.js', 'src/App.tsx', 'src/api/theme.ts', 'src/app/browser-keys.spec.ts', 'src/app/client-build.ts', 'src/app/conversation-read.ts',
-      'src/app/notice-read.ts', 'src/app/store.spec.ts', 'src/app/store.ts', 'src/chat/Chat.spec.tsx', 'src/features/upgrade/upgrade.spec.tsx',
+      'src/app/notice-read.ts', 'src/app/store.spec.ts', 'src/app/store.ts', 'src/chat/Chat.spec.tsx', 'src/chat/Chat.tsx', 'src/features/upgrade/upgrade.spec.tsx',
       'src/screens/Settings.spec.tsx', 'src/screens/external-mode.spec.tsx') },
 
   // What an older version reads and sets.
