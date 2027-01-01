@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r126 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r127 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -65,21 +65,27 @@ gusta-first: [1, 2, 5]
     - A topic is named once for a turn, a comparison with all its variants as one topic.
     - A turn that failed or was stopped is followed by the line too. What opens while no turn of its conversation works is told at once. ← what was opened is there to see in both cases
     - A preview that names no conversation, one the server opened itself and one in a conversation of a Yammy run get no line. ← the request of the run carries its own link →=WEB-64
-  - A preview stays open only while there is something to look at. It closes by itself when:
+  - A preview closes under these rules:
     - its sketch or comparison is settled →=ARCH-38: every preview of it closes
-    - its branch has landed or no longer exists. Landed is read as for a workspace →=ARCH-33, whether or not the preview ever saw the branch ahead
+    - its branch no longer exists or its work lands →=ARCH-33. A branch still empty since opening, including the land branch, is exempt from this landing check. ← a showcase must be visible even when opened after landing
       - For a preview, as for a session →=ARCH-33, a branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` holds nothing beyond it. ← a session commits its closing report after its work landed
       - Closing the preview removes neither the branch nor its report commit.
     - its server no longer runs, or never started
-    - it shows the land branch, or a branch that held nothing beyond the land branch when it opened, and nobody has opened its address for 24 hours ← such a branch never lands, and its preview would stay open for good
+    - it still holds nothing beyond the land branch since opening and its address has gone unused for 24 hours
+    - the same conversation in the same project successfully opens a different branch showcase, unless that start uses `--keep-previous`. Only earlier landed branch showcases qualify under the rule below. ← a conversation moves on unless it asks to compare
     - the owner closes it
+  - `gusta web preview stop --landed` closes all qualifying showcases in this project across conversations, including those opened without one. Both this command and cleanup on a new start use the same test:
+    - Only a branch other than the configured land branch whose work is now known to have landed qualifies, even if empty at opening. ← the land branch itself is a reference for comparison
+    - Keep sketches, comparison variants and branches with outstanding or unknown work. A start without a resolved conversation replaces nothing. Ordinary closing rules still apply independently.
+  - `gusta web preview list` shows landing status and the closing condition on each row and in `--json`.
+    - Distinguish landed, outstanding, unknown, the land branch itself and comparisons where landing does not apply. Show the remaining idle time only where it applies, and indicate replacement on a later start where eligible. Otherwise show landing, settlement or an unavailable check as appropriate. ← the owner can tell what will stay open
   - A closed preview is stopped and leaves the room's views, and its address no longer answers.
   - A closing is told in one line, which sketches and showcases closed and why, without a model call →~WEB-4. The line stands in the conversation whose session opened the preview.
-    - A session names its conversation when it opens a preview. That name only places the line, as for a rights request →=WEB-18.
+    - A session names its conversation when it opens a preview. The server uses the resolved name to place the line and match earlier showcases. It grants no rights →=WEB-18.
     - A preview that names no conversation, or one that is not the project's, is told in no conversation. ← a line about a preview that another conversation opened is noise where the owner has just started
   - Closing removes the preview's own worktree and its record, whichever of these closed it. For a comparison it also removes the variants that were not chosen, with their worktrees and branches, each at the time ARCH-38 gives →=ARCH-38. The chosen variant's branch and the choice record stay, and no other branch is removed. ← what was decided needs no second look, and the chosen variant is what the tasks build on
   - At every start the server closes the previews these rules close. ← a choice or a landing can happen while the server is down
-  - The number of open previews has no limit, and no preview is stopped to make room for another. ← the owner compares every variant side by side, and one that is gone cannot be compared
+  - There is no limit on open previews. Capacity never closes one. To compare branch showcases side by side, use `gusta web preview start --keep-previous` for that start.
   - The owner connects a domain of their own in the web client by entering a DNS API token limited to that domain →=ARCH-21. The server then opens the previews under that domain. The web client never shows the token again.
   - A connection that fails because port 443 is already in use says that the port is in use. It names the addresses that hold the port, and the program wherever the server sees it without administrator rights. It never tells the owner to open a firewall.
   - Without a connected domain previews open on the private network only. Disconnecting the domain closes the previews to the public.
@@ -1232,6 +1238,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r127 270101 WEB-6✎ Idle-only retention of already landed work → replace it within a conversation, allow project cleanup and explain closure in the CLI.
 - r126 261231 WEB-73+ WEB-48✎ WEB-68✎ WEB-70✎ The start press allowed the whole work and one publishing → it allows the discussion, and the approval of a proposal that is talked over in the room allows the rest. The final report gains the differences from the approved proposal.
 - r125 261231 WEB-69✎ Withdrawn ideas alone struck through → also those that the vote rejected. The stage shows the round of revision.
 - r124 261231 WEB-33✎ WEB-39✎ The external mark warned in every marked room and named no conversation → shown only while something is always allowed, with the holding conversations named, closed by one press and signed on their tabs.
