@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:29Z | T1037 | gusta-session-start-yamexp-be5432d0 | 8b2d68e7ecbd | 19db370ce8f34b2776092f8d |
+| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:31Z | - | gusta-session-start-yamexp-be5432d0 | 8f230f1ba4e5 | 19db370ce8f34b2776092f8d |
 | omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:29Z | - | gusta-session-start-omarow-186e72b9 | d3b25c35dbc1 | 0d1ee975c85c5dbf3ec93583 |
 | omkmany | srv2304254 | autopilot | 2027-01-01T12:28Z | 2027-01-01T12:28Z | - | gusta-session-start-omkmany-4b3c0a77 | 39d0a4285d78 | 667df3db1c5613bb53feabbc |
 
@@ -109,8 +109,10 @@ gusta-kind: sessions
 | T1030 | breadth1 | gusta-session-start-breadth1-18b438c3 | 27e1a6f21735 | 2027-01-01T12:06Z |
 | T1031 | yamexp | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 2027-01-01T12:27Z |
 | T1036 | omarow | gusta-session-start-omarow-186e72b9 | d3b25c35dbc1 | 2027-01-01T12:29Z |
+| T1037 | yamexp | gusta-session-start-yamexp-be5432d0 | 8f230f1ba4e5 | 2027-01-01T12:31Z |
 
 ## log
+- 270101 T1037 done
 - 270101 T1036 done
 - 270101 T1031 done
 - 270101 sketch omakase-many: ARCH-59 ARCH-43 WEB-68 -> T1033 T1034
@@ -130,4 +132,3 @@ gusta-kind: sessions
 - 270101 T1026 done
 - 270101 T1025 done
 - 270101 T1027 done
-- 270101 T1024 done
