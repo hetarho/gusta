@@ -107,16 +107,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1043 | omkq | gusta-session-start-omkq-82327a50 | 524778423172 | 2027-01-01T22:26Z |
-| T1044 | omkq | gusta-session-start-omkq-82327a50 | d29f0d13556d | 2027-01-01T22:32Z |
-| T1050 | omkq | gusta-session-start-omkq-82327a50 | 9c8937a55a9b | 2027-01-01T22:34Z |
-| T1045 | omkq | gusta-session-start-omkq-82327a50 | 56ff18002e19 | 2027-01-01T22:42Z |
-| T1046 | omkq | gusta-session-start-omkq-82327a50 | 5333fb31b8ee | 2027-01-01T22:46Z |
-| T1047 | omkq | gusta-session-start-omkq-82327a50 | 94a1c827540c | 2027-01-01T22:54Z |
-| T1051 | omkq | gusta-session-start-omkq-82327a50 | 689934eb9d94 | 2027-01-01T23:02Z |
-| T1048 | omkq | gusta-session-start-omkq-82327a50 | 6a2255b74f43 | 2027-01-01T23:15Z |
-| T1049 | omkq | gusta-session-start-omkq-82327a50 | 0ec5f6d43c58 | 2027-01-01T23:18Z |
-| T1052 | omkq | gusta-session-start-omkq-82327a50 | 0a5ca36c322d | 2027-01-01T23:34Z |
 
 ## log
 - 270101 T1052 done
