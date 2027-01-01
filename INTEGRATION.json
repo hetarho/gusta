@@ -3320,7 +3320,33 @@
       "status": "working",
       "at": "2027-01-01T00:55:50.571Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "merged": {
+        "head": "6e449ffffe434f0105bbd40cd2fea4ddeb0918f2",
+        "agentChecks": [
+          {
+            "id": "T1016-AC7",
+            "scenario": "서버의 실제 Chrome으로 제공 중인 페이지를 두 너비에서 촬영한다.",
+            "steps": [
+              "통합 후보에서 페이지를 제공한다.",
+              "서버의 실제 Chrome으로 vibe omakase look을 한 번 실행한다.",
+              "390px와 1280px PNG를 각각 열어 페이지 잘림을 확인한다."
+            ],
+            "expected": "두 사진 모두 페이지가 잘리지 않는다. 하나라도 잘리면 실패로 기록하고 별도 수정 태스크로 넘긴다.",
+            "observed": "단위 세션에서는 실행하지 않았다.",
+            "evidence": [],
+            "status": "not-run",
+            "reason": "통합 단계의 호스트 담당 검사이며 이 세션에서는 브라우저 실행이 금지되어 있고 computer-use 도구도 없다.",
+            "replaces": [],
+            "stage": "integration",
+            "required": true,
+            "owner": "host",
+            "candidate": null,
+            "duplicationReason": ""
+          }
+        ],
+        "verificationCommands": []
+      }
     }
   },
   "gate": null,
