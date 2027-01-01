@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1034 | Say how many other omakase projects work at each press that begins one | WEB | T1033 | doing@270101.omkmany |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -78,7 +77,6 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1034
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
 - gusta-implement-task T1033 (any number of omakase projects at the same time: T1033 first, then T1034)
