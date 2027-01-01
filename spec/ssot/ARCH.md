@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r119 | Development and verification rules for the GUSTA kit.
+> r120 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1104,8 +1104,21 @@ gusta-first: [1, 3, 5]
   - The decision and the acceptance lines name the things, conditions and limits of the request as broadly as the request does. Where the code already takes several kinds of the thing, the acceptance names each kind.
   - Planning may cover less only as a visible choice: in a conversation the owner is asked, and unattended work records a `decided` line with the request's words and what was left out. Either way the task's impl notes name the choice. ← a gap reading sees the task and not the inbox
   - This holds without a gap reading as well: the planner compares the request with the plan before the planning commit. ← a single small task gets no gap reading, and a further session for it costs more than it is worth
+- ARCH-68 [o] The core CLI keeps what became of each Yammy proposal →~ARCH-50, so that the share the owner adopts can be read.
+  - Each ended proposal keeps its level, how it ended, when it started and ended, when the owner first wrote in its conversation, and its outcome.
+  - The outcome is adopted, adopted with changes, refused, closed, waiting, or undecided where the owner wrote but neither adopted nor refused. ← writing in the conversation is no adoption
+  - Adopted is recorded only on the owner's word, and never while the planning agent holds the conversation →=ARCH-51.
+  - One command lists the proposals with the count of each outcome. It names proposals made before the record as unknown and guesses nothing.
+  - The record is made without a model call and keeps the newest 200 proposals. It changes neither what a run proposes nor which model runs.
+- ARCH-69 [o] The request to the owner at the end of a complete Yammy proposal →~ARCH-50 helps the owner choose, and not only look.
+  - With two or more options it says for each, side by side, the case it suits best, what it gives up and what was seen or measured of it. It names the planning agent's provisional pick with the reason.
+  - With one result it says what changes for the owner and the strongest reason not to adopt it.
+  - What was observed stands apart from what is only expected. Where no real difference or no reason against was found, it says so and makes none up.
+  - It adds no session, no variant and no score. ← it uses what the run already knows
+  - An omakase project →~ARCH-59 keeps its own reports.
 
 ## chg
+- r120 270101 ARCH-68+ Nothing told whether the owner adopted a Yammy proposal → each proposal keeps its outcome and times, and one command counts them. · ARCH-69+ The request said what was made and where → it also sets the options side by side with what each gives up.
 - r119 270101 ARCH-67+ ARCH-46✎ A gap reading compared the task with its decisions only → with the request given, it also lists where the plan covers less than the request's words. A plan covers all that its request covers, or records the narrowing as a choice.
 - r118 270101 ARCH-18✎ ARCH-43✎ ARCH-51✎ The project channel opened nothing of another project → it also carries letters between projects, and gives the name and folder of the others. Letters stay with the always-on host. The server was the author of one message → also of the two that carry a letter and its end.
 - r117 270101 ARCH-50✎ Only an omakase project had pictures taken of its running product → in every Yammy run the coordinator looks at pictures of a showcase, has faults repaired and looks again, and the planning agent sees the newest pictures.
