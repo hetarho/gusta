@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r122 | Development and verification rules for the GUSTA kit.
+> r123 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1122,8 +1122,33 @@ gusta-first: [1, 3, 5]
   - What was observed stands apart from what is only expected. Where no real difference or no reason against was found, it says so and makes none up.
   - It adds no session, no variant and no score. ← it uses what the run already knows
   - An omakase project →~ARCH-59 keeps its own reports.
+- ARCH-70 [o] The owner picks the writing style of GUSTA's messages blind, by reading samples, and every later conversation writes in it. ← a style is easier to recognize than to describe, and an example is followed alike by different models
+  - The choice is made in a conversation, on the owner's request, with one question for each of two kinds of message:
+    | kind | why its own question |
+    |---|---|
+    | a report of finished work | facts that stand side by side |
+    | a cause with a decision to take | reasons, and options that are compared |
+  - Each question shows the same message in four styles: formal and full, spoken, notes, and plain (short formal sentences, with bullets for what is compared). ← measured 270101: one reader took notes for the report and plain for the decision
+  - The samples are numbered in a random order. The style's name is told only after both answers.
+  - The owner may answer that none is comfortable. Then nothing is kept, and the style in force stays.
+  - The samples are fixed texts of the package, in Korean and in English. The language is cfg.lang. For another language the command says that there are none, and keeps nothing.
+  - What is kept is the language and the name of one style for each kind, never a text. ← a text that every conversation follows would be a way to plant instructions
+  - One style holds for every project of the owner. It can be picked again or removed at any time, and the last pick holds.
+  - Keeping it needs the owner's word:
+    - In a room of the web client the pick waits for the owner's press. →~WEB-76 ← a project session writes nothing that holds for every project →=ARCH-18
+    - Elsewhere the owner's answer to the second question is that word, and the CLI keeps the pick at once.
+  - It is a file on the machine beside the defaults of every project →~ARCH-39, never committed. Another machine does not have it.
+  - Carried with it, as one guide of at most 1,200 characters:
+    - the picked sample of each kind, marked as an example of form and not of content
+    - the rules of every style: the conclusion first, each thing said once, options only where there is a real choice, everyday words, no sentence that reads like a translation, one easy question at the end
+  - It is carried by every coordinator's conversation with the owner in a project, a `gusta-yammy` run included. `gusta taste show --defaults` gives it to a conversation that GUSTA did not start.
+  - It is not carried by the lobby, a planning agent, a worker, a scout or a reviewer.
+  - It covers what is written to the owner: answers, questions and proposals. Documents under `spec/`, code, commits and the fixed words of the screens keep their own rules.
+  - An explicit instruction on the form of an answer wins over it. Without a kept style nothing is carried.
+  - A delegated run, and a conversation that a planning agent leads →=ARCH-51, neither offers samples, nor picks, nor removes a style. Reading the kept style stays allowed there.
 
 ## chg
+- r123 270101 ARCH-70+ No way to set how GUSTA writes to the owner but an instruction of one line → a blind choice between samples, kept for every project and carried with the picked samples.
 - r122 270101 ARCH-43✎ The closed table also names the count of omakase projects at work on a server. · ARCH-59✎ One omakase project worked at a time on a server, and a second start or approval was refused → any number work at the same time, and the owner is told when others work.
 - r121 270101 ARCH-68✎ A proposal that ended before the owner was asked had no outcome → it counts as not asked. Omakase proposals were not named → they stay out of this record.
 - r120 270101 ARCH-68+ Nothing told whether the owner adopted a Yammy proposal → each proposal keeps its outcome and times, and one command counts them. · ARCH-69+ The request said what was made and where → it also sets the options side by side with what each gives up.

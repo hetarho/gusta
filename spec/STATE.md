@@ -34,15 +34,14 @@ gusta-registered: true
 | split-shared-files | open@261229 |
 | project-letters-later | open@270101 |
 | yammy-expert-trials | open@270101 |
-| writing-style-choice | open@270101 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 122 | 122 | - | 0 |
-| WEB | 133 | 133 | - | 0 |
+| ARCH | 123 | 123 | - | 0 |
+| WEB | 134 | 134 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -59,6 +58,10 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T1038 | Say in the notice of an unsaved sketch how to see it | WEB | - | todo |
+| T1039 | Offer writing samples blind, keep the pick and carry it | ARCH | - | todo |
+| T1040 | Lead the blind choice of a writing style in the conversation | ARCH | T1039 | todo |
+| T1041 | Serve the waiting and the kept writing style to a room | WEB | T1039 | todo |
+| T1042 | Show the card and the row of the writing style | WEB | T1041 T1038 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -149,3 +152,4 @@ gusta-registered: true
 - gusta-implement-task T1001 (an omakase discussion that asks for a product somebody would miss: one lane, T1001 first, then T1002, T1003)
 - gusta-implement-task T1004 (an omakase project proposes, waits for the approval and reports: one lane, T1004, T1006 and T1013 first, then T1005, T1007, T1008, T1009, T1010, T1011, T1012; after T1001 to T1003 have landed)
 - gusta-implement-task T1038 (the notice of an unsaved sketch preview)
+- gusta-implement-task T1039 (the owner picks the writing style blind: T1039 first, then T1040 and T1041, T1042 after T1041 and T1038)

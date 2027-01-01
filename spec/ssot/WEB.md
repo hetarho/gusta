@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r133 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r134 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1219,6 +1219,14 @@ gusta-first: [1, 2, 5]
   - The projects whose letters are stopped are listed where the room lists what is always allowed →=WEB-18, each with a button that takes it back. The list is shown only while it has an entry.
   - A conversation with a waiting letter needs an answer →=WEB-10. Each waiting letter is posted as a notice →=WEB-4.
   - Only a trusted device reads the cards and answers them →=WEB-32.
+- WEB-76 [o] A room confirms a picked writing style with the card of WEB-56, and the sheet of the learned defaults lists it. →=ARCH-70
+  - The card:
+    - It appears under the coordinator's answer in the conversation that made the pick. It asks whether every project is written to in this style, and names the style of each kind.
+    - It has two buttons: every project, and no. ← the style belongs to the reader, not to a project
+    - A later pick in the project replaces a card that waits. No removes the pick and leaves the style in force.
+  - The sheet lists the kept style first, marked as of every project, with the day it was kept and a button that removes it. A waiting pick is no row of the sheet.
+  - The line that says how a default comes about stands in the sheet only when no style is kept either.
+  - Presses, the closed line, a card left unanswered, external sessions and the lobby are as for a candidate →=WEB-56.
 
 ## flow
 - phone Back (Android Chrome): top sheet or notice panel → close it alone | uncovered screen → room list | uncovered room list → browser
@@ -1291,6 +1299,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r134 270101 WEB-76+ The card and the sheet knew learned defaults alone → also the picked writing style.
 - r133 270101 WEB-53✎ The notice of an unsaved sketch spoke of the save alone, above words that no sketch hangs → it says first how to see the preview, and stands in place of those words.
 - r132 270101 WEB-68✎ A start was refused while another omakase project worked → it is allowed, and a notice at each press that begins work says how many others work.
 - r131 270101 WEB-68✎ WEB-10✎ A waiting omakase room differed on home by its status text alone → its row is lit with a question mark and a pill. Every result lit its unread dot → only one of a conversation that is not the agents' own.
