@@ -3317,8 +3317,8 @@
       "branch": "gusta-session-start-yammypic-0fc87567",
       "head": "7c2475b1a556138da6c80ac5a5cc2149ea0c2b55",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T01:51:40.173Z",
+      "status": "paused",
+      "at": "2027-01-01T01:51:41.993Z",
       "agentChecks": [
         {
           "id": "T1016-AC7",
