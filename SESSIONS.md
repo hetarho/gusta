@@ -98,6 +98,7 @@ gusta-kind: sessions
 |---|---|---|---|
 | yamexp | 2027-01-01T12:25Z | yammy-choice | T1031 T1032 |
 | omarow | 2027-01-01T12:27Z | - | T1035 T1036 |
+| omkmany | 2027-01-01T12:28Z | omkmany | T1033 T1034 |
 
 ## unlanded
 | id | tag | branch | commit | at |
