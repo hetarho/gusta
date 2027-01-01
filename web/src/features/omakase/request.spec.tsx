@@ -249,3 +249,21 @@ it('before settlement gives only the reason and nonempty facts, even with a draf
   expect(app.parts()).toEqual({ 'Left out': ['Feature 2 · No way was found.'] });
   expect(app.names()).toHaveLength(3);
 });
+
+it.each([true, false])('shows changes and sight of the product after answer five (seen %s)', async (seen) => {
+  const differences = seen ? [{ line: 'Added search', why: 'The list grew' }] : [];
+  const app = await mount({ ...asking, ask: { ...asking.ask, report: { ...report, differences, seen } } });
+  for (let i = 0; i < 5; i++) await app.press('Next');
+  const sight = t('en', seen ? 'handoverSeen' : 'handoverUnseen');
+  const change = seen ? 'Added search · Why: The list grew' : t('en', 'handoverSame');
+  expect(app.live().textContent).toContain(sight);
+  expect(app.live().textContent).toContain(change);
+  expect(app.stage()!.querySelector('[data-active]')).toBeNull();
+  await app.press('Next');
+  expect(app.live().textContent).toContain('What it can do');
+  await app.press('Read the full report');
+  const whole = app.dialog()!.textContent;
+  expect(whole).toContain(sight);
+  expect(whole.indexOf(change)).toBeGreaterThan(whole.indexOf('Readers.'));
+  expect(whole.indexOf('Feature 1')).toBeGreaterThan(whole.indexOf(change));
+});

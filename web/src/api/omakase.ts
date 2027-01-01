@@ -7,7 +7,7 @@ import type { Room } from './transport';
 export type OmakaseState = 'discussing' | 'planning' | 'proposing' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
 export type OmakaseStep = 'discussing' | 'planning' | 'proposing' | 'foundation' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
 export type OmakaseRound = 'ideas' | 'objections' | 'vote';
-export type OmakaseFeatureState = 'planned' | 'working' | 'landed' | 'left';
+export type OmakaseFeatureState = 'planned' | 'working' | 'landed' | 'left' | 'dropped';
 export type OmakaseEndReason = 'period' | 'error' | 'foundation' | 'left-in-row' | 'nothing-landed' | 'no-idea' | 'blocked' | 'publish';
 export type OmakaseRefusal = keyof typeof contract.omakaseRefusals;
 export type OmakaseAnswer = 'stop' | 'go-on' | 'take' | 'approve' | 'another' | 'more' | 'away';
@@ -30,6 +30,8 @@ const roomPath = (path: string, project: string) => path.replace(':id', encodeUR
 export const omakasePath = contract.routes.omakase.path;
 export const roomOmakasePath = (project: string) => roomPath(contract.routes.roomOmakase.path, project);
 export const omakaseLanguagePath = (project: string) => roomPath(contract.routes.languageOmakase.path, project);
+export const omakasePicturePath = (project: string, look: string, index: number) =>
+  roomPath(contract.routes.omakasePicture.path, project).replace(':look', encodeURIComponent(look)).replace(':picture', String(index));
 const ANSWER_ROUTES = {
   stop: contract.routes.stopOmakase, 'go-on': contract.routes.goOnOmakase, take: contract.routes.takeOmakase,
   approve: contract.routes.approveOmakase, another: contract.routes.anotherOmakase, more: contract.routes.moreOmakase,
@@ -64,9 +66,16 @@ export type OmakaseIdea = {
 };
 export type OmakaseFeature = { id: string; title: string; want: string; state: OmakaseFeatureState; reason: string | null };
 export type OmakaseDecision = { id: string; at: string; about: string; choice: string; reason: string };
+export type OmakaseLook = {
+  id: string; feature: string; at: string; seen: boolean; state: 'open' | 'done' | 'skipped';
+  pictures: { path: string; width: number }[];
+  changes: { kind: 'add' | 'change' | 'drop' | 'reorder' | 'revisit' | 'concept'; feature: string | null; reason: string; decision: string }[];
+};
 export type OmakaseAdvice = { id: string; at: string; text: string; readAt: string | null };
 export const REPORT_KEYS = ['what', 'why', 'value', 'appeal', 'audience'] as const;
-export type OmakaseReport = Record<typeof REPORT_KEYS[number], { line: string; detail: string }>;
+export type OmakaseReport = Record<typeof REPORT_KEYS[number], { line: string; detail: string }> & {
+  differences?: { line: string; why: string }[]; seen?: boolean;
+};
 export type OmakaseAsk = {
   report?: OmakaseReport;
   deployed: boolean; reason: OmakaseEndReason | null; address: string | null; purpose: string; landed: string[];
@@ -93,7 +102,7 @@ export type OmakaseRecord = {
   participants: OmakaseParticipant[]; orchestrator: string | null; messages: OmakaseMessage[]; ideas: OmakaseIdea[];
   /** The newest last. `answering`: a message of the owner has no answer yet. */
   proposals: OmakaseProposal[]; talk: OmakaseTalk[]; answering: boolean;
-  product: { name: string; purpose: string }; features: OmakaseFeature[]; decisions: OmakaseDecision[]; advice: OmakaseAdvice[];
+  product: { name: string; purpose: string }; features: OmakaseFeature[]; looks: OmakaseLook[]; decisions: OmakaseDecision[]; advice: OmakaseAdvice[];
   end: { reason: OmakaseEndReason; at: string } | null; ask: OmakaseAsk | null;
 };
 
@@ -183,13 +192,42 @@ function readIdea(data: unknown): OmakaseIdea | undefined {
   };
 }
 
+function readLook(data: unknown): OmakaseLook | undefined {
+  const { id, feature, at, state, seen, pictures, changes } = fields(data);
+  const known = oneOf<OmakaseLook['state']>(['open', 'done', 'skipped'], state);
+  if (!known || !text(id) || !text(feature)) return undefined;
+  // Keep the original positions. The picture route uses the index, never the captured path.
+  const images = list(pictures, (item) => ({ path: text(fields(item).path), width: count(fields(item).width) }));
+  return {
+    id: text(id), feature: text(feature), at: text(at), state: known, seen: seen === true && images.length > 0, pictures: images,
+    changes: list(changes, (item) => {
+      const { kind, feature, reason, decision } = fields(item);
+      const action = oneOf<OmakaseLook['changes'][number]['kind']>(['add', 'change', 'drop', 'reorder', 'revisit', 'concept'], kind);
+      return action ? { kind: action, feature: orNull(feature), reason: text(reason), decision: text(decision) } : undefined;
+    }),
+  };
+}
+
+function plainLine(value: unknown): value is string {
+  return typeof value === 'string' && !!value.trim() && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value.trim());
+}
+
 function readHandover(data: unknown): OmakaseReport | undefined {
-  const report = {} as OmakaseReport;
+  const source = fields(data), report = {} as OmakaseReport;
   for (const key of REPORT_KEYS) {
-    const { line, detail } = fields(fields(data)[key]);
-    if (typeof line !== 'string' || typeof detail !== 'string' ||
-      [line, detail].some((word) => !word.trim() || /[\p{Cc}\p{Zl}\p{Zp}]/u.test(word.trim()))) return undefined;
+    const { line, detail } = fields(source[key]);
+    if (!plainLine(line) || !plainLine(detail)) return undefined;
     report[key] = { line, detail };
+  }
+  if (!Object.hasOwn(source, 'differences') && !Object.hasOwn(source, 'seen')) return report;
+  const { differences, seen } = source;
+  if (!Array.isArray(differences) || typeof seen !== 'boolean') return undefined;
+  report.seen = seen;
+  report.differences = [];
+  for (const entry of differences) {
+    const { line, why } = fields(entry);
+    if (!plainLine(line) || !plainLine(why)) return undefined;
+    report.differences.push({ line, why });
   }
   return report;
 }
@@ -263,6 +301,7 @@ export function readOmakaseRecord(data: unknown): OmakaseRecord | undefined {
       const known = oneOf<OmakaseFeatureState>(contract.omakaseFeatureStates, at);
       return text(id) && known ? { id: text(id), title: text(title), want: text(want), state: known, reason: orNull(why) } : undefined;
     }),
+    looks: list(record.looks, readLook),
     decisions: list(record.decisions, (item) => {
       const { id, at, about, choice, reason: why } = fields(item);
       return text(id) ? { id: text(id), at: text(at), about: text(about), choice: text(choice), reason: text(why) } : undefined;

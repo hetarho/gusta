@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
 import {
   OMAKASE_DEFAULT_HOURS, OMAKASE_HOURS, OMAKASE_TEXT_LENGTH, omakaseAnswerPath, readOmakaseRecord, readOmakaseRefusal, type OmakaseRecord,
-  type OmakaseAsk, type OmakaseBodies, type OmakaseDecision, type OmakaseRoom,
+  omakasePicturePath, type OmakaseLook, type OmakaseAsk, type OmakaseBodies, type OmakaseDecision, type OmakaseRoom,
 } from '../../api/omakase';
 import { HttpError } from '../../api/transport';
 import type { createStore } from '../../app/store';
@@ -44,6 +44,49 @@ export function DecisionList({ lang, decisions }: { lang: Language; decisions: O
       ))}
     </ol>
   );
+}
+
+function Picture({ lang, src, label }: { lang: Language; src: string; label: string }) {
+  const [failed, setFailed] = useState(false);
+  return <figure className="space-y-1 py-2">
+    <figcaption className="type-secondary font-semibold">{label}</figcaption>
+    {failed ? <p className="text-muted">{t(lang, 'lookPictureFailed')}</p>
+      : <img className="mx-auto max-w-full" loading="lazy" alt={label} src={src} onError={() => setFailed(true)} />}
+  </figure>;
+}
+
+function LookLine({ lang, project, record, look }: {
+  lang: Language; project: string; record: OmakaseRecord; look: OmakaseLook;
+}) {
+  const [open, setOpen] = useState(false);
+  const close = () => setOpen(false);
+  const title = record.features.find(({ id }) => id === look.feature)?.title || look.feature;
+  const changes = look.changes.map(({ decision, reason }) => {
+    const item = record.decisions.find(({ id }) => id === decision);
+    return { line: item ? `${item.about} · ${item.choice}` : reason, reason: item ? reason : '' };
+  });
+  const first = changes[0]?.line ?? t(lang, look.state === 'open' ? 'lookOpen' : look.state === 'skipped' ? 'lookSkipped' : 'lookUnchanged');
+  const unseen = !look.seen && t(lang, 'handoverUnseen');
+  return <>
+    <button type="button" className="omakase-decided mx-2 min-h-(--size-touch) min-w-0" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <span className="truncate">{title} · {unseen && `${unseen} `}{first}</span>
+      {changes.length > 1 && <span className="shrink-0">{fill(t(lang, 'lookMore'), { n: changes.length - 1 })}</span>}
+      <Chevron direction="right" />
+    </button>
+    {open && createPortal(
+      <Sheet title={title} close={close} dismissable>
+        {unseen && <p>{unseen}</p>}
+        {!changes.length ? <p>{first}</p> : <ol className="omakase-decisions">
+          {changes.map(({ line, reason }, index) => <li key={index}>
+            <strong className="whitespace-pre-line">{line}</strong>
+            {reason && <p className="type-secondary text-muted">{fill(t(lang, 'omakaseDecisionWhy'), { reason })}</p>}
+          </li>)}
+        </ol>}
+        {look.pictures.map(({ width }, index) => <Picture key={index} lang={lang}
+          src={omakasePicturePath(project, look.id, index)} label={`${title} · ${width}px`} />)}
+        <div className="chat-actions"><button type="button" onClick={close}>{t(lang, 'close')}</button></div>
+      </Sheet>, document.body)}
+  </>;
 }
 
 /** One line that opens the list of the decisions, from the first one on. */
@@ -255,7 +298,10 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
       card: <RequestCard key={record.cycle} lang={lang} name={record.product.name} ask={record.ask!} online={online && !dev} external={external}
         speaker={speaker || t(lang, 'handoverSpeaker')} page={page}
         step={(page) => setPlace({ cycle: record.cycle, page })} text={text} setText={setText} send={send} />,
-    } : approved ? { waits: false, card: <ApprovedProposal lang={lang} proposal={approved} /> } : done ? {
+    } : approved ? { waits: false, card: <div className="flex min-w-0 flex-col">
+      <ApprovedProposal lang={lang} proposal={approved} />
+      {record.looks.map((look) => <LookLine key={look.id} lang={lang} project={project} record={record} look={look} />)}
+    </div> } : done ? {
       waits, card: <p className="chat-card omakase-request" role="status">
         {fill(t(lang, ANSWERED[done.answer]), { time: done.hours ? dayLabel(lang, done.hours) : '' })}</p>,
     } : undefined,

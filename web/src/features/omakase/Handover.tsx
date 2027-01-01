@@ -67,7 +67,23 @@ export function RequestFacts(props: Props) {
 
 const QUESTIONS = {
   what: 'handoverWhat', why: 'handoverWhy', value: 'handoverValue', appeal: 'handoverAppeal', audience: 'handoverAudience',
-} as const satisfies Record<keyof OmakaseReport, Key>;
+} as const satisfies Record<typeof REPORT_KEYS[number], Key>;
+
+function differenceLines(lang: Language, { differences, seen }: OmakaseReport) {
+  if (!differences) return [];
+  return [
+    t(lang, seen ? 'handoverSeen' : 'handoverUnseen'),
+    ...(!differences.length ? [t(lang, 'handoverSame')] : differences.map(({ line, why }) =>
+      `${line} · ${fill(t(lang, 'omakaseDecisionWhy'), { reason: why })}`)),
+  ];
+}
+
+function Differences({ lines: [seen, ...changes] }: { lines: string[] }) {
+  return <div className="space-y-2">
+    <p className="text-muted">{seen}</p>
+    {changes.map((change, index) => <p key={index}>{change}</p>)}
+  </div>;
+}
 
 export function ReportLine(props: Presentation) {
   const { lang, report } = props;
@@ -90,6 +106,10 @@ export function ReportLine(props: Presentation) {
                 <p>{report[key].detail}</p>
               </article>
             ))}
+            {report.differences && <article>
+              <p className="stage-round">{t(lang, 'handoverDifferences')}</p>
+              <Differences lines={differenceLines(lang, report)} />
+            </article>}
             <Facts {...props} />
           </div>
           <div className="chat-actions"><button type="button" onClick={close}>{t(lang, 'close')}</button></div>
@@ -102,12 +122,14 @@ export function Handover(props: Presentation & { speaker: string; page: number; 
   const { lang, ask, report, name, speaker, page, step } = props;
   const index = page - (ask.deployed ? 0 : 1);
   const key = REPORT_KEYS[index];
-  const last = index === REPORT_KEYS.length;
-  const heading = t(lang, key ? QUESTIONS[key] : last ? 'handoverFacts' : 'omakaseNotDeployed');
+  const changes = index === REPORT_KEYS.length && report.differences ? differenceLines(lang, report) : null;
+  const last = index === REPORT_KEYS.length + (report.differences ? 1 : 0);
+  const heading = t(lang, key ? QUESTIONS[key] : changes ? 'handoverDifferences' : last ? 'handoverFacts' : 'omakaseNotDeployed');
   const reason = ask.reason && t(lang, ENDS[ask.reason]);
   const href = key === 'what' && addressOf(ask);
   const position = fill(t(lang, 'handoverPosition'), { n: index + 1, total: REPORT_KEYS.length });
   const summary = key ? [speaker, heading, position, report[key].line, report[key].detail]
+    : changes ? [heading, ...changes]
     : last ? [heading, t(lang, 'omakaseLanded'), ask.landed.length, t(lang, 'omakaseLeft'), ask.left.length,
       t(lang, 'omakaseMissing'), ask.missing.length] : [heading, reason];
   // Mount the live region empty so the initial page is announced too. A repeated event leaves its text alone.
@@ -119,16 +141,18 @@ export function Handover(props: Presentation & { speaker: string; page: number; 
     <section className="omakase-stage handover" aria-label={name}>
       <span className="sr-only" aria-live="polite" aria-atomic="true">{announcement}</span>
       <p className="stage-round">{heading}</p>
-      {last ? <div className="handover-facts"><Facts {...props} /></div> : (
+      {last || changes ? <div className="handover-facts">
+        {changes ? <Differences lines={changes} /> : <Facts {...props} />}
+      </div> : (
         <div key={page} className="stage-line handover-answer">
           <strong className="type-display">{key ? report[key].line : reason}</strong>
           {key && <p>{report[key].detail}</p>}
           {key === 'what' && ask.deployed && <p className="stage-note">{name} · {t(lang, 'omakaseDeployed')}</p>}
         </div>
       )}
-      <div className="handover-marks" aria-hidden="true">
+      {key && <div className="handover-marks" aria-hidden="true">
         {REPORT_KEYS.map((one) => <i key={one} data-active={one === key || undefined} />)}
-      </div>
+      </div>}
       {href && <ProductLink lang={lang} href={href} />}
       <div className="chat-actions handover-steps">
         <button type="button" disabled={!page} onClick={() => step(page - 1)}>{t(lang, 'inboxPrevious')}</button>

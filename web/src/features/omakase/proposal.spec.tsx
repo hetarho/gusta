@@ -121,3 +121,31 @@ it('asks before putting away', async () => {
   await app.press('Put away');
   expect(app.posts.map(p => [p.path, p.body])).toEqual([[path('away'), { yes: true }]]);
 });
+
+it('opens the changes and pictures only on demand while work waits, including a look from code alone', async () => {
+  const decisions = [
+    { id: 'd1', about: 'Concept', choice: 'Shorter sessions', reason: 'Less time available' },
+    { id: 'd2', about: 'History', choice: 'Dropped from the plan', reason: 'No storage' },
+  ];
+  const looks = [
+    { id: 'l1', state: 'done', feature: 'f1', seen: true, pictures: [{ path: '/', width: 390 }, { path: '/', width: 1280 }],
+      changes: decisions.map(({ id, reason }, i) => ({ decision: id, reason, feature: i ? 'f2' : null, kind: i ? 'drop' : 'concept' })) },
+    { id: 'l2', state: 'open', feature: 'f3', seen: false, pictures: [], changes: [] },
+  ];
+  const app = await mount({ ...initial, proposals: [{ ...first, approvedAt: first.at }], state: 'building', step: 'waiting',
+    decisions, looks, features: [{ id: 'f1', title: 'List', state: 'landed' }, { id: 'f2', title: 'History', state: 'dropped', reason: 'No storage' },
+      { id: 'f3', title: 'Search', state: 'landed' }] }, { step: 'building', external: true });
+  expect(app.host.textContent).toMatch(/Approved proposal.*List · Concept · Shorter sessions.*and 1 more.*Search.*did not see.*Review in progress/);
+  expect(app.host.textContent).not.toContain('Less time available');
+  expect(app.host.querySelector('img')).toBeNull();
+  const line = [...app.host.querySelectorAll('button')].find(button => button.textContent.includes('Shorter sessions'))!;
+  await act(async () => line.click());
+  expect(app.dialog()!.textContent).toMatch(/Shorter sessions.*Less time available.*History.*Dropped from the plan.*No storage/);
+  const images = [...app.dialog()!.querySelectorAll('img')];
+  expect(images.map(img => img.getAttribute('src'))).toEqual([path('looks/l1/pictures/0'), path('looks/l1/pictures/1')]);
+  expect(images.map(img => img.alt)).toEqual(['List · 390px', 'List · 1280px']);
+  for (const img of images) expect(app.dialog()!.textContent).toContain(img.alt);
+  await act(async () => { images[0].dispatchEvent(new Event('error')); });
+  expect(app.dialog()!.textContent).toContain(t('en', 'lookPictureFailed'));
+  expect(app.posts).toEqual([]);
+});

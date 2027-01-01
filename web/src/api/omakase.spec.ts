@@ -59,3 +59,14 @@ it('keeps only a complete handover with five pairs of single lines, on snapshots
     expect(ask).toMatchObject(asking.ask);
   }
 });
+
+it('rejects incomplete differences or sight without losing the handover facts', () => {
+  const { asking } = fixture.records;
+  const answers = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, { line: key, detail: key }]));
+  for (const extra of [{ seen: false }, { differences: [] }, { seen: 1, differences: [] }, { seen: true, differences: null },
+    { seen: true, differences: [{ line: 'One', why: ' ' }] }, { seen: false, differences: [{ line: 'Two\nlines', why: 'Reason' }] }]) {
+    const ask = readOmakaseRecord({ ...asking, ask: { ...asking.ask, report: { ...answers, ...extra } } })!.ask;
+    expect(ask?.report).toBeUndefined();
+    expect(ask).toMatchObject(asking.ask);
+  }
+});
