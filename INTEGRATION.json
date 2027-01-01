@@ -3550,8 +3550,8 @@
       "host": "srv2304254",
       "pid": 1817509
     },
-    "phase": "checking",
-    "signal": "2027-01-01T23:20:02.678Z",
+    "phase": "failed",
+    "signal": "2027-01-01T23:32:52.125Z",
     "cohort": [
       {
         "id": "4d5c6db2cee83effea984e81",
@@ -3566,14 +3566,103 @@
       }
     ],
     "candidate": "5347b4373921b9f4fc8fbf99393bee2624e6de0b",
-    "checks": [],
+    "checks": [
+      {
+        "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+        "schemaVersion": 1,
+        "ok": false,
+        "exitCode": 1,
+        "cached": false,
+        "timedOut": false,
+        "cancelled": false,
+        "stale": false,
+        "ms": 765460,
+        "scope": {
+          "TIER": "batch",
+          "DIFF_BASE": "6f432f0c47b8d588b1457a2d8006962093d0ce30",
+          "TASK": "",
+          "TASKS": ""
+        },
+        "stage": "alpha",
+        "commit": "5347b4373921b9f4fc8fbf99393bee2624e6de0b",
+        "tree": "f5557b3e0be98fef75fd7e793ccfc08f27cdae54",
+        "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-3e645b1b-faca-476b-ae44-cc7811cf9840.log",
+        "tail": [
+          "      'design',     'building',",
+          "      'checking',   'publishing',",
+          "      'asking'",
+          "    ],",
+          "    expected: [ 'discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'asking' ],",
+          "    operator: 'deepStrictEqual',",
+          "    diff: 'simple'",
+          "  }"
+        ],
+        "failedTests": [
+          "✖ the steps go from the discussion to the review, each feature in a marked conversation of its own, and nothing is told (3550.059231ms)"
+        ],
+        "failure": "assertion",
+        "cleanup": {
+          "scope": "process-group",
+          "signalled": false,
+          "escalated": false
+        }
+      }
+    ],
     "agentChecks": [],
-    "rounds": [],
+    "rounds": [
+      {
+        "candidate": "5347b4373921b9f4fc8fbf99393bee2624e6de0b",
+        "checks": [
+          {
+            "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
+            "schemaVersion": 1,
+            "ok": false,
+            "exitCode": 1,
+            "cached": false,
+            "timedOut": false,
+            "cancelled": false,
+            "stale": false,
+            "ms": 765460,
+            "scope": {
+              "TIER": "batch",
+              "DIFF_BASE": "6f432f0c47b8d588b1457a2d8006962093d0ce30",
+              "TASK": "",
+              "TASKS": ""
+            },
+            "stage": "alpha",
+            "commit": "5347b4373921b9f4fc8fbf99393bee2624e6de0b",
+            "tree": "f5557b3e0be98fef75fd7e793ccfc08f27cdae54",
+            "log": "/srv/gusta/gusta/.git/gusta/v1/logs/check-3e645b1b-faca-476b-ae44-cc7811cf9840.log",
+            "tail": [
+              "      'design',     'building',",
+              "      'checking',   'publishing',",
+              "      'asking'",
+              "    ],",
+              "    expected: [ 'discussing', 'planning', 'proposing', 'foundation', 'building', 'checking', 'publishing', 'asking' ],",
+              "    operator: 'deepStrictEqual',",
+              "    diff: 'simple'",
+              "  }"
+            ],
+            "failedTests": [
+              "✖ the steps go from the discussion to the review, each feature in a marked conversation of its own, and nothing is told (3550.059231ms)"
+            ],
+            "failure": "assertion",
+            "cleanup": {
+              "scope": "process-group",
+              "signalled": false,
+              "escalated": false
+            }
+          }
+        ],
+        "at": "2027-01-01T23:32:52.125Z"
+      }
+    ],
     "path": "/srv/gusta/.gusta-worktrees/gusta-2ea05ab6/integration-8460354f-96be-4c14-b4d2-103051e99bcf",
     "branch": "integration/8460354f-96be-4c14-b4d2-103051e99bcf",
     "version": {
       "skipped": "on-deploy"
-    }
+    },
+    "ciCommands": []
   },
   "history": [
     {
