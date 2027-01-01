@@ -25,7 +25,7 @@ The row of an omakase project looks the same while agents work and while its pro
 - -
 
 ## domains
-- [o] WEB-68: the mark of a waiting row and the rule of the unread dot
+- [o] WEB: WEB-68 — the mark of a waiting row and the rule of the unread dot
 
 ## open
 - -
