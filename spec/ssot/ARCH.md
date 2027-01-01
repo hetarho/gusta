@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r120 | Development and verification rules for the GUSTA kit.
+> r121 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1106,10 +1106,12 @@ gusta-first: [1, 3, 5]
   - This holds without a gap reading as well: the planner compares the request with the plan before the planning commit. ← a single small task gets no gap reading, and a further session for it costs more than it is worth
 - ARCH-68 [o] The core CLI keeps what became of each Yammy proposal →~ARCH-50, so that the share the owner adopts can be read.
   - Each ended proposal keeps its level, how it ended, when it started and ended, when the owner first wrote in its conversation, and its outcome.
-  - The outcome is adopted, adopted with changes, refused, closed, waiting, or undecided where the owner wrote but neither adopted nor refused. ← writing in the conversation is no adoption
-  - Adopted is recorded only on the owner's word, and never while the planning agent holds the conversation →=ARCH-51.
+  - The outcome is adopted, adopted with changes, refused, closed, waiting, undecided where the owner wrote but neither adopted nor refused, or not asked where it ended before the request to the owner. ← writing in the conversation is no adoption, and a proposal that was never shown must not lower the share the owner adopts
+  - Adopted is recorded only on the owner's word, and never while the planning agent holds the proposal's conversation →=ARCH-51.
+  - The owner's later word counts: an adopted proposal is no refused one any more, and the other way round.
+  - Proposals of an omakase project →~ARCH-59 are not in this record. ← there the orchestrator adopts, and the project's own record keeps what it decides
   - One command lists the proposals with the count of each outcome. It names proposals made before the record as unknown and guesses nothing.
-  - The record is made without a model call and keeps the newest 200 proposals. It changes neither what a run proposes nor which model runs.
+  - The record is made without a model call and keeps the newest 200 proposals. It does not choose what a run proposes or which model runs.
 - ARCH-69 [o] The request to the owner at the end of a complete Yammy proposal →~ARCH-50 helps the owner choose, and not only look.
   - With two or more options it says for each, side by side, the case it suits best, what it gives up and what was seen or measured of it. It names the planning agent's provisional pick with the reason.
   - With one result it says what changes for the owner and the strongest reason not to adopt it.
@@ -1118,6 +1120,7 @@ gusta-first: [1, 3, 5]
   - An omakase project →~ARCH-59 keeps its own reports.
 
 ## chg
+- r121 270101 ARCH-68✎ A proposal that ended before the owner was asked had no outcome → it counts as not asked. Omakase proposals were not named → they stay out of this record.
 - r120 270101 ARCH-68+ Nothing told whether the owner adopted a Yammy proposal → each proposal keeps its outcome and times, and one command counts them. · ARCH-69+ The request said what was made and where → it also sets the options side by side with what each gives up.
 - r119 270101 ARCH-67+ ARCH-46✎ A gap reading compared the task with its decisions only → with the request given, it also lists where the plan covers less than the request's words. A plan covers all that its request covers, or records the narrowing as a choice.
 - r118 270101 ARCH-18✎ ARCH-43✎ ARCH-51✎ The project channel opened nothing of another project → it also carries letters between projects, and gives the name and folder of the others. Letters stay with the always-on host. The server was the author of one message → also of the two that carry a letter and its end.
