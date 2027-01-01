@@ -5,7 +5,7 @@ import type { Language } from '../i18n/strings';
 import type { Room } from './transport';
 
 export type OmakaseState = 'discussing' | 'planning' | 'proposing' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
-export type OmakaseStep = 'discussing' | 'planning' | 'proposing' | 'foundation' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
+export type OmakaseStep = 'discussing' | 'planning' | 'proposing' | 'foundation' | 'design' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
 export type OmakaseRound = 'ideas' | 'objections' | 'vote';
 export type OmakaseFeatureState = 'planned' | 'working' | 'landed' | 'left' | 'dropped';
 export type OmakaseEndReason = 'period' | 'error' | 'foundation' | 'left-in-row' | 'nothing-landed' | 'no-idea' | 'blocked' | 'publish';

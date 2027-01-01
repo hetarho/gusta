@@ -68,6 +68,16 @@
       "waitUntil": null,
       "conversation": "c1"
     },
+    "design": {
+      "step": "design",
+      "landed": 0,
+      "planned": 3,
+      "deadline": "2030-01-04T00:00:00.000Z",
+      "state": "building",
+      "named": true,
+      "waitUntil": null,
+      "conversation": "c1"
+    },
     "building": {
       "step": "building",
       "landed": 1,

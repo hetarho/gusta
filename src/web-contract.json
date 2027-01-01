@@ -42,7 +42,7 @@
   "omakaseDefaultHours": 72,
   "omakaseTextLength": 2000,
   "omakaseStates": ["discussing", "planning", "proposing", "building", "checking", "publishing", "asking", "resting", "taken", "away"],
-  "omakaseSteps": ["discussing", "planning", "proposing", "foundation", "building", "checking", "publishing", "waiting", "resting", "asking"],
+  "omakaseSteps": ["discussing", "planning", "proposing", "foundation", "design", "building", "checking", "publishing", "waiting", "resting", "asking"],
   "omakaseRounds": ["ideas", "objections", "vote", "revision"],
   "omakaseRejections": ["common", "late"],
   "omakaseFeatureStates": ["planned", "working", "landed", "left", "dropped"],

@@ -60,7 +60,7 @@ function settledName(record) {
 // One of CONTRACT.omakaseSteps. A project that the owner has answered stands where it stood then.
 function stepOf(record, { state, step }) {
   if (!isOmakase(record)) return record.end ? 'asking' : 'resting'
-  return step === 'wait' ? 'waiting' : step === 'foundation' ? 'foundation' : state
+  return step === 'wait' ? 'waiting' : step === 'foundation' || step === 'design' ? step : state
 }
 const inCycle = (record, state) => record.features.filter(feature => feature.cycle === record.cycle && (!state || feature.state === state))
 // An OmakaseRoom of web-contract.mjs without its conversation, or null for a project that was taken over or put away.
