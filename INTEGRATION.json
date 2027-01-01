@@ -3381,8 +3381,8 @@
       "branch": "gusta-session-start-pvclose-4f4bd09d",
       "head": "e5a4d0624f9f329d05e68ec3bb389dc9f2863827",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-01T01:52:29.003Z",
+      "status": "paused",
+      "at": "2027-01-01T01:52:33.124Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
