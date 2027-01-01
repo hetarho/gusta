@@ -1,9 +1,12 @@
 import { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { conversationId, conversationServer } from '../api/conversations.fake';
+import { readOmakaseRoom } from '../api/omakase';
 import { CONVERSATION_READ_KEY } from '../app/conversation-read';
 import omakase from '../api/__fixtures__/omakase.json';
 import { mount } from '../test/harness';
+import { Home } from './Home';
 
 let app: Awaited<ReturnType<typeof mount>> | undefined;
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 4, 20, 18, 0) }); });
@@ -36,6 +39,43 @@ it.each([
     ['today', today], ['yesterday', yesterday], ['dated', dated], ['silent', none], ['unsaid', null],
     ['Notes', null],
   ]);
+});
+
+it.each([
+  ['en', 'Omakase', 'Check proposal', 'Check result', 'Needs an answer'],
+  ['ko', '오마카세', '제안 확인', '결과 확인', '답변 필요'],
+] as const)('lights only omakase rooms needing an answer in %s', (lang, status, proposal, result, other) => {
+  const make = (state: 'question' | 'idle') => [
+    { ...room('proposal', chattedAt(20, 15)), state, omakase: readOmakaseRoom(omakase.rooms.proposing) },
+    { ...room('result', chattedAt(20, 14)), state: 'question' as const, omakase: readOmakaseRoom(omakase.rooms.asking) },
+    { ...room('other', chattedAt(20, 13)), state: 'question' as const, omakase: readOmakaseRoom(omakase.rooms.building) },
+    { ...room('ordinary', chattedAt(20, 12)), state: 'question' as const },
+  ];
+  const draw = (state: 'question' | 'idle', external: boolean) => {
+    const markup = renderToStaticMarkup(<Home lang={lang} rooms={make(state)} screens={[]} unread={{ proposal: true }}
+      lastConversation={undefined} unreadResult={false} unreadNotices={false} navigate={() => {}}
+      external={external ? { state: 'active', confirm: '', device: '', projects: 'all', lobby: true, minutes: 240, notice: null, error: null, entering: false, reconnect: false, reconnecting: false } : null} logout={async () => true} />);
+    const doc = new DOMParser().parseFromString(markup, 'text/html');
+    return [...doc.querySelectorAll('.room-row:not(.lobby-row)')];
+  };
+  for (const external of [false, true]) {
+    const rows = draw('question', external);
+    expect(rows.slice(0, 3).map((row) => row.querySelector('.room-wait-pill')?.textContent)).toEqual([proposal, result, other]);
+    for (const row of rows.slice(0, 3)) {
+      expect(row.getAttribute('data-waits')).toBe('true');
+      expect(row.querySelector('small')?.textContent).toBe(status);
+      expect(row.querySelector('.room-time')?.textContent).toBeTruthy();
+      expect(row.querySelector('.room-mark')?.getAttribute('aria-hidden')).toBe('true');
+      expect(row.querySelector('.room-question')?.textContent).toBe('?');
+      expect(row.querySelector('.unread-dot')).toBeNull();
+      expect(row.querySelectorAll('button')).toHaveLength(0);
+    }
+    expect(rows[3].getAttribute('data-waits')).toBeNull();
+    expect(rows[3].querySelector('.room-wait-pill')).toBeNull();
+    const noLongerWaiting = draw('idle', external).find((row) => row.querySelector('strong')?.textContent === 'Choosing a name' || row.querySelector('strong')?.textContent === '이름을 정하는 중');
+    expect(noLongerWaiting?.getAttribute('data-waits')).toBeNull();
+    expect(noLongerWaiting?.querySelector('.unread-dot')).not.toBeNull();
+  }
 });
 
 const talk = (count: number, title: string, at: string, open = true) =>
