@@ -361,7 +361,9 @@ test('the process is over before anything looks at its files, at a stop and at t
 test('the watcher leaves when the run is over before its limit', async t => {
   const { root, options, recordOf, trees } = await project(t), { path: tree, pid } = await serve(options, unwatched)
   const run = { ...await recordOf(tree), endsAt: new Date(Date.now() + BRANCH_SERVE.limitMs).toISOString() }
-  await watchBranch({ targetRoot: root, run }, { ...allowed, wait: async () => { process.kill(-pid, 'SIGKILL'); await until(() => !processAlive(pid)) } })
+  // The shell that leads the group can be gone before the server it started, and the run is over only with both.
+  const groupGone = () => { try { process.kill(-pid, 0); return false } catch (error) { return error.code === 'ESRCH' } }
+  await watchBranch({ targetRoot: root, run }, { ...allowed, wait: async () => { process.kill(-pid, 'SIGKILL'); await until(groupGone) } })
   assert.deepEqual(await trees(), [tree])
 })
 
