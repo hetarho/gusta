@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:27Z | T1031 | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 19db370ce8f34b2776092f8d |
+| yamexp | srv2304254 | autopilot | 2027-01-01T12:25Z | 2027-01-01T12:27Z | - | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 19db370ce8f34b2776092f8d |
 | omarow | srv2304254 | autopilot | 2027-01-01T12:27Z | 2027-01-01T12:27Z | T1036 | gusta-session-start-omarow-186e72b9 | 787268297132 | 0d1ee975c85c5dbf3ec93583 |
 
 ## inbox
@@ -105,8 +105,10 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T1029 | breadth1 | gusta-session-start-breadth1-18b438c3 | 6aa1ea41a11b | 2027-01-01T12:03Z |
 | T1030 | breadth1 | gusta-session-start-breadth1-18b438c3 | 27e1a6f21735 | 2027-01-01T12:06Z |
+| T1031 | yamexp | gusta-session-start-yamexp-be5432d0 | 7629f0b69e18 | 2027-01-01T12:27Z |
 
 ## log
+- 270101 T1031 done
 - 270101 sketch omakase-many: ARCH-59 ARCH-43 WEB-68 -> T1033 T1034
 - 270101 ideation omakase-waiting-row converted
 - 270101 gusta-create-task T1035 T1036: WEB r131, a waiting omakase room is lit on home
@@ -126,4 +128,3 @@ gusta-kind: sessions
 - 270101 T1027 done
 - 270101 T1024 done
 - 270101 gusta-update-ssot WEB-57 start
-- 270101 T1023 done
