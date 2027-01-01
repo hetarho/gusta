@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r132 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r133 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -840,8 +840,9 @@ gusta-first: [1, 2, 5]
     - In Sketch, on a topic whose wireframe is chosen and that has no showcase: Showcase this, a request to compare working variants of that wireframe.
     - Nothing is sent until the owner sends it. The owner may change the prepared text first.
   - A view without a waiting topic says so in words and has one button, Start a sketch or Start a showcase. It opens a new conversation →=WEB-27 with a request in the input box that the owner completes.
-  - A sketch whose preview is open →=WEB-6 and that has no saved record →=ARCH-40 is not hidden. The Sketch view shows a notice for it, above the topic or above the words of a view without one.
-    - The notice carries the sketch's name, the words that it is a preview only and not saved yet, its preview address and two buttons.
+  - A sketch whose preview is open →=WEB-6 and that has no saved record →=ARCH-40 is not hidden. The Sketch view shows a notice for it, above the topic. In a view without a waiting topic the notice stands in place of the words that nothing waits and of Start a sketch. ← a view that shows a preview and says that there is none contradicts itself
+    - The notice carries the sketch's name, the words that it is a preview only, its preview address and two buttons.
+    - Its words say first that Open shows the preview, then that it is not saved and goes when the preview closes, and last that saving hangs it here for a choice. ← a preview may be shown on purpose without a record, and words on the save alone read as an error
     - Open: the preview address in a new window.
     - To the conversation: the conversation that serves the preview, with a request to save the sketch in the input box. Nothing is sent until the owner sends it. Where that conversation is not known, a new conversation →=WEB-27 with the same request.
     - It is no topic: it is not framed, not counted and offers no Choose this one. ← an unsaved sketch that hangs like a saved one hides the failed save
@@ -1290,6 +1291,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r133 270101 WEB-53✎ The notice of an unsaved sketch spoke of the save alone, above words that no sketch hangs → it says first how to see the preview, and stands in place of those words.
 - r132 270101 WEB-68✎ A start was refused while another omakase project worked → it is allowed, and a notice at each press that begins work says how many others work.
 - r131 270101 WEB-68✎ WEB-10✎ A waiting omakase room differed on home by its status text alone → its row is lit with a question mark and a pill. Every result lit its unread dot → only one of a conversation that is not the agents' own.
 - r130 270101 WEB-57✎ 21 → 22 subcommands refuse without a server, with `letter` in the host group and among the answers to a session.
