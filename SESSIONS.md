@@ -111,6 +111,7 @@ gusta-kind: sessions
 | T1034 | omkmany | gusta-session-start-omkmany-4b3c0a77 | f021052f92fc | 2027-01-01T13:26Z |
 
 ## log
+- 270101 gusta-create-task T1038 from WEB-53 r133
 - 270101 gusta-update-ssot WEB start
 - 270101 T1034 done
 - 270101 fix tests: a random id read as a conversation, and a supervisor that outlived its closed run
@@ -130,4 +131,3 @@ gusta-kind: sessions
 - 270101 ended the reservation of breadth1 at 2027-01-01T12:21Z
 - 270101 gusta-update-ssot WEB start
 - 270101 design omakase room: header, view switch and request buttons keep the sizes of any room
-- 270101 sketch yammy-expert-trials: ARCH-68 ARCH-69, T1031 T1032, trials saved as open
