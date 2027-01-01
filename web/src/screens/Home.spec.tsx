@@ -2,6 +2,7 @@ import { act } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { conversationId, conversationServer } from '../api/conversations.fake';
+import { readOmakaseRoom } from '../api/omakase';
 import { CONVERSATION_READ_KEY } from '../app/conversation-read';
 import omakase from '../api/__fixtures__/omakase.json';
 import { mount } from '../test/harness';
@@ -45,15 +46,15 @@ it.each([
   ['ko', '오마카세', '제안 확인', '결과 확인', '답변 필요'],
 ] as const)('lights only omakase rooms needing an answer in %s', (lang, status, proposal, result, other) => {
   const make = (state: 'question' | 'idle') => [
-    { ...room('proposal', chattedAt(20, 15)), state, omakase: omakase.rooms.proposing },
-    { ...room('result', chattedAt(20, 14)), state: 'question' as const, omakase: omakase.rooms.asking },
-    { ...room('other', chattedAt(20, 13)), state: 'question' as const, omakase: omakase.rooms.building },
+    { ...room('proposal', chattedAt(20, 15)), state, omakase: readOmakaseRoom(omakase.rooms.proposing) },
+    { ...room('result', chattedAt(20, 14)), state: 'question' as const, omakase: readOmakaseRoom(omakase.rooms.asking) },
+    { ...room('other', chattedAt(20, 13)), state: 'question' as const, omakase: readOmakaseRoom(omakase.rooms.building) },
     { ...room('ordinary', chattedAt(20, 12)), state: 'question' as const },
   ];
   const draw = (state: 'question' | 'idle', external: boolean) => {
     const markup = renderToStaticMarkup(<Home lang={lang} rooms={make(state)} screens={[]} unread={{ proposal: true }}
       lastConversation={undefined} unreadResult={false} unreadNotices={false} navigate={() => {}}
-      external={external ? { minutes: 240 } as never : null} logout={async () => true} />);
+      external={external ? { state: 'active', confirm: '', device: '', projects: 'all', lobby: true, minutes: 240, notice: null, error: null, entering: false, reconnect: false, reconnecting: false } : null} logout={async () => true} />);
     const doc = new DOMParser().parseFromString(markup, 'text/html');
     return [...doc.querySelectorAll('.room-row:not(.lobby-row)')];
   };
