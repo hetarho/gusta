@@ -10,7 +10,7 @@ import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readExhibits } from './exhibits.mjs'
-import { changeOmakase, nextOmakase, OMAKASE, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
+import { changeOmakase, nextOmakase, OMAKASE, OMAKASE_GOAL, OMAKASE_PRODUCT_RULES, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
 import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { readRanking } from './route-score.mjs'
@@ -53,6 +53,14 @@ function talkText(talk) {
 const showcaseJudgment = (decision) => `For a showcase with a screen, open the latest pictures named by the coordinator before you ${decision}. Open only the pictures it names.
   - If the coordinator gives neither files nor a reason, ask it once for the pictures, then go on. If you cannot open a file, say so and why.
   - Judge from the pictures you could see, the address and the branch diff. You start no browser.`
+
+// The seat of an omakase project picks by pictures and never gives them up at the first failure (ARCH-72). Whether it asked
+// before is read from the talk: nothing counts it.
+const seatJudgment = `For a showcase with a screen, open the latest pictures named by the coordinator before you pick a variant. Open only the pictures it names.
+  - If the coordinator gives neither files nor a reason, ask it once for the pictures, then go on.
+  - When you cannot open a named file, say which and why and ask the coordinator to have that picture taken again. Never pick from the code alone then.
+  - When the talk so far shows that you asked for it before and it cannot be taken or opened a second time, pick by what the coordinator reports to have seen. Where nobody could see any, pick from the code. Say in \`reason\` what you picked by.
+  - You start no browser.`
 
 // The prompt of one session. purpose: the decided VISION lines. principles: [key, text] of the confirmed taste.
 // run: the record of the proposal. refused: the proposals the owner refused, with the reason. earlier: those the run made
@@ -121,9 +129,16 @@ const quoted = (value) => JSON.stringify(value)
 const SEAT_STEPS = {
   foundation: ({ plan, product }) => `The foundation of the product. No feature is part of it.
 - First have the product purpose written into spec/ssot/VISION.md from the plan: ${quoted({ ...product, vision: plan.vision })}. Tell the coordinator to write its prose in English from \`vision\`. The name stays as it is, and \`purpose\` is the owner's line, which is not copied there.
-- Then have the architecture, the checks and the settings settled, each with the value that the coordinator recommends. The architecture serves the planned features and nothing beyond them.
+- Then have the architecture, the checks and the settings settled, each with the value that the coordinator recommends.
+- The architecture carries the whole product as planned, its data included, and is not the smallest one that the first feature gets by with. The plan lists what the first version leaves out in ${quoted(plan.without ?? [])}: carry what it names as coming later, and nothing of what it names as not built.
+- The architecture names the rule for the data folder: the folder that DATA_DIR names, else one inside the checkout, with a stored form that the version before can still read. Accounts and stand-ins are built as under "What the product may have".
 - The settings keep the defaults of their registry. One long-lived branch is the land branch, and push and deploy stay off. Leave the permission mode as it is.
-- Have the architecture hold one decision about serving the product with these sub-lines, each command in backticks: \`- build:\` the command that builds it from a fresh checkout, installing what it needs, \`- serve:\` the one that serves it on 127.0.0.1 at $PORT only and stays in the foreground, and \`- pages:\` the paths of its pages, each in backticks, at most eight, \`/\` first. The looks at the product and the publishing use these commands.
+- Have the architecture hold one decision about serving the product with these sub-lines, each command and address in backticks:
+  - \`- build:\` the command that builds it from a fresh checkout, installing what it needs.
+  - \`- serve:\` the command that serves it on 127.0.0.1 at $PORT only and stays in the foreground. The publishing uses it and \`build:\`.
+  - \`- look:\` the command that serves it filled with made-up example data on 127.0.0.1 at $PORT, in the foreground and without DATA_DIR. The looks at the product use it.
+  - \`- pages:\` the addresses of its key screens and their important states, at most 12, \`/\` first, queries allowed. Each opens its screen directly under the \`look:\` command.
+- Where a screen is behind a sign-in, the way past it that \`look:\` needs must not exist in the published product: it answers under that command alone. Have one deterministic check among the project's checks that it is refused under \`serve:\`.
 - It is complete once the spec, an empty product that starts with these commands and its checks are on the land branch.`,
   design: () => `The look of the product, settled before its first feature. No feature is part of it.
 - Your first message tells the coordinator to start one showcase of at least three complete looks, with no wireframe round before it.
@@ -140,13 +155,17 @@ const SEAT_STEPS = {
 ${list(findings.map(({ text }) => quoted(text)), 'None is on record.')}`,
   release: ({ publishReason }) => `The publishing of what has landed. The owner's press covers this one.
 - Have the coordinator ask for it with \`gusta web live publish\`, naming the commands of the lines \`build:\` and \`serve:\` in spec/ssot/ARCH.md.
-- The product runs with no environment value: the coordinator names none. When it needs one, have the product changed until it needs none, and have the change landed first.
+- The product runs with no environment value: nobody enters one. The coordinator may name the values that turn a real service on with \`--values\`, each with \`"needed": false\`, which is true when it is left out.
+- A needed value is still refused. When the product needs one, have it changed until it runs without, and have the change landed first.
 ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have the cause repaired and landed first.\n` : ''}- It is complete once the coordinator has asked for the publishing.`,
   feature: (record, { title, want }) => `This one feature of the plan and no other: ${quoted({ title, want })}
 - Your first message tells the coordinator the want as an owner would say it.
 - Go the way of every planning with it: talk, sketch, your pick of a wireframe, a showcase where a picture leaves a question open, your pick of a variant.
+- Every wireframe uses the settled tokens of the design domain, where the project has one.
+- Have pictures generated wherever the product gains by them, by a session whose tool can generate them, kept in the repository in the size they are shown and never loaded from elsewhere.
+- Have every screen that the feature adds or changes built with its states for empty, loading, failed and full.
 - Then adopt it: tell the coordinator to write the decisions and the tasks, to implement them, to have them reviewed independently and to land them.
-- Have the sub-lines \`build:\`, \`serve:\` and \`pages:\` in spec/ssot/ARCH.md kept true where the feature changes one, such as with a new page.
+- Have the sub-lines \`build:\`, \`serve:\`, \`look:\` and \`pages:\` in spec/ssot/ARCH.md, and the example data of \`look:\`, kept true where the feature changes one, such as with a new key screen.
 - It is complete once that work is on the land branch and every task of it is done.`,
 }
 // The prompt of the orchestrator in the planning agent's seat. record: the omakase record. run: the proposal, whose `omakase`
@@ -154,7 +173,9 @@ ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have 
 export function orchestratorPrompt({ record, run, findings = [], principles = [], talk = [], early = null, language = 'en', at }) {
   const feature = record.features.find(({ id }) => id === run.omakase), advice = record.advice.filter(({ readAt }) => !readAt)
   const hours = Math.max(0, Math.floor((Date.parse(record.deadline) - at) / 3600000)), tongue = language === 'ko' ? 'Korean' : 'English'
-  return `You are the orchestrator of an omakase project: agents alone make a new product up to its first deployment, and the owner is asked only after that. You sit in the owner's seat of a planning conversation and decide in the owner's place. The conversation's coordinator answers you as it answers the owner, and it does all the work: you only write messages. Each call of you writes one message. You remember nothing between calls: what you need is below.
+  return `${OMAKASE_GOAL}
+
+You are the orchestrator of an omakase project: agents alone make a new product up to its first deployment, and the owner is asked only after that. You sit in the owner's seat of a planning conversation and decide in the owner's place. The conversation's coordinator answers you as it answers the owner, and it does all the work: you only write messages. Each call of you writes one message. You remember nothing between calls: what you need is below.
 
 ## What this conversation is for
 ${feature ? SEAT_STEPS.feature(record, feature) : SEAT_STEPS[run.omakase](record, findings)}
@@ -173,18 +194,22 @@ Follow it where it fits. It lifts nothing of what you never approve.
 ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
 
 ## Time
-${hours} hours are left for everything up to the deployment. No feature starts in the last ${Math.round(record.hours * OMAKASE.lastPart)} hours. Keep to what the want needs.
+${hours} hours are left for everything up to the deployment. No feature starts in the last ${Math.round(record.hours * OMAKASE.lastPart)} hours. Keep to what the want needs: that is a rule against extras, never against the finish that the goal asks for.
+
+## What the product may have
+${OMAKASE_PRODUCT_RULES}
 
 ## What you may decide
 - Your pick of a wireframe or of a variant is final. Name it in \`pick\`.
 - You adopt a proposal. That is the go-ahead for its decisions, its tasks, its implementation, its showcase, its landing after an independent review, and the provider quota of these. Say so in \`text\`.
-- You never approve a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing${run.omakase === 'release' ? ' beyond the one of this conversation' : ''}, or a matter of personal data or security. When the coordinator asks for one of these, tell it to take a way that needs none.
+- You never approve a rights request, a setting that widens what sessions may do, paid use beyond the period, a real payment, an account at a service, a remote repository, a host name, an environment value, the deletion of data, a publishing${run.omakase === 'release' ? ' beyond the one of this conversation' : ''}, or a matter of personal data or security beyond what the product may have. When the coordinator asks for one of these, tell it to take a way that needs none.
+- The accounts of the product itself and the data that its users keep in it are yours to decide, within what the product may have.
 - Nobody answers a question meanwhile: ask the owner nothing and decide it yourself.
 - You never state a taste, a default or a choice of the owner as theirs. What you decide is yours.
 
 ## How you judge
 - Read the spec under spec/ and the code in this folder.
-- ${showcaseJudgment('pick a variant')}
+- ${seatJudgment}
 
 ## Your answer
 - \`action\`:

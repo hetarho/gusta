@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1046 | The orchestrator builds for real use: data, accounts, stand-ins and a way to look | ARCH WEB | T1045 | todo |
+| T1046 | The orchestrator builds for real use: data, accounts, stand-ins and a way to look | ARCH WEB | T1045 | doing@270101.omkq |
 | T1047 | A look sees every key screen, and a named picture stays | ARCH | T1046 | todo |
 | T1048 | The room names the step that settles the look | WEB ARCH | T1047 | todo |
 | T1049 | A hosted product keeps its data over a new publishing | WEB ARCH | - | todo |

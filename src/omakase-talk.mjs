@@ -10,7 +10,7 @@ import { attachedFileNote } from './chat.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { AGENT_FOLDER, OWNER_FILE } from './agent-folder.mjs'
 import { judgement } from './omakase-looks.mjs'
-import { changeOmakase, IDEAS, isBefore, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, REVISION, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
+import { changeOmakase, IDEAS, isBefore, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, OMAKASE_GOAL, OMAKASE_PRODUCT_RULES, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase, REVISION, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { tasteContext } from './taste.mjs'
@@ -19,16 +19,11 @@ import { inspectProviders, providerFlags } from './work-providers.mjs'
 import { git } from './workspace.mjs'
 import { askReader, readerDesk, YAMMY_TALK } from './yammy-planner.mjs'
 
+export { OMAKASE_GOAL }
+
 // line, reason: characters of the sentence for the stage and of the reason of a withdrawal. tries: how often one session's
 // answer is asked for when the record refuses it.
 export const OMAKASE_TALK = Object.freeze({ line: 90, reason: 60, tries: 2 })
-
-// The goal of an omakase project (ARCH-71). Every prompt that decides or judges opens with it, before any limit.
-export const OMAKASE_GOAL = `## The goal
-Make an attractive product of production quality, the way a small company makes one. The bar: the person it is for would choose it over what they use now, keep using it and find it worth paying for, and nobody would be embarrassed to show it to customers.
-- It has a look of its own, real words and pictures, and states for empty, loading, failed and full.
-- Its key flows work from the first visit to the return on another day.
-- It need not be large. A first version of something large counts when what it does is finished.`
 
 const HOUR = 3600000
 const cut = (text, most) => [...text.replace(/\s+/g, ' ').trim()].slice(0, most).join('')
@@ -66,13 +61,7 @@ ${beforeApproval(record) ? turnedDownIdeas(record) : ''}${advice.length ? `\n## 
 ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
 
 ## Limits that nothing lifts
-- The product starts and its key flows work with no value entered by the owner.
-- It runs as one process that serves HTTP on the port it is given in $PORT. No database and no other service runs beside it.
-- It may keep data in files of its own, a database file included, in the folder that DATA_DIR names, else inside its checkout. A change of the stored form keeps what is stored, and the version before can still read it.
-- It may have accounts of its own. It takes no more personal data than it needs and says at the sign-up what is kept. Passwords are stored as salted hashes of a slow function, nobody sees the data of another, and an account can be deleted with its data.
-- Payment and outside services, a sign-in through another company and the sending of mail included, are built as a whole flow behind one boundary, with a stand-in that works without the service. The screen says that it is a test, never asks for real card data and never claims that money moved or a letter was sent.
-- Nobody opens an account at a service, pays, or enters, asks for or reads its values.
-- No health, identity or payment data of real people, and no use of a person's data beyond the product itself.
+${OMAKASE_PRODUCT_RULES}
 - ${period} for everything: the foundation, the features one after another, the review and the deployment.`
 }
 const tongue = ({ language }) => language === 'ko' ? 'Korean' : 'English'

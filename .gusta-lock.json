@@ -252,7 +252,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".agents/gusta/gusta-sketch/references/omakase.md": {
-      "sha256": "35839540ed8dfb5520ab44edf9024d82487d08516f8b071bad9bf35a495fcc2e"
+      "sha256": "e6e3962aa6498fe93b5c529be92d7b491f34c62702856bc6893a3a6c0e8e8a72"
     },
     ".agents/gusta/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"
@@ -261,7 +261,7 @@
       "sha256": "32433bc3b21fbe56eb15755205ea837ba553ef95d03769d21b667ae54c7cdd20"
     },
     ".agents/gusta/gusta-sketch/references/visualize.md": {
-      "sha256": "2536aa515323292c912a544a88f372205026241f9a77845e07fd2b490da2e307"
+      "sha256": "53ab6e8b892526ec3edab696f05abdf02f7643d165f06bd253453c7845839b7b"
     },
     ".agents/gusta/gusta-sketch/references/yammy.md": {
       "sha256": "b6e86b41a923c1ceb5148e540d3a54ef5f3aea084bd0a1fa138281db735b4072"
@@ -528,7 +528,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".claude/skills/gusta-sketch/references/omakase.md": {
-      "sha256": "35839540ed8dfb5520ab44edf9024d82487d08516f8b071bad9bf35a495fcc2e"
+      "sha256": "e6e3962aa6498fe93b5c529be92d7b491f34c62702856bc6893a3a6c0e8e8a72"
     },
     ".claude/skills/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"
@@ -537,7 +537,7 @@
       "sha256": "32433bc3b21fbe56eb15755205ea837ba553ef95d03769d21b667ae54c7cdd20"
     },
     ".claude/skills/gusta-sketch/references/visualize.md": {
-      "sha256": "2536aa515323292c912a544a88f372205026241f9a77845e07fd2b490da2e307"
+      "sha256": "53ab6e8b892526ec3edab696f05abdf02f7643d165f06bd253453c7845839b7b"
     },
     ".claude/skills/gusta-sketch/references/yammy.md": {
       "sha256": "b6e86b41a923c1ceb5148e540d3a54ef5f3aea084bd0a1fa138281db735b4072"

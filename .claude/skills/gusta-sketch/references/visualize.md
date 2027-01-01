@@ -4,6 +4,7 @@
 
 - 형식과 개수를 묻지 않고 의미 있는 차이 하나로 갈리는 2안으로 시작한다. 사용자가 형식(화면 배치·사용자 흐름·상태별 화면·다이어그램)이나 개수를 말했으면 그것을 따른다.
 - **컴포넌트**: 대상 프로젝트의 UI 컴포넌트로 그린다. 처음 한 번 ARCH의 디자인 토큰·공용 컴포넌트(없으면 컴포넌트 폴더의 파일 이름)를 모아 `.tmp/sketch/<slug>/kit.css`를 만든다 — 컴포넌트마다 프로젝트 이름 그대로의 클래스 하나(`.c-Button` 등), 색·간격·모서리는 토큰 값. 시안은 이 클래스만 조합하고 상자에 컴포넌트 이름을 작게 표시한다. UI 컴포넌트가 없는 프로젝트는 회색 상자 와이어프레임.
+- **자리표시**: 디자인 토큰 없이 그린 와이어프레임의 색·글꼴은 자리표시다. 어떤 태스크도 가져다 쓰지 않는다.
 - **파일**: 안마다 `.tmp/sketch/<slug>/<name>.html`(name=영문 kebab, 동작 코드 없는 정적 목업, 외부 리소스 없이 kit.css·인라인 SVG만). `index.html`은 모든 안을 나란히(iframe) 보인다.
 - **설명**: 같은 폴더의 `options.json`에 안마다 `{ "name", "title", "approach", "strengths", "weaknesses", "recommended" }`를 담은 JSON 배열을 쓴다. `name`은 `.html`을 뺀 파일 이름이고 필수다. `title`·`approach`는 한 줄, `strengths`·`weaknesses`는 줄의 배열이다. `recommended: true`는 한 안에만 둔다.
 - 와이어프레임은 `vibe sketch serve <slug> --json`으로만 띄운다. 결과에 `preview` 주소가 있으면 `preview`를, `preview: null`이면 `previewError` 이유와 `url`이 이 기기에서만 열린다는 점을, `preview` 필드가 없을 때만 `url`을 알려 준다. 고친 페이지는 새로고침이면 보인다.

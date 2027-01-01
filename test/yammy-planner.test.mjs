@@ -12,7 +12,8 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { SkillPackageError } from '../src/errors.mjs'
 import { readOmakase } from '../src/omakase.mjs'
 import { vibeSettings } from '../src/settings.mjs'
-import { YAMMY_TALK, plannerPrompt } from '../src/yammy-planner.mjs'
+import { YAMMY_TALK, orchestratorPrompt, plannerPrompt } from '../src/yammy-planner.mjs'
+import { OMAKASE_GOAL, OMAKASE_PRODUCT_RULES } from '../src/omakase.mjs'
 import { changeYammyRun, readYammyRun, vibeYammyRun } from '../src/yammy-run.mjs'
 
 const TOOL = { installed: true, loggedIn: true, models: [{ model: 'one', efforts: ['medium', 'high'] }] }
@@ -372,7 +373,7 @@ test('the orchestrator is told its feature, the plan, its decisions and the unre
   assert.equal((await p.next()).next.text, 'I want a timer.')
   const { job } = p.calls[0]
   assert.equal(job.role, 'omakase-seat')
-  checkShowcaseJudgment(job.prompt, 'pick a variant')
+  assert.match(job.prompt, /latest pictures named by the coordinator before you pick a variant[\s\S]*You start no browser/)
   for (const part of ['This one feature of the plan and no other: {"title":"Title 1","want":"want 1"}', '"title":"Title 2"', '"choice":"one column"', '"larger type"', 'is final', 'You adopt a proposal',
     'You never approve a rights request', 'a remote repository', 'an environment value', 'a matter of personal data or security', 'design/calm']) assert.ok(job.prompt.includes(part), part)
   assert.doesNotMatch(job.prompt, /`(ask|empty)`/)
@@ -428,6 +429,26 @@ test('the step of the look asks for the looks, the pick by pictures and the land
     'never pick from the code alone', 'design domain', 'tokens', 'reference screens', 'have both landed', 'The features follow without it.']) assert.ok(prompt.includes(part), part)
   const record = await p.record()
   assert.deepEqual([record.state, record.design.state, record.design.reason, record.features.map(({ state }) => state)], ['building', 'left', 'Nothing can be drawn.', ['planned', 'planned']])
+})
+
+test('every seat of an omakase proposal opens with the goal and follows what the product may have', () => {
+  const record = { product: { name: 'Tea' }, features: [{ id: 'f1', title: 'Timer', want: 'a timer', state: 'planned' }], decisions: [], advice: [], plan: { vision: [], without: ['Shared rooms, coming later'] }, hours: 72, deadline: new Date(36000000).toISOString() }
+  const seats = Object.fromEntries(['foundation', 'design', 'f1', 'repair', 'release'].map((omakase) => [omakase, orchestratorPrompt({ record, run: { omakase }, at: 0 })]))
+  for (const [seat, prompt] of Object.entries(seats)) {
+    assert.ok(prompt.startsWith(`${OMAKASE_GOAL}\n\n`), seat)
+    for (const part of [OMAKASE_PRODUCT_RULES, 'a real payment, an account at a service', 'an environment value', 'beyond what the product may have', 'are yours to decide',
+      'a rule against extras, never against the finish', 'ask the coordinator to have that picture taken again', 'asked for it before', 'what the coordinator reports to have seen', 'Say in `reason` what you picked by']) assert.ok(prompt.includes(part), `${seat}: ${part}`)
+  }
+  const parts = {
+    foundation: ['the whole product as planned', 'Shared rooms, coming later', 'DATA_DIR names', '`- build:`', '`- serve:`', '`- look:`', '`- pages:`', 'at most 12', 'queries allowed',
+      'directly under the `look:` command', 'must not exist in the published product', 'refused under `serve:`'],
+    f1: ['settled tokens', 'pictures generated', 'empty, loading, failed and full', '`look:` and `pages:`', 'example data of `look:`'],
+    release: ['`--values`', '`"needed": false`', 'A needed value is still refused'],
+  }
+  for (const [seat, wanted] of Object.entries(parts)) for (const part of wanted) assert.ok(seats[seat].includes(part), `${seat}: ${part}`)
+  const ordinary = plannerPrompt({ run: { level: 'ux', deadline: record.deadline }, at: 0 })
+  assert.ok(!ordinary.includes(OMAKASE_GOAL) && !ordinary.includes('taken again'))
+  checkShowcaseJudgment(ordinary, 'call it complete')
 })
 
 test('at a limit the seat goes to the next route and the record with it, and with none left the proposal waits', async (t) => {
