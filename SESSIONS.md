@@ -101,14 +101,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1021 | letters | gusta-session-start-letters-0407e293 | 018c3b861c20 | 2027-01-01T03:43Z |
-| T1022 | letters | gusta-session-start-letters-0407e293 | 151a1797a270 | 2027-01-01T03:50Z |
-| T1023 | letters | gusta-session-start-letters-0407e293 | 89cfb1e5e7a5 | 2027-01-01T03:57Z |
-| T1024 | letters | gusta-session-start-letters-0407e293 | ed3c11417d7a | 2027-01-01T04:02Z |
-| T1027 | letters | gusta-session-start-letters-0407e293 | 864a477f57b5 | 2027-01-01T04:04Z |
-| T1025 | letters | gusta-session-start-letters-0407e293 | 0e22e1efdc54 | 2027-01-01T04:07Z |
-| T1026 | letters | gusta-session-start-letters-0407e293 | d33eddad006f | 2027-01-01T04:13Z |
-| T1028 | letters | gusta-session-start-letters-0407e293 | 28f235728a5f | 2027-01-01T04:35Z |
 
 ## log
 - 270101 T1028 done
