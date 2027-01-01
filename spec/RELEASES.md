@@ -4,6 +4,9 @@ gusta-kind: releases
 # RELEASES
 
 ## waiting
+- -
+
+## 0.44.0 | 270101
 - T1029 `vibe task gaps`에 `--request-file`을 주면 태스크와 결정이 요청 글보다 좁게 덮는 곳도 함께 알려 줍니다.
 - T1030 기획 세션이 계획을 요청문과 대조해 요청한 범위를 그대로 지키고, 좁힐 때는 그 이유와 뺀 것을 결정함에 남깁니다.
 - T1031 Yammy 제안이 채택·거절·미결 중 어떻게 끝났는지와 걸린 시간을 이제 vibe yammy run-outcomes 한 번으로 볼 수 있고, 채택은 run-adopt로 기록합니다.
