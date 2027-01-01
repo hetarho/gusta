@@ -73,8 +73,8 @@ async function setup(t, { release, review = () => {} }) {
           await changeOmakase(runtime, step, { participant: missing[0], findings: [], commit })
           return { ok: true }
         } } }
-    live = services.live = await createLive({ ...context, deps: { projectAccess: async () => ({}), live: { store, units, git, settings: async () => ({ land: 'main' }),
-      treeHome: async () => '/srv/trees', freePort: async () => world.port++, every: () => () => {}, sleep: async () => {}, probe: async () => true } } })
+    live = services.live = await createLive({ ...context, deps: { projectAccess: async () => ({ as: async () => ({ code: 0 }) }), live: { store, units, git, settings: async () => ({ land: 'main' }),
+      treeHome: async () => '/srv/trees', dataDir: async () => '/srv/data', freePort: async () => world.port++, every: () => () => {}, sleep: async () => {}, probe: async () => true } } })
     table = routes(context, live)
     omakase = services.omakase = await create(context)
     await omakase.resume()

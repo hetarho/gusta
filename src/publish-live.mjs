@@ -21,7 +21,7 @@ import { HOST_USERS, projectAccess } from './host-users.mjs'
 import { atomicJSON, readJSON } from './loop-control.mjs'
 import { branchPlan, readSettings } from './settings.mjs'
 import { probeView } from './vibe-ab.mjs'
-import { worktreeHome } from './work-runtime.mjs'
+import { runtimeRoot, worktreeHome } from './work-runtime.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
 // `pollMs`: the pause between two requests to a version that has not answered. `probeMs`: the time one request gets.
@@ -74,6 +74,9 @@ export const DEFAULTS = {
   // Where the worktrees of a project are, a preview's included. Pruning takes the worktrees of session branches
   // alone (src/prune.mjs), and a version's is detached.
   treeHome: async (root, git) => worktreeHome(await inspectWorkspace({ targetRoot: root }, git)),
+  // Where the product of a project keeps its data (WEB-48): one folder for every version, in the project's runtime folder.
+  dataDir: async (root, git) => path.join(runtimeRoot(await inspectWorkspace({ targetRoot: root }, git)), 'live-data'),
+  log: line => process.stderr.write(`${line}\n`),
 }
 
 const refuse = message => Object.assign(new Error(message), { refused: true })
@@ -206,9 +209,24 @@ export async function create({ env, settings, services, clock, journal, deps: in
   const labelOf = (record, { id, name }) => record.label ?? labelFor(PRODUCT_NAME, slug(name) || id, new Set())
 
   const publishedOf = record => record.versions.find(version => version.id === record.published) ?? null
+  const dataDirOf = async project => deps.dataDir(await rootOf(project), git)
+  // Made or closed to others right before a unit starts, so that every way to a start shares it. Nothing empties it.
+  async function makeDataDir(project) {
+    const dir = await dataDirOf(project)
+    const { code, stderr } = await users.as(['install', '-d', '-m', '0700', '--', dir])
+    if (code !== 0) throw new Error(String(stderr ?? '').trim().slice(-500) || `exit code ${code}`)
+    return dir
+  }
+
   // With the version's own command: the project's newest one need not fit an earlier commit.
-  const startUnit = (project, version) => units.start({ project, version: version.id, cwd: version.worktree,
-    port: version.port, command: version.serve, envFile: store.copyFile(project, version.id) })
+  async function startUnit(project, version) {
+    let dataDir
+    try { dataDir = await makeDataDir(project) } catch (error) {
+      return { ok: false, reason: `The data folder of the product could not be made: ${error.message}` }
+    }
+    return units.start({ project, version: version.id, cwd: version.worktree, port: version.port, command: version.serve,
+      envFile: store.copyFile(project, version.id), dataDir })
+  }
 
   // Starts `version` beside what runs. Returns why it does not answer, or null once `/` answered below 500.
   async function startBeside(project, version) {
@@ -387,9 +405,17 @@ export async function create({ env, settings, services, clock, journal, deps: in
     }
   }
 
+  // Nothing removes the data folder, so the log says where it stayed.
+  async function tellData(project) {
+    try {
+      const dir = await dataDirOf(project)
+      if ((await users.as(['test', '-d', dir])).code === 0) deps.log(`The data of the product of the removed project ${project} stays in ${dir}. Only its owner deletes it.`)
+    } catch (error) { warn(`The data folder of the removed project ${project} was not looked for`, error) }
+  }
+
   // Takes away all a product holds on the server, for the removal of its project, whose folder may be gone by then. The
-  // folder and the conversations are not touched. A step that fails keeps none of the others from running, and `reason`
-  // names what is left.
+  // folder, the product's data in it and the conversations are not touched. A step that fails keeps none of the others
+  // from running, and `reason` names what is left.
   async function remove(project) {
     // Without the two users no unit is stopped and no Git runs, so what an earlier server saved stays.
     if (!hosting) return store.projects().includes(project) ? { ok: false, refused: true, reason: `What the hosted product saved was not removed. ${NO_USERS}` } : { ok: true }
@@ -422,6 +448,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
       })
       // The build records, the values with every copy, the output, the publish requests and the record.
       await step('The record and the saved values of the product were not removed', () => store.remove(project))
+      await tellData(project)
       ending.delete(project)
     } finally { removing.delete(project) }
     return left.length ? { ok: false, reason: left.join(' ') } : { ok: true }

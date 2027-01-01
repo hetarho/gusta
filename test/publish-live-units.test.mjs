@@ -25,7 +25,7 @@ function machine(t, { reply = () => {}, projectAccess, run } = {}) {
   const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
   store.setValue('app', 'API_KEY', SECRET)
   const units = createLiveUnits({ deps: { projectAccess: projectAccess ?? (async () => users), folder: store.folder, run, sleep: async ms => { waits.push(ms) } } })
-  const request = version => ({ project: 'app', version, cwd: `/srv/gusta/app-live/${version}`, port: 4710, command: 'npm start -- "$PORT"', envFile: store.copyValues('app', version) })
+  const request = version => ({ project: 'app', version, cwd: `/srv/gusta/app-live/${version}`, port: 4710, command: 'npm start -- "$PORT"', envFile: store.copyValues('app', version), dataDir: '/srv/gusta/app/.git/gusta/v1/live-data' })
   return { base, calls, waits, store, units, request }
 }
 
@@ -62,7 +62,7 @@ test('a process unit starts as the project user with its port, its environment f
     '--property=KillMode=control-group', '--property=TimeoutStopSec=10', '--property=UMask=0027',
     `--property=EnvironmentFile=${envFile}`, `--property=StandardOutput=append:${output}`,
     `--setenv=PATH=${PATHS}`, '--working-directory=/srv/gusta/app-live/v1', '--expand-environment=no', '--quiet',
-    '--property=Restart=always', `--property=StartLimitBurst=${LIVE.restartLimit}`, `--property=StartLimitIntervalSec=${LIVE.restartWindowMs}ms`,
+    '--setenv=DATA_DIR=/srv/gusta/app/.git/gusta/v1/live-data', '--property=Restart=always', `--property=StartLimitBurst=${LIVE.restartLimit}`, `--property=StartLimitIntervalSec=${LIVE.restartWindowMs}ms`,
     '--', '/usr/bin/env', 'PORT=4710', '/bin/bash', '-p', '-c', servedOf(calls[1]), 'npm start -- "$PORT"',
     `${COPY}/bin/node`, '-e', script, String(LIVE.outputBytes)])
   assert.equal(cap, String(LIVE.outputBytes))
@@ -93,7 +93,7 @@ test('each version has an output file of its own, and a new start keeps what the
 test('a start with a part missing or a wrong id is refused before the administrator is asked', async t => {
   const { calls, units, request } = machine(t)
   const good = request('v1')
-  for (const wrong of [{ port: 0 }, { port: '4710' }, { command: ' ' }, { cwd: 'relative' }, { envFile: undefined }, { version: 'a.b' }, { project: '../x' }]) {
+  for (const wrong of [{ port: 0 }, { port: '4710' }, { command: ' ' }, { cwd: 'relative' }, { envFile: undefined }, { dataDir: undefined }, { dataDir: 'live-data' }, { version: 'a.b' }, { project: '../x' }]) {
     const answer = await units.start({ ...good, ...wrong })
     assert.equal(answer.ok, false)
     assert.equal(typeof answer.reason, 'string')

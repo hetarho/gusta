@@ -196,16 +196,20 @@ export function createLiveUnits({ env = process.env, deps = {} } = {}) {
      * Starts the unit that runs a version and returns once systemd has taken it. The unit starts again whenever its
      * process ends by itself, and is left failed after LIVE.restartLimit starts within LIVE.restartWindowMs.
      * `envFile` is the version's copy of the saved values (the store's copyValues), which stays where it is.
-     * @param {{ project: string, version: string, cwd: string, port: number, command: string, envFile: string }} request
+     * `dataDir` is the folder that the product keeps its data in, which the caller has made.
+     * @param {{ project: string, version: string, cwd: string, port: number, command: string, envFile: string, dataDir: string }} request
      */
-    start: ({ project, version, cwd, port, command, envFile }) => answered(async server => {
+    start: ({ project, version, cwd, port, command, envFile, dataDir }) => answered(async server => {
       const unit = unitName(project, version), output = outputFile(project, version)
       request({ cwd, command, envFile })
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('A product unit needs its port.')
+      if (typeof dataDir !== 'string' || !path.isAbsolute(dataDir)) throw new Error('A product unit needs the absolute path of its data folder.')
       prepare(output)
       // An earlier unit of this version that kept ending would hold the name.
       await server.admin(['systemctl', 'reset-failed', unit])
-      await admin([...await common({ unit, cwd, envFile, output }), '--property=Restart=always',
+      await admin([...await common({ unit, cwd, envFile, output }),
+        // A saved DATA_DIR replaces it as a saved PATH does. A build gets none (WEB-48).
+        `--setenv=DATA_DIR=${dataDir}`, '--property=Restart=always',
         `--property=StartLimitBurst=${LIVE.restartLimit}`, `--property=StartLimitIntervalSec=${LIVE.restartWindowMs}ms`,
         // PORT is set last, so a saved value of that name cannot move the product off the port the server asks.
         // -p: a saved BASH_ENV or SHELLOPTS is the product's and does not change the start itself.

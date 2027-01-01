@@ -17,7 +17,7 @@ const turn = () => new Promise(resolve => setImmediate(resolve))
 
 // The engine of hosted products over a real store and real conversations. Its units and Git are in memory, and the room
 // only writes its lines. `world` holds what they answer. `boot` starts the next server over the same state.
-async function machine(t, { kept = KEPT, access = async () => ({}) } = {}) {
+async function machine(t, { kept = KEPT, access = async () => ({ as: async () => ({ code: 0 }) }) } = {}) {
   const base = mkdtempSync(path.join(os.tmpdir(), 'gusta-live-requests-'))
   t.after(() => rmSync(base, { recursive: true, force: true }))
   const store = createLiveStore({ deps: { dir: path.join(base, 'live') } })
@@ -65,7 +65,7 @@ async function machine(t, { kept = KEPT, access = async () => ({}) } = {}) {
     const context = {
       env: {}, clock: () => world.time += 1000, journal, services: { projects, conversations, rooms },
       deps: { projectAccess: access, live: {
-        store, units, git, settings: async () => ({ land: 'main' }), treeHome: async () => '/srv/trees', freePort: async () => world.port++,
+        store, units, git, settings: async () => ({ land: 'main' }), treeHome: async () => '/srv/trees', dataDir: async () => '/srv/data', freePort: async () => world.port++,
         every: () => () => {}, sleep: async () => {}, probe: async () => true,
       } },
     }
