@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r129 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r130 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -912,20 +912,20 @@ gusta-first: [1, 2, 5]
     | subcommands | answer |
     |---|---|
     | `setup`, `doctor`, `serve`, `screens` | as on a host. `serve` keeps its own refusals →=ARCH-18. ← none of them needs a server that runs |
-    | the other 21 | refuses and names `gusta vps`. On macOS and Windows it names `gusta web serve` instead. |
+    | the other 22 | refuses and names `gusta vps`. On macOS and Windows it names `gusta web serve` instead. |
   - An answer is the same under both words and under the alias.
   - `--help` under both words prints one text in four groups, in this order: the two words with no subcommand, screen, host, publishing. The line of a subcommand that refuses on a machine with neither says so.
     | group | subcommands |
     |---|---|
     | screen | `serve`, `rooms`, `handover`, `memory`, `screens` |
-    | host | `setup`, `doctor`, `start`, `stop`, `status`, `upgrade`, `owner`, `tools`, `pair`, `devices`, `projects`, `add`, `remove`, `request`, `rights`, `containers` |
+    | host | `setup`, `doctor`, `start`, `stop`, `status`, `upgrade`, `owner`, `tools`, `pair`, `devices`, `projects`, `add`, `remove`, `request`, `letter`, `rights`, `containers` |
     | publishing | `preview`, `live`, `domain`, `external` |
   - Who reads a command decides the word it is spelled with:
     | reader | word |
     |---|---|
     | the owner: host documents, the first run's screens and the CLI's answers to a person | `gusta vps` |
     | an agent session: session instructions, the lobby skill and the CLI's answers to a session | `gusta web` |
-  - The answers of these subcommands are answers to a session: `rooms`, `handover`, `memory`, `request`, `rights`, `live`, `preview`. So is what the server tells a session about a rights request or a publishing.
+  - The answers of these subcommands are answers to a session: `rooms`, `handover`, `memory`, `request`, `letter`, `rights`, `live`, `preview`. So is what the server tells a session about a rights request or a publishing.
   - The lobby session also calls subcommands that a person types, such as `add`, `owner`, `screens` and `upgrade`. Their answers are spelled for the person. ← every word reaches the same table, so a session that repeats the word it read still runs
   - A session's instructions say in one clause: when the CLI answers that the word `web` itself is an unknown command, the same arguments are run once under `gusta hyper`. The clause names no other failure. ← a conversation opened under this version can go on under an older one →=WEB-59
   - The lobby's allowed command patterns accept `gusta web`, `gusta vps` and `gusta hyper`.
@@ -1276,6 +1276,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r130 270101 WEB-57✎ 21 → 22 subcommands refuse without a server, with `letter` in the host group and among the answers to a session.
 - r129 270101 WEB-74+ The lobby alone handed work to a project, one way → a project asks another by letter, the owner allows each one, and the end comes back by itself. · WEB-75+ A letter waits, is answered and is followed on a card in the conversation.
 - r128 270101 WEB-4✎ WEB-32✎ WEB-34✎ A letter of another project was no event → a waiting one is a notice and a notification, and an external session neither reads nor answers its card.
 - r127 270101 WEB-6✎ Idle-only retention of already landed work → replace it within a conversation, allow project cleanup and explain closure in the CLI.
