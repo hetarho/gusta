@@ -89,6 +89,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270101 sketch yammy-pictures: ARCH-50 r117, T1015 T1016 planned
 - 270101 ended the reservation of omkappr at 2027-01-01T00:25Z
 - 270101 T1013 done
 - 270101 T1012 done
@@ -108,4 +109,3 @@ gusta-kind: sessions
 - 261231 ended the reservation of omkworth at 2026-12-31T20:01Z
 - 261231 T1003 done
 - 261231 T1003 done
-- 261231 T1002 done
