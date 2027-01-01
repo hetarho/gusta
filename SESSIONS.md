@@ -95,6 +95,7 @@ gusta-kind: sessions
 | T1030 | breadth1 | gusta-session-start-breadth1-18b438c3 | 27e1a6f21735 | 2027-01-01T12:06Z |
 
 ## log
+- 270101 ideation omakase-waiting-row converted
 - 270101 gusta-create-task T1035 T1036: WEB r131, a waiting omakase room is lit on home
 - 270101 ended the reservation of breadth1 at 2027-01-01T12:21Z
 - 270101 gusta-update-ssot WEB start
@@ -114,4 +115,3 @@ gusta-kind: sessions
 - 270101 gusta-update-ssot WEB-57 start
 - 270101 T1023 done
 - 270101 T1022 done
-- 270101 T1021 done
