@@ -3548,10 +3548,10 @@
     "deadline": "2027-01-02T06:18:35.361Z",
     "executor": {
       "host": "srv2304254",
-      "pid": 1817509
+      "pid": 3051133
     },
-    "phase": "failed",
-    "signal": "2027-01-01T23:35:16.036Z",
+    "phase": "checking",
+    "signal": "2027-01-01T23:35:20.949Z",
     "cohort": [
       {
         "id": "4d5c6db2cee83effea984e81",
@@ -3565,7 +3565,7 @@
         "publication": "merge"
       }
     ],
-    "candidate": "5347b4373921b9f4fc8fbf99393bee2624e6de0b",
+    "candidate": "6955e67d405df5b95df786f6fce5d73225c5753b",
     "checks": [
       {
         "command": "XDG_CONFIG_HOME=\"$PWD/node_modules/.gusta-check/config\" XDG_STATE_HOME=\"$PWD/node_modules/.gusta-check/state\" npm run check",
