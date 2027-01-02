@@ -149,9 +149,9 @@ const RUNS_AS = { claude: claudeEffort, agy: agyEffort }
 // options.kind: the kind of work a coordinator named (workKindOf), else that of the role.
 // deps: inspect (inspectProviders), catalog (agentCatalog), ranking (readRanking, none = every model counts the same), now.
 // No model call. The answer names the kind, and with no tool or model pinned the scores (scoreRows).
-export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, ranking = null, now = Date.now, avoid = [] } = {}) {
+export async function sessionRoute(options = {}, role, { root, runtime = null, inspect = inspectProviders, catalog = null, ranking = null, now = Date.now, avoid = [], designPreferences = null } = {}) {
   startOf(role, options.difficulty)
-  const preferred = options.prefer === undefined ? [] : parsePreferences(options.prefer)
+  const preferred = designPreferences ?? (options.prefer === undefined ? [] : parsePreferences(options.prefer))
   const { settings } = await readSettings({ root })
   const policy = policyFromSettings(settings), { models, efforts } = await delegatedChoices(settings, root)
   const fixed = (options.provider ?? 'auto') !== 'auto' ? options.provider : null
@@ -212,7 +212,7 @@ export async function sessionRoute(options = {}, role, { root, runtime = null, i
   const narrow = asNamed ? active({ usage: {} }).filter((limit) => limit.family || limit.families) : []
   const during = (holding, at = now()) => {
     const { offered, unfit } = fitted(holding, at)
-    return routeOn(holding, at, { preferred, avoid, catalog: offered, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
+    return routeOn(holding, at, { preferred, designDraft: Boolean(designPreferences), avoid, catalog: offered, efforts, explicit: { tool: fixed, model: options.model ?? null, effort: options.effort ?? null },
       blocked: unfit.map(({ tool }) => ({ tool, reason: 'effort-unsupported' })) })
   }
   const stops = narrow.length && during(narrow).chosen ? active({ entries: narrow }) : held

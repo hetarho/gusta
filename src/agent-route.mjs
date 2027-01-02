@@ -135,6 +135,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // avoid: routes whose units on this task ended it unfinished with nothing to show; unless pinned, an
 // option on another tool at their level or above, or on their tool above it, runs first (source escalated). A pinned
 // effort alone does not keep a preference on them.
+// designDraft: order eligible variant roles first without a preference bonus.
 // preferred: [{ tool, model?, effort? }] (parsePreferences), what the coordinator would like, in order. A probe and a
 // coordinator ignore it. Each one that can run now has its score raised, and of equal ones the earlier runs (source
 // preference when one of them won).
@@ -145,7 +146,7 @@ const named = (pattern) => Object.fromEntries(['tool', 'account', 'family', 'mod
 // candidates: every usable option (chosen first), the fallback order: one per account (and class) by the score, with `total` and
 // `parts` beside its capability `score`, then the other options nearest first. `lastResort` = every account dropped out.
 // skipped: also the accounts that dropped out, with low-pace, five-hour-full, nearly-empty or over-switch.
-export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, unused = {}, fiveHour = null, kind = null, ranking = null, minPace = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
+export function routeAgent({ role = 'worker', difficulty = null, recommended = null, preferred = [], designDraft = false, recovery = false, policy = null, usage = {}, groups = usage.groups ?? {}, pace = {}, unused = {}, fiveHour = null, kind = null, ranking = null, minPace = null, agents = null, catalog = null, models = {}, efforts = {}, explicit = {}, blocked = [], worker = null, avoid = [] } = {}) {
   if (!ROUTE_ROLES.includes(role)) throw new Error(`unknown route role: ${role}`)
   const roleStart = startOf(role, difficulty), reviewing = role === 'reviewer', work = kindOf(role, kind)
   const pin = { tool: explicit.tool ?? null, model: explicit.model ?? null, effort: explicit.effort ?? null, account: explicit.account ?? null }
@@ -334,8 +335,12 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
   const rate = (seats) => {
     const ranks = [...new Set(seats.map(({ rank }) => rank.join()))].map((key) => seats.filter(({ rank }) => rank.join() === key)).sort(([x], [y]) => byKeys(x.rank, y.rank))
     const rated = ranks.map((entries) => {
-      const { ordered, dropped } = scoreRoutes(entries, { kind: work, ranking, minPace: minPace ?? MIN_PACE, author: reviewing && worker?.tool ? worker : null, preferred: ({ wish }) => wish !== undefined })
-      return { dropped, order: ordered[0].lastResort ? ordered : [...ordered.sort((x, y) => byKeys(x.soft, y.soft)), ...dropped] }
+      const { ordered, dropped } = scoreRoutes(entries, { kind: work, ranking, minPace: minPace ?? MIN_PACE, author: reviewing && worker?.tool ? worker : null, preferred: ({ wish }) => !designDraft && wish !== undefined })
+      if (ordered[0].lastResort) return { dropped, order: ordered }
+      ordered.sort((x, y) => byKeys(x.soft, y.soft))
+      // A design role orders only eligible peers. Never promote a dropped account or change its score.
+      if (designDraft && role === 'variant') ordered.sort((x, y) => Number(y.wish !== undefined) - Number(x.wish !== undefined))
+      return { dropped, order: [...ordered, ...dropped] }
     })
     return { first: rated[0].order, later: rated.slice(1).flatMap((entry) => entry.order), dropped: rated[0].dropped }
   }
@@ -409,6 +414,7 @@ export function routeAgent({ role = 'worker', difficulty = null, recommended = n
     if (!catalog) return { reason: 'catalog-unread' }
     const state = toolState(tools.get(tool)), set = chosenModels.has(tool)
     if (state && state !== 'unknown') return { reason: state }
+    if (designDraft && (own(tool) || (set && chosenModels.get(tool).model !== model))) return { reason: 'agents-models' }
     const entry = model && !set ? listed(tool, model) : null
     if (model && !set && !entry) return { reason: 'model-unavailable' }
     // Without a model: the route its tool gets without the preference. When it gets none, all its options are blocked, and

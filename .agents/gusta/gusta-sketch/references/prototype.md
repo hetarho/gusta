@@ -12,8 +12,9 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - UI 비교에 백엔드·인증·시드 데이터가 필요하면 있는 샌드박스(Storybook, ARCH의 mock 스위치)를 $PORT로 띄우고, 없으면 [scaffold](scaffold.md)를 읽고 쓴다.
 
 ## 2. 준비
-- 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 고른 조합은 start에 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
+- 이 대화의 첫 맡김 전과 맡긴 세션이 한도에 걸린 뒤에 `gusta agents brief`를 읽는다. 디자인 시안 외에는 고른 조합을 start에 `--prefer <tool>[/<model>][@<effort>][,…]`로 넘기고, 다른 조합이 돌았으면 이유와 함께 보고한다.
 - `--provider`·`--model`·`--effort`는 사용자가 말한 것에만 쓴다.
+- 디자인 시안만 start에 `--design polish,concept,layout`처럼 변형 수에 맞춰 완성도·창의적 콘셉트·배치 역할을 준다. 고난도 실험에만 `experiment`를 쓴다. 명시 선택을 우선하고 자동 배정에는 `--prefer`를 덧붙이지 않는다.
 - 화면 비교가 아니면 start에 `--kind code`(글이면 `write`)를 준다.
 - `vibe status --section summary`의 settings.ab-mode를 따른다. 이번만 우선순위를 말했으면 start에 `--mode speed|balanced|tokens`를 준다. 이어갈 때는 `vibe ab status`의 mode를 따른다.
 - 속도 우선(speed)은 각 안을 바로 병렬로 만든다. 균형(balanced, 기본)·토큰 우선(tokens)은 이미 찾은 공통 타입·호출 계약만 start에 `--context <경로>:<시작줄>-<끝줄>`로 필요한 만큼 붙인다. 발췌는 합계 8 KiB 이내로 하고 이를 위한 탐색 세션은 열지 않는다.
@@ -31,7 +32,9 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 - 두 안에 같은 파일 경로와 인터페이스를 적고, 받을 안도 복사 없이 구현할 수 있게 요구사항을 남긴다. 결과의 transfers에 skipped가 있으면 그 안의 동작을 확인한다.
 - 기본: `vibe ab run <slug> --all --prompt-dir <dir> [--allow-tool '<태스크 검사 명령 규칙>'] --json`을 백그라운드로 한 번. 한 변형만은 `--variant <v> --prompt-file <file>`.
 - 결과에 scaffoldTouched·scaffoldResidue가 있으면 [scaffold](scaffold.md)대로 처리한다.
-- 발췌·파일 전달이 없을 때만 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
+- 디자인 시안은 CLI로 실행하고 각 결과의 design·provider·model과 대체 이유를 알린다. 검증된 아이콘 라이브러리 우선, 저품질 SVG 교체, 정보 계층·주요 버튼·간격·페이지 하단까지의 완성도를 확인한다.
+- Claude가 summary로 이미지를 요청하면 기존 권한·정책·사용량 안에서 Codex에 요청하고 배치까지 확인한다. 불가하면 이유를 알리고 약한 장식을 덜어낸다.
+- 디자인 시안 외에 발췌·파일 전달이 없을 때만 네이티브 하위 세션 도구도 된다(worktree 경로·shared+접근을 주고 커밋·서버·scaffold 수정은 금지). 같은 대화에서 역할만 바꿔 변형을 직접 만들지 않는다.
 - 네이티브 하위 세션이 끝나면 `vibe ab publish <slug> --json`으로 변형을 커밋해 원격에 올린다.
 - 변형은 영향 단위 테스트와 빠른 검사만 돌린다.
 
@@ -45,6 +48,8 @@ SETTINGS `usage-measurement`가 true인 시작 대화는 [사용량 절차](../.
 
 ## 5. 남기기
 - 다른 기기에서도 고르려면 `vibe ab publish <slug>`로 최신 비교를 올리고 GUSTA → Choices를 안내한다. `choices list --json`의 `showcase:<slug>` 안에서 선택한 변형과 `vibe ab status <slug>`의 비교·hub 선택을 대조한다. 변경되거나 선택이 다르면 임의로 keep하지 않는다.
-- 사용자가 고르면 같은 턴에 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 재사용할 독립 파일이 있으면 4단계 태스크 impl notes에 경로를 남긴다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
+- 디자인 시안은 확정 선택한 안만 `vibe ab finish <slug> --variant <v> --selected <선택한 commit> --json`으로 원래 콘셉트를 보존해 마감한다. 실패하면 keep하지 않는다. design.fallback이면 이유와 원안 유지를 알린다.
+- needsApproval이면 마감 변경과 미리보기를 보여 주고 멈춘다. 변경된 커밋을 다시 승인받아야 keep에 `--approved <마감 commit>`을 준다. 재개 시 status의 finish와 최신 commit을 대조한다. 이전 선택은 재승인이 아니다.
+- 선택과 필요한 재승인이 끝나면 `vibe ab keep <slug> --variant <v> --approach '<영어 한 줄 접근>' --json` — scaffold를 뺀 참고 브랜치를 만들어 원격에 올리고 비교를 정리한다. 재사용할 독립 파일이 있으면 4단계 태스크 impl notes에 경로를 남긴다. 결과의 branch를 [단계 기록](ideation.md)대로 prototype에 적는다.
 - `pushed:false`면 이유를 보고에 남긴다 — 다른 기기는 그 브랜치를 볼 수 없다. scaffoldIncluded·scaffoldResidue가 있으면 그 내용을 4단계 태스크 impl notes에 mock이라고 적는다. 실제 데이터 연결이 남았으면 4단계에서 태스크로 만든다.
 - 고르지 않고 끝내거나 기획을 버리면 같은 턴에 `vibe ab stop <slug> --remove`로 비교를 끝낸다(미커밋 변경으로 거절되면 버릴지 묻는다). 나중에 보겠다면 서버·hub를 두고 늘 켜진 서버 아래에서는 `vibe ab serve`를 다시 돌려 `preview` 주소를, 늘 켜진 서버가 없을 때만 `vibe ab status <slug>`의 hub URL을 준다.

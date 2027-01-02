@@ -10,7 +10,7 @@ import { heldSecrets, leakedCommits, refuseSecrets } from './secret-guard.mjs'
 const RECORD = 'record'
 export const recordBranch = (slug) => `ab/${slug}/${RECORD}`
 const heads = (slug) => `refs/heads/ab/${slug}/*`
-const RUN = ['at', 'provider', 'model', 'outcome', 'summary', 'view', 'path', 'commit', 'changed', 'ms', 'usage', 'followUp', 'transfers']
+const RUN = ['design', 'at', 'provider', 'model', 'outcome', 'summary', 'view', 'path', 'commit', 'changed', 'ms', 'usage', 'followUp', 'transfers']
 const take = (value, keys) => Object.fromEntries(keys.filter((key) => value?.[key] !== undefined).map((key) => [key, value[key]]))
 const text = (value) => `${JSON.stringify(value, null, 2)}\n`
 const reason = (error) => String(error.stderr || error.message).trim().slice(-400)
@@ -23,7 +23,7 @@ export function portable(record) {
     ...(record.scaffoldTree ? { scaffoldTree: { branch: record.scaffoldTree.branch } } : {}),
     ...(record.scaffoldRun ? { scaffoldRun: run(record.scaffoldRun) } : {}),
     variants: Object.fromEntries(Object.entries(record.variants).map(([name, variant]) => [name, {
-      branch: variant.branch, ...take(variant, ['approach', 'exec', 'tip']), runs: (variant.runs ?? []).map(run),
+      branch: variant.branch, ...take(variant, ['approach', 'exec', 'tip', 'finish']), runs: (variant.runs ?? []).map(run),
       ...(variant.bench ? { bench: take(variant.bench, ['at', 'repeat', 'processedInput', 'ms', 'completed', 'passed']) } : {}),
     }])),
   }
@@ -173,7 +173,7 @@ export function mergeRecord(mine, theirs) {
     const known = new Set(local.runs.map((run) => run.at))
     if (variant.approach !== undefined && time(variant.runs.at(-1)) >= time(local.runs.at(-1))) local.approach = variant.approach
     local.runs = [...local.runs, ...variant.runs.filter((run) => !known.has(run.at))].sort((first, second) => time(first) - time(second))
-    for (const key of ['exec', 'bench']) { const kept = newer(local[key], variant[key]); if (kept) local[key] = kept }
+    for (const key of ['exec', 'bench', 'finish']) { const kept = newer(local[key], variant[key]); if (kept) local[key] = kept }
   }
   return mine
 }

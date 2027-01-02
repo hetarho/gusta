@@ -7,7 +7,7 @@ import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitTimes, recordLimit, recordUsages } from '../src/provider-limits.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
-import { abStart, abRun, abBench, abStop, firstSessionOptions } from '../src/vibe-ab.mjs'
+import { abStart, abRun, abBench, abStop, abFinish, abKeep, firstSessionOptions } from '../src/vibe-ab.mjs'
 import { portable } from '../src/vibe-ab-remote.mjs'
 
 // The tool, model, effort and account the sessions of one comparison run on.
@@ -440,4 +440,22 @@ test('an account used up earlier in the same command is taken again after its re
   }
   const measured = await abBench({ targetRoot: root, slug: 'again', variant: 'a', repeat: 2, provider: 'claude', promptFile: await prompt('task') }, { ...deps, execute })
   assert.deepEqual([measured.ok, seen.map((entry) => entry[4])], [true, ['default', 'backup', 'default']])
+})
+
+test('a design comparison dispatches separate roles and only finishes the chosen revision before keep', async t => {
+  const { root, temporary, probes, deps, prompt, seen } = await compared(t, 'design')
+  probes.codex.models.push({ model: 'gpt-6.3-astra', efforts: ['high'] })
+  const options = { targetRoot: root, slug: 'design' }
+  await abStart({ ...options, design: 'polish,concept' }, deps)
+  await Promise.all(['a', 'b'].map(name => prompt(name)))
+  const { variants: [a, b] } = await abRun({ ...options, all: true, promptDir: temporary }, deps)
+  assert.deepEqual([a.model, b.model], ['gpt-6.3-astra', 'opus'])
+  const pick = { ...options, variant: 'b' }
+  await assert.rejects(abFinish({ ...pick, selected: a.commit }, deps), /커밋/)
+  const result = await abFinish({ ...pick, selected: b.commit }, deps)
+  assert.equal(result.needsApproval, true)
+  assert.equal(seen.length, 3)
+  assert.equal(seen.at(-1)[2], 'gpt-6.3-astra')
+  await assert.rejects(abKeep({ ...pick, approved: b.commit }), /재승인/)
+  assert.equal((await abKeep({ ...pick, approved: result.commit })).kept, 'b')
 })

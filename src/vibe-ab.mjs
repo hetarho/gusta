@@ -12,6 +12,7 @@ import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
 import { SETTINGS, readSetting, readSettings, permissionMode } from './settings.mjs'
+import { designPreferences, designPrompt, designReport, designRoles, requireFinish } from './ab-design.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { routeAgent, runLabel, startOf } from './agent-route.mjs'
 import { EFFORTS } from './spec-format.mjs'
@@ -350,13 +351,14 @@ const knownEffort = (options) => { if (options.effort !== undefined && !EFFORTS.
 const givenRoute = ({ provider, model, effort, preference, kind, scores }) => ({ provider, model: model ?? null, effort: effort ?? null,
   ...(model || effort ? {} : { ownSetting: true }), ...(preference ? { preference } : {}), ...(kind ? { kind } : {}), ...(scores ? { scores } : {}) })
 
-// One comparison, one combination: the first session saves its tool, model and effort in the record, and
-// only --provider, --model or --effort on a later run leaves them, for that run alone.
+// The first session saves the ordinary combination. A later pin applies only to that run.
+// Design roles use this combination for explicit choices and as their fallback.
 // stored false: start has not written the record yet and saves the combination with it.
 async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   let ranked = null
   const ranking = async () => ranked = await (deps.ranking ?? readRanking)()
   const route = (asked) => sessionRoute(asked, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog, ranking })
+  if (!record.route && record.prep?.designPin && !namesTool(options) && !options.model) options = { ...options, ...record.prep.designPin }
   const named = namesTool(options), pinned = isPinned(options)
   const first = firstSessionOptions(record, options)
   if (record.route) {
@@ -372,6 +374,7 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   const made = await route({ ...options, ...first })
   if (made.scores) process.stderr.write([`[vibe ab] ${record.slug} · kind ${made.kind}`, ...scoreLines(made.scores, { ranked: Boolean(ranked) })].join('\n  ') + '\n')
   const combination = { provider: made.tool, model: made.model ?? null, effort: made.effort ?? null }
+  if (record.prep?.design && (pinned || first.prefer || first.difficulty)) combination.explicit = true
   if (combination.model && (await catalog()).tools.find((entry) => entry.tool === made.tool)?.models?.some((entry) => entry.model === combination.model)) combination.listed = true
   if (!stored) {
     record.route = combination
@@ -384,15 +387,14 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   return pinned ? made : savedRoute(ctx, record, options, deps, catalog)
 }
 
-async function sessionOptions(ctx, record, options, deps, { stored = true } = {}) {
+async function sessionOptions(ctx, record, options, deps, { stored = true, assigned = null } = {}) {
   const timeoutMs = Number(options.timeoutMs ?? 3600000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) fail('timeout-ms는 양의 정수입니다.')
   knownEffort(options)
-  // The CLI assigns the tool·model·effort (SETTINGS agents; --provider only when the person names one):
-  // one combination for the scaffold, every variant, follow-up and bench, so the variants compare.
+  // The ordinary combination also serves as the fallback for design drafts.
   let reading
   const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
-  const route = await comparisonRoute(ctx, record, options, deps, stored, catalog)
+  const route = assigned ?? await comparisonRoute(ctx, record, options, deps, stored, catalog)
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
   const settings = (await readSettings({ root: ctx.root })).values
@@ -400,6 +402,39 @@ async function sessionOptions(ctx, record, options, deps, { stored = true } = {}
     preference: route.preference, kind: route.kind, scores: route.scores,
     ...(settings['usage-measurement'] ? { measurementRuntime: ctx.runtime } : {}),
     flags: await (deps.flags ?? providerFlags)(provider, { env: options.env ?? process.env }) }
+}
+
+// Keep one ordinary route for the comparison. Resolve the role at launch, after any shared files are ready.
+async function variantSessions(ctx, record, options, deps) {
+  const roles = record.prep?.design
+  if (!roles) {
+    const session = await sessionOptions(ctx, record, options, deps)
+    return async () => session
+  }
+  if (options.kind && options.kind !== 'screen') fail('--design은 화면 시안에만 씁니다.')
+  firstSessionOptions(record, options)
+  let reading, ordinary, inspection, ranks
+  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+  const inspect = () => inspection ??= Promise.resolve(deps.inspect(options))
+  const ranking = () => ranks ??= Promise.resolve((deps.ranking ?? readRanking)())
+  const shared = { ...deps, catalog, inspect, ranking }
+  const fallback = () => ordinary ??= sessionOptions(ctx, record, options, shared)
+  if (!record.route) await fallback()
+  return async (name, role = roles[name]) => {
+    let session, reason = 'explicit-choice'
+    if (!record.route.explicit && !isPinned(options)) {
+      const preferred = designPreferences(role, await catalog())
+      const route = await sessionRoute({ env: options.env }, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect,
+        catalog, ranking, designPreferences: preferred })
+      if (route.source !== 'preference') reason = preferred.length ? route.preference?.passed[0]?.reason ?? 'routing-policy' : 'model-unavailable'
+      // A later design run can find the old default pinned to an account or tool no longer allowed.
+      // Use the current ordinary ranking when the role is unavailable. Finishing has no substitute.
+      if (route.source === 'preference' || role !== 'finish') session = await sessionOptions(ctx, record, options, shared, { assigned: route })
+    }
+    if (!session && role === 'finish' && reason !== 'explicit-choice') return { design: designReport(role, null, reason) }
+    session ??= await fallback()
+    return { ...session, pinned: false, design: designReport(role, session, reason) }
+  }
 }
 
 const atLimit = (error) => BLOCKING.includes(error.failure?.kind)
@@ -551,7 +586,7 @@ export function scaffoldWarnings(modified) {
 const netChanges = async (cwd, from, to) => fields(await git(cwd, ['diff', '--name-only', '-z', '--no-renames', from, to]))
 
 // Records created before comparison priorities had independent parallel sessions.
-const priority = record => ({ mode: record.mode ?? 'speed', ...(record.context ? { context: record.context } : {}) })
+const priority = record => ({ ...(record.prep?.design ? { design: record.prep.design } : {}), mode: record.mode ?? 'speed', ...(record.context ? { context: record.context } : {}) })
 
 export async function abStart(options = {}, injected = {}) {
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, copy: copyTree, ...injected }
@@ -578,6 +613,10 @@ export async function abStart(options = {}, injected = {}) {
   // prep: what resume needs to set the variants up again on another device.
   const record = { schemaVersion: 1, slug, base: origin, mode, ...(options.context?.length ? { context: [...new Set(options.context)] } : {}), createdAt: new Date().toISOString(), variants: {}, ...(shared.trim() ? { shared } : {}),
     prep: { ...(options.setup ? { setup: options.setup } : {}), ...(reuse.length ? { reuse } : {}), ...(copies.length ? { copy: copies } : {}), basePort: port } }
+  if (options.design !== undefined) {
+    record.prep.design = designRoles(options.design, NAMES.slice(0, count), options.kind)
+    if (!brief && (namesTool(options) || options.model)) record.prep.designPin = { provider: options.provider, model: options.model }
+  }
   // Without a scaffold session, defer routing to the first variant. The remote copy carries prep across devices.
   const session = brief ? await sessionOptions(ctx, record, options, deps, { stored: false }) : null
   if (!brief && options.difficulty !== undefined) record.difficulty = options.difficulty
@@ -657,18 +696,24 @@ function variantPrompt(record, name, files, { approach, followUp, note, context,
 async function runVariant(ctx, record, name, session, deps, { approach, followUp, context, outgoing = [], incoming = [] }) {
   const slug = record.slug, variant = record.variants[name]
   // Only a hub note written after the last run is news to the session.
-  const hubNote = followUp === undefined ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
+  const hubNote = followUp === undefined || session.design?.role === 'finish' ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
   const note = hubNote && Date.parse(hubNote.at) > Date.parse(variant.runs.at(-1).at) ? hubNote.note : null
   const files = await scaffoldFiles(ctx.root, record)
   const run = await busy(ctx, record, [name], async () => {
+    if (session.design?.role === 'finish') {
+      await checkClean([[name, variant]])
+      if ((await git(variant.path, ['rev-parse', 'HEAD'])).trim() !== session.selected) fail('마감 전에 시안이 바뀌었습니다. 다시 확인하세요.')
+    }
     const transfers = incoming.length ? await receiveFiles(ctx.root, record, name, incoming) : []
     const instructions = fileInstructions(outgoing, transfers)
     // Follow-ups rely on the current worktree, never on stale excerpts or a second copy.
-    const prompt = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
+    const brief = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
       context: variant.runs.length ? '' : context, instructions })
+    const prompt = session.design ? [brief, designPrompt(session.design.role)].join('\n\n') : brief
     const result = await workSession(ctx, slug, deps.execute, session, { role: 'variant', tree: variant, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
     return transfers.length ? { ...result, transfers } : result
   })
+  if (session.design) run.design = session.design
   if (followUp !== undefined) run.followUp = true
   const live = await update(ctx, slug, (current) => { current.variants[name].runs.push(run); if (approach !== undefined) current.variants[name].approach = approach })
   // A scaffold-line edit or copy is caught here, before the person compares: keep could not take the scaffold out cleanly.
@@ -690,7 +735,8 @@ export async function abRun(options = {}, injected = {}) {
   if (options.followUpFile && !variant.runs.length) fail(`변형 ${name}은 아직 실행되지 않았습니다. 먼저 --prompt-file로 실행하세요.`)
   const approach = options.promptFile ? await readFile(path.resolve(options.promptFile), 'utf8') : undefined
   const followUp = options.followUpFile ? await readFile(path.resolve(options.followUpFile), 'utf8') : undefined
-  const session = await sessionOptions(ctx, record, options, deps)
+  const forVariant = await variantSessions(ctx, record, options, deps)
+  const session = await forVariant(name)
   const excerpt = variant.runs.length ? '' : await commonContext(ctx.root, record)
   const result = await runVariant(ctx, record, name, session, deps, { approach, followUp, context: excerpt }).catch(async (error) => { throw await unsent(ctx, slug, error) })
   return sent(ctx, slug, { schemaVersion: 1, slug, ...priority(record), ...result })
@@ -708,18 +754,24 @@ async function runAll(ctx, record, options, deps) {
   const prompts = new Map(approaches)
   const shares = await planShares(ctx.root, record, prompts, options.share)
   const context = approaches.some(([name]) => !record.variants[name].runs.length) ? await commonContext(ctx.root, record) : ''
-  const session = await sessionOptions(ctx, record, options, deps)
+  const forVariant = await variantSessions(ctx, record, options, deps)
   // The residue marks once, before the parallel runs that all check against them.
   if (record.scaffold) await scaffoldMarks(ctx, record, await scaffoldFiles(ctx.root, record))
   const jobs = new Map()
   async function build(name) {
     const outgoing = shares.filter(edge => edge.from === name)
     const incoming = await Promise.all(shares.filter(edge => edge.to === name).map(async edge => ({ ...edge, result: await start(edge.from) })))
-    return runVariant(ctx, record, name, session, deps, { approach: prompts.get(name), context, incoming, outgoing })
+    let session
+    try {
+      session = await forVariant(name)
+      return await runVariant(ctx, record, name, session, deps, { approach: prompts.get(name), context, incoming, outgoing })
+    } catch (error) {
+      return { ok: false, variant: name, ...(session ? givenRoute(session) : {}), ...(session?.design ? { design: session.design } : {}),
+        error: error.message, ...(error.details?.length ? { details: error.details } : {}) }
+    }
   }
   function start(name) {
-    if (!jobs.has(name)) jobs.set(name, build(name).catch(error =>
-      ({ ok: false, variant: name, ...givenRoute(session), error: error.message, ...(error.details?.length ? { details: error.details } : {}) })))
+    if (!jobs.has(name)) jobs.set(name, build(name))
     return jobs.get(name)
   }
   const variants = await Promise.all([...prompts.keys()].map(start))
@@ -960,6 +1012,7 @@ async function described(ctx, record) {
     const ahead = Number((await git(ctx.root, ['rev-list', '--count', `${record.base}..${variant.branch}`]).catch(() => '0')).trim())
     const serving = Boolean(variant.server?.pid && processAlive(variant.server.pid))
     variants.push({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving, commits: ahead,
+      ...(record.prep?.design ? { commit: variant.runs.at(-1)?.commit, finish: variant.finish, design: variant.runs.at(-1)?.design } : {}),
       ...(variant.runs[0]?.transfers ? { transfers: variant.runs[0].transfers } : {}), last: variant.runs.at(-1) ? { outcome: variant.runs.at(-1).outcome, summary: variant.runs.at(-1).summary, view: variant.runs.at(-1).view } : null })
   }
   return variants
@@ -1139,7 +1192,7 @@ async function resumeOver(ctx, mine, options, deps) {
   // The combination the remote has was saved first, so it is the comparison's.
   record.route = theirs.record.route ?? record.route
   record.difficulty ??= theirs.record.difficulty
-  for (const key of ['prefer', 'kind']) if (theirs.record.prep?.[key] !== undefined) {
+  for (const key of ['prefer', 'kind', 'design', 'designPin']) if (theirs.record.prep?.[key] !== undefined) {
     record.prep ??= {}
     record.prep[key] ??= theirs.record.prep[key]
   }
@@ -1580,11 +1633,12 @@ export async function abKeep(options = {}) {
   if ((await git(ctx.root, ['rev-parse', '--verify', '--quiet', ref], [1]))?.trim()) fail(`브랜치 ${branch}가 이미 있습니다. --branch로 다른 이름을 주세요.`)
   // An unreachable remote is no answer: the create-only push below still never overwrites its branch.
   if (remote && (await git(ctx.root, ['ls-remote', '--heads', remote, ref]).catch(() => '')).trim()) fail(`원격 ${remote}에 브랜치 ${branch}가 이미 있습니다. --branch로 다른 이름을 주세요.`)
-  await commitPending(winner, `ab ${slug}/${name}: pending edits`)
+  if (!record.prep?.design) await commitPending(winner, `ab ${slug}/${name}: pending edits`)
   // Predictable refusals come before servers and the hub stop, so the comparison stays on screen.
   if (await commits(ctx, record, winner) === 0) fail(`변형 ${name}에 커밋이 없습니다.`)
   await checkClean(trees)
   const tip = (await git(ctx.root, ['rev-parse', `${winner.branch}^{commit}`])).trim(), files = await scaffoldFiles(ctx.root, record)
+  if (record.prep?.design) requireFinish(winner.finish, tip, options.approved)
   const kept = record.scaffold ? await withoutScaffold(ctx, record, tip, files) : {}
   if (kept.tree && kept.tree === (await git(ctx.root, ['rev-parse', `${record.origin}^{tree}`])).trim()) fail(`변형 ${name}에 scaffold 밖 변경이 없습니다.`)
   const summary = winner.runs.at(-1)?.summary.split('\n')[0].slice(0, 72) ?? ''
@@ -1613,4 +1667,29 @@ export async function abKeep(options = {}) {
       record.scaffold && `mock 데이터 위에서 만든 화면이다${kept.conflicts ? '(scaffold가 브랜치에 남음: scaffoldIncluded 파일은 참고만)' : ''}. 실제 데이터 연결을 태스크에 남긴다.`].filter(Boolean).join(' ') }
 }
 
-export const AB_STEPS = { start: abStart, run: abRun, serve: abServe, exec: abExec, bench: abBench, status: abStatus, publish: abPublish, resume: abResume, keep: abKeep, stop: abStop }
+// --selected names the exact draft the owner saw. Finishing never creates the reference branch.
+export async function abFinish(options = {}, injected = {}) {
+  const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
+  if (!record.prep?.design || !options.variant || options.all || !options.selected) fail('디자인 비교에서 선택한 --variant와 --selected <commit>이 필요합니다.')
+  if (await heldHere(ctx.runtime, options.env) && !orchestratorHere(ctx.runtime, options.env)) fail('임시 선택은 마감하지 않습니다.')
+  const [name] = runnable(record, options), variant = record.variants[name], last = variant.runs.at(-1)
+  await checkClean([[name, variant]])
+  const selected = (await git(variant.path, ['rev-parse', 'HEAD'])).trim()
+  if (options.selected !== selected || last?.commit !== selected || last.outcome !== 'completed') fail('선택한 시안과 최신 완료 커밋이 다릅니다. 다시 확인하세요.')
+  if (variant.finish?.commit === selected) fail('이미 마감한 시안입니다. status에서 마감 결과를 확인하세요.')
+  const deps = { inspect: inspectProviders, execute: executeAgentAdapter, ...injected }
+  const forVariant = await variantSessions(ctx, record, options, deps)
+  const session = await forVariant(name, 'finish').catch(error => {
+    if (!(error instanceof SkillPackageError) || isPinned(options)) throw error
+    return { design: designReport('finish', null, error.message) }
+  })
+  const result = session.design.fallback
+    ? { ok: true, variant: name, commit: selected, design: session.design, summary: 'Astra 마감 불가. 선택한 원안을 유지합니다.' }
+    : await runVariant(ctx, record, name, { ...session, selected }, deps, { followUp: 'Finish only this selected design. Preserve its original concept.' })
+      .catch(async error => { throw await unsent(ctx, slug, error) })
+  const finish = { at: new Date().toISOString(), selected, commit: result.commit, changed: result.commit !== selected, design: session.design }
+  if (result.ok) await update(ctx, slug, live => { live.variants[name].finish = finish })
+  return sent(ctx, slug, { schemaVersion: 1, slug, ...result, finish, needsApproval: finish.changed })
+}
+
+export const AB_STEPS = { start: abStart, finish: abFinish, run: abRun, serve: abServe, exec: abExec, bench: abBench, status: abStatus, publish: abPublish, resume: abResume, keep: abKeep, stop: abStop }

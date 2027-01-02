@@ -256,7 +256,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 다른 기기가 이어 간 디자인은 덮어쓰지 않고 거절하며, 내 열린 디자인이 원격에 있으면 --new 없이 새로 시작하지 않는다.
                                                 verify는 미커밋 트리의 task 검사만 실행하고 batch(--verify 포함)·CI를 보류.
                                                 end·커밋 뒤 공동 통합에 제출한다. 디자인 중 이 checkout의 push·맡김은 거절
-  vibe ab start <slug> [--variants 2] [--mode speed|balanced|tokens] [--context <file[:first-last]> ...] [--base HEAD] [--base-port 4101] [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--shared-file <file>] [--scaffold-prompt <file> | --scaffold <ref>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--effort low|medium|high|xhigh|max|ultra] [--timeout-ms <ms>]
+  vibe ab start <slug> [--variants 2] [--design polish,concept,layout,...] [--mode speed|balanced|tokens] [--context <file[:first-last]> ...] [--base HEAD] [--base-port 4101] [--setup <install command>] [--reuse <dir> ...] [--copy <untracked file> ...] [--shared-file <file>] [--scaffold-prompt <file> | --scaffold <ref>] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--effort low|medium|high|xhigh|max|ultra] [--timeout-ms <ms>]
                                                 SETTINGS ab-mode(기본 balanced). speed는 즉시 병렬, balanced·tokens는 --context로 지정한 공통 코드 발췌(합계 8 KiB)도 전달.
                                                 shared: 모든 변형 프롬프트의 공통 앞부분(목표·결정·화면·완료 기준). scaffold: 세션 하나가 ab/<slug>/base에
                                                 mock 데이터·인증 stub 커밋을 만들고 변형은 거기서 시작(--scaffold는 있는 커밋 재사용). keep은 scaffold의 줄·파일만 뺀다.
@@ -267,7 +267,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 --reuse: lockfile대로 설치된 git-ignored 의존성 폴더만. 가장 가까운 lockfile 폴더의 lockfile이 모두 기준 커밋과 같으면
                                                 이 checkout의 설치를 복사(CoW, symlink 아님), 아니면 setup. 오래된 설치·절대 symlink·postinstall 부수 효과는 그대로 복사되거나 빠짐
   vibe ab run <slug> (--variant <a|b|..> (--prompt-file <approach> | --follow-up-file <request>) | --all --prompt-dir <dir> [--share <from:to:file> ...]) [--provider auto|claude|codex] [--model <id>] [--effort low|medium|high|xhigh|max|ultra] [--difficulty simple|normal|hard] [--prefer <tool>[/<model>][@<effort>],..] [--kind plan|write|code|screen|review|search] [--allow-tool <rule> ...] [--permission-mode bypass|acceptEdits] [--timeout-ms 3600000]
-                                                첫 세션(scaffold 또는 변형)의 도구·모델·에포트를 비교에 저장하고 이후 run·follow-up·bench가 그대로 쓴다. 조합이 저장된 뒤의 --provider·--model·--effort는 그 실행에만 적용.
+                                                디자인 역할 배정 외에는 첫 세션(scaffold 또는 변형)의 도구·모델·에포트를 비교에 저장하고 이후 run·follow-up·bench가 그대로 쓴다. 조합이 저장된 뒤의 --provider·--model·--effort는 그 실행에만 적용.
                                                 저장한 조합을 못 쓰면 이유와 함께 멈춘다. --difficulty는 첫 세션에만(start에 세션이 없으면 첫 run에 적용)
                                                 --prefer codex,claude/opus@high: 조정자의 선호. 첫 세션이 조합을 정할 때 지금 돌 수 있는 조합의 점수를 올린다. 선호만으로 정해지지는 않는다.
                                                 --kind <종류>: 첫 세션의 점수를 매길 일의 종류(기본 screen). 조합이 저장된 뒤에는 둘 다 받지 않는다.
@@ -285,7 +285,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 같은 작업을 변형마다 번갈아(라운드마다 순서 회전) 헤드리스로 실행해 토큰·시간·검사 통과를 잰다.
                                                 매 실행 전후 변형 worktree를 마지막 커밋으로 되돌림. 결과는 중앙값·범위·첫 변형 대비 비율
                                                 bench는 비교에 저장된 조합의 에포트로 돌고 자체 --effort를 받지 않는다.
-  vibe ab keep <slug> --variant <v> [--approach <English line>] [--branch sketch/<slug>] [--prune-branches]
+  vibe ab finish <slug> --variant <v> --selected <commit>
+                                                --design은 시안마다 polish|concept|layout|experiment(고난도)를 지정한다. 선택한 커밋만 Astra로 마감한다.
+  vibe ab keep <slug> --variant <v> [--approved <commit>] [--approach <English line>] [--branch sketch/<slug>] [--prune-branches]
                                                 고른 변형을 참고 브랜치로 남긴다(이 checkout은 그대로). 변형의 미커밋 편집을 커밋하고 scaffold를 뺀 커밋을 새 브랜치에
                                                 (못 빼면 변형 그대로·scaffoldIncluded, 옮겨 쓴 mock 줄·경로는 scaffoldResidue). 로컬·원격에 이미 있는 브랜치는 거절.
                                                 원격이 있으면 SETTINGS push와 무관하게 push(실패는 pushError, keep은 유지). 비교를 정리하고
@@ -348,7 +350,7 @@ const allowed = {
   claim: ['tag', 'task', 'lanes', 'tasks', 'mode', 'host', 'remote'], task: ['tag', 'at', 'count', 'remote', 'provider', 'model', 'effort', 'parallel', 'timeout-ms', 'request-file'], inbox: ['tag', 'kind', 'ref', 'about', 'why', 'result', 'detail', 'level', 'text', 'file', 'line', 'id', 'log', 'until', 'ids', 'answer', 'remote'], log: ['tag', 'text', 'file', 'remote'],
   checkpoint: ['tag', 'message', 'remote', 'next'], prune: ['tag', 'work', 'remote'], settings: ['set', 'unset'], usage: ['tag', 'session', 'marker', 'project-dir'], observe: ['text', 'ref', 'tag'], files: [], preflight: ['remote', 'probe', 'provider', 'allow-tool', 'probe-timeout-ms', 'probe-workspace', 'permission-mode'],
   awake: ['hours', 'remote'], check: ['plan', 'tier', 'tag', 'diff-base', 'task', 'timeout-ms'], design: ['tag', 'scope', 'verify', 'timeout-ms', 'remote'],
-  ab: ['variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
+  ab: ['design', 'approved', 'selected', 'variants', 'mode', 'context', 'share', 'base', 'base-port', 'setup', 'copy', 'reuse', 'shared-file', 'scaffold-prompt', 'scaffold', 'variant', 'approach', 'branch', 'remote', 'prompt-file', 'prompt-dir', 'follow-up-file', 'provider', 'model', 'effort', 'difficulty', 'prefer', 'kind', 'timeout-ms', 'allow-tool', 'permission-mode', 'command', 'ready-timeout-ms', 'repeat'],
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
@@ -476,6 +478,9 @@ const actions = {
   ab: async (options) => {
     const { AB_STEPS } = await import('./vibe-ab.mjs')
     if (!Object.hasOwn(AB_STEPS, options.step ?? '')) throw new SkillPackageError(`vibe ab <${Object.keys(AB_STEPS).join('|')}> <slug>`)
+    for (const [key, step] of [['design', 'start'], ['selected', 'finish'], ['approved', 'keep']]) {
+      if (options[key] !== undefined && options.step !== step) throw new SkillPackageError(`--${key}는 vibe ab ${step}에서 지정합니다.`)
+    }
     if ((options.mode !== undefined || options.context) && options.step !== 'start') throw new SkillPackageError('--mode·--context는 vibe ab start에서 지정합니다.')
     if (options.share && options.step !== 'run') throw new SkillPackageError('--share는 vibe ab run --all에서 지정합니다.')
     if (options.difficulty !== undefined && !['start', 'run'].includes(options.step)) throw new SkillPackageError('--difficulty는 vibe ab start·run의 첫 세션에서 지정합니다.')
