@@ -3633,11 +3633,11 @@
       "branch": "gusta-session-start-coreplay-b9d7b431",
       "head": "de695cb205bf23cddafff102278d20d5301bb394",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T16:59:51.224Z",
+      "status": "paused",
+      "at": "2027-01-02T16:59:52.992Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "merged"
+      "reason": "session-ended"
     },
     "e8a7bc9681af4a5bf575d983": {
       "id": "e8a7bc9681af4a5bf575d983",
