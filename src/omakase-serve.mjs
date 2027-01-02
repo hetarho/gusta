@@ -83,6 +83,11 @@ export async function keepPictures(runtime, look, from, names) {
 async function unavailableProgram(command, cwd, env) {
   const program = /^([\w./+-]+)(?:\s|$)/.exec(command)?.[1]
   if (!program || /[;&|]/.test(command)) return false
+  // An explicit path inside the checkout is the product's responsibility, even if it doesn't exist.
+  if (program.includes('/')) {
+    const relative = path.relative(cwd, path.resolve(cwd, program))
+    if (relative !== '..' && !relative.startsWith('..' + path.sep)) return false
+  }
   const probe = 'p=$(command -v "$1") || exit 1; case "$p" in */*) test -f "$p" && test -x "$p";; esac'
   return promisify(execFile)('/bin/sh', ['-c', probe, 'trial', program], { cwd, env, timeout: BRANCH_SERVE.stopMs })
     .then(() => false, error => error.code === 1)

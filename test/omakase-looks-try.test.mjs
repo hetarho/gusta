@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
 import { PassThrough } from 'node:stream'
 import test from 'node:test'
 import { beginLook, failLook, judgement, reshape } from '../src/omakase-looks.mjs'
@@ -64,6 +67,20 @@ test('only a machine failure to start defers to votes, never a command failure o
     [{ line: '{"reason":"machine"}' }, 'bad-output'], [{ line: '{"results":[]}' }, 'bad-output'],
     [{ line: output.replace('true', 'null') }, 'bad-output'],
   ]) assert.deepEqual(await command(options).run(), { commit: 'abc', reason, results: [] })
+})
+
+for (const [program, reason] of [
+  ['./missing', 'failed'], ['./non-executable', 'failed'], ['missing-runtime', 'machine'],
+]) test(`trial launcher ${program} is classified as ${reason}`, { skip: process.platform === 'win32' }, async t => {
+  const cwd = await mkdtemp(path.join(os.tmpdir(), 'gusta-trial-'))
+  t.after(() => rm(cwd, { recursive: true, force: true }))
+  await writeFile(path.join(cwd, 'non-executable'), '#!/bin/sh\nexit 0\n')
+  const result = await tryLanded({ ...served, path: cwd }, { questions, searchPath: cwd }, {
+    read: async () => '  - try: `' + program + '`',
+    stop: async () => {},
+    alive: async () => true,
+  })
+  assert.deepEqual(result, { commit: served.commit, reason, results: [] })
 })
 
 test('timeout and loss of the served process both stop the trial group', async t => {
