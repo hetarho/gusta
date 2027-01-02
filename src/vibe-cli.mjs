@@ -231,7 +231,9 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe omakase approve --version <n>            소유자가 가장 새 버전을 승인한다. 이때부터 만든다
   vibe omakase another [--text <text>]          소유자가 제안을 물리고 다른 아이디어를 청한다
   vibe omakase advice --text <text>             오케스트레이터에게 조언을 남긴다
-  vibe omakase stop | go-on | take | away       멈춤 | 이어 가기 | 소유자가 넘겨받음 | 그만두기
+  vibe omakase stop | go-on | take              멈춤 | 이어 가기 | 소유자가 넘겨받음
+  vibe omakase away [--yes]                     --yes 없이는 지울 것만 보여 준다. --yes면 그만두고 폴더·worktree·대화·Claude·Codex 세션 기록을
+                                                지우고 프로젝트 목록에서 뺀다(되돌릴 수 없음). 남은 것은 left에 남고, 다시 실행하면 이어 지운다
   vibe omakase language --language ko|en         진행 중이거나 쉬는 작업이 이제부터 쓸 글의 언어를 바꾼다. 이미 쓴 글은 그대로다
   vibe omakase more --hours 24|72|168 --text <text> [--language ko|en]
                                                 끝난 뒤 같은 프로젝트의 다음 제안을 받는다. 승인하면 더 만든다.
@@ -348,7 +350,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all', 'changed'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { omakase: ['yes'], 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all', 'changed'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
 // command starts.
 const checkChoices = async (options) => {

@@ -2,6 +2,7 @@
 // The steps are carried out elsewhere (omakase-talk.mjs, the host): this module says which one is due and writes what came
 // of it.
 import { randomUUID } from 'node:crypto'
+import { lstat } from 'node:fs/promises'
 import path from 'node:path'
 import { DEFAULT_ACCOUNT } from './accounts.mjs'
 import { IDEA_REJECTIONS, VOTE_REJECTIONS } from './agent-adapter.mjs'
@@ -9,15 +10,18 @@ import { agentCatalog, familyTier, modelFamily, SIGNED_OUT_FOR_PROJECTS } from '
 import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { MIN_PACE } from './agent-route.mjs'
 import { scoreRoutes } from './agent-score.mjs'
+import { ENV, readEnv } from './env-names.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { addFeature, beginLook, failLook, lookDue, reshape } from './omakase-looks.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
+import { removeProject } from './project-registry.mjs'
 import { accountPace, activeLimits, earliestReset, fiveHourShare, GUESS_MS, limitHolds, modelGroup, modelShare, readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { EFFORTS } from './spec-format.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
+import { inspectWorkspace } from './workspace.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
 // of the period in which no feature and no look starts. lookFailures: how often a
@@ -333,6 +337,7 @@ export function completeReport(report) {
 
 const REFUSED = {
   'no-record': '오마카세 프로젝트가 아닙니다.',
+  damaged: '오마카세 기록을 읽을 수 없습니다. 파일을 보존하고 복구하세요.',
   exists: '이 프로젝트에는 이미 오마카세 기록이 있습니다. 새로 시작하려면 새 프로젝트를 만드세요.',
   agents: `토론할 에이전트가 ${OMAKASE.least}명보다 적어 시작하지 않습니다. gusta agents로 로그인과 사용량 한도를 확인하세요.`,
   state: '지금 상태에서는 할 수 없습니다. vibe omakase status로 확인하세요.',
@@ -520,6 +525,7 @@ function published(record, commit, at) {
   return OK
 }
 
+const PUT_AWAY_FROM = ['asking', 'resting', 'proposing']
 const working = (act) => (record, input, at) => OMAKASE_WORKING.includes(record.state) ? act(record, input, at) : refuse('state')
 const owned = (act) => (record, input, at) => isOmakase(record) ? act(record, input, at) : refuse('state')
 // Also while an answer to the owner is due: who writes it can change.
@@ -530,7 +536,7 @@ const CHANGES = {
   stop: working((record) => { Object.assign(record, { resume: record.state, state: 'resting' }); return OK }),
   'go-on': inStates(['resting'], (record) => { Object.assign(record, { state: record.resume, resume: null }); return OK }),
   take: owned((record) => { Object.assign(record, { state: 'taken', resume: null, waitUntil: null }); return OK }),
-  away: inStates(['asking', 'resting', 'proposing'], (record) => { Object.assign(record, { state: 'away', resume: null, waitUntil: null }); return OK }),
+  away: inStates(PUT_AWAY_FROM, (record) => { Object.assign(record, { state: 'away', resume: null, waitUntil: null }); return OK }),
   // The owner's words about the proposal that waits.
   talk: inStates(['proposing'], (record, { text }, at) => {
     if (!shortEnough(text)) return refuse('value')
@@ -698,7 +704,7 @@ export function changeOmakase(runtime, step, input = {}, { now = Date.now } = {}
 // ---- The command
 
 // The options of each step. --target, --remote and --json go with every one.
-const STEPS = { start: ['hours', 'direction', 'started', 'language'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], talk: ['text'], approve: ['version'], another: ['text'], language: ['language'], more: ['hours', 'text', 'language'], away: [] }
+const STEPS = { start: ['hours', 'direction', 'started', 'language'], status: [], next: [], advice: ['text'], stop: [], 'go-on': [], take: [], talk: ['text'], approve: ['version'], another: ['text'], language: ['language'], more: ['hours', 'text', 'language'], away: ['yes'] }
 
 async function routesHere({ root, runtime, settings }, { now, env, catalog, ranking = readRanking }) {
   const policy = policyFromSettings(settings.settings)
@@ -707,14 +713,57 @@ async function routesHere({ root, runtime, settings }, { now, env, catalog, rank
     ranking: await ranking(), efforts: effortsFromSettings(settings.settings), now: now() })
 }
 
+// What a session of delegated work or a turn of a conversation has in its environment.
+const AGENT_SESSION = ['GUSTA_CHAT_TASK', 'GUSTA_VIBE_UNIT', 'GUSTA_ROLE', 'GUSTA_CHAT_PROGRESS', 'GUSTA_ORCHESTRATOR']
+const inAgentSession = (env) => AGENT_SESSION.some((name) => env[name]) || Boolean(readEnv(env, ENV.mark) || readEnv(env, ENV.conversation))
+
+// `vibe omakase away`: without --yes what would be deleted; with it the project is put away, deleted and taken off the
+// list of projects (ARCH-74). It also finishes a deletion whose repository, with the record, is already gone.
+async function putAway({ targetRoot, yes }, { now, erase: deps, unregister = removeProject }) {
+  const { eraseOmakase, eraseTargets, omakaseRecordAt, pendingDeletion } = await import('./omakase-erase.mjs')
+  let root = path.resolve(targetRoot ?? process.cwd())
+  const given = await lstat(root).catch(() => null)
+  // A folder inside the project and a worktree of it name the project. A link stays as given, to be refused.
+  if (!given?.isSymbolicLink() && !await pendingDeletion(root, deps)) {
+    const workspace = await inspectWorkspace({ targetRoot: root }).catch(() => null)
+    root = workspace?.git?.worktrees.find((tree) => !tree.bare)?.path ?? root
+  }
+  const { record, runtime, code: unread } = await omakaseRecordAt(root)
+  const info = record && await lstat(root, { bigint: true })
+  const options = record ? { expected: { parent: path.dirname(root), dev: String(info.dev), ino: String(info.ino) } } : {}
+  const answer = ({ ok, code, reason, ...result }) => ({ schemaVersion: 1, ok, ...(code ? { reason: code, message: reason } : {}), ...result })
+  const allowed = !record || record.state === 'away' || PUT_AWAY_FROM.includes(record.state)
+  if (yes && !allowed) return { schemaVersion: 1, ...refuse('state') }
+  const listed = await eraseTargets(root, options, deps)
+  // Without a record only a deletion that is not finished goes on.
+  if (!record && ['expected', 'gone'].includes(listed.code)) return { schemaVersion: 1, ...refuse(unread) }
+  // A project that --yes still puts away is no refusal.
+  const { code, reason, ok, ...found } = listed, refused = code && code !== 'state'
+  if (!yes) return allowed ? answer(refused ? listed : { ok: true, ...found }) : { schemaVersion: 1, ...refuse('state'), ...found }
+  if (refused) return answer(listed)
+  if (record) {
+    if (record.state !== 'away') {
+      const put = await changeOmakase(runtime, 'away', {}, { now })
+      if (!put.ok) return { schemaVersion: 1, ...put }
+    }
+    await unregister(root)
+    // The working folder of this command must outlive the deletion.
+    let cwd = null
+    try { cwd = process.cwd() } catch { /* It is gone already. */ }
+    if (!cwd || cwd.startsWith(path.dirname(root) + path.sep)) process.chdir(path.dirname(root))
+  }
+  return answer(await eraseOmakase(root, options, deps))
+}
+
 // `vibe omakase`: the state of an omakase project without a screen (ARCH-43).
 export async function vibeOmakase(options = {}, { now = Date.now, env = process.env, catalog, ranking, session = vibeSession, uiLanguage = readUiLanguage, ...deps } = {}) {
   const { step, targetRoot, remote, json, ...rest } = options
   if (!Object.hasOwn(STEPS, step ?? '')) fail(`vibe omakase ${Object.keys(STEPS).join('|')}`)
   const extra = Object.keys(rest).filter((name) => !STEPS[step].includes(name))
   if (extra.length) fail(`vibe omakase ${step}에 쓸 수 없는 옵션입니다: ${extra.map((name) => `--${name}`).join(', ')}`)
-  // Only the owner's own press approves or turns down, never a session of delegated work.
-  if (['approve', 'another'].includes(step) && (env.GUSTA_CHAT_TASK || env.GUSTA_VIBE_UNIT)) return { schemaVersion: 1, ...refuse('owner') }
+  // Only the owner's own press approves, turns down or puts away.
+  if (['approve', 'another', 'away'].includes(step) && inAgentSession(env)) return { schemaVersion: 1, ...refuse('owner') }
+  if (step === 'away') return putAway({ targetRoot, yes: rest.yes }, { now, erase: deps.erase, unregister: deps.unregister })
   const context = await session({ targetRoot, remote }), { runtime } = context
   const told = (record) => {
     if (!record?.end) return record

@@ -129,9 +129,23 @@ const shown = turn => turn.command === true ? '/' + turn.request : turn.request
 const replied = turns => turns.filter(turn => !turn.ended)
 const answered = turns => replied(turns).filter(turn => turn.provider !== RETIRED)
 
+// Where the conversations of an account are kept.
+export const conversationFolder = (env = process.env, home = homedir()) =>
+  path.join(env.XDG_STATE_HOME && path.isAbsolute(env.XDG_STATE_HOME) ? env.XDG_STATE_HOME : path.join(home, '.local/state'), 'gusta', 'conversations')
+// What the store of one project's key is made of.
+export function conversationStores(key, directory = conversationFolder()) {
+  if (!/^[a-f0-9]{64}$/.test(key)) throw new SkillPackageError('Not the key of a conversation store.')
+  return ['', '.json', '.runs.json'].map(end => path.join(directory, key + end))
+}
+// Removes every conversation of a project (ARCH-74). The store must be closed. One part that fails keeps no other.
+export async function removeConversations(key, directory, remove = target => rm(target, { recursive: true, force: true })) {
+  const failed = (await Promise.allSettled(conversationStores(key, directory).map(target => remove(target)))).find(({ status }) => status === 'rejected')
+  if (failed) throw failed.reason
+}
+
 // Scope storage to this account and this checkout, including when a different
 // project replaces a directory at the same path. Never serialize its path.
-async function projectKey(root) {
+export async function projectKey(root) {
   const canonical = await realpath(root)
   const { dev, ino } = await stat(canonical, { bigint: true })
   return createHash('sha256').update(JSON.stringify([canonical, String(dev), String(ino)])).digest('hex')
@@ -301,8 +315,7 @@ export function recentHistory(entries) {
 export async function openConversation(root, requested, { limits: chosen, keepId = false } = {}) {
   const limits = { ...CONVERSATION_LIMITS, ...chosen }
   const key = await projectKey(root)
-  const base = process.env.XDG_STATE_HOME
-  const directory = path.join(base && path.isAbsolute(base) ? base : path.join(homedir(), '.local/state'), 'gusta', 'conversations')
+  const directory = conversationFolder()
   // `<key>/` holds one file per conversation and an index. The index only saves reading them all: an entry
   // counts while the size and time of its file match. `<key>.json` belongs to earlier versions and is only read.
   const legacy = path.join(directory, key + '.json'), folder = path.join(directory, key), indexFile = path.join(folder, 'index.json')
