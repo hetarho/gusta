@@ -110,8 +110,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1060 | splitbld | gusta-session-start-splitbld-b130475e | e2fb44c50888 | 2027-01-02T09:28Z |
-| T1061 | splitbld | gusta-session-start-splitbld-b130475e | 9b7339796837 | 2027-01-02T09:35Z |
 
 ## log
 - 270102 gusta-create-task ARCH r127 WEB r137: T1062 T1063
