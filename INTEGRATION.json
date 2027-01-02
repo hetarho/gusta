@@ -3569,7 +3569,31 @@
       "reason": "unfinished"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "a8b0da17-afa0-4fc3-834b-5fb38aa6e9c7",
+    "owner": "omerase",
+    "ownerId": "8f7018b4fcd3df374eda9335",
+    "via": "merge",
+    "land": "develop",
+    "base": "e9b0758cb071f6283fd34474184684519ca3d6cc",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "2c4306d4f3bfaf01498842ada54a0693d894b190"
+    },
+    "at": "2027-01-02T03:39:09.693Z",
+    "deadline": "2027-01-02T10:57:58.331Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 359622
+    },
+    "phase": "preparing",
+    "signal": "2027-01-02T03:39:09.693Z",
+    "cohort": [],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "3bb71dce-64c5-4443-a8d7-e59e26aace3c",
