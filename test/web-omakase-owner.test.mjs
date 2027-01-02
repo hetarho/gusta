@@ -586,7 +586,9 @@ test('a proposal is told once in the recorded language, also over a new version 
   const { proposals } = await room.press('roomOmakase')
   assert.deepEqual(proposals.map(({ version, cycle, discussion }) => [version, cycle, discussion]), [[1, 1, 1], [2, 1, 1], [3, 1, 2]])
   // Each idea has its plan in the conversation.
-  assert.equal((await room.turns(room.conversation)).filter(({ answer }) => answer === '1. Themes: Two themes.').length, 1)
+  const plans = (await room.turns(room.conversation)).filter(({ answer }) => answer?.split('\n')[0] === '1. Themes: Two themes.')
+  assert.equal(plans.length, 1)
+  assert.match(plans[0].answer, /Fast\? · 기준: Under ten seconds/)
 })
 
 test('only the approval of the newest version, once every message has its answer, builds and allows one publishing', async t => {

@@ -114,7 +114,8 @@ export function createTrialHost({ access, services, settings = {}, clock, read, 
     const entry = entries.get(id)
     if (!entry) return
     entries.delete(id)
-    await call(entry.root, entry.branch, 'stop').catch(() => process.emitWarning('The trial address closed but its showcase could not be stopped.'))
+    entry.stopping = call(entry.root, entry.branch, 'stop').then(() => true, () => false)
+    if (!await entry.stopping && entry.pid) process.emitWarning('The trial address closed but its showcase could not be stopped.')
   }
   return {
     // The preview listener alone sees these, never the registry of exhibits.
@@ -133,16 +134,30 @@ export function createTrialHost({ access, services, settings = {}, clock, read, 
       const reuse = usable(current) && current.trial === trial.id && current.commit === commit
       const label = reuse ? current.label : `trial-${randomUUID()}`
       if (!address(label)) return { reason: 'not-ready' }
-      const result = await call(root, branch, reuse ? 'check' : 'serve', { commit, open, takenPorts })
+      // Register before waiting for readiness so an answer can stop startup. No port is routable yet.
+      const entry = reuse ? current : { root, branch, commit, trial: trial.id, label }
+      entries.set(id, entry)
+      let result
+      try {
+        result = await call(root, branch, reuse ? 'check' : 'serve', { commit, open, takenPorts })
+      } finally {
+        if (!reuse && (!result || result.reason) && entries.get(id) === entry) entries.delete(id)
+      }
       if (result.reason) return result
-      if (!reuse) entries.set(id, { root, branch, commit, trial: trial.id, label, pid: result.pid, port: result.port, endsAt: result.endsAt })
-      // The orchestrator may have answered a message while the command was starting.
+      if (entries.get(id) !== entry) {
+        // A stop can arrive before the branch has registered its process.
+        if (!reuse && !await entry.stopping) await call(root, branch, 'stop')
+        return { reason: 'old-version' }
+      }
+      // The owner or orchestrator may have answered while the command was starting.
       const after = await read({ id, root }).catch(() => null)
       if (after?.state !== 'proposing' || after.proposals.at(-1)?.version !== version || after.trials.at(-1)?.id !== trial.id) {
         if (!reuse) await close(id)
         return { reason: after ? 'old-version' : 'failed' }
       }
-      if (!usable(entries.get(id)) || !address(label)) {
+      if (entries.get(id) !== entry) return { reason: 'old-version' }
+      if (!reuse) Object.assign(entry, { pid: result.pid, port: result.port, endsAt: result.endsAt })
+      if (!usable(entry) || !address(label)) {
         await close(id)
         return { reason: 'not-ready' }
       }

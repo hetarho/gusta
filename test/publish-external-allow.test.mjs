@@ -34,7 +34,7 @@ const REFUSED = [
   // An external session attaches photos only (WEB-32).
   'uploadRoomFile', 'roomFiles', 'removeRoomFile', 'uploadLobbyFile', 'lobbyFiles', 'removeLobbyFile',
   // What publishes or removes a project of Yammy Omakase or sets its language is the owner's on a trusted device (WEB-68).
-  'omakase', 'startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase',
+  'omakase', 'startOmakase', 'openOmakaseTrial', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase',
   // The server serves neither. The contract names their paths while the web client still reads them.
   'report', 'roomReports',
 ]
@@ -201,6 +201,18 @@ const omakaseRecord = () => {
   return { ...asking, ...lists, looks, ...secret, participants: [...asking.participants, { ...asking.participants[0], id: 'p3', replaces: 'p1' }], messages: [{ ...first, ...secret }, second, ...messages],
     advice: [{ id: 'a1', at: 'T', text: 'Less.', readAt: null, ...secret }], product: { ...asking.product, ...secret }, end: { reason: 'publish', at: 'T', ...secret }, ask: { ...asking.ask, report: { ...Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map(key => [key, { line: `${key}.`, detail: 'So.', ...secret }])), ...secret }, ...secret } }
 }
+test('external reads and events show trial evidence without opening the core or revealing private fields', () => {
+  const record = omakaseRecord(), proposal = record.proposals.at(-1)
+  const question = { question: 'Fast?', mark: 'Under ten seconds', state: 'changed', value: '2', how: 'Two runs',
+    limits: 'Small sample', judges: ['p2'], missed: 'Slow', change: 'Less setup' }
+  const objection = { text: 'Too slow', answer: 'Removed setup' }, departure = { what: 'scope', why: 'time', better: 'smaller' }
+  const expected = { ...proposal, questions: [question], objection, departure, beforeCore: true, canOpen: false }
+  Object.assign(proposal, { questions: [{ ...question, account: 'private' }], objection: { ...objection, tool: 'private' },
+    departure: { ...departure, model: 'private' }, beforeCore: true, canOpen: true, branch: 'private' })
+  assert.deepEqual(filterAnswer('roomOmakase', record, GRANT).proposals.at(-1), expected)
+  assert.deepEqual(filterEvent(event('room:a', 'omakase', record), GRANT).data.proposals.at(-1), expected)
+})
+
 const shownOmakase = (() => {
   const without = value => Array.isArray(value) ? value.map(without) : value && typeof value === 'object'
     ? Object.fromEntries(Object.entries(value).filter(([key]) => !['tool', 'account', 'model', 'effort', ...Object.keys(secret)].includes(key)).map(([key, item]) => [key, without(item)])) : value

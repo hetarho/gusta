@@ -188,3 +188,31 @@ test('an expired address and a newer trial both end access', async t => {
   deps.trialBranch = () => ({ pid: process.pid, port: 21000, endsAt: new Date(0).toISOString() })
   await assert.rejects((await restart()).openTrial(id, { version: 1 }), error => error.data.reason === 'not-ready')
 })
+
+for (const registered of [true, false]) test(`taking over during startup stops the trial ${registered ? 'immediately' : 'when it registers'}`, async t => {
+  const { id, deps, restart, calls } = await setup(t)
+  const started = Promise.withResolvers(), ready = Promise.withResolvers(), run = deps.trialBranch
+  deps.trialBranch = async (...args) => {
+    const result = run(...args)
+    if (args[2] === 'stop' && !registered && calls.length === 2) throw new Error('No showcase yet')
+    if (args[2] === 'serve') {
+      started.resolve()
+      await ready.promise
+    }
+    return result
+  }
+  const host = await restart()
+  const opening = assert.rejects(host.openTrial(id, { version: 1 }), error => error.data.reason === 'old-version')
+  await started.promise
+  const watchdog = setTimeout(ready.resolve, 3000)
+  try {
+    await host.take(id)
+    assert.deepEqual(calls.map(call => call.action), ['serve', 'stop'])
+  } finally {
+    clearTimeout(watchdog)
+    ready.resolve()
+    await opening
+  }
+  assert.equal(calls.length, registered ? 2 : 3)
+  assert.equal(calls.at(-1).action, 'stop')
+})

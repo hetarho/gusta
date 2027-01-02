@@ -127,6 +127,12 @@ function omakaseRecord(value) {
     ideas: rows(value.ideas, ['id', 'name', 'purpose', 'message', 'points', 'barred', 'withdrawn', 'rejected']).map(idea => ({ ...idea, ...(idea.rejected && { rejected: pick(idea.rejected, ['reason', 'message']) }) })),
     product: pick(value.product, ['name', 'purpose']),
     proposals: (Array.isArray(value.proposals) ? value.proposals : []).map(proposal => ({ ...pick(proposal, ['version', 'at', 'cycle', 'discussion', 'approvedAt']),
+      ...(Array.isArray(proposal.questions) && {
+        questions: rows(proposal.questions, ['question', 'mark', 'state', 'value', 'how', 'limits', 'judges', 'missed', 'change']),
+        objection: proposal.objection ? pick(proposal.objection, ['text', 'answer']) : null,
+        departure: proposal.departure ? pick(proposal.departure, ['what', 'why', 'better']) : null,
+        beforeCore: proposal.beforeCore === true, canOpen: false,
+      }),
       plan: { ...pick(proposal.plan, ['name', 'purpose', 'who', 'instead', 'better', 'without']), features: rows(proposal.plan?.features, ['title', 'want']) },
       changes: rows(proposal.changes, ['part', 'kind', 'text']), turnedDown: proposal.turnedDown ? pick(proposal.turnedDown, ['at', 'text']) : null })),
     // A writer is `owner` or the id of a participant.

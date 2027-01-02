@@ -217,7 +217,7 @@ export async function create(context) {
   const erasing = new Set()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
-  // Project id, or STARTS → the end of the newest answer or start with that key, see `begins`.
+  // Project id, trial:<id> or STARTS → the end of the newest operation with that key, see `begins`.
   const chains = new Map()
   // The starts that have no record yet, and `press` → { done, until } of those that name one.
   const making = new Set(), presses = new Map()
@@ -1005,7 +1005,8 @@ export async function create(context) {
     trialRoute: trials.route,
     async openTrial(id, { version } = {}, { external = false } = {}) {
       if (external) throw await refusal('trusted', translator(await readUiLanguage())('Only a trusted device can open the tried core.', '신뢰하는 기기에서만 시험한 핵심을 열 수 있습니다.'))
-      return begins(id, async () => {
+      // Serialize opens with each other while leaving the owner free to answer during startup.
+      return begins(`trial:${id}`, async () => {
         const project = await projectOf(id)
         const result = await trials.open(project, await read(project), version).catch(() => ({ reason: 'failed' }))
         if (!result.reason) return result
