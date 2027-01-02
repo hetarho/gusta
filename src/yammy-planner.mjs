@@ -168,20 +168,24 @@ ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have 
 - Have the sub-lines \`build:\`, \`serve:\`, \`look:\` and \`pages:\` in spec/ssot/ARCH.md, and the example data of \`look:\`, kept true where the feature changes one, such as with a new key screen.
 - It is complete once that work is on the land branch and every task of it is done.`,
 }
-// Before approval only the trial is authorized. Give the worker the frozen subset, even on a later cycle.
-function trialPrompt({ trials }, { tongue, talk, early, principles, advice }) {
-  const { id, plan, questions, attempt } = trials.at(-1)
+export function trialBrief(trials) {
+  const { plan, questions, attempt } = trials.at(-1)
   const { name, purpose, who, instead, better } = plan
   const previous = attempt > 1 ? trials.at(-2) : null
+  return `Idea, person and situation: ${quoted({ name, purpose, who, instead, better })}
+Questions in trial order: ${quoted(questions.map((index) => plan.questions[index]))}${previous ? `\nLast miss and change to the core: ${quoted({ missed: previous.missed, change: previous.change })}` : ''}`
+}
+
+// Before approval only the trial is authorized. Give the worker the frozen subset, even on a later cycle.
+function trialPrompt({ trials }, { tongue, talk, early, principles, advice }) {
+  const { id } = trials.at(-1)
   return `${OMAKASE_GOAL}
 
 Here build only the core to find out whether that goal can be reached.
 You are the orchestrator. Before approval you decide the trial alone. Ask the owner nothing. You only write one message per call to the coordinator, who carries out this trial in one conversation. Nothing lands. The start covers provider quota for the trial only. Never authorize publishing, payment, new permissions, external accounts, data deletion or use of personal data.
 
 ## Give the coordinator this brief for one delegated worker
-Idea, person and situation: ${quoted({ name, purpose, who, instead, better })}
-Questions in trial order: ${quoted(questions.map((index) => plan.questions[index]))}
-${previous ? `Last miss and change to the core: ${quoted({ missed: previous.missed, change: previous.change })}\n` : ''}
+${trialBrief(trials)}
 - Have the worker build only what those questions need in a separate worktree on trial/${id} from the project's first commit. No ARCH, SSOT or tasks. No look, extra features, accounts or stored data. State in memory is fine.
 - Keep the questions and marks unchanged. Have the coordinator run each trial as specified. For script, measure by a repeatable script without a browser. If a question requires a return on another day, simulate it in the script or mark it untried if the core cannot support that.
 - For sessions, have read-only sessions compare unnamed A and B blind. Only the coordinator knows which is which. Report a proxy as a proxy.

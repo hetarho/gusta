@@ -674,8 +674,12 @@ test('trial.json binds strict plain results to the places tried, including a lat
   assert.ok(trialFile(comparison, { ...file, run: 'command' }).error)
 })
 
-async function trying(t) {
-  const context = await project(t), { runtime, now, run } = context
+async function trying(t, bareCore = false) {
+  const context = await project(t), { runtime, now, run, root } = context
+  if (bareCore) {
+    await git(root, 'switch', '--orphan', 'seed')
+    await git(root, 'commit', '--allow-empty', '-qm', 'first')
+  }
   const { record } = await changeOmakase(runtime, 'start', { hours: 3, participants: PARTICIPANTS }, { now })
   Object.assign(record, { state: 'planning', plan: { questions }, winner: 'i1' })
   planTrial(record)
@@ -687,6 +691,39 @@ async function trying(t) {
   assert.equal((await trial()).state, 'working')
   return { ...context, trial, started: started.run }
 }
+
+test('run-trial delegates once from the first commit without ARCH or tasks and leaves land untouched', async (t) => {
+  const { root, now, tools } = await trying(t, true)
+  const base = await git(root, 'rev-parse', 'HEAD')
+  const calls = []
+  const build = (conversation) => vibeYammyRun({ step: 'run-trial', targetRoot: root }, {
+    now, env: { GUSTA_WEB_CONVERSATION: conversation },
+    inspect: async () => ({ autoProvider: 'codex', providers: [{ provider: 'codex', compatible: true }] }),
+    catalog: () => buildCatalog(tools, ['codex']), flags: async () => [],
+    execute: async ({ job, provider }) => {
+      calls.push(provider)
+      assert.notEqual(job.workspace, root)
+      assert.equal(await git(job.workspace, 'branch', '--show-current'), 'trial/t1')
+      assert.equal(await git(job.workspace, 'rev-parse', 'HEAD'), base)
+      assert.equal(await git(job.workspace, 'ls-files', 'spec/ssot', 'spec/tasks'), '')
+      assert.ok(job.prompt.includes(JSON.stringify(questions)))
+      await writeFile(path.join(job.workspace, 'core.js'), 'export const core = true')
+      return { outcome: 'completed', summary: 'core', view: 'core.js' }
+    },
+  })
+  assert.equal((await build(TWO)).ok, false)
+  const result = await build(ONE)
+  assert.equal(result.ok, true)
+  await assert.rejects(build(ONE), /이미 커밋/)
+  assert.deepEqual(calls, ['codex'])
+  assert.equal(await git(root, 'rev-parse', 'seed'), base)
+  assert.equal(await git(root, 'rev-parse', 'trial/t1^'), base)
+  assert.equal(await git(root, 'show', 'trial/t1:core.js'), 'export const core = true')
+  assert.equal(await git(result.worktree, 'status', '--porcelain'), '')
+  const prompt = await readFile(result.promptPath, 'utf8')
+  assert.match(prompt, /bare core/)
+  assert.doesNotMatch(prompt, /vibe check --tier task|A\/B comparison/)
+})
 
 test('only an unlanded trial tip supplies the results, even for direct completion', async (t) => {
   const context = await trying(t), { root, run, started, trial, inner } = context

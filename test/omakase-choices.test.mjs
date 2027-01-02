@@ -151,6 +151,7 @@ test('each message of the planning agent carries the rule that the record of the
   await ask(coordinator, 'adopt it again', { author: PLANNER })
   const prompts = (await calls()).map(({ prompt }) => prompt)
   assert.deepEqual(prompts.map((prompt) => [/is the orchestrator of this project/.test(prompt), /is the planning agent of a Yammy run/.test(prompt)]), [[true, false], [false, true], [false, true]])
+  assert.match(prompts[0], /vibe yammy run-trial without --prefer/)
   for (const never of ['a rights request', 'a remote repository', 'an environment value', 'the deletion of data', 'personal data or security']) assert.ok(prompts[0].includes(never), never)
 })
 

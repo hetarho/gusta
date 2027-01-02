@@ -663,7 +663,7 @@ function accountFacts({ settings, runtime }, { now, catalog }) {
 const TARGET = ['id', 'conversation']
 // The options of each step. --target, --remote and --json go with every one.
 const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [], 'run-outcomes': [],
-  'run-build': ['tasks'], 'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
+  'run-trial': [], 'run-build': ['tasks'], 'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
 const RUN_ONLY = [...new Set(Object.values(STEPS).flat())].filter((name) => !['hours', 'level', 'reason'].includes(name))
 export const isRunStep = (step) => String(step ?? '').startsWith('run-')
 // The steps for saved candidates share the option list of `vibe yammy`.
@@ -706,6 +706,15 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   }
   if (step === 'run-outcomes') return receipt({ ok: true, ...outcomesOf(await readYammyRun(context.runtime, { now })) })
   const caller = conversationIn(env)
+  if (step === 'run-trial') {
+    const run = caller && find(await readYammyRun(context.runtime, { now }), { conversation: caller })
+    const record = await facts.omakase()
+    if (run?.state !== 'working' || run.omakase !== 'trial' || !facts.orchestrates(caller)
+      || nextOmakase(record, now()).step !== 'trial' || record.trials.at(-1).id !== run.trialId) return receipt(refuse('not-due'))
+    const { trialBrief } = await import('./yammy-planner.mjs')
+    const { runTrialWorker } = await import('./vibe-ab.mjs')
+    return receipt(await runTrialWorker(context, run, trialBrief(record.trials), { now, env, catalog, ...deps }))
+  }
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
   if (tasks) input.tasks = [...new Set(tasks)]
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })

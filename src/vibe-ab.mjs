@@ -7,7 +7,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 import { inspectWorkspace, git, gitInput } from './workspace.mjs'
-import { runtimeRoot, canonicalDestination } from './work-runtime.mjs'
+import { runtimeRoot, canonicalDestination, worktreeHome } from './work-runtime.mjs'
 import { atomicJSON, processAlive, controlTransaction } from './loop-control.mjs'
 import { executeAgentAdapter, compactUsage, agentPrompt } from './agent-adapter.mjs'
 import { inspectProviders, sessionRoute, providerFlags } from './work-providers.mjs'
@@ -438,14 +438,43 @@ async function workSession(ctx, slug, execute, session, job) {
     .catch((error) => { partial ||= Boolean(error.partial); throw error }))
   return partial ? { ...result, changed: true } : result
 }
+
+// One variant worker without a comparison record, publishing or adoption. The coordinator
+// keeps the worktree for measurements and commits trial.json there before removing it.
+export async function runTrialWorker(ctx, { trialId, trialLand, deadline }, prompt, { now, env, ...deps }) {
+  const branch = `trial/${trialId}`, slug = `trial-${trialId}`
+  if (branch === trialLand) fail('핵심 시험은 반영 브랜치에서 실행할 수 없습니다.')
+  const worktree = await canonicalDestination(path.join(worktreeHome(ctx.workspace), slug))
+  const tree = { branch, path: worktree }
+  const log = path.join(ctx.runtime, 'trials', `${trialId}.log`)
+  return controlTransaction(log, async () => {
+    const base = (await git(ctx.root, ['rev-list', '--first-parent', '--max-parents=0', `refs/heads/${trialLand}`])).trim()
+    const resume = ctx.workspace.git.worktrees.some((entry) => entry.path === worktree && entry.branch === branch)
+    if (resume) {
+      await assertVariantBranch(tree)
+      if ((await git(worktree, ['rev-parse', 'HEAD'])).trim() !== base) fail(`이미 커밋한 핵심이 있습니다. 여기서 측정을 이어 가세요: ${worktree}`)
+      prompt += '\nA previous attempt stopped. Continue from the existing files.'
+    }
+    const session = await sessionOptions(ctx, { slug }, { env, kind: 'code' }, deps, { stored: false })
+    session.timeoutMs = Math.min(session.timeoutMs, Date.parse(deadline) - now())
+    if (session.timeoutMs <= 0) fail('핵심 시험 시간이 끝났습니다.')
+    if (!resume) {
+      await git(ctx.root, ['worktree', 'add', '-b', branch, worktree, base])
+    }
+    const result = await workSession(ctx, slug, deps.execute ?? executeAgentAdapter, session,
+      { role: 'variant', trial: true, tree, prompt, log, subject: branch })
+    return { ok: result.outcome === 'completed' && result.commit !== base, branch, worktree, ...result }
+  })
+}
+
 // One headless session in a worktree. The transcript and the full prompt it got go to runtime files
 // (results name their paths, never their content); the host commits, so the session needs no Git permission.
-async function headless(execute, session, { role, tree, prompt, log, subject, partial = false }) {
+async function headless(execute, session, { role, tree, prompt, log, subject, partial = false, trial = false }) {
   await assertVariantBranch(tree)
   const cwd = tree.path
   const started = Date.now()
   const measurementRun = session.measurementRuntime ? usageRun(true, session.measurementRuntime) : null
-  const job = { schemaVersion: 1, role, workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
+  const job = { schemaVersion: 1, role, ...(trial ? { trial } : {}), workspace: cwd, ...(session.account ? { account: session.account } : {}), prompt, timeoutMs: session.timeoutMs, allowTools: session.allowTools, permissionMode: session.permissionMode, headlessMcp: session.headlessMcp, ...(measurementRun ? { usageMeasurement: measurementRun } : {}) }
   await mkdir(path.dirname(log), { recursive: true })
   const promptPath = log.replace(/\.log$/, '.prompt.md')
   const { usageMeasurement, ...promptJob } = job
