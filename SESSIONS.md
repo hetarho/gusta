@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkrep | srv2304254 | pair | 2027-01-02T02:50Z | 2027-01-02T02:50Z | - | gusta-chat-a5055456-3 | b6c971d588b9 | dcd3db5b35ca87cc5d21fd64 |
 | omerase | srv2304254 | autopilot | 2027-01-02T02:58Z | 2027-01-02T02:58Z | T1054 | gusta-session-start-omerase-5e357961 | 30de845c1de7 | 8f7018b4fcd3df374eda9335 |
 
 ## inbox
