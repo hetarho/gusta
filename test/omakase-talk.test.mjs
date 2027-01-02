@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { builtFoundation, skipLook } from './helpers/omakase-record.mjs'
+import { builtFoundation, known, measured, questions, skipLook } from './helpers/omakase-record.mjs'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
 import { executeAgentAdapter, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
@@ -20,10 +20,10 @@ const tool = (...models) => ({ installed: true, loggedIn: true, models: models.m
 const TOOLS = { claude: tool('opus'), codex: tool('gpt-sol'), agy: tool('neon') }
 const limit = (tool, resetAt = null) => Object.assign(new SkillPackageError('limit'), { failure: { kind: 'usage-limit', tool, resetAt } })
 const unreadable = () => Object.assign(new SkillPackageError('no JSON'), { format: true })
-const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', who: 'tea drinkers', instead: 'a watch', better: 'no guessing', without: ['sync'], vision: ['People forget their tea.'], answers: [],
+const plan = (count, more = {}) => ({ name: 'Tea Timer', purpose: 'Times tea', who: 'tea drinkers', instead: 'a watch', better: 'no guessing', without: ['sync'], vision: ['People forget their tea.'], answers: [], questions, departure: null,
   features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })), ...more })
 
-const ideaCase = { purpose: 'p', who: 'a cook timing tea', instead: 'a clock', better: 'hands free', why: 'w' }
+const ideaCase = { known, purpose: 'p', who: 'a cook timing tea', instead: 'a clock', better: 'hands free', why: 'w' }
 const ideaOf = (tool) => ({ name: `idea-of-${tool}`, ...ideaCase })
 const message = (fields) => ({ line: 'l', text: 't', withdraw: [], objections: [], ideas: [], revisions: [], ranking: [], rejections: [], ...fields })
 
@@ -48,7 +48,9 @@ async function project(t, { tools = TOOLS, isolate = async () => [], direction =
   await git(root, 'commit', '-qm', 'settings')
   const runtime = path.join(root, '.git/gusta/v1'), clock = { at: START }, now = () => clock.at, calls = [], p = { root, runtime, clock, calls, reply }
   const usual = ({ tool, role, prompt }) => role === 'omakase-plan' ? plan(3, { answers: ['1', '2'].map((finding) => ({ finding, answer: 'changed' })) })
-    : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false }] }
+    : role === 'omakase-review' ? { findings: [{ text: `note of ${tool}`, blocking: false, objection: prompt.includes('Argue why the product will fail') }] }
+    : role === 'omakase-verdict' ? { holds: [true, true], text: 'Both met' }
+    : role === 'omakase-settle-trial' ? { action: 'propose', missed: '', change: '', plan: null }
       : role === 'omakase-look' ? { line: `sight of ${tool}`, text: 'I would change little.', ready: true, gap: '' } : role === 'omakase-reshape' ? kept(prompt)
       : message({ line: `line of ${tool}`, ideas: /round of ideas/.test(prompt) ? [ideaOf(tool)] : [],
         ranking: /This is the vote/.test(prompt) ? prompt.match(/the best first: (.*)\./)[1].split(', ') : [] })
@@ -90,9 +92,10 @@ test('the round of ideas shows nobody the ideas of the others, and the later rou
     assert.deepEqual([role, timeoutMs, /idea-of|line of/.test(prompt)], ['omakase-talk', 15 * 60000, false])
     for (const part of ['"something calm"', 'design/calm: Keep lists still.', 'production quality', 'find it worth paying for', 'no value entered by the owner', 'one process', '$PORT', 'No database and no other service runs beside it', 'a database file included', 'DATA_DIR', 'accounts of its own', 'a stand-in that works without the service', 'in Korean',
       'first version of a very large product are equally welcome', 'No idea falls for its size',
-      'particular person and situation', 'what they use now', 'what improves', 'to-do list', 'notepad', 'timer', 'habit tracker', 'clear difference']) assert.ok(prompt.includes(part), part)
+      'particular person and situation', 'what they use now', 'what improves', 'to-do list', 'notepad', 'timer', 'habit tracker', 'clear difference', 'succeeded', 'failed', 'memory alone', 'uncertain facts', 'serves their aim better']) assert.ok(prompt.includes(part), part)
     assert.doesNotMatch(prompt, /`needs`|personal data of users|account at an outside service/)
   }
+  assert.deepEqual(first.record.messages[0].ideas[0].known, known)
   await p.next()
   for (const { prompt } of p.calls) for (const name of ['claude', 'codex', 'agy']) assert.ok(prompt.includes(`idea-of-${name}`) && prompt.includes(`line of ${name}`))
   assert.match(p.calls[0].prompt, /every idea.*really switch/)
@@ -110,7 +113,7 @@ test('the round of ideas shows nobody the ideas of the others, and the later rou
   const vote = await p.next()
   for (const { prompt } of p.calls) {
     assert.equal(prompt.match(/"revisions":.*updated benefit/g).length, 3)
-    assert.match(prompt, /owner's direction and taste.*by the bar.*miss it.*Neither time nor size/)
+    assert.match(prompt, /owner's taste.*by the bar.*departures.*miss it.*Neither time nor size/)
     assert.match(prompt, /would not miss.*`reason` `common`/)
     assert.doesNotMatch(prompt, /`late`/)
   }
@@ -291,28 +294,98 @@ test('a plan of more than five features is refused and asked for once more, and 
   assert.ok(p.calls[0].prompt.includes('"larger type"') && p.calls[0].prompt.includes('idea-of-codex'))
   assert.match(p.calls[0].prompt, /plan the whole product and its first version[^]*`without`.*comes after the first version, named as such[^]*one to 5 features to begin with/)
   assert.ok(planned.record.advice[0].readAt)
+  const prompt = p.calls[0].prompt
+  assert.match(prompt, /successes.*failures.*2 or 3.*riskiest first[^]*return for past first use.*nearest measurable sign[^]*game:.*tool:.*Content:.*service:.*Other kinds/)
+  assert.match(prompt, /repeatable.*fixed passing.*number or yes.no.*script.*sessions.*blind comparisons/)
+  assert.match(prompt, /departure.*direction.*why.*better.*null/)
   p.reply = () => undefined
   assert.equal((await p.next()).next.step, 'settle-plan')
   assert.deepEqual([asked(p), p.calls[0].role], [['agy', 'codex'], 'omakase-review'])
   assert.match(p.calls[0].prompt, /finding blocks.*past the limits above.*below the bar.*not usable by itself.*first version that cannot be finished.*no reason to use it instead/)
+  const objectors = p.calls.filter(({ prompt }) => prompt.includes('Argue why the product will fail'))
+  assert.equal(objectors.length, 1)
+  assert.match(objectors[0].prompt, /cause.*known case.*plan.*prove it wrong/)
   const settled = await p.next()
   assert.match(p.calls[0].prompt, /lacks a reason to switch.*change the plan/)
   assert.ok(p.calls[0].prompt.includes('note of codex') && !p.calls[0].prompt.includes('larger type'))
-  assert.deepEqual([settled.record.product, settled.record.features.length, settled.record.plan.answers.length, settled.next.step], [null, 0, 2, 'none'])
-  assert.deepEqual(settled.record.proposals[0].changes, [])
+  assert.deepEqual([settled.record.product, settled.record.features.length, settled.record.plan.answers.length, settled.next.step], [null, 0, 2, 'trial'])
+  assert.match(p.calls[0].prompt, /"objection":true[^]*evidence or a change/)
+  assert.deepEqual(settled.record.plan.objection, { text: `note of ${objectors[0].tool}`, answer: 'changed' })
+  await finishTrial(p)
+  assert.deepEqual((await p.read()).proposals[0].changes, [])
   assert.equal((await p.run('approve', { version: '1' })).next.step, 'foundation')
   // The steps of the others are only named.
   assert.deepEqual([(await p.next()).did, p.calls.length], [null, 0])
 })
 
+async function measure(p, results = questions.map((_, i) => measured(i))) {
+  const { id } = (await p.read()).trials.at(-1)
+  assert.ok((await p.change('trial', { id, state: 'working' })).ok)
+  assert.ok((await p.change('trial', { id, state: 'done', branch: `trial/${id}`, commit: 'abc', results })).ok)
+}
+async function finishTrial(p) {
+  await measure(p)
+  assert.equal((await p.next()).did.step, 'trial-review')
+  assert.equal((await p.next()).did.step, 'settle-trial')
+}
 async function propose(p) {
   await toPlan(p)
   for (const step of ['plan', 'plan-review', 'settle-plan']) assert.equal((await p.next()).did.step, step)
+  await finishTrial(p)
 }
 const proposal = (changes = {}) => {
-  const { answers, ...parts } = plan(3, changes)
+  const { answers, questions, departure, ...parts } = plan(3, changes)
   return parts
 }
+
+test('a non-author objects and the trial waits for an answer even on retry', async (t) => {
+  const p = await project(t)
+  for (let i = 0; i < 3; i++) await p.next()
+  const id = (await p.read()).messages.find(({ participant }) => participant === 'p2').ideas[0].id
+  p.reply = () => message({ ranking: [id] })
+  await p.next()
+  p.reply = () => undefined
+  await p.next()
+  const review = await p.next()
+  assert.equal(review.record.winner, id)
+  assert.deepEqual(p.calls.filter(({ prompt }) => prompt.includes('Argue why')).map(({ tool }) => tool), ['agy'])
+  const index = review.next.findings.findIndex(({ objection }) => objection)
+  assert.ok(index >= 0)
+  p.reply = () => plan(3, { answers: [{ finding: String(2 - index), answer: 'Changed' }] })
+  const { record } = await p.next()
+  assert.equal(record.trials.length, 0)
+  assert.equal(record.proposals.length, 0)
+  assert.match(p.calls[1].prompt, /was refused.*answer for every finding/)
+})
+
+test('the trial readers judge the branch and a miss permits one core change before dropping the idea', async (t) => {
+  const p = await project(t)
+  await toPlan(p)
+  for (const step of ['plan', 'plan-review', 'settle-plan']) assert.equal((await p.next()).did.step, step)
+  await measure(p, [measured(0), { ...measured(1), met: false, value: 'zero' }])
+  const reviewed = await p.next()
+  assert.deepEqual(asked(p), ['agy', 'codex'])
+  for (const { role, prompt } of p.calls) {
+    assert.equal(role, 'omakase-verdict')
+    assert.match(prompt, /Fast\?.*Under ten seconds.*Two runs[^]*Worth returning\?.*Chosen twice.*zero[^]*trial\/t1.*git show abc.*[^]*one boolean.*per question/)
+  }
+  assert.deepEqual(reviewed.next.passed, [true, false])
+  p.reply = () => ({ action: 'change', missed: 'No return', change: 'Shorten setup', plan: proposal({ better: 'Instant start' }) })
+  const retry = await p.next()
+  assert.deepEqual([asked(p), p.calls[0].role, retry.next.step], [['claude'], 'omakase-settle-trial', 'trial'])
+  assert.match(p.calls[0].prompt, /"passed":true[^]*"passed":false[^]*Both met[^]*drop.*change.*Never answer a miss with a feature or explanatory text/)
+  assert.deepEqual(retry.record.plan.questions, questions)
+  assert.equal(retry.record.plan.better, 'Instant start')
+  const { id } = retry.record.trials.at(-1)
+  await p.change('trial', { id, state: 'working' })
+  await p.change('trial', { id, state: 'left', reason: 'No build' })
+  p.reply = () => undefined
+  await p.next()
+  assert.match(p.calls[0].prompt, /Nothing was tried.*No build/)
+  p.reply = () => ({ action: 'drop', missed: '', change: '', plan: null })
+  assert.equal((await p.next()).next.step, 'plan')
+  assert.match(p.calls[0].prompt, /missed again.*Use drop/)
+})
 
 test('one answer covers the initial batch, even long after planning, and only visible differences create a version', async (t) => {
   const p = await project(t)
@@ -322,7 +395,7 @@ test('one answer covers the initial batch, even long after planning, and only vi
   const revised = proposal({ who: 'new audience', features: [{ title: 'F2', want: 'different' }, { title: 'F1', want: 'want' }], without: ['sync', 'alerts'] })
   p.reply = async () => {
     await p.run('talk', { text: 'One more question.' })
-    return { text: 'Two will do.', changed: true, plan: revised, changes: [{ text: 'invented' }] }
+    return { text: 'Two will do.', changed: true, changesTried: true, plan: revised, changes: [{ text: 'invented' }] }
   }
   const { record, next } = await p.next()
   assert.deepEqual(p.calls.map(({ role, timeoutMs }) => [role, timeoutMs]), [['omakase-answer', 15 * 60000]])
@@ -330,17 +403,21 @@ test('one answer covers the initial batch, even long after planning, and only vi
   for (const part of ['3 days begins with approval', 'Why three?', 'Please simplify.', 't1, t2', 'Answer the question asked', 'makes the product worse',
     'breaks a limit', 'wins over the vote', 'No message', 'whole new', 'in Korean']) assert.ok(prompt.includes(part), part)
   assert.deepEqual([record.talk.at(-1).answers, record.talk.at(-1).version, next.messages], [['t1', 't2'], 2, ['t3']])
-  const changes = record.proposals.at(-1).changes
+  assert.match(prompt, /results.*Two runs[^]*changesTried.*changes what was tried/)
+  const [before, after] = record.proposals
+  assert.deepEqual([before.beforeCore, after.beforeCore], [false, true])
+  for (const key of ['questions', 'results', 'objection']) assert.deepEqual(after[key], before[key])
+  const changes = after.changes
   assert.deepEqual(changes.map(({ part, kind }) => [part, kind]), [['who', 'changed'], ['features', 'changed'], ['features', 'changed'], ['features', 'gone'], ['without', 'new']])
   assert.match(changes[0].text, /new audience.*tea drinkers/)
   assert.match(changes[1].text, /F2.*different.*F2.*want/)
   assert.match(changes[3].text, /F3/)
-  p.reply = () => ({ text: 'Same plan.', changed: true, plan: { ...revised, vision: ['Other wording.'] } })
+  p.reply = () => ({ text: 'Same plan.', changed: true, changesTried: false, plan: { ...revised, vision: ['Other wording.'] } })
   const same = await p.next()
   assert.match(p.calls[0].prompt, /"version":2.*new audience[^]*One more question[^]*Two will do/)
   assert.deepEqual([same.record.proposals.length, same.record.talk.at(-1).version, same.next.step], [2, undefined, 'none'])
   await p.run('talk', { text: 'Really?' })
-  p.reply = () => ({ text: 'Yes.', changed: false, plan: proposal() })
+  p.reply = () => ({ text: 'Yes.', changed: false, changesTried: false, plan: proposal() })
   assert.equal((await p.next()).record.proposals.length, 2)
 })
 
@@ -353,7 +430,7 @@ test('a limit passes the answer on and an incomplete revision gets one correctio
     const updated = proposal()
     updated.features[1].title = 'Second'
     if (!prompt.includes('was refused')) delete updated.without
-    return { text: 'Renamed.', changed: true, plan: updated }
+    return { text: 'Renamed.', changed: true, changesTried: false, plan: updated }
   }
   const { record } = await p.next()
   assert.deepEqual([asked(p), record.orchestrator, record.talk.at(-1).by], [['claude', 'codex', 'codex'], 'p2', 'p2'])
@@ -365,7 +442,7 @@ test('every participant knows the rejected proposals and the owner’s words dur
   const p = await project(t)
   await propose(p)
   await p.run('talk', { text: 'Too ordinary.' })
-  p.reply = () => ({ text: 'Understood.', changed: false, plan: null })
+  p.reply = () => ({ text: 'Understood.', changed: false, changesTried: false, plan: null })
   await p.next()
   p.reply = () => undefined
   await p.run('another', { text: 'Try a different audience.' })
@@ -396,8 +473,7 @@ test('an answer that arrives after the deadline is dropped', async (t) => {
 
 test('the review before the deployment reads the commit of the release branch, and a finding that blocks gives a repair', async (t) => {
   const p = await project(t)
-  await toPlan(p)
-  for (let step = 0; step < 3; step++) await p.next()
+  await propose(p)
   await p.run('approve', { version: '1' })
   await builtFoundation(p.change)
   for (const id of ['f1', 'f2', 'f3']) await land(p, id)
@@ -415,8 +491,7 @@ test('the review before the deployment reads the commit of the release branch, a
 // Up to the first landed feature.
 async function landedOne(t, options) {
   const p = await project(t, options)
-  await toPlan(p)
-  for (let step = 0; step < 3; step++) await p.next()
+  await propose(p)
   await p.run('approve', { version: '1' })
   await builtFoundation(p.change)
   for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
@@ -521,10 +596,14 @@ for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'En
       while (steps.at(-1) === 'message' && (await p.read()).state === 'discussing') await next()
       const prompt = await next()
       assert.equal(steps.at(-1), wanted)
-      assert.match(prompt, /owner reads and approves.*before anything is built/)
+      assert.match(prompt, /owner reads and approves.*before anything beyond a bare core trial is built/)
       if (wanted !== 'plan-review') assert.match(prompt, /`who`.*`instead`.*`better`[^]*`without`.*not be built[^]*Only `vision` is always in English/)
       if (wanted !== 'plan') assert.match(prompt, /tea drinkers.*a watch.*no guessing.*sync/)
     }
+    await measure(p)
+    await next()
+    await next()
+    assert.deepEqual(steps.slice(-2), ['trial-review', 'settle-trial'])
     await p.run('approve', { version: '1' })
     await builtFoundation(p.change)
     for (const state of ['working', 'landed']) await p.change('feature', { id: 'f1', state })
@@ -839,11 +918,17 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.deepEqual(validateAgentResult('omakase-talk', talk), talk)
   assert.throws(() => validateAgentResult('omakase-talk', { ...talk, rejections: [{ idea: 'i1', reason: 'late' }] }), /rejections/)
   assert.throws(() => validateAgentResult('omakase-plan', { ...plan(1), features: null }), /features/)
-  const answer = { text: 'Here.', changed: true, plan: proposal() }
+  const answer = { text: 'Here.', changed: true, changesTried: false, plan: proposal() }
   assert.deepEqual(validateAgentResult('omakase-answer', answer), answer)
   assert.equal(validateAgentResult('omakase-answer', { ...answer, changed: false }).plan, null)
   assert.throws(() => validateAgentResult('omakase-answer', { ...answer, plan: proposal({ without: undefined }) }), /plan/)
   assert.throws(() => validateAgentResult('omakase-review', { findings: [{ text: 'x', blocking: 'yes' }] }), /findings/)
+  assert.throws(() => validateAgentResult('omakase-talk', { ...talk, ideas: [{ ...ideaOf('a'), known: [{ ...known[0], sure: 'maybe' }] }] }), /ideas/)
+  assert.throws(() => validateAgentResult('omakase-plan', plan(1, { departure: { what: 'x' } })), /departure/)
+  assert.throws(() => validateAgentResult('omakase-plan', plan(1, { questions: [{ ...questions[0], by: 'guess' }] })), /questions/)
+  assert.throws(() => validateAgentResult('omakase-answer', { ...answer, changesTried: null }), /changesTried/)
+  assert.throws(() => validateAgentResult('omakase-verdict', { holds: ['yes'], text: 'Yes' }), /holds/)
+  assert.throws(() => validateAgentResult('omakase-settle-trial', { action: 'add', missed: '', change: '', plan: null }), /action/)
   assert.deepEqual(validateAgentResult('omakase-report', { ...REPORT, seen: true }), REPORT)
   assert.throws(() => validateAgentResult('omakase-report', LEGACY_REPORT), /differences/)
   assert.throws(() => validateAgentResult('omakase-report', { ...REPORT, differences: [{ line: 'x', why: 'x', features: [1] }] }), /differences/)
@@ -853,7 +938,7 @@ test('the reading sessions have a strict answer, the mark and the limits of the 
   assert.throws(() => validateAgentResult('omakase-look', { line: 'x', text: 'x', ready: true }), /gap/)
   assert.throws(() => validateAgentResult('omakase-reshape', { features: [] }), /dropped/)
   const files = { schema: 's.json', result: 'r.json' }
-  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']) {
+  for (const role of ['omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-verdict', 'omakase-settle-trial', 'omakase-look', 'omakase-reshape', 'omakase-report']) {
     assert.equal(providerEnvironment('codex', { PATH: '/bin' }, null, role).GUSTA_ROLE, 'planner')
     for (const provider of ['codex', 'agy']) assert.deepEqual(providerArguments(provider, role, files, null), providerArguments(provider, 'planner', files, null))
     const claude = providerArguments('claude', role, files, null, { flags: ['--strict-mcp-config'], headlessMcp: 'inherit' })

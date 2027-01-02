@@ -65,13 +65,14 @@ const PLANNER_PICKS = ['sketch', 'showcase']
 RESULT_SCHEMAS.planner = object({ action: { type: 'string', enum: PLANNER_ACTIONS }, text: string,
   pick: object({ kind: { type: 'string', enum: [...PLANNER_PICKS, ''] }, slug: string, option: string }), reason: string })
 // The reading sessions of an omakase project (ARCH-59; src/omakase-talk.mjs, src/omakase-report.mjs): a message of the
-// discussion, the plan, an answer to the owner, a review, a look at the product, the rest of the plan after it and the report
+// discussion, the plan, the trial, an answer to the owner, a review, a look at the product, the rest of the plan after it and the report
 // at the handover.
 // Why a vote rejects an idea: the person would not miss it. `late` is only read, in records from before.
 export const VOTE_REJECTIONS = ['common']
 export const IDEA_REJECTIONS = [...VOTE_REJECTIONS, 'late']
 const listOf = (items) => ({ type: 'array', items })
-const IDEA_CASE = { purpose: string, who: string, instead: string, better: string, why: string }
+const IDEA_CASE = { purpose: string, who: string, instead: string, better: string, why: string,
+  known: listOf(object({ product: string, fate: { type: 'string', enum: ['succeeded', 'failed'] }, why: string, sure: { type: 'boolean' } })) }
 // The orchestrator in the planning agent's seat (src/yammy-planner.mjs): `leave` in place of `empty` and `ask`.
 export const SEAT_ACTIONS = ['say', 'complete', 'leave']
 RESULT_SCHEMAS['omakase-seat'] = object({ ...RESULT_SCHEMAS.planner.properties, action: { type: 'string', enum: SEAT_ACTIONS },
@@ -81,9 +82,14 @@ RESULT_SCHEMAS['omakase-talk'] = object({ line: string, text: string, ideas: lis
   ranking: listOf(string), rejections: listOf(object({ idea: string, reason: { type: 'string', enum: VOTE_REJECTIONS } })) })
 const proposalParts = { name: string, purpose: string, who: string, instead: string, better: string, vision: listOf(string),
   features: listOf(object({ title: string, want: string })), without: listOf(string) }
-RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, plan: { anyOf: [object(proposalParts), { type: 'null' }] } })
-RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(object({ finding: string, answer: string })) })
-RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' } })) })
+const revisedPlan = { anyOf: [object(proposalParts), { type: 'null' }] }
+RESULT_SCHEMAS['omakase-answer'] = object({ text: string, changed: { type: 'boolean' }, changesTried: { type: 'boolean' }, plan: revisedPlan })
+RESULT_SCHEMAS['omakase-plan'] = object({ ...proposalParts, answers: listOf(object({ finding: string, answer: string })),
+  questions: listOf(object({ question: string, trial: string, mark: string, by: { type: 'string', enum: ['script', 'sessions'] } })),
+  departure: { anyOf: [object({ what: string, why: string, better: string }), { type: 'null' }] } })
+RESULT_SCHEMAS['omakase-review'] = object({ findings: listOf(object({ text: string, blocking: { type: 'boolean' }, objection: { type: 'boolean' } })) })
+RESULT_SCHEMAS['omakase-verdict'] = object({ holds: listOf({ type: 'boolean' }), text: string })
+RESULT_SCHEMAS['omakase-settle-trial'] = object({ action: { type: 'string', enum: ['propose', 'change', 'drop'] }, missed: string, change: string, plan: revisedPlan })
 RESULT_SCHEMAS['omakase-look'] = object({ line: string, text: string, ready: { type: 'boolean' }, gap: string })
 RESULT_SCHEMAS['omakase-reshape'] = object({ features: listOf(object({ feature: string, title: string, want: string, revises: string, reason: string })), dropped: listOf(object({ feature: string, reason: string })), order: string,
   purpose: string, vision: listOf(string), without: listOf(string), concept: string })
@@ -91,7 +97,8 @@ const REPORT_PAIR = object({ line: string, detail: string })
 RESULT_SCHEMAS['omakase-report'] = object({ what: REPORT_PAIR, why: REPORT_PAIR, value: REPORT_PAIR, appeal: REPORT_PAIR, audience: REPORT_PAIR,
   differences: listOf(object({ line: string, why: string, features: listOf(string) })) })
 // They sit in the owner's seat as the planning agent does, and are kept to reading in the same way.
-const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-look', 'omakase-reshape', 'omakase-report']
+const SEATS = [PLANNER_ROLE, 'omakase-seat', 'omakase-talk', 'omakase-plan', 'omakase-answer', 'omakase-review', 'omakase-verdict', 'omakase-settle-trial',
+  'omakase-look', 'omakase-reshape', 'omakase-report']
 const WRITES = ['worker', 'unit', 'variant', 'scaffold', 'bench']
 // Sessions that only read: their prompt carries the learned defaults and nothing else of the owner's taste.
 const READERS = ['reviewer', 'scout', 'gaps', ...SEATS]
