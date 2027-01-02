@@ -237,10 +237,29 @@ ${passed ? `Use the recorded pass for each question as given. ${decision}
 ${planForm(facts)}` : `- Judge each mark against the core, result, method and limits. Give one boolean in \`holds\` per question in the order above, true only for a demonstrated pass. An untried question gets false.
 - Explain each verdict in one line of \`text\` in ${tongue(facts)}, whatever language the texts above have.`}`
 }
+// A look measures a particular revision. Its evidence never comes from the proposal or from the pictures.
+export function productTrials(questions, tried) {
+  if (!questions?.length) return ''
+  const rows = questions.map((question, index) => ({
+    ...question, result: tried?.results?.find(result => result.question === index) ?? null,
+  }))
+  return `
+
+## Trials on the finished product
+${foreign}
+${tried?.commit ? `These trials concern commit ${JSON.stringify(tried.commit)} only. They prove nothing about later changes.` : 'No tested commit is recorded.'}
+${tried?.reason ? `No results were obtained (${JSON.stringify(tried.reason)}).\n` : ''}${data(rows)}`
+}
+
+const evidenceRule = 'Say which pictures, code and trial results you actually had. Never call the product good in use unless a result shows it.'
+const trialRule = 'A missed mark or missing result prevents reaching the bar. For a missing result due to "machine" or a comparison by sessions, judge it yourself without that result.'
+
 export function finalReviewPrompt(facts, { branch, commit, round }) {
   const { record } = facts, earlier = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle).flatMap(({ findings }) => findings.filter(({ blocking }) => blocking))
   // In the review after the last repair only three cases still block (ARCH-59).
   const last = record.repairs >= OMAKASE.repairs
+  const trials = productTrials(record.plan?.questions, cycleLooks(record).findLast(look => look.tried)?.tried)
+  const trialFinding = 'a question misses its mark, a required result is missing, or the `try:` command does not measure what the question asks'
   return `${opening(facts)} The features have landed. You review the whole before it is deployed.
 
 ${frame(facts)}
@@ -249,12 +268,13 @@ ${frame(facts)}
 - The commit ${commit} of the branch ${branch}, and nothing else. Read it with \`git show ${commit}:<path>\`; a folder as the path lists it. Read the spec under spec/ and the code.
 ${data([{ product: record.product, landed: record.features.filter(({ state }) => state === 'landed').map(({ title, want }) => ({ title, want })) }])}
 ${round > 1 ? `\n## What blocked before\n${foreign}\n${data(earlier.map(({ text }) => text), 'Nothing: the branch moved.')}\nLook whether each is repaired, and at the whole again.\n` : ''}
-${reviewPictures(facts)}
+${reviewPictures(facts)}${trials}
+${evidenceRule}${trials ? ' Check the `try:` command and its implementation against each question. A missing result is excused only for "machine" or a comparison by sessions.' : ''}
 
 ## Your answer
 ${FINDINGS(facts)}
-${last ? `- This is the review after the last repair. A finding now blocks only when the product does not start, a landed feature does not work, or the product goes past the limits above. Nothing else blocks: the owner is told the rest.`
-    : `- A finding blocks when the product does not start, a landed feature does not work, a key flow cannot be finished by the person it is for, the look that the spec settles is not carried through, a screen is plainly unfinished, or the product goes past the limits above. Nothing else blocks: the owner is told the rest.`}`
+${last ? `- This is the review after the last repair. A finding now blocks only when the product does not start, a landed feature does not work, or the product goes past the limits above. Nothing else blocks: the owner is told the rest.${trials ? ` Report without blocking when ${trialFinding}.` : ''}`
+    : `- A finding blocks when the product does not start, a landed feature does not work, a key flow cannot be finished by the person it is for, the look that the spec settles is not carried through, a screen is plainly unfinished, or the product goes past the limits above.${trials ? ` A finding also blocks when ${trialFinding}.` : ''} Nothing else blocks: the owner is told the rest.`}`
 }
 
 // facts also holds `pictureHome`, the folder below which the files of the pictures lie, and `land`, the branch with what has landed.
@@ -274,7 +294,7 @@ ${pictureList(look.pictures, pictureHome)}${missed}
 ${SHOWN} You start no browser and no server.`
 }
 function lookedAt({ record, pictureHome, land }, id) {
-  const { feature, seen, pictures, missed } = record.looks.find((look) => look.id === id), { who, instead, better, purpose, vision, without } = record.plan
+  const { feature, seen, pictures, missed, tried } = record.looks.find((look) => look.id === id), { who, instead, better, purpose, vision, without } = record.plan
   return `## What the owner approved, and what stays
 ${data([{ who, instead, better }])}
 
@@ -288,8 +308,9 @@ The one that landed last is ${feature}.
 ## The product now
 ${seen ? `Open every one of these pictures. Each shows a page of the running product in the width of a phone or of a desktop.
 ${pictureList(pictures, pictureHome)}
-Where a picture leaves a question open, read the code on the branch ${land} in this folder.` : `No picture could be taken, so the product was not seen. Read its code on the branch ${land} in this folder instead, and say what you know from the code alone. Never write as if you had seen it.`}${unshown(missed)}
-${SHOWN} You start no browser and no server.`
+Where a picture leaves a question open, read the code on the branch ${land} in this folder.` : `No picture could be taken, so the product was not seen. Read its code on the branch ${land} in this folder instead, and distinguish what you know from the code alone. Never write as if you had seen it.`}${unshown(missed)}
+${SHOWN} You start no browser and no server.${productTrials(record.plan.questions, tried)}
+${evidenceRule}${record.plan.questions?.length ? ` ${trialRule}` : ''}`
 }
 export function lookPrompt(facts, { id }) {
   return `${opening(facts)} A feature has landed. You look at the product before the next one begins.
@@ -299,17 +320,17 @@ ${frame(facts)}
 ${lookedAt(facts, id)}
 
 ## Your message
-Take the place of the person that the product is for and use it in their situation. Say what you meet, what helps you and what you would change in the concept, the look and the features, as somebody who uses it. Say plainly when it is good as it is.
+Take the place of the person that the product is for and consider their situation. Say what you meet, what helps you and what you would change in the concept, the look and the features, as somebody who uses it. Distinguish what you observed from what you expect.
 - What you would change stays within the limits above and serves the approved person, situation and reason.
 - \`line\`: the main sentence of your message, ${OMAKASE_TALK.line} characters at most. It is shown large to the owner.
 - \`text\`: the whole message in at most 150 words, written to the others.
 - \`ready\`: whether the product as it is now reaches the bar of the goal. Polish that the person would not notice does not keep it from the bar.
-- \`gap\`: when \`ready\` is false, what stands most in the way for that person, in one or two sentences. Empty when \`ready\` is true.
+- \`gap\`: when \`ready\` is false, what stands most in the way for that person, in one or two sentences. Empty when \`ready\` is true.${facts.record.plan.questions?.length ? ' Put a missed question first in \`gap\` and set \`ready\` false for any miss or missing required result.' : ''}
 - Write \`line\`, \`text\` and \`gap\` in ${tongue(facts)}, for people who do not program, whatever language the texts above have.`
 }
 export function reshapePrompt(facts, { id }) {
-  const { record } = facts, { words } = record.looks.find((look) => look.id === id)
-  const { judged, ready, reached, gaps } = judgement(words), short = judged > 0 && !reached
+  const { record } = facts, { words, tried } = record.looks.find((look) => look.id === id)
+  const { judged, ready, reached, gaps, blocked } = judgement(words, tried, record.plan.questions), short = blocked || (judged > 0 && !reached)
   return `${opening(facts)} The participants looked at the product. Now you settle the rest of the plan.
 
 ${frame(facts)}
@@ -321,16 +342,17 @@ ${foreign}
 ${data(words.map(({ participant, line, text }) => ({ participant, line, text })), 'Nobody could answer.')}
 
 ## Does it reach the bar
-${judged ? `${ready} of ${judged} who judged say that it does.` : 'Nobody judged it, so you decide alone.'}${gaps.length ? `\nWhat stands most in the way, by the others:\n${data(gaps)}` : ''}
+${judged ? `${ready} of ${judged} who judged say that it does.` : blocked ? 'Nobody judged it.' : 'Nobody judged it, so you decide alone.'}${gaps.length ? `\nWhat stands most in the way, by the others:\n${data(gaps)}` : ''}
 
 ## What you decided so far
 ${data(record.decisions.map(({ about, choice, reason }) => ({ about, choice, reason })), 'Nothing yet.')}
 
 ## Your answer
 Change what makes the product better for the person it is for, and leave the rest as it is.${short ? '' : ' No change at all is a good answer.'} Whom it is for, the situation and the reason to switch stay.
-- What stands most in the way comes first in the rest of the plan, the largest first. Polish that the person would not notice is no reason to go on.
-- \`features\`: every feature that is still to be built, in the order in which it is built, ${OMAKASE.features} at most. Each one is usable by itself. ${short
-    ? 'The list is not empty: the building ends only when more than half of those who judged say that the product reaches the bar.'
+- What stands most in the way comes first in the rest of the plan, the largest first.${record.plan.questions?.length ? ' Put the remedy for a missed question or missing required result first, even ahead of the other gaps.' : ''} Polish that the person would not notice is no reason to go on.
+- \`features\`: every feature that is still to be built, in the order in which it is built, ${OMAKASE.features} at most. Each one is usable by itself. ${blocked
+    ? 'The list is not empty: the trials prevent reaching the bar regardless of the vote.'
+    : short ? 'The list is not empty: the building ends only when more than half of those who judged say that the product reaches the bar.'
     : 'An empty list ends the building, and the review follows.'}
   - One with the state \`planned\` above: its id in \`feature\`, and its \`title\` and \`want\` as they stand or as you change them.
   - A new one: \`feature\` empty. When it changes something that has landed, the id of that feature is in \`revises\`. Otherwise \`revises\` is empty.

@@ -5,7 +5,7 @@ import { minPaceFromSettings } from './agent-policy.mjs'
 import { guardText } from './chat.mjs'
 import { judgement } from './omakase-looks.mjs'
 import { changeOmakase, completeReport, missingOf, OMAKASE_REPORT, omakaseLanguage, omakaseRoutes, openRoutes, tally } from './omakase.mjs'
-import { OMAKASE_TALK } from './omakase-talk.mjs'
+import { OMAKASE_TALK, productTrials } from './omakase-talk.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { agentGuard } from './secret-guard.mjs'
@@ -31,22 +31,33 @@ function reportSources(record) {
     kind, title: featuresById.get(feature)?.title, ...decisions.get(decision),
   })))
   // What the last look of the cycle said of the bar, and the feature that it followed.
-  const last = looks.at(-1), bar = { ...judgement(last?.words ?? []), after: featuresById.get(last?.feature)?.title }
+  const last = looks.at(-1), tried = looks.findLast(entry => entry.tried)?.tried
+  const bar = { ...judgement(last?.words ?? [], tried, record.plan?.questions), after: featuresById.get(last?.feature)?.title }
   // How the look was settled (ARCH-72), where that was done in this cycle.
   const look = record.decisions.filter((decision) => decision.step === 'design' && decision.cycle === cycle).map(({ about, choice, reason }) => ({ about, choice, reason }))
-  return { approved, reshapes, bar, look, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
+  return { approved, reshapes, bar, tried, look, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
 }
 
-const barLines = ({ judged, ready, reached, gaps, after }) => {
-  if (!judged) return '- Nobody judged whether the product reaches the bar.'
+const barLines = ({ judged, ready, reached, blocked, gaps, after }) => {
+  if (!judged) return '- Nobody judged whether the product reaches the bar.' + (blocked ? ' The trials prevented reaching it.' : '')
   const count = `${ready} of ${judged} who judged at the last look, after ${JSON.stringify(after)} landed, said that it does.`
   if (!reached) return `- The product did not reach the bar: ${count}\nWhat stood most in the way then:\n${list(gaps, 'Nothing was named.')}`
   // The majority ends the building, and what the others named stays open.
   return `- The product reached the bar: ${count}${gaps.length ? `\nWhat still stood in the way then, by the others:\n${list(gaps)}` : ''}`
 }
 
+function trialDetails(questions, tried) {
+  const issues = (questions ?? []).flatMap(({ question }, index) => {
+    const met = tried?.results?.find(result => result.question === index)?.met
+    return met === true ? [] : [{ question, status: met === false ? 'missed' : 'not tried' }]
+  })
+  if (!issues.length) return ''
+  const named = issues.slice(0, 2), rest = issues.length - named.length
+  return `- In the five answers' \`detail\` sentences, name these questions briefly and say which missed their marks and which were not tried on the finished product, even if the review said nothing: ${JSON.stringify(named)}.${rest ? ` Give only the count of the others (${rest}).` : ''}\n`
+}
+
 // record: the omakase record at its end. language: `ko` or `en`.
-export function reportPrompt(record, language, { approved, reshapes, bar, look, seen, landed } = reportSources(record)) {
+export function reportPrompt(record, language, { approved, reshapes, bar, tried, look, seen, landed } = reportSources(record)) {
   const { product, end, cycle } = record, tongue = language === 'ko' ? 'Korean' : 'English'
   const told = ({ title, want }) => ({ title, want })
   const left = record.features.filter((feature) => feature.cycle === cycle && feature.state !== 'landed')
@@ -76,7 +87,7 @@ ${list(left.map(({ title, state, reason }) => ({ title, state: state === 'droppe
 ${list(missingOf(record), 'Nothing is known.')}
 
 ## The bar of production quality
-${barLines(bar)}
+${barLines(bar)}${productTrials(record.plan?.questions, tried)}
 
 ## Why this product was chosen
 These are intentions from before the work. They show no result.
@@ -98,7 +109,7 @@ Then give \`differences\`, a list of what actually differs from the approved pro
 - Where what is above shows that something stands in for payment or an outside service, say that it is a stand-in and that the real service was never tried. Name no other stand-in.
 ${look.length ? `- Where the settling of the look shows that drawn graphics were used because no tool could generate pictures, or that the pick was made without seeing pictures, say so in those sentences too.
 ` : ''}- Put the stand-ins and what is still in the way into the sentences of the five answers, and into \`differences\` where they differ from the approved proposal.
-- No use of the product is on record. Speak of value, appeal and users as what is possible or meant. Invent no figure, no reaction of a user and no fact that is not above.`
+${trialDetails(record.plan?.questions, tried)}- Claim no fun, speed or ease of use unless a result on the finished product shows it. A proxy is only a sign. Speak of other possible benefits and intended users as such. Invent no figure, no reaction of a user and no fact that is not above.`
 }
 
 // Writes the report that is due. Returns the record with it, or null where it stays with the facts: nothing is due, the period

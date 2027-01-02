@@ -58,7 +58,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1070 | Judge looks, the last review and the report by the trials on the product | ARCH | T1069 | todo |
+| T1070 | Judge looks, the last review and the report by the trials on the product | ARCH | T1069 | doing@270102.coreplay |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

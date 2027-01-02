@@ -402,6 +402,15 @@ test('the trial readers judge the branch and a miss permits one core change befo
   p.reply = () => ({ action: 'drop', missed: '', change: '', plan: null })
   assert.equal((await p.next()).next.step, 'plan')
   assert.match(p.calls[0].prompt, /missed again.*Use drop/)
+  p.reply = () => undefined
+  for (const step of ['plan', 'plan-review', 'settle-plan']) assert.equal((await p.next()).did.step, step)
+  await measure(p, [measured(0), { ...measured(1), met: false, value: 'zero' }])
+  await p.next()
+  p.reply = () => ({ action: 'drop', missed: '', change: '', plan: null })
+  await p.next()
+  const { record: ended } = await p.next()
+  assert.deepEqual([ended.state, ended.end.reason, ended.trials.at(-1).results[1].value, ended.end.report, p.calls.length],
+    ['asking', 'trials', 'zero', undefined, 0])
 })
 
 test('one answer covers the initial batch, even long after planning, and only visible differences create a version', async (t) => {
@@ -688,9 +697,41 @@ test('an early end is refused in words and asked again, and a second failure bui
   assert.deepEqual([p.calls.length, record.looks[0].state, next.step, next.id], [4, 'skipped', 'feature', 'f2'])
 })
 
+const passedLook = { commit: 'tested', results: questions.map(() => ({ value: 'passed here', met: true })) }
+
+test('the look and the remaining plan put a failed product trial ahead of unanimous votes', async (t) => {
+  const p = await landedOne(t)
+  const tried = { commit: 'slower', results: [{ value: 17, met: false }, { value: 'pending', met: null }] }
+  await p.change('look', { id: 'l1', tried })
+  await p.next()
+  const looks = [...p.calls]
+  await p.next()
+  for (const { prompt } of [...looks, ...p.calls]) {
+    assert.match(prompt, /slower[^]*Fast\?.*Under ten seconds.*"value":17.*"met":false[^]*Worth returning\?.*Chosen twice.*pending/)
+    assert.match(prompt, /pictures, code and trial results.*Never call the product good in use/)
+    assert.match(prompt, /"machine" or a comparison by sessions/)
+    assert.doesNotMatch(prompt, /Two runs/)
+  }
+  assert.match(looks[0].prompt, /missed question first in .gap./)
+  assert.match(p.calls[0].prompt, /3 of 3[^]*remedy.*first[^]*list is not empty/)
+  assert.doesNotMatch(p.calls[0].prompt, /An empty list ends/)
+  await p.change('error')
+  const record = await p.read()
+  const prompt = reportPrompt(record, 'en')
+  assert.match(prompt, /did not reach the bar: 3 of 3[^]*slower[^]*"value":17/)
+  assert.match(prompt, /detail.*Fast\?.*missed.*Worth returning\?.*not tried/)
+  assert.match(prompt, /Claim no fun, speed or ease of use unless a result/)
+  assert.match(prompt, /was not seen/)
+  record.plan.questions.push({ ...questions[0], question: 'Easy?' })
+  record.looks[0].tried = { reason: 'machine', results: [] }
+  const unavailable = reportPrompt(record, 'en')
+  assert.match(unavailable, /reached the bar: 3 of 3[^]*"machine"[^]*detail.*Fast\?.*not tried.*Worth returning\?.*not tried.*count of the others \(1\)/)
+  assert.doesNotMatch(unavailable.split('## Your answer')[1], /Easy\?/)
+})
+
 test('the look, the reshape and the final review name what could not be shown, and the review gets the newest pictures', async (t) => {
   const p = await landedOne(t)
-  await p.change('look', { id: 'l1', pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }], missed: ['/gone'] })
+  await p.change('look', { id: 'l1', tried: passedLook, pictures: [{ path: '/', width: 390, file: 'looks/l1/0-390.png' }], missed: ['/gone'] })
   await mkdir(path.join(p.runtime, 'looks/l1'), { recursive: true })
   await writeFile(path.join(p.runtime, 'looks/l1/0-390.png'), 'picture')
   const named = () => p.calls.forEach(({ prompt }) => assert.match(prompt, /could not be shown:\n- "\/gone"/))
@@ -700,7 +741,14 @@ test('the look, the reshape and the final review name what could not be shown, a
   named()
   assert.match(p.calls[0].prompt, /3 of 3 who judged say that it does[^]*No change at all[^]*An empty list ends the building/)
   // The later looks have no picture, so the review gets those of the first.
-  for (const id of ['f2', 'f3']) await land(p, id)
+  await land(p, 'f2')
+  for (const state of ['working', 'landed']) await p.change('feature', { id: 'f3', state })
+  await p.change('look', { id: 'l3', tried: { ...passedLook, commit: 'newest' } })
+  await p.next()
+  await p.next()
+  const report = reportPrompt({ ...await p.read(), end: { reason: 'period' } }, 'en')
+  assert.match(report, /was seen in this cycle[^]*commit "newest"/)
+  assert.doesNotMatch(report, /commit "tested"|name these questions/)
   let copied
   p.reply = async ({ tool, role, prompt }) => {
     if (role !== 'omakase-review') return undefined
@@ -714,6 +762,8 @@ test('the look, the reshape and the final review name what could not be shown, a
   await assert.rejects(readFile(copied), { code: 'ENOENT' })
   named()
   for (const { prompt } of p.calls) {
+    assert.match(prompt, /commit "newest"[^]*Fast\?.*passed here[^]*blocks when.*misses its mark.*required result is missing.*try:.*does not measure/)
+    assert.doesNotMatch(prompt, /commit "tested"/)
     for (const part of [...all, 'does not start', 'a landed feature does not work', 'goes past the limits above', 'taken after the feature f1 landed']) assert.ok(prompt.includes(part), part)
     assert.doesNotMatch(prompt, /before the last repair/)
   }
@@ -724,6 +774,7 @@ test('the look, the reshape and the final review name what could not be shown, a
   await p.next()
   for (const { prompt } of p.calls) {
     assert.match(prompt, /review after the last repair\. A finding now blocks only when the product does not start, a landed feature does not work, or the product goes past the limits above/)
+    assert.match(prompt, /commit "newest"[^]*Report without blocking when.*misses its mark.*try:/)
     assert.ok(all.every((part) => !prompt.includes(part)))
   }
 })
@@ -739,7 +790,7 @@ test('a review without any picture is told so', async (t) => {
 test('the report is told how the last look judged the bar', async (t) => {
   const of = async (said) => {
     const p = await landedOne(t)
-    await p.change('look', { id: 'l1' })
+    await p.change('look', { id: 'l1', tried: passedLook })
     for (const [index, ready] of said.entries()) assert.equal((await p.change('look-words', { id: 'l1', participant: `p${index + 1}`, line: 'l', text: 't', ready, gap: `gap ${index + 1}` })).ok, true)
     await p.change('error', {})
     return reportPrompt(await p.read(), 'en').split('## The bar of production quality\n')[1].split('\n## ')[0]
