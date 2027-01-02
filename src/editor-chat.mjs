@@ -628,10 +628,10 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   }
   // A message of the planning agent (ARCH-51), or a line of the server to the coordinator. It starts a turn or is refused to
   // the caller alone, with false: it answers no proposal, runs no command, waits for nothing and reaches no turn that works.
-  function plan({ type, text }, { author, message, onAccepted }) {
+  function plan({ type, text }, { author, message, afresh, onAccepted }) {
     const line = type === 'send' && typeof text === 'string' ? typedText(plain(text)) : ''
     if (!line || line.startsWith('/') || line.length > MESSAGE_LIMIT || disposed || active || paused() || chat.pending || waiting.length) return false
-    return turn(line, { author, message, onAccepted }).then(() => true)
+    return turn(line, { author, message, afresh, onAccepted }).then(() => true)
   }
   // Whether a message waits now or is passed to the working turn. A command between turns runs or is refused at once.
   const queues = text => Boolean(active || (claims || paused() || chat.pending || waiting.length) && !text.trim().startsWith('/'))
@@ -688,7 +688,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
   }
   // `takenOver`: the owner's message ended the Yammy run here. The line of `receive` says so in place of its status.
   // `message`: see `receive`.
-  async function turn(line, { approved = null, expectedDecision, images = [], attached, delivered = [], author = OWNER, message, onAccepted, takenOver = false }) {
+  async function turn(line, { approved = null, expectedDecision, images = [], attached, delivered = [], author = OWNER, message, afresh, onAccepted, takenOver = false }) {
     const fromCoordinator = !line.startsWith('/') || /^\/share(?:\s|$)/.test(line) || yammyCommand.test(line)
     const speaker = fromCoordinator ? provider : null
     active = new AbortController()
@@ -718,7 +718,7 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
       followed = locked() ? run.tag : null
       // The session of the cut turn belongs to this turn alone.
       if (whole && delivered[0]?.resume) chat.resume(delivered[0].resume)
-      text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, { author, again: goingOn, attached, onAccepted }).finally(dropHeld)
+      text = await chat.turn(line, signal, expectedDecision, images, followed && !takenOver ? run : undefined, passWaiting, { author, again: goingOn, afresh, attached, onAccepted }).finally(dropHeld)
       if (fromCoordinator && text) details = answerInfo()
       if (line === '/clear' || chat.history) {
         if (line === '/clear') await conversation.clear()
@@ -781,9 +781,9 @@ export async function editorChat({ targetRoot, project, guarded, whole = false, 
     // engine or an earlier one. `attached` marks files detected before waiting messages were joined. `onAccepted` runs once
     // after a message passes intake checks. A message of another author
     // resolves to whether it started a turn. The `start` frame and the
-    // saved turn of such a one have its `message`, an id of the caller's.
-    async receive(message, { author, message: id, takeOver, photos, onAccepted, attached } = {}) {
-      if (authorOf(author) !== OWNER) return plan(message, { author, message: id, onAccepted })
+    // saved turn of such a one have its `message`, an id of the caller's. With `afresh` it starts a new native session (ARCH-75).
+    async receive(message, { author, message: id, afresh, takeOver, photos, onAccepted, attached } = {}) {
+      if (authorOf(author) !== OWNER) return plan(message, { author, message: id, afresh, onAccepted })
       if (disposed) return
       if (Object.hasOwn(message, 'author')) return send({ type: 'notice', text: t('A message cannot name its author.', '메시지는 작성자를 지정할 수 없습니다.') })
       if (message.type === 'language') {

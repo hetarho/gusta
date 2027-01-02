@@ -300,6 +300,46 @@ test('a coordinator at its limit does not end the proposal: the orchestrator is 
   assert.deepEqual(room.notices(), [])
 })
 
+test('a limit in the session that builds makes the proposal wait, and the orchestrator hears what the planning answered', async t => {
+  let resets
+  const room = await setup(t, { features: ['Timer'] }), file = path.join(room.runtime, 'yammy-run.json'), line = room.services.rooms.lineOfRun
+  const send = room.services.rooms.send
+  room.services.rooms.send = async (...given) => {
+    const sent = await send(...given), state = JSON.parse(readFileSync(file, 'utf8'))
+    if (state.run.omakase === 'f1' && !state.run.build) writeFileSync(file, JSON.stringify({ ...state, run: { ...state.run, build: { at: new Date().toISOString(), tasks: ['T001'], id: `${state.run.id}/build`, sent: false } } }))
+    return sent
+  }
+  room.services.rooms.lineOfRun = (...given) => {
+    room.limit(resets = Math.ceil(Date.now() / 1000) + 2)
+    return line(...given)
+  }
+  await room.press()
+  await room.approve()
+  await room.until(() => room.calls.includes('f1 end'))
+  assert.ok(Date.now() >= resets * 1000)
+  const { run } = await readYammyRun(room.runtime)
+  assert.match(run.talk.at(-1).text, /^It is built\.\n\n\(This turn has no answer/)
+  assert.deepEqual(room.notices(), [])
+})
+
+test('a first turn that meets its limit after it asked for the building gets no build message, and the proposal goes on', async t => {
+  const room = await setup(t, { features: ['Timer'], before: name => name === 'f1 talk' ? room.limit(Math.ceil(Date.now() / 1000) + 2) : undefined })
+  const file = path.join(room.runtime, 'yammy-run.json'), { rooms } = room.services, { send } = rooms, lines = []
+  rooms.send = async (...given) => {
+    const state = JSON.parse(readFileSync(file, 'utf8'))
+    if (state.run.omakase === 'f1' && !state.run.build) writeFileSync(file, JSON.stringify({ ...state, run: { ...state.run, build: { at: new Date().toISOString(), tasks: ['T001'], id: `${state.run.id}/build`, sent: false } } }))
+    return send(...given)
+  }
+  rooms.lineOfRun = async (...given) => { lines.push(given) }
+  await room.press()
+  await room.approve()
+  await room.until(() => room.calls.includes('f1 end'))
+  const { run } = await readYammyRun(room.runtime)
+  assert.match(run.talk.at(-1).text, /^\(This turn has no answer/)
+  // A repeated `run-build` is told to build in the session it has, which is a new one.
+  assert.deepEqual([lines, run.build.sent], [[], true])
+})
+
 test('without an account that can run the work waits in place of its end', async t => {
   const room = await setup(t, { features: ['Timer'], before: name => name === 'settle-plan' ? void (room.context.deps.accountSignIn = async () => false) : undefined })
   await room.press()

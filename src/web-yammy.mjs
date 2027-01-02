@@ -9,7 +9,7 @@
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { typedText } from './chat.mjs'
-import { openConversation, PLANNER } from './conversations.mjs'
+import { openConversation, PLANNER, SERVER } from './conversations.mjs'
 import { MESSAGE_LIMIT } from './editor-chat.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
@@ -262,15 +262,20 @@ export function create(context) {
     (await history(entry)).turns.some(turn => (turn.told ?? []).some(line => same(line, text)))
 
   // What the coordinator answered to the message with this id: { text }, { stopped } by the owner, or { failed, kind }. `cut`: a
-  // restart ended the turn for good, and `text` says so.
+  // restart ended the turn for good, and `text` says so. `planned`: what was answered before the server's message that began
+  // the building in a new session (ARCH-75). The rest is then of that turn, which is found by its author: one that failed is
+  // kept without the id of its message.
   async function answerTo(entry, id) {
     const { turns } = await history(entry), from = turns.findLastIndex(({ message }) => message === id)
-    const mine = from < 0 ? [] : turns.slice(from), last = mine.at(-1)
-    if (last?.answer) return { text: cut(mine.map(({ answer }) => answer).filter(Boolean).join('\n\n')) }
-    if (last?.ended === 'cut') return { cut: true, text: `(A restart of the server cut this turn, so it has no whole answer.)${last.written ? `\n\n${cut(last.written)}` : ''}` }
+    const since = from < 0 ? [] : turns.slice(from), build = since.findIndex(({ parts }, index) => index && parts?.[0].authors?.[0] === SERVER)
+    const mine = build > 0 ? since.slice(build) : since, last = mine.at(-1)
+    const answers = list => cut(list.map(({ answer }) => answer).filter(Boolean).join('\n\n'))
+    const planned = build > 0 ? answers(since.slice(0, build)) : ''
+    if (last?.answer) return { planned, text: answers(mine) }
+    if (last?.ended === 'cut') return { planned, cut: true, text: `(A restart of the server cut this turn, so it has no whole answer.)${last.written ? `\n\n${cut(last.written)}` : ''}` }
     const frame = framesOf(entry).findLast(({ type }) => ['answer', 'fatal'].includes(type))
     if (last?.ended === 'stopped' || frame?.stopped) return { stopped: true }
-    return { failed: frame?.text || 'The session of the conversation ended without an answer.', kind: frame?.failure?.kind }
+    return { planned, failed: frame?.text || 'The session of the conversation ended without an answer.', kind: frame?.failure?.kind }
   }
   function cut(text) {
     const bytes = Buffer.from(text)
@@ -344,13 +349,17 @@ export function create(context) {
       await change(entry, 'deliver', { message: next.id })
       return 0
     }
+    return give(entry, 'deliver', { message: next.id }, () => rooms.send(entry.project.id, next.text, entry.conversation, { author: PLANNER, message: next.id }))
+  }
+  // `step`: what records in the run file that the message is out.
+  async function give(entry, step, input, send) {
     let sent
-    try { sent = await rooms.send(entry.project.id, next.text, entry.conversation, { author: PLANNER, message: next.id }) } catch (error) {
+    try { sent = await send() } catch (error) {
       if (disposed || entry.gone) return END
       return error.held || await held(entry) ? HELD : stopRun(entry, 'error', oneLine(error))
     }
-    if (sent.ok) await change(entry, 'deliver', { message: next.id })
-    return sent.ok ? 0 : sent.reason === 'text' ? stopRun(entry, 'error', 'The message of the planning agent cannot be sent.') : later(entry, sent)
+    if (sent.ok) await change(entry, step, input)
+    return sent.ok ? 0 : sent.reason === 'text' ? stopRun(entry, 'error', `The message of ${step === 'built' ? 'the server' : 'the planning agent'} cannot be sent.`) : later(entry, sent)
   }
   // A proposal of the coordinator is taken back. A restart that is near, and a turn that works, are waited for.
   async function later(entry, { reason }) {
@@ -358,6 +367,20 @@ export function create(context) {
     await rooms.decline(entry.project.id, entry.conversation)
     return YAMMY.lookMs
   }
+
+  // The coordinator asked for a new session that builds the tasks, and its turn has ended (ARCH-75).
+  async function beginBuild(entry, run) {
+    const { id } = run.build
+    if (!await isOut(entry, id)) return give(entry, 'built', { id: run.id }, () => rooms.lineOfRun(entry.project.id, buildLine(run), entry.conversation, id))
+    await change(entry, 'built', { id: run.id })
+    return 0
+  }
+  const buildLine = run => [
+    `GUSTA server: this new session builds the proposal ${run.id}: ${run.title ?? short(run.talk?.find(({ by }) => by === 'planner')?.text)}`,
+    'The orchestrator adopted it, with its implementation, its independent review and its landing. That is the go-ahead for these and for their provider quota: do not ask for it again, and ask the owner nothing. The session that planned it has ended.',
+    `Its tasks are on the plan branch: ${run.build.tasks.join(', ')}. Read each with \`vibe brief <T###>\`, which also gives the decisions in \`spec/ssot/\` that it rests on. Open no picture and no comparison of the planning again, unless a task needs it.`,
+    'Follow `references/omakase.md` of the gusta-sketch skill from its step that runs the tasks of an adopted proposal. Go on until all of them have landed, and answer with the landed commit.',
+  ].join('\n')
 
   // The coordinator has the message: its answer goes to the planning agent once its turn has ended.
   async function hear(entry, state, next) {
@@ -367,8 +390,12 @@ export function create(context) {
       await look(entry, await read(entry))
     }
     if (!await rest(entry, Date.parse(entry.deadline))) return 0
+    // The turn can have asked for the building in a new session.
+    const run = runsOf(await read(entry)).find(({ id }) => id === entry.id), building = run?.build
+    if (run?.state !== 'working' || run.takenAt) return 0
     const answer = await answerTo(entry, next.id)
     if (answer.stopped) return stopRun(entry, 'owner')
+    if (building && !building.sent && !answer.failed) return beginBuild(entry, run)
     let { text } = answer
     if (answer.failed) {
       // An automatic conversation goes on with another tool at its next message (ARCH-52), while one is left.
@@ -378,7 +405,10 @@ export function create(context) {
       const waits = limited && !other && entry.omakase && (await change(entry, 'stop', { reason: 'usage-limit' })).waits
       if (!other && !waits) return stopRun(entry, limited ? 'usage-limit' : 'error', oneLine(new Error(answer.failed)))
       text = `(This turn has no answer: ${oneLine(new Error(answer.failed))} The next message goes to another account or tool.)`
+      // A failed turn leaves no native session, so the next message starts a new one. A repeated `run-build` then says to build there.
+      if (building && !building.sent) await change(entry, 'built', { id: run.id })
     }
+    if (answer.planned) text = `${answer.planned}\n\n${text}`
     await change(entry, 'answer', { text })
     await look(entry, await read(entry))
     return 0

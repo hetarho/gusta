@@ -307,7 +307,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     guardText(text, guard)
     return guard
   }
-  async function ask(request, shared, signal, yammy = false, images = [], running, onReady, { author = OWNER, again = false, attached, onAccepted } = {}) {
+  async function ask(request, shared, signal, yammy = false, images = [], running, onReady, { author = OWNER, again = false, afresh = false, attached, onAccepted } = {}) {
     // First of all: a message that holds a secret is never kept, also when no tool can take it.
     const guard = checked = await checkRequest(request)
     if (shared) guard(shared)
@@ -339,7 +339,8 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     await accept()
     // A turn that goes on after a restart takes the session of the turn that was cut, when its tool is still the same.
     // Otherwise the owner's message starts it as it was sent.
-    const resumed = resuming
+    // `afresh`: the server wants a new native session for this message (ARCH-75).
+    const resumed = afresh ? undefined : resuming
     resuming = undefined
     const goesOn = Boolean(resumed) && !shared && !yammy && (currentRoute?.().tool ?? provider) === resumed.tool && coordinator.resume?.(resumed.id) === true
     if (resumed && !goesOn) {
@@ -359,7 +360,7 @@ export function createChat({ root, project = root, guarded, whole = false, provi
     if (prior) {
       // A different client may have appended or cleared this chat. Never
       // continue a native session whose latest exchange is now stale.
-      if (prior.last !== cachedTurn && !goesOn) coordinator?.clear?.()
+      if (afresh || prior.last !== cachedTurn && !goesOn) coordinator?.clear?.()
       cachedTurn = prior.last
     }
     // Both kinds of turn take the evidence after the message, so a command stays first. It is

@@ -49,6 +49,13 @@ const fs = require('node:fs'), args = process.argv.slice(2)
 if (args.includes('--help') || args.includes('--version') || args[0] === 'auth') process.exit(0)
 const prompt = ${claudeLine}[0].text, last = prompt.slice(Math.max(0, prompt.lastIndexOf('Message: '), prompt.lastIndexOf('Server: ')))
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify(last) + '\\n')
+fs.appendFileSync(${JSON.stringify(log + '-sessions')}, JSON.stringify({ resumed: args.includes('--resume'), prompt }) + '\\n')
+// As \`vibe yammy run-build\` leaves it.
+if (last.includes('cut here')) {
+  const file = ${JSON.stringify(path.join(root, '.git/gusta/v1/yammy-run.json'))}, state = JSON.parse(fs.readFileSync(file, 'utf8'))
+  state.run.build ??= { at: new Date().toISOString(), tasks: ['T001', 'T002'], id: state.run.id + '/build', sent: false }
+  fs.writeFileSync(file, JSON.stringify(state))
+}
 console.log(JSON.stringify({ type: 'system', subtype: 'init', session_id: 'example-session' }))
 console.log(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: prompt }] }, isReplay: true }))
 const answer = result => console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'example-session', result }))
@@ -109,6 +116,7 @@ else setInterval(() => {}, 1000)
     id, root, place, runtime, context, journal, exhibits, asked, steps, start, stop, until, frames, state,
     services: context.services,
     prompts: () => existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [],
+    sessions: () => readFileSync(log + '-sessions', 'utf8').trim().split('\n').map(line => JSON.parse(line)),
     told: () => until(async () => { const { run } = await state(); return run.told && !context.services.yammy.speaks(id, run.conversation) }, 'the run was never told'),
     notices: () => journal.since(0, ['lobby']).filter(({ kind }) => kind === 'notice').map(({ data }) => [data.kind, data.alert, data.summary]),
     talk: async conversation => (await (await openConversation(root, conversation)).read(conversation)).turns
@@ -334,6 +342,71 @@ test('the line that asks for the request stays the server\'s in the history, for
   assert.deepEqual((await store.read(conversation)).turns.map(({ parts }) => parts[0].authors), [[PLANNER], [SERVER], [SERVER]])
   assert.deepEqual((await store.context(room.root)).history.map(({ author }) => author), ['planning agent', 'server'])
   assert.deepEqual(room.notices(), [['question', 'question', 'The branch has the measurement.']])
+})
+
+const starts = room => room.frames('start').map(({ author, message, again }) => [author, message, again])
+
+test('an adopted proposal is built in a new session of the same conversation, and the planning agent gets one answer', async t => {
+  const room = setup(t, [say('Plan it.'), say('Adopted, cut here.'), say('Anything left?'), { action: 'complete', text: 'Lists' }])
+  const { yammy } = await room.start()
+  await yammy.start(room.id)
+  await room.told()
+  const { run } = await room.state(), build = run.build.id
+  assert.equal(run.build.sent, true)
+  assert.deepEqual(starts(room).map(([author, message]) => [author, message === build]), [[PLANNER, false], [PLANNER, false], [SERVER, true], [PLANNER, false], [SERVER, false]])
+  const sessions = room.sessions()
+  assert.deepEqual(sessions.map(({ resumed }) => resumed), [false, true, false, true, true])
+  // The new session gets the saved history.
+  assert.match(sessions[2].prompt, /Adopted, cut here\./)
+  for (const part of [run.id, 'Plan it.', 'T001, T002', 'vibe brief', 'spec/ssot/', 'orchestrator adopted', 'implementation', 'review', 'landing']) assert.ok(room.prompts()[2].includes(part), part)
+  assert.deepEqual(run.talk.map(({ text }) => text), ['Plan it.', 'Done 1.', 'Adopted, cut here.', 'Done 2.\n\nDone 3.', 'Anything left?', 'Done 4.'])
+  assert.equal(room.asked.length, 4)
+})
+
+test('a restart before or after the build message sends it once', async t => {
+  const room = setup(t, [say('Adopted, cut here.')]), file = path.join(room.runtime, 'yammy-run.json')
+  const { yammy, rooms } = await room.start(), line = rooms.lineOfRun
+  let tried = 0
+  // The server is about to go: nothing is taken any more.
+  rooms.lineOfRun = async () => { tried++; return { ok: false, reason: 'paused' } }
+  await yammy.start(room.id)
+  await room.until(() => tried)
+  assert.deepEqual([(await room.state()).run.build.sent, room.asked.length, typeof line], [false, 1, 'function'])
+  await room.start()
+  await room.until(() => room.asked.length === 2)
+  // Between the message and its record.
+  await room.stop()
+  const state = JSON.parse(readFileSync(file, 'utf8'))
+  assert.equal(state.run.talk.pop().text, 'Done 1.\n\nDone 2.')
+  state.run.build.sent = false
+  writeFileSync(file, JSON.stringify(state))
+  await room.start()
+  await room.until(() => room.asked.length === 3)
+  const { run } = await room.state()
+  assert.deepEqual([run.build.sent, run.talk.at(-1).text], [true, 'Done 1.\n\nDone 2.'])
+  assert.equal(starts(room).filter(([, message]) => message === run.build.id).length, 1)
+})
+
+test('a first turn that failed or a run that was stopped or taken over gets no build message', async t => {
+  await t.test('failed', async t => {
+    const room = setup(t, [say('cut here and fail now')]), { yammy } = await room.start()
+    await yammy.start(room.id)
+    await room.told()
+    assert.deepEqual([(await room.state()).run.reason, starts(room).length], ['error', 1])
+  })
+  for (const [name, step, input] of [['stopped', 'stop', { reason: 'owner' }], ['taken over', 'take', {}]]) await t.test(name, async t => {
+    const room = setup(t, [say('Adopted, cut here.')]), { yammy, rooms } = await room.start(), line = rooms.lineOfRun
+    let result
+    // It ends right before the message goes out.
+    rooms.lineOfRun = async (...given) => {
+      const { run } = await room.state()
+      await changeYammyRun(room.runtime, step, { ...(step === 'take' ? { conversation: run.conversation } : { id: run.id }), ...input })
+      return result = await line(...given)
+    }
+    await yammy.start(room.id)
+    await room.until(() => result)
+    assert.deepEqual([result.ok, result.reason, starts(room).length, (await room.state()).run.build.sent], [false, 'ended', 1, false])
+  })
 })
 
 test('no update of the project\'s GUSTA begins while the planning agent writes, nor it during one', async t => {

@@ -1520,8 +1520,9 @@ export function create(context) {
   // conversation over, so the message is dropped. `busy`: a turn works, a message waits or a proposal is open.
   // An owner's message on its way counts as one that waits. `paused`: the server is about to restart. A held room and a
   // folder that does not fit refuse it as any message.
-  // `author`: SERVER for the server's own line to the coordinator of a run that is complete, which asks for the request to
-  // the owner. `message`: the id by which the caller finds the message in the journal and in the history.
+  // `author`: SERVER for the server's own line to the coordinator: of a run that is complete, which asks for the request to
+  // the owner, or of one that works, whose `build.id` is the `message`: it begins a new native session (ARCH-75).
+  // `message`: the id by which the caller finds the message in the journal and in the history.
   const plan = (id, text, conversation, { author = PLANNER, message } = {}) => underway({ talk: null }, async way => {
     const room = way.room = await roomOf(id), refused = (talk, reason) => ({ ok: false, reason, ...view(room, talk) })
     if (!conversation) throw refuse(404, 'There is no such conversation.')
@@ -1540,13 +1541,14 @@ export function create(context) {
         const line = author === SERVER
         // The newest run of the conversation. The one that works can be the earlier of two.
         const mine = state && heldByPlanner(state, talk.id) && [state.run, ...state.earlier].find(run => run?.conversation === talk.id)
-        if (!mine || mine.state !== (line ? 'complete' : 'working')) return refused(talk, 'ended')
+        const afresh = line && Boolean(message) && mine?.build?.id === message
+        if (!mine || mine.state !== (line && !afresh ? 'complete' : 'working')) return refused(talk, 'ended')
         if (holds()) return refused(talk, holds())
         // As in `send`: a turn can have begun and ended while it opened.
         if (!session || talk.session !== session || !stands(talk, checked)) return null
         markFor(room, talk)
         const { ok, ...now } = await deliver(room, talk, session, { type: 'send', text }, {
-          author, message, onAccepted: () => renewFiles(room, talk, text, false),
+          author, message, afresh, onAccepted: () => renewFiles(room, talk, text, false),
         })
         return ok ? { ok, ...now } : { ok, reason: holds() ?? 'text', ...now }
       })

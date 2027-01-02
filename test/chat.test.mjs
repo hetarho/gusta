@@ -263,6 +263,23 @@ test('a message in a conversation of a Yammy run takes the run over before the c
   assert.deepEqual([broken.coordinator.requests, broken.chat.unanswered, broken.chat.history, broken.chat.canShare], [[], undefined, undefined, true])
 })
 
+test('a message that the server wants afresh clears the native session and goes on in none', async t => {
+  const { root } = await fixture(t)
+  await settings(root, 'claude')
+  const calls = []
+  const coordinator = { clear: () => calls.push('clear'), resume: id => { calls.push(id); return true }, ask: async (request, shared, signal, history) => { calls.push([request, history.length]); return 'answer' } }
+  let last
+  const chat = createChat({ root, env: process.env, provider: 'claude', coordinator, conversation: { context: async () => ({ history: last ? [{ request: 'one', answer: 'answer' }] : [], last }) } })
+  const turn = (text, by) => chat.turn(text, undefined, undefined, [], undefined, undefined, by).then(() => { last = chat.history.id })
+  await turn('one')
+  await turn('two')
+  assert.deepEqual(calls.splice(0), [['one', 0], ['two', 1]])
+  chat.resume({ tool: 'claude', id: 'earlier', plain: 'plain' })
+  await turn('build', { author: 'server', afresh: true })
+  await turn('three')
+  assert.deepEqual(calls, ['clear', ['build', 1], ['three', 1]])
+})
+
 test('a message of the owner carries the work of other conversations, for that turn alone (WEB-71)', async t => {
   const { root } = await fixture(t)
   await settings(root, 'claude')
