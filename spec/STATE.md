@@ -58,7 +58,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1064 | Keep the questions and the trials of an omakase project in its record | ARCH | - | doing@270102.coreplay |
 | T1065 | Ask the omakase sessions for known products, questions with marks, an objection and a verdict on the trial | ARCH | T1064 | todo |
 | T1066 | Record the trial of an omakase project from a branch that never lands | ARCH | T1065 | todo |
 | T1071 | Tell the orchestrator and the coordinator how to carry out the trial of an omakase project | ARCH | T1066 | todo |
@@ -86,6 +85,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1065
 - gusta-implement-task T1064 (an omakase project tries what it stands or falls by: lane omktrial T1064 T1065 T1066 T1071 T1067 in order, then T1068 and the lane omktrialuse T1069 T1070)
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
