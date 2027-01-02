@@ -411,6 +411,7 @@ const PNG = Buffer.from('89504e470d0a1a0a', 'hex')
 const camera = (log, { pages = ['/', '/list'], missing = [], shoot } = {}) => ({
   findBrowser: async () => '/browser',
   serveLanded: async () => { log.push('serve'); return { port: 21000, pages, before: ['/there'] } },
+  tryLanded: async () => ({ commit: 'abc', results: [], reason: 'no-command' }),
   endLanded: async (_, { before }) => { log.push(`end ${before}`) },
   takePictures: shoot ?? (async ({ origin, paths, out }) => {
     log.push(`${origin} ${paths}`)
@@ -428,6 +429,7 @@ test('each landed feature is looked at while the product runs, and its pictures 
   const { looks: [look], ...record } = await room.read()
   assert.deepEqual([look.id, look.feature, look.seen, look.pictures.map(({ file }) => file), record.looks], ['l1', 'f1', true, ['looks/l1/0-390.png', 'looks/l1/1-390.png'], undefined])
   for (const { file } of look.pictures) assert.ok(existsSync(path.join(room.runtime, file)), file)
+  assert.deepEqual(look.tried, { commit: 'abc', results: [], reason: 'no-command' })
   assert.deepEqual(look.missed, ['/gone'])
 
   // An external session reads the same, and no answer names a file.
@@ -451,7 +453,7 @@ test('each landed feature is looked at while the product runs, and its pictures 
 })
 
 test('without a browser, a serve command or an answer the look goes on unseen, and a missing browser is told once', async t => {
-  const log = [], ways = { browser: { findBrowser: async () => null, serveLanded: async () => assert.fail('nothing is served without a browser') },
+  const log = [], ways = { browser: { findBrowser: async () => null, serveLanded: async () => null },
     command: { findBrowser: async () => '/browser', serveLanded: async () => null },
     start: { findBrowser: async () => '/browser', serveLanded: async () => { throw new Error('It ended.') } },
     answer: camera(log, { pages: ['/'], shoot: async () => ({ ok: false, reason: 'no-answer', missing: ['/'] }) }) }

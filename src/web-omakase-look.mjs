@@ -6,7 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { projectLauncher } from './host-launch.mjs'
-import { endLanded, keepPictures, serveLanded } from './omakase-serve.mjs'
+import { endLanded, keepPictures, serveLanded, tryLanded } from './omakase-serve.mjs'
 import { findBrowser, takePictures } from './page-pictures.mjs'
 import { webStateDir } from './web-contract.mjs'
 import { oneLine } from './web-kit.mjs'
@@ -17,7 +17,7 @@ const LOOK_ID = /^l\d{1,6}$/, NUMBER = /^\d{1,3}$/
 
 // access: answers projectAccess of src/host-users.mjs. deps: stand-ins for what starts something, by its name.
 export function createLooks({ env, settings = {}, access, deps = {} }) {
-  const outside = { findBrowser, serveLanded, endLanded, takePictures, ...deps }
+  const outside = { findBrowser, serveLanded, tryLanded, endLanded, takePictures, ...deps }
   const home = path.join(webStateDir(env), 'omakase-looks'), folderOf = project => path.join(home, project)
   // The browser gets nothing of the server's environment that a page could want.
   const browserEnv = () => Object.fromEntries(['PATH', 'HOME', 'LANG'].filter(name => env[name] !== undefined).map(name => [name, env[name]]))
@@ -36,23 +36,34 @@ export function createLooks({ env, settings = {}, access, deps = {} }) {
   }
 
   return {
-    // Answers { pictures, missed, browserless }. missed: the addresses that could not be shown. Whatever goes wrong, the answer
+    // Answers { pictures, missed, browserless, tried? }. missed: the addresses that could not be shown. Whatever goes wrong, the answer
     // has no pictures and the look goes on from the code.
     // The product has ended when this answers, also after `signal` aborted.
-    async take({ id, root }, { look, runtime, signal }) {
+    async take({ id, root }, { look, runtime, signal, questions = [] }) {
       const none = { pictures: [], missed: [], browserless: false }
+      if (questions.length) none.tried = { commit: null, results: [], reason: 'no-serve' }
       let users, served, from, settled = false
       const end = async () => users ? users.invoke(MODULE, 'endLanded', root, { before: served?.before ?? null }) : outside.endLanded(root, { before: served?.before ?? null })
       // A stop can come before there is a process to end, so it is said until the start has given up.
       const cut = async () => { do { await end().catch(() => {}); await sleep(500) } while (!settled) }
       try {
-        if (!await outside.findBrowser(browserEnv())) return { ...none, browserless: true }
+        none.browserless = !await outside.findBrowser(browserEnv())
+        if (none.browserless && !questions.length) return none
         users = await access()
         if (signal.aborted) return none
         signal.addEventListener('abort', cut, { once: true })
         const options = { takenPorts: PORTS.map(name => Number(settings[name])).filter(Boolean), searchPath: users ? await users.path() : null }
         try { served = await (users ? users.invoke(MODULE, 'serveLanded', root, options) : outside.serveLanded(root, options)) } finally { settled = true }
         if (!served || signal.aborted) return none
+        if (questions.length) {
+          const trial = { questions, searchPath: options.searchPath }
+          try {
+            none.tried = await (users ? users.invoke(MODULE, 'tryLanded', served, trial) : outside.tryLanded(served, trial))
+          } catch {
+            none.tried = { commit: served.commit, results: [], reason: 'failed' }
+          }
+          if (none.browserless || signal.aborted) return none
+        }
         from = await mkdtemp(path.join(os.tmpdir(), 'gusta-look-'))
         const taken = await outside.takePictures({ origin: `http://localhost:${served.port}`, paths: served.pages, out: from }, { env: browserEnv() })
         if (signal.aborted) return none

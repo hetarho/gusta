@@ -33,19 +33,36 @@ export function lookDue(record, features, mayBegin) {
 const isAddress = (address) => isText(address) && address.startsWith('/')
 const isPicture = (id) => (picture) => isAddress(picture?.path) && Number.isInteger(picture.width) && isText(picture.file)
   && path.posix.dirname(picture.file) === `looks/${id}` && /^[\w-]+\.png$/.test(path.posix.basename(picture.file))
+// Only the plan supplies question numbers. The command decides met and cannot supply a failure reason.
+export function productTrial(questions, commit, results, reason = null) {
+  const failed = (why) => ({ commit, results: [], reason: why })
+  if (['no-command', 'no-serve', 'failed', 'time', 'machine'].includes(reason)) return failed(reason)
+  if (reason !== null || !Array.isArray(results) || results.length !== questions.length ||
+    !results.every((item, index) => (isText(item?.value) || Number.isFinite(item?.value)) &&
+      (typeof item.met === 'boolean' || item.met === null && questions[index].by === 'sessions'))) return failed('bad-output')
+  return { commit, results: results.map(({ value, met }, question) => ({ question, value, met })), reason: null }
+}
+
 // The look begins with its pictures, whose files are relative to the runtime folder. Without one the product was not seen.
 // missed: the addresses that could not be shown.
-export function beginLook(record, { id, feature }, { pictures, missed }, at) {
+export function beginLook(record, { id, feature }, { pictures = [], missed = [], tried }, at) {
   if (!Array.isArray(pictures) || !pictures.every(isPicture(id)) || !Array.isArray(missed) || !missed.every(isAddress)) return 'value'
-  record.looks.push({ id, feature, at: iso(at), seen: pictures.length > 0, pictures: pictures.map(({ path, width, file }) => ({ path, width, file })), missed: [...missed], words: [], changes: [], state: 'open', failures: 0 })
+  const questions = record.plan.questions
+  const evidence = questions?.length ? { tried: productTrial(questions, tried?.commit ?? null, tried?.results, tried ? tried.reason : 'no-serve') } : {}
+  record.looks.push({ id, feature, ...evidence, at: iso(at), seen: pictures.length > 0, pictures: pictures.map(({ path, width, file }) => ({ path, width, file })), missed: [...missed], words: [], changes: [], state: 'open', failures: 0 })
   return null
 }
 
 // What those who spoke at a look said of the bar (ARCH-71): how many judged, how many said that the product reaches it,
 // whether those are more than half, and what stands in the way by the others. An entry without `ready` judged nothing.
-export function judgement(words) {
+export function judgement(words, tried, questions = []) {
+  const blocked = questions.length > 0 && tried?.reason !== 'machine' && (tried?.reason !== null ||
+    questions.some(({ by }, index) => {
+      const result = tried.results[index]
+      return result?.question !== index || !(result.met === true || by === 'sessions' && result.met === null)
+    }))
   const judged = words.filter(({ ready }) => typeof ready === 'boolean'), ready = judged.filter((word) => word.ready).length
-  return { judged: judged.length, ready, reached: ready * 2 > judged.length, gaps: judged.filter((word) => !word.ready).map(({ gap }) => gap) }
+  return { judged: judged.length, ready, blocked, reached: !blocked && ready * 2 > judged.length, gaps: judged.filter((word) => !word.ready).map(({ gap }) => gap) }
 }
 
 // The rest of the plan as the orchestrator settles it. features: all that are ahead from now on, in their order, a planned one
@@ -59,8 +76,8 @@ export function reshape(record, look, input, { at, most, t }) {
   const mine = record.features.filter(({ cycle }) => cycle === record.cycle), planned = mine.filter(({ state }) => state === 'planned')
   if (features.length > most.ahead) return 'ahead'
   // The building ends only where most of those who judged say that the product reaches the bar.
-  const { judged, reached } = judgement(look.words)
-  if (!features.length && judged && !reached) return 'bar'
+  const { judged, reached, blocked } = judgement(look.words, look.tried, record.plan.questions)
+  if (!features.length && (blocked || judged && !reached)) return 'bar'
 
   const known = (id) => planned.find((feature) => feature.id === id), landed = (id) => record.features.find((feature) => feature.id === id && feature.state === 'landed')
   const isEdited = ({ feature, title, want }) => known(feature).title !== title.trim() || known(feature).want !== want.trim()

@@ -154,12 +154,13 @@ async function project(t, participants = THREE, hours = 72, language) {
   p.look = async () => {
     await p.land()
     const { id } = await next()
-    await ok('look', { id })
+    await ok('look', { id, tried: passedLook })
     await p.each('look-words', () => ({ id, line: 'line', text: 'text' }))
     return id
   }
   return p
 }
+const passedLook = { commit: 'abc', results: questions.map((_, question) => ({ question, value: '2', met: true })), reason: null }
 const plan = (count) => ({ questions, name: 'Tea Timer', purpose: 'Times tea', vision: ['line'], features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })) })
 const challenged = () => ({ findings: [objection] })
 const passed = () => ({ findings: [{ text: 'small', blocking: false }] }), blocks = () => ({ findings: [{ text: 'does not start', blocking: true }] })
@@ -923,7 +924,7 @@ test('the building ends only where most of those who judged say that the product
     await p.build(count)
     await p.land()
     const { id } = await p.next()
-    await p.ok('look', { id })
+    await p.ok('look', { id, tried: passedLook })
     for (const [index, ready] of said.entries()) {
       const participant = `p${index + 1}`, words = { id, participant, line: 'line', text: 'text' }
       if (ready === null) await p.ok('skip', { participant })

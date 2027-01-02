@@ -136,7 +136,8 @@ const SEAT_STEPS = {
 - Have the architecture hold one decision about serving the product with these sub-lines, each command and address in backticks:
   - \`- build:\` the command that builds it from a fresh checkout, installing what it needs.
   - \`- serve:\` the command that serves it on 127.0.0.1 at $PORT only and stays in the foreground. The publishing uses it and \`build:\`.
-  - \`- look:\` the command that serves it filled with made-up example data on 127.0.0.1 at $PORT, in the foreground and without DATA_DIR. The looks at the product use it.
+  - \`- look:\` the command that serves it filled with made-up example data on 127.0.0.1 at $PORT, in the foreground and without DATA_DIR. The looks at the product use it.${plan.questions?.length ? `
+  - \`- try:\` the command that repeats the trials on the built product without a browser, PORT or DATA_DIR, within five minutes. Read GUSTA_TRIAL_QUESTIONS as JSON, the fixed questions and marks: ${quoted(plan.questions)}. Measure against those marks. Print one JSON line last on stdout: {"results":[{"value":"measurement","met":true}]}, one entry per question in order. Use true or false, null only for comparisons by sessions. An unbuilt capability fails.` : ''}
   - \`- pages:\` the addresses of its key screens and their important states, at most 12, \`/\` first, queries allowed. Each opens its screen directly under the \`look:\` command.
 - Where a screen is behind a sign-in, the way past it that \`look:\` needs must not exist in the published product: it answers under that command alone. Have one deterministic check among the project's checks that it is refused under \`serve:\`.
 - It is complete once the spec, an empty product that starts with these commands and its checks are on the land branch.`,
@@ -165,7 +166,7 @@ ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have 
 - Have pictures generated wherever the product gains by them, by a session whose tool can generate them, kept in the repository in the size they are shown and never loaded from elsewhere.
 - Have every screen that the feature adds or changes built with its states for empty, loading, failed and full.
 - Then adopt it: tell the coordinator to write the decisions and the tasks, to implement them, to have them reviewed independently and to land them.
-- Have the sub-lines \`build:\`, \`serve:\`, \`look:\` and \`pages:\` in spec/ssot/ARCH.md, and the example data of \`look:\`, kept true where the feature changes one, such as with a new key screen.
+- Have the sub-lines \`build:\`, \`serve:\`, \`look:\` and \`pages:\` in spec/ssot/ARCH.md, and the example data of \`look:\`, kept true where the feature changes one, such as with a new key screen.${record.plan?.questions?.length ? '\n- Keep try: measuring the finished product against the unchanged marks in GUSTA_TRIAL_QUESTIONS without a browser.' : ''}
 - It is complete once that work is on the land branch and every task of it is done.`,
 }
 export function trialBrief(trials) {

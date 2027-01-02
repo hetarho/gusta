@@ -513,9 +513,9 @@ const DUE = {
     return done
   },
   // The three steps of a look take its `id`, as `next` named it. pictures: [{ path, width, file }], empty where none was taken.
-  look(record, { id, pictures = [], missed = [] }, at) {
+  look(record, input, at) {
     const due = currentLook(record, at)
-    return id !== due.id ? refuse('not-next') : outcome(beginLook(record, due, { pictures, missed }, at))
+    return input.id !== due.id ? refuse('not-next') : outcome(beginLook(record, due, input, at))
   },
   'look-words'(record, { id, participant, line, text, ready, gap }, at) {
     const look = currentLook(record, at)
