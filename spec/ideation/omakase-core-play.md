@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-core-play
-> st:open | stage:0 | An omakase project proves that its core is worth doing again before its look and features are built on it
+> st:open@270102 | stage:0 | An omakase project proves that its core is worth doing again before its look and features are built on it
 
 ## vision
 - The owner asked an omakase project for a casual game and got a polished one that is dull: too easy, no better the longer it is played, and not understood at a glance. The owner named the merging and the sum-clearing fruit games as the measure: easy to handle, clear at once, and hard to do well.
