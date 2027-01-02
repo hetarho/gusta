@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "tag": "coreplay",
+  "branch": "gusta-session-start-coreplay-b9d7b431",
+  "host": "srv2304254",
+  "report": null,
+  "priorityTask": null,
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T1078"
+  ],
+  "requiredVerificationTiers": true,
+  "prefer": "codex/gpt-6.3-astra@medium,claude/opus@high",
+  "openTasks": [],
+  "checkGates": {},
+  "taskParts": {}
+}
