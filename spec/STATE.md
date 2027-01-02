@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1053 | The omakase report tells how the look was settled | ARCH | - | todo |
+| T1053 | The omakase report tells how the look was settled | ARCH | - | doing@270102.omkrep |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

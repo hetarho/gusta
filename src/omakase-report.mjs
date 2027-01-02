@@ -32,7 +32,9 @@ function reportSources(record) {
   })))
   // What the last look of the cycle said of the bar, and the feature that it followed.
   const last = looks.at(-1), bar = { ...judgement(last?.words ?? []), after: featuresById.get(last?.feature)?.title }
-  return { approved, reshapes, bar, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
+  // How the look was settled (ARCH-72), where that was done in this cycle.
+  const look = record.decisions.filter((decision) => decision.step === 'design' && decision.cycle === cycle).map(({ about, choice, reason }) => ({ about, choice, reason }))
+  return { approved, reshapes, bar, look, seen: looks.some(({ seen }) => seen === true), landed: features.filter(({ state }) => state === 'landed') }
 }
 
 const barLines = ({ judged, ready, reached, gaps, after }) => {
@@ -44,7 +46,7 @@ const barLines = ({ judged, ready, reached, gaps, after }) => {
 }
 
 // record: the omakase record at its end. language: `ko` or `en`.
-export function reportPrompt(record, language, { approved, reshapes, bar, seen, landed } = reportSources(record)) {
+export function reportPrompt(record, language, { approved, reshapes, bar, look, seen, landed } = reportSources(record)) {
   const { product, end, cycle } = record, tongue = language === 'ko' ? 'Korean' : 'English'
   const told = ({ title, want }) => ({ title, want })
   const left = record.features.filter((feature) => feature.cycle === cycle && feature.state !== 'landed')
@@ -66,7 +68,7 @@ ${list(landed.map(told), 'Nothing.')}
 ${cycle > 1 ? `\n## What had landed before\n${list(record.features.filter((feature) => feature.cycle !== cycle && feature.state === 'landed').map(told), 'Nothing.')}\n` : ''}
 ## Decisions that reshaped this cycle
 ${list(reshapes, 'None.')}
-
+${look.length ? `\n## How the look of the product was settled\n${list(look)}\n` : ''}
 ## What was planned for this cycle and is not in the product
 ${list(left.map(({ title, state, reason }) => ({ title, state: state === 'dropped' ? 'dropped from the plan' : state === 'left' ? 'left out' : state === 'working' ? 'begun and not finished' : 'never begun', ...(reason ? { reason } : {}) })), 'Nothing.')}
 
@@ -94,7 +96,8 @@ Then give \`differences\`, a list of what actually differs from the approved pro
 - Say that something works only when it landed and the last review does not name it as broken. Never present a plan, an omission or a problem as working. When little or nothing landed, or nothing was deployed, say so plainly.
 - Where the product did not reach the bar, say so and what is still in the way. Where nobody judged it, never say that it reached it.
 - Where what is above shows that something stands in for payment or an outside service, say that it is a stand-in and that the real service was never tried. Name no other stand-in.
-- Put the stand-ins and what is still in the way into the sentences of the five answers, and into \`differences\` where they differ from the approved proposal.
+${look.length ? `- Where the settling of the look shows that drawn graphics were used because no tool could generate pictures, or that the pick was made without seeing pictures, say so in those sentences too.
+` : ''}- Put the stand-ins and what is still in the way into the sentences of the five answers, and into \`differences\` where they differ from the approved proposal.
 - No use of the product is on record. Speak of value, appeal and users as what is possible or meant. Invent no figure, no reaction of a user and no fact that is not above.`
 }
 

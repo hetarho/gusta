@@ -398,7 +398,7 @@ async function orchestratorNext({ context, run, talk, mine, principles }, { chan
     const recorded = async (result) => {
       if (!result.ok) return result
       const decisions = [...(pick ? [{ about: pick.slug, choice: pick.option, reason: reason.trim() || text }] : []), ...answer.decisions ?? []]
-      for (const decision of decisions) await changeOmakase(runtime, 'decide', decision, { now })
+      for (const decision of decisions) await changeOmakase(runtime, 'decide', { ...decision, step: run.omakase }, { now })
       const seen = record.advice.filter(({ readAt }) => !readAt).map(({ id }) => id)
       if (seen.length) await changeOmakase(runtime, 'read-advice', { ids: seen }, { now })
       return result

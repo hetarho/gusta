@@ -616,10 +616,10 @@ const CHANGES = {
   }),
   // The release branch moved after the review: it looks again.
   moved: (record, input, at) => ['final-review', 'publish'].includes(dueStep(record, at).step) ? again(record) : refuse('not-next'),
-  // A decision of the orchestrator, never the owner's.
-  decide: owned((record, { about, choice, reason }, at) => {
+  // A decision of the orchestrator, never the owner's. `step`: that of the proposal it was made in, absent in old records.
+  decide: owned((record, { about, choice, reason, step }, at) => {
     if (![about, choice, reason].every(isText)) return refuse('value')
-    record.decisions.push({ id: newId('d', record.decisions), at: iso(at), about, choice, reason })
+    record.decisions.push({ id: newId('d', record.decisions), at: iso(at), about, choice, reason, ...(step ? { step, cycle: record.cycle } : {}) })
     return OK
   }),
   'read-advice': owned((record, { ids = [] }, at) => {

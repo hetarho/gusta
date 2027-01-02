@@ -383,6 +383,8 @@ test('the orchestrator is told its feature, the plan, its decisions and the unre
   // A pick stands among the decisions with its reason.
   assert.deepEqual((await p.record()).decisions.map(({ about, choice, reason }) => [about, choice, reason]),
     [['layout', 'one column', 'reads well'], ['sound', 'a soft bell', 'calm'], ['timer', 'b', 'it serves the want']])
+  // The report finds the decisions of a step by it.
+  assert.deepEqual((await p.record()).decisions.map(({ step, cycle }) => [step, cycle]), [[undefined, undefined], ['f1', 1], ['f1', 1]])
 })
 
 test('complete needs a new commit on the land branch and every task of it done, and the refusal is told in the next prompt', async (t) => {

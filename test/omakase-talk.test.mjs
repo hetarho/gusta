@@ -642,6 +642,19 @@ test('the report is told how the last look judged the bar', async (t) => {
   assert.match(p.calls[0].prompt, /stand-in and that the real service was never tried/)
 })
 
+test('the report is told how the look was settled in this cycle, and nothing where no decision of it is on record', async (t) => {
+  const p = await landedOne(t)
+  await p.change('decide', { about: 'timer', choice: 'b', reason: 'a feature', step: 'f1' })
+  const prompt = async () => reportPrompt({ ...await p.read(), end: { reason: 'period' } }, 'en')
+  assert.doesNotMatch(await prompt(), /look of the product was settled|drawn graphics/)
+  await p.change('decide', { about: 'pictures', choice: 'drawn graphics', reason: 'no allowed tool could generate any', step: 'design' })
+  const told = await prompt()
+  assert.deepEqual(told.split('## How the look of the product was settled\n')[1].split('\n\n')[0], '- {"about":"pictures","choice":"drawn graphics","reason":"no allowed tool could generate any"}')
+  assert.match(told, /the pick was made without seeing pictures, say so/)
+  const next = await p.read()
+  assert.doesNotMatch(reportPrompt({ ...next, cycle: 2, end: { reason: 'period' } }, 'en'), /look of the product was settled/)
+})
+
 // ---- The report at the handover
 
 const LEGACY_REPORT = Object.fromEntries(['what', 'why', 'value', 'appeal', 'audience'].map((key) => [key, { line: `${key} line`, detail: `${key} detail` }]))
