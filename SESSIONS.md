@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omkhours | srv2304254 | autopilot | 2027-01-02T10:06Z | 2027-01-02T10:09Z | T1063 | gusta-session-start-omkhours-bf9634d4 | 19781dafd104 | 04750ffaaaf0e51f70848b83 |
+| omkhours | srv2304254 | autopilot | 2027-01-02T10:06Z | 2027-01-02T10:11Z | - | gusta-session-start-omkhours-bf9634d4 | f28b6cd78617 | 04750ffaaaf0e51f70848b83 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -111,8 +111,10 @@ gusta-kind: sessions
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T1062 | omkhours | gusta-session-start-omkhours-bf9634d4 | 64d4f1fd45b0 | 2027-01-02T10:08Z |
+| T1063 | omkhours | gusta-session-start-omkhours-bf9634d4 | f28b6cd78617 | 2027-01-02T10:11Z |
 
 ## log
+- 270102 T1063 done
 - 270102 T1062 done
 - 270102 ended the reservation of splitbld at 2027-01-02T09:56Z
 - 270102 gusta-create-task ARCH r127 WEB r137: T1062 T1063
@@ -132,4 +134,3 @@ gusta-kind: sessions
 - 270102 T1055 done
 - 270102 T1056 done
 - 270102 T1054 done
-- 270102 inbox T1045 suggest: the omakase report tells how the look was settled (T1053)
