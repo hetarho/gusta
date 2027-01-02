@@ -112,6 +112,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270102 sketch omakase-short-periods start
 - 270102 ideation split-build-session converted: ARCH-75, T1060 T1061
 - 270102 gusta-update-ssot ARCH start
 - 270102 sketch split-build-session start
@@ -130,5 +131,4 @@ gusta-kind: sessions
 - 270101 T1052 done
 - 270101 ended the reservation of omkq at 2027-01-01T23:32Z
 - 270101 T1049 done
-- 270101 T1048 done
 - 270101 T1048 done
