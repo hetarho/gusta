@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omerase | srv2304254 | autopilot | 2027-01-02T02:58Z | 2027-01-02T03:29Z | T1057 | gusta-session-start-omerase-5e357961 | 24f38e94e1b8 | 8f7018b4fcd3df374eda9335 |
+| omerase | srv2304254 | autopilot | 2027-01-02T02:58Z | 2027-01-02T03:29Z | - | gusta-session-start-omerase-5e357961 | 24f38e94e1b8 | 8f7018b4fcd3df374eda9335 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -113,8 +113,10 @@ gusta-kind: sessions
 | T1054 | omerase | gusta-session-start-omerase-5e357961 | 8d3355f774be | 2027-01-02T03:08Z |
 | T1056 | omerase | gusta-session-start-omerase-5e357961 | 0b1e41ed84f2 | 2027-01-02T03:11Z |
 | T1055 | omerase | gusta-session-start-omerase-5e357961 | 065cc690f333 | 2027-01-02T03:22Z |
+| T1057 | omerase | gusta-session-start-omerase-5e357961 | 24f38e94e1b8 | 2027-01-02T03:29Z |
 
 ## log
+- 270102 T1057 done
 - 270102 T1055 done
 - 270102 T1056 done
 - 270102 T1054 done
@@ -134,4 +136,3 @@ gusta-kind: sessions
 - 270101 T1050 done
 - 270101 T1044 done
 - 270101 T1043 done
-- 270101 update-ssot ARCH r124 WEB r135; create-task T1043 to T1049
