@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-short-periods
-> st:open@270102 | stage:1 | An omakase project can also be given 3, 6 or 12 hours
+> st:converted@270102 | stage:3 | An omakase project can also be given 3, 6 or 12 hours
 
 ## vision
 Problem: the shortest period of an omakase project is one day. Target: an owner who wants a small product the same day. Value: the owner can hand over a shorter piece of time.
@@ -15,15 +15,15 @@ Problem: the shortest period of an omakase project is one day. Target: an owner 
 - v1: six periods in the start sheet, in Give more, in the CLI and wherever the chosen period is told, in hours below one day / not: a free number of hours, a shorter time for the proposal, another default than 3 days
 
 ## views
-- -
+- [o] b-two-groups: hours in one labelled row, days in the next → omakase-short-periods/b-two-groups.html
+- [x] a-one-row: six periods in one wrapping row ← the owner picked the two rows
 
 ## prototype
 - -
 
 ## domains
-- [o] ARCH: ARCH-59, the periods the owner can choose, and the time kept for the review and the deployment
-- [o] WEB: WEB-68, the choice of the period in the start sheet, and in Give more WEB-70
+- [o] ARCH: ARCH-59, the periods the owner can choose, and at least one hour kept for the review and the deployment →ARCH
+- [o] WEB: WEB-68, the two rows of periods in the start sheet and in Give more, and the words for a period →WEB
 
 ## open
-- Which layout of the six periods: a-one-row or b-two-groups (recommended)?
-- The last tenth of 3 hours is 18 minutes for the review and the deployment. Recommended: a tenth of the period, and at least one hour. Not measured.
+- -
