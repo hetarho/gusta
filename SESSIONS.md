@@ -7,7 +7,6 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| coreplay | srv2304254 | autopilot | 2027-01-02T16:39Z | 2027-01-02T16:41Z | - | gusta-session-start-coreplay-b9d7b431 | 9ed76a9a65c8 | 24697a3f8ba9b46d687e7917 |
 | artrole | srv2304254 | autopilot | 2027-01-02T16:42Z | 2027-01-02T16:57Z | - | gusta-session-start-artrole-026fd91d | 0eefc20d03f5 | e8a7bc9681af4a5bf575d983 |
 
 ## inbox
@@ -114,7 +113,6 @@ gusta-kind: sessions
 ## reserved
 | tag | at | lanes | tasks |
 |---|---|---|---|
-| coreplay | 2027-01-02T16:39Z | - | T1078 |
 | artrole | 2027-01-02T16:52Z | - | T1080 |
 
 ## unlanded
@@ -126,6 +124,7 @@ gusta-kind: sessions
 | T1080 | artrole | gusta-session-start-artrole-026fd91d | 0eefc20d03f5 | 2027-01-02T16:57Z |
 
 ## log
+- 270102 ended the reservation of coreplay at 2027-01-02T16:59Z
 - 270102 T1080 done
 - 270102 T1079 done
 - 270102 T1078 done
@@ -145,4 +144,3 @@ gusta-kind: sessions
 - 270102 T1065 done
 - 270102 T1072 done
 - 270102 T1064 done
-- 270102 ideation omakase-core-play converted
