@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1062 | The longest period is chosen in a row of hours and a row of days | WEB ARCH | - | todo |
+| T1062 | The longest period is chosen in a row of hours and a row of days | WEB ARCH | - | doing@270102.omkhours |
 | T1063 | An omakase project can be given 3, 6 or 12 hours | ARCH WEB | T1060,T1062 | todo |
 
 ## work

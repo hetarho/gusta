@@ -106,6 +106,29 @@ it('stands above the input box, says everything before the press, and sends one 
   expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: 'A map of sounds', language: 'en', press: expect.any(String) }]);
 });
 
+it.each([
+  ['en', 'Hours', 'Days', ['3 hours', '6 hours', '12 hours'], ['1 day', '3 days', '7 days']],
+  ['ko', '시간', '일', ['3시간', '6시간', '12시간'], ['1일', '3일', '7일']],
+] as const)('shows and selects across period rows in %s', async (lang, hoursLabel, daysLabel, hours, days) => {
+  const app = await mount({ sheet: { ...SHEET, hours: [3, 6, 12, 24, 72, 168] } });
+  await act(async () => app.store.setLanguage(lang));
+  await app.press(t(lang, 'omakase'));
+  const groups = [...app.dialog()!.querySelectorAll('[role="group"]')];
+  expect(groups.map(group => group.getAttribute('aria-label'))).toEqual([hoursLabel, daysLabel]);
+  expect(groups.map(group => [...group.querySelectorAll('button')].map(button => button.textContent))).toEqual([hours, days]);
+  expect(app.dialog()!.querySelector('[aria-pressed="true"]')!.textContent).toBe(days[1]);
+  await app.press(hours[2]);
+  expect([...app.dialog()!.querySelectorAll('[aria-pressed="true"]')].map(button => button.textContent)).toEqual([hours[2]]);
+  await act(async () => app.submit().click());
+  expect(app.starts[0]!.body).toMatchObject({ hours: 12 });
+});
+
+it('keeps the labelled days row when the server offers only days', async () => {
+  const app = await mount();
+  await app.press('Yammy Omakase');
+  expect([...app.dialog()!.querySelectorAll('[role="group"]')].map(group => group.getAttribute('aria-label'))).toEqual(['Days']);
+});
+
 it('sends the Korean chosen in this browser alone, with the period and the direction', async () => {
   const app = await mount();
   await act(async () => app.store.setLanguage('ko'));

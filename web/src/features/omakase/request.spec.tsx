@@ -1,5 +1,7 @@
 // The request to the owner at the end of an omakase project's work, and the list of its decisions (WEB-70).
-import { act } from 'react';
+import { act, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { Period, dayLabel } from './OmakaseStart';
 import { expect, it, vi } from 'vitest';
 import fixture from '../../api/__fixtures__/omakase.json';
 import { HttpError } from '../../api/transport';
@@ -17,6 +19,26 @@ const report = {
 };
 const presented = { ...asking, ask: { ...asking.ask, report } };
 const DECISIONS = [...asking.decisions, { id: 'd2', at: '2030-01-02T00:00:00.000Z', about: 'Order', choice: 'Newest first', reason: 'It is read daily.' }];
+
+it('offers both rows in the shared more-period control and formats short periods in both languages', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  function Example() {
+    const [value, pick] = useState(72);
+    return <Period lang="en" choices={[3, 6, 12, 24, 72, 168]} value={value} pick={pick} disabled={false} />;
+  }
+  await act(async () => root.render(<Example />));
+  expect([...host.querySelectorAll('[role="group"]')].map(group => group.getAttribute('aria-label'))).toEqual(['Hours', 'Days']);
+  await act(async () => [...host.querySelectorAll('button')].find(button => button.textContent === '3 hours')!.click());
+  expect([...host.querySelectorAll('[aria-pressed="true"]')].map(button => button.textContent)).toEqual(['3 hours']);
+  for (const hours of [3, 6, 12]) {
+    expect(dayLabel('en', hours)).toBe(`${hours} hours`);
+    expect(dayLabel('ko', hours)).toBe(`${hours}시간`);
+  }
+  await act(async () => root.unmount());
+  host.remove();
+});
 
 it('shows the purpose, the address, what landed, what was left out with its reason and what does not work', async () => {
   const app = await mount(asking);

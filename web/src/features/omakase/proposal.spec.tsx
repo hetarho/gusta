@@ -37,6 +37,13 @@ it('shows all seven parts, puts the consent and answers above the composer and r
   expect(app.dialog()!.textContent).toContain(plan.who);
 });
 
+it.each([3, 6, 12])('names %s hours in the approval line in both languages', async hours => {
+  const app = await open({ ...initial, hours });
+  expect(app.host.querySelector('.chat-input')!.textContent).toContain(`${hours} hours of provider quota`);
+  await act(async () => app.store.setLanguage('ko'));
+  expect(app.host.querySelector('.chat-input')!.textContent).toContain(`${hours}시간`);
+});
+
 it('reads the revision from a refused approval, announces it once and lets the owner check the earlier version', async () => {
   const app = await open(initial);
   const live = app.card()!.querySelector('[role="status"]')!;

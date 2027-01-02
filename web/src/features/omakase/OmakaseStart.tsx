@@ -64,7 +64,7 @@ let pendingStart: { values: string; press: string } | null = null;
 /** The same press can go through at once after these. The others stand until something else has changed. */
 const canPressAgain = ({ reason }: OmakaseRefused) => reason === 'value' || reason === 'failed';
 
-export const dayLabel = (lang: Language, hours: number) => fill(t(lang, hours === 24 ? 'omakaseDay' : 'omakaseDays'), { n: hours / 24 });
+export const dayLabel = (lang: Language, hours: number) => fill(t(lang, hours < 24 ? 'omakaseHours' : hours === 24 ? 'omakaseDay' : 'omakaseDays'), { n: hours < 24 ? hours : hours / 24 });
 
 /** The longest period, as a row of buttons. */
 export function Period({ lang, choices, value, pick, disabled }: {
@@ -73,9 +73,17 @@ export function Period({ lang, choices, value, pick, disabled }: {
   return (
     <fieldset disabled={disabled}>
       <legend>{t(lang, 'omakasePeriod')}</legend>
-      <div className="chat-actions setting-choices">
-        {choices.map((option) => (
-          <button key={option} type="button" aria-pressed={option === value} onClick={() => pick(option)}>{dayLabel(lang, option)}</button>
+      <div className="period-rows">
+        {([
+          ['omakaseHoursRow', choices.filter((option) => option < 24)],
+          ['omakaseDaysRow', choices.filter((option) => option >= 24)],
+        ] as const).map(([label, options]) => options.length > 0 && (
+          <div key={label} className="chat-actions setting-choices period-row" role="group" aria-label={t(lang, label)}>
+            <span>{t(lang, label)}</span>
+            {options.map((option) => (
+              <button key={option} type="button" aria-pressed={option === value} onClick={() => pick(option)}>{dayLabel(lang, option)}</button>
+            ))}
+          </div>
         ))}
       </div>
     </fieldset>
