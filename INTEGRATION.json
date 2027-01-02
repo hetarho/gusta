@@ -3562,10 +3562,11 @@
       "branch": "gusta-session-start-omerase-5e357961",
       "head": "d87ababd815ee1489c44cf117cc71e305cf29d6a",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T03:39:06.116Z",
+      "status": "paused",
+      "at": "2027-01-02T03:39:07.979Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "unfinished"
     }
   },
   "gate": null,
