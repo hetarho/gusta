@@ -135,6 +135,7 @@ gusta-kind: sessions
 | T1070 | coreplay | gusta-session-start-coreplay-b9d7b431 | 082d78740bf7 | 2027-01-02T16:22Z |
 
 ## log
+- 270102 sketch design-routing start
 - 270102 T1070 done
 - 270102 T1077 done
 - 270102 T1069 done
@@ -154,4 +155,3 @@ gusta-kind: sessions
 - 270102 ended the reservation of omkhours at 2027-01-02T10:30Z
 - 270102 T1063 done
 - 270102 T1062 done
-- 270102 ended the reservation of splitbld at 2027-01-02T09:56Z
