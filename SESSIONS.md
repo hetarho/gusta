@@ -93,6 +93,7 @@ gusta-kind: sessions
 - 270101 suggest T1047: L3 quality ¦ 조정자 지침은 아직 화면 주소를 8개까지만 넣게 해, 9번째부터의 핵심 화면은 비교에서 보이지 않을 수 있습니다. ¦ 지침의 상한을 CLI와 같은 12개로 맞춥니다. ¦ skills/gusta-sketch/references/yammy.md의 "총 8개까지"를 12개로 고치고 설치 사본을 갱신합니다. T1047의 touches 밖이라 고치지 않았습니다.
 - 270101 decided T1048: L3 quality ¦ 웹 전체 검사에는 공동 최종 관문에서 실행할 빌드가 포함되어 있습니다. ¦ 웹 전체 검사는 공동 최종 관문에서 실행하고 이 단위에서는 영향 범위만 검사합니다. ¦ npm --prefix web ci는 수행했습니다. npm --prefix web run check는 빌드와 전체 웹 검사를 포함하므로 최종 관문에 인계합니다.
 - 270102 decided T1054: L4 record ¦ 접은 프로젝트의 삭제가 덜 끝난 채 같은 이름의 새 프로젝트가 생기면 worktree 홈 경로가 서로 같습니다. ¦ 다시 삭제할 때 처음에 확인한 옛 worktree와 세션 기록만 지우고 새 프로젝트의 것은 남깁니다. ¦ 홈을 통째로 지우면 새 프로젝트의 반영 전 작업이 사라집니다. 계획 파일에 worktree별 inode를 적어 같은 것만 지웁니다.
+- 270102 suggest T1054: L1 privacy ¦ Claude는 고친 파일의 사본을 프로필의 file-history/<세션 ID>/에 따로 둡니다. 지금 삭제는 projects/의 세션 기록만 지웁니다. ¦ 승인하면 접은 프로젝트의 세션에 딸린 file-history와 session-env 폴더도 함께 지웁니다. ¦ ARCH-74의 session records 범위에 이 폴더를 넣을지 정해야 합니다. 세션 ID로 정확히 짝지을 수 있습니다.
 
 ## requests
 - 261230 approve 31c6709c: - 261229 suggest ARCH-51: L2 experience ¦ 터미널 대화는 응답이 도는 동안 글을 받지 않고, /gusta-yammy 응답은 도중 입력을 읽지 않아 ARCH-13·ARCH-51의 규칙과 다릅니다. ¦ 승인하면 터미널 대화에서도 실행 중에 글을 써서 넘겨받고, Yammy 응답이 도는 중에 보낸 글을 바로 읽습니다. ¦ T866에서 코드로 확인했고 실제 실행은 하지 않았습니다. VS Code 대화는 보내는 즉시 넘겨받습니다(test/chat.test.mjs). 6ca8dc22의 "대화 id가 달라 넘겨받지 못한다"는 코드와 다릅니다: 채팅의 대화 id가 GUSTA_CONVERSATION으로 전달됩니다(src/tui-coordinator.mjs). 남은 곳은 src/tui.mjs의 입력과 askYammy의 도중 입력입니다. 안내는 지금 동작대로 고쳤습니다. 대안: 안내만 두기.
