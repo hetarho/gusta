@@ -9,7 +9,7 @@ import { OMAKASE, changeOmakase, chooseParticipants, isOmakase, nextOmakase, OMA
 import { turnsOf } from '../src/web-omakase.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
 import { commandHelp, runVibeCLI } from '../src/vibe-cli.mjs'
-import { plannedOmakase } from './helpers/omakase-record.mjs'
+import { answers, known, objection, passTrial, plannedOmakase, questions } from './helpers/omakase-record.mjs'
 
 const HOUR = 3600000, START = Date.parse('2030-01-01T00:00:00Z')
 const route = (tool, model, account = 'default') => ({ tool, account, model, effort: null })
@@ -44,7 +44,7 @@ test('the ranking for orchestrate names the first one, and an account at a limit
 // ---- The vote
 
 const CASE = { who: 'who', instead: 'instead', better: 'better' }
-const named = (name, more) => ({ name, ...CASE, ...more })
+const named = (name, more) => ({ name, known, ...CASE, ...more })
 const idea = (id, needs = []) => ({ id, name: id, needs })
 const said = (participant, round, more) => ({ participant, round, ...more })
 const IDEAS = [said('p1', 1, { ideas: [idea('a')] }), said('p2', 1, { ideas: [idea('b')] }), said('p3', 1, { ideas: [idea('c')] })]
@@ -117,8 +117,8 @@ async function project(t, participants = THREE, hours = 72, language) {
   // Up to the proposal that waits, and its approval.
   p.propose = async (count = 3) => {
     await ok('plan', plan(count))
-    await p.each('plan-review', () => ({ findings: [] }))
-    return ok('settle-plan', {})
+    await p.each('plan-review', challenged)
+    return passTrial(ok, await ok('settle-plan', { answers }))
   }
   p.approve = async () => ok('approve', { version: (await read()).proposals.at(-1).version })
   p.plan = async (count) => { await p.propose(count); await p.approve() }
@@ -160,7 +160,8 @@ async function project(t, participants = THREE, hours = 72, language) {
   }
   return p
 }
-const plan = (count) => ({ name: 'Tea Timer', purpose: 'Times tea', vision: ['line'], features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })) })
+const plan = (count) => ({ questions, name: 'Tea Timer', purpose: 'Times tea', vision: ['line'], features: Array.from({ length: count }, (_, index) => ({ title: `F${index + 1}`, want: 'want' })) })
+const challenged = () => ({ findings: [objection] })
 const passed = () => ({ findings: [{ text: 'small', blocking: false }] }), blocks = () => ({ findings: [{ text: 'does not start', blocking: true }] })
 
 test('a start needs two participants and a known period, and a project has one record', async (t) => {
@@ -202,9 +203,9 @@ test('every state leads to its next step, read again from the file each time', a
   await p.ok('plan', plan(2))
   assert.deepEqual(await p.next(), { state: 'planning', step: 'plan-review', missing: ['p2', 'p3'] })
   await p.no('participant', 'plan-review', { participant: 'p1', findings: [] })
-  await p.each('plan-review', passed)
+  await p.each('plan-review', challenged)
   assert.equal((await p.next()).findings.length, 2)
-  await p.ok('settle-plan', { features: plan(3).features })
+  await passTrial(p.ok, await p.ok('settle-plan', { answers: [{ ...answers[0], finding: '2' }], features: plan(3).features }))
   assert.deepEqual(await p.next(), { state: 'proposing', step: 'none' })
   await p.approve()
   assert.deepEqual(await p.next(), { state: 'building', step: 'foundation' })
@@ -518,8 +519,8 @@ test('another idea starts a new discussion that keeps what was turned down, and 
   assert.deepEqual((await p.next()).missing, ['p2', 'p3'])
   await p.ok('skip', { participant: 'p2' })
   assert.deepEqual((await p.next()).missing, ['p3'])
-  await p.each('plan-review', passed)
-  const { proposals } = await p.ok('settle-plan', {})
+  await p.each('plan-review', challenged)
+  const { proposals } = await passTrial(p.ok, await p.ok('settle-plan', { answers }))
   assert.deepEqual([proposals[1].version, proposals[1].plan.name, proposals[1].plan.who], [2, 'Song Book', 'who'])
   // The message about the first idea is no longer due, and its version approves nothing.
   assert.equal(await p.step(), 'none')
@@ -552,7 +553,7 @@ test('before the approval the work ends a day after the start, more or another',
 
 test('an older record at work goes on without a proposal, and one that plans comes to one', async (t) => {
   const older = async (p) => {
-    const { proposals, talk, ...record } = JSON.parse(await readFile(p.file, 'utf8'))
+    const { proposals, talk, trials, ...record } = JSON.parse(await readFile(p.file, 'utf8'))
     if (record.plan) for (const key of ['who', 'instead', 'better', 'without']) delete record.plan[key]
     await writeFile(p.file, JSON.stringify(record))
   }

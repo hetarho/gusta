@@ -3,6 +3,29 @@ import { OMAKASE, changeOmakase, nextOmakase } from '../../src/omakase.mjs'
 
 export const PARTICIPANTS = [['claude', 'opus'], ['codex', 'gpt-sol']].map(([tool, model]) => ({ tool, account: 'default', model, effort: null }))
 
+export const known = [
+  { product: 'A', fate: 'succeeded', why: 'Immediate result', sure: true },
+  { product: 'B', fate: 'failed', why: 'Long setup', sure: false },
+]
+export const questions = [
+  { question: 'Fast?', trial: 'Measure duration', mark: 'Under ten seconds', by: 'script' },
+  { question: 'Worth returning?', trial: 'Blind choice', mark: 'Chosen twice', by: 'sessions' },
+]
+export const objection = { text: 'Too slow', objection: true }
+export const answers = [{ finding: '1', answer: 'Removed setup' }]
+export const measured = (question) => ({ question, value: '2', met: true, how: 'Two runs', limits: 'Small sample' })
+
+export async function passTrial(change, record) {
+  if (record.state === 'proposing') return record
+  const { id, questions } = record.trials.at(-1)
+  await change('trial', { id, state: 'working' })
+  record = await change('trial', { id, state: 'done', branch: `trial/${id}`, commit: 'abc', results: questions.map(measured) })
+  for (const participant of nextOmakase(record, Date.parse(record.changedAt)).missing) {
+    await change('trial-review', { id, participant, holds: questions.map(() => true), text: 'Verified' })
+  }
+  return change('settle-trial', { id, action: 'propose' })
+}
+
 // The record of an omakase project whose proposal of `features` is approved, or still waits with `approved` false, without a session. Without `language` it is an
 // older record, which has none. Returns change(step, input).
 export async function plannedOmakase(runtime, now, { features = 2, participants = PARTICIPANTS, language, approved = true } = {}) {
@@ -14,11 +37,11 @@ export async function plannedOmakase(runtime, now, { features = 2, participants 
   let record = await change('start', { hours: 24, participants, language })
   while (record.state === 'discussing') {
     const { discussion, round, missing: [participant] } = nextOmakase(record, now())
-    record = await change('message', { participant, discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ name: `idea of ${participant}`, who: 'who', instead: 'instead', better: 'better' }] } : {}) })
+    record = await change('message', { participant, discussion, round, line: 'line', text: 'text', ...(round === 1 ? { ideas: [{ known, name: `idea of ${participant}`, who: 'who', instead: 'instead', better: 'better' }] } : {}) })
   }
-  await change('plan', { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: Array.from({ length: features }, (_, index) => ({ title: `Title ${index + 1}`, want: `want ${index + 1}` })) })
-  await change('plan-review', { participant: 'p2', findings: [] })
-  const { proposals } = await change('settle-plan', {})
+  await change('plan', { questions, name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: Array.from({ length: features }, (_, index) => ({ title: `Title ${index + 1}`, want: `want ${index + 1}` })) })
+  await change('plan-review', { participant: 'p2', findings: [objection] })
+  const { proposals } = await passTrial(change, await change('settle-plan', { answers }))
   if (approved) await change('approve', { version: proposals.at(-1).version })
   return change
 }
