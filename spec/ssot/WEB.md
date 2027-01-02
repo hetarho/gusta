@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r138 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r139 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1193,7 +1193,7 @@ gusta-first: [1, 2, 5]
     - Each question stands with its result in words: passed, or passed after a change, with what was missed and changed. Below it are the measured value, the mark and who judged it. The result is never told by colour alone.
     - Below the questions stands the strongest objection with its answer. Where the proposal departs from the owner's direction, a line says so with the reason.
     - A button opens the tried core in a tab of its own, where it can be opened. It says that this is a trial without look or sound. Trying it is no condition of any answer.
-      - The server serves it from its branch on the press, as it serves a showcase, for the owner alone. When it cannot, it says why and the sheet stays as it is.
+      - The server serves it from its branch on the press, as it serves a showcase →=WEB-6. Only a trusted device can ask for it. Anyone who has the address can open it while it is served. It stops at the latest when the owner answers the proposal. When it cannot, it says why and the sheet stays as it is.
     - All else of the proposal folds into one line that opens it. Opening it is no condition either.
     - A version that changes what was tried says above the questions that the results are of the core before it.
     - A proposal without trials, from before they existed or of a later cycle that tried nothing, shows its parts unfolded and has none of this.
@@ -1322,6 +1322,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r139 270102 WEB-73✎ The tried core was served for the owner alone → only a trusted device asks for it, and its address is open as that of a showcase.
 - r138 270102 WEB-73✎ The proposal was the words of the plan alone → the results of the trials come first, with a button to the tried core, and the plan folds. · WEB-68✎ The press covered a discussion → also a small trial, which has a word of its own among the steps.
 - r137 270102 WEB-68✎ The periods were one row of days → two rows, hours and days. · WEB-73✎ The period on Approve was named in days → in hours below one day.
 - r136 270102 WEB-70✎ Put away left the folder and the conversations → deletes what the project holds on the server. · WEB-4✎ One more event for a notice: a deletion that left something. · WEB-7✎ WEB-25✎ WEB-48✎ Folder, conversations and product data never deleted by a removal → an omakase project that is put away is the exception.

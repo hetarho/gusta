@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r128 | Development and verification rules for the GUSTA kit.
+> r129 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -1005,9 +1005,9 @@ gusta-first: [1, 3, 5]
       - On a server set up earlier the check names them, and they are installed as any system package is, after the owner allowed it →=ARCH-18.
       - Where no picture can be taken, the look goes on from the code. The record and the report say that the product was not seen. A look that fails never stops the work.
     - Step 5: The other participants review the whole before the first deployment, and the orchestrator has blocking findings repaired.
-      - A finding blocks when the product does not start, a landed feature does not work, a key flow cannot be finished by the person it is for, the settled look is not carried through, a screen is plainly unfinished, or the product goes past what it may need →=ARCH-73.
+      - A finding blocks when the product does not start, a landed feature does not work, a key flow cannot be finished by the person it is for, the settled look is not carried through, a screen is plainly unfinished, a question that the product stands or falls by misses its mark →=ARCH-76, or the product goes past what it may need →=ARCH-73.
       - The reviewers get the newest pictures of the key screens.
-      - After a repair the review looks again. In the review after the second repair only the first two and the last of these block, and one that still does ends the work without a deployment. ← a product that works is worth showing to the owner with its flaws named
+      - After a repair the review looks again. In the review after the second repair only a product that does not start, a landed feature that does not work and a product past its limits block, and one that still does ends the work without a deployment. ← a product that works is worth showing to the owner with its flaws named
       - Findings that do not block are told to the owner.
     - Step 6: The product is published →=WEB-48. At handover the orchestrator reports on the product, with what became different from the approved proposal and why, and the owner is asked →=WEB-70.
   - One agent alone never decides what to build.
@@ -1023,7 +1023,7 @@ gusta-first: [1, 3, 5]
       - A common kind of app, such as a to-do list, a notepad, a timer or a habit tracker, is named only with a clear difference from those that exist. ← without this the participants met at the safest idea
     - Objections: each one answers all ideas, and may withdraw its own. It says whether the person would really change from what they use now.
     - Revision: each one improves its own ideas by the objections, may take over parts of the ideas of others, and may withdraw its own. An idea keeps its name, and no new idea is added. ← an objection that can only end an idea leaves the harmless one
-    - Vote: each one ranks the ideas left by the bar →=ARCH-71, within the owner's direction and taste: would the person choose the product, keep using it and miss it if it were gone. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
+    - Vote: each one ranks the ideas left by the bar →=ARCH-71, within the owner's taste. An idea that departs from the owner's direction says why it serves the owner's aim better, and is ranked as the others are: would the person choose the product, keep using it and miss it if it were gone. The idea with the most points wins. A tie goes to the idea that the orchestrator ranked higher.
       - The time never counts for or against an idea. A large one is cut to a first version in the plan. ← a limit on time made the smallest idea win
       - Each one also rejects every idea that the person would not miss. An idea is out when more than half of the other participants that voted reject it. Its author's own rejection does not count.
       - When the vote leaves no idea, a second discussion follows, as when every idea was withdrawn. It is told why the first ideas fell.
@@ -1234,29 +1234,34 @@ gusta-first: [1, 3, 5]
   - What makes an expert is asked for as steps and evidence. No prompt relies on the name of a role. ← accurate material and a fixed question helped more than a role name (measured 261231)
   - Known products: each idea names at least one of its kind that succeeded and one that failed, and what made the difference. The sessions have no web, so this is told as recalled, and a fact that is not certain is marked so.
   - Questions: the plan names two or three that decide whether the product stands or falls, the riskiest first. Each has a trial, and a mark that says what passes.
+    - They come from the difference between the known products that succeeded and those that failed, whatever the kind.
+    - One of them asks what people love this kind of product for and return to it for, past the first use. Where no trial can measure that, the plan names the nearest sign that can be measured, and the result says that it is only a sign. ← a game can be clear, fair and hard, and still be dull
     - The questions fit the kind of product. A game: does skill matter, does it grow harder, is it clear from the first move. A tool: is a real task done faster or better than with what the person uses now. Content: is it picked blind over what they read now. A service: how soon does the first visit reach the value.
     - The marks are settled before anything is made and do not change after a trial. ← a mark set afterwards fits whatever was made
-    - A trial gives a result that can be run again: by a script, or by sessions that compare without knowing which is which.
-  - Objection: in the review of the plan one participant argues why the product will fail. It is one that did not name the idea, where there is one, and never the orchestrator. The orchestrator answers with evidence or with a change.
+    - A trial gives a result that can be made again: by a script, or by sessions that compare without knowing which is which. The plan says which of the two. A script is taken wherever one can measure.
+  - Objection: in the review of the plan one participant argues why the product will fail. It is one that did not name the idea, where there is one, and never the orchestrator. The orchestrator answers with evidence or with a change, and nothing is tried before it has.
   - Trial: one conversation builds the core that the questions need and runs the trials. It has no look, no feature beyond the core, no account and no stored data.
-    - It works on a branch of its own that never lands. The foundation and the features read it for its rules and build anew.
+    - It works on a branch of its own that never lands. The foundation and the features read how the core behaves there and build anew. The branch stays until the project is put away, as an exception to →~ARCH-33.
+    - Its end asks the owner nothing and makes no proposal that waits →~ARCH-50.
     - It falls within the time that the discussion and the plan have before the approval →=ARCH-59. The press that starts the project covers its provider quota, and covers no publishing.
     - Each question gets its measured result, how it was measured and the limits of that.
     - The other participants read the core and the results, and say for each question whether its mark is met. A question passes when the result meets the mark and more than half of those who spoke agree.
   - After a trial in which every question passed, the plan becomes the proposal. A missed one leaves two ways: a change of the core, tried again, or dropping the idea. A new feature or an explaining text is no answer to it.
-    - An idea is changed and tried again at most once. After a second miss it is dropped.
+    - An idea is changed and tried again at most once, without a second review of its plan. After a second miss it is dropped. The plan of the next idea has its own review.
     - At most two ideas are tried for one proposal: the one that won the vote, then the next in its order. When neither passes, the owner is asked, with the results. ← an unfit product must not be proposed because the time ran out
-    - A trial that could not be run is no pass and counts as a try. Its question is told as not tried.
+    - A trial that could not be run is no pass and counts as a try. Its question is told as not tried. One that the owner stopped, or that a limit or a restart cut, goes on and costs no try.
   - In the talk about the proposal the questions, marks and results stay as they were. A new version that changes what was tried says that the results are of the core before it.
   - On the finished product the trials run again at each look →=ARCH-59, by a command that the architecture names beside the one that serves the product →=ARCH-72. The core runs it, without a browser.
-    - The participants get the results. The bar →=ARCH-71 is not reached while a question misses its mark or was not run there.
-    - Where the command itself cannot run on the machine, the participants judge without it, and the report says which questions were not tried on the finished product.
-    - In the last review a question that misses its mark blocks as an unfinished screen does →=ARCH-59.
-    - A participant that saw pictures and code alone says so and calls no use of the product good from them.
+    - The participants get the results. The bar →=ARCH-71 is not reached while a question misses its mark or has no result there, also where nobody could speak.
+    - A command that is not named, fails, takes too long or does not measure what the question asks gives no result. ← a broken command must not open the way that it guards
+    - A question whose trial is a comparison by sessions is judged by the participants there.
+    - Only where the machine itself cannot run the command do the participants judge without it. The report then says which questions were not tried on the finished product.
+    - A participant says what it had: pictures, code and the results. It calls no use of the product good that no result shows.
   - A later cycle →=ARCH-59 tries only a question that is new or that the finished product missed.
-  - A record that had a proposal before this step existed has no trials, and its work goes on as before.
+  - A record whose plan was settled before this step existed has no questions, and its work goes on as before.
 
 ## chg
+- r129 270102 ARCH-76✎ The examples by kind named the questions → the difference between known products does, and one asks why people return. A command that could not run left the bar to the participants → only a machine that cannot run it does. · ARCH-59✎ The vote ranked within the owner's direction → an idea may depart from it with its reason.
 - r128 270102 ARCH-76+ Nobody tried what a product stands or falls by, and every judge saw pictures and code alone → two or three questions with marks are tried on a bare core before the proposal and again on the finished product. · ARCH-59✎ Nothing was built before the approval → the bare core alone is. · ARCH-71✎ The bar named look, states and flows → also those questions.
 - r127 270102 ARCH-59✎ The longest period was 1, 3 or 7 days → also 3, 6 or 12 hours. The last tenth was kept for the review and the deployment → a tenth, and at least one hour.
 - r126 270102 ARCH-75+ ARCH-12✎ ARCH-43✎ ARCH-51✎ One native session planned and built a proposal of an omakase project → a new one builds it once its tasks are published.
