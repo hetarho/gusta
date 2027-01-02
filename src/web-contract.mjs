@@ -167,9 +167,14 @@ import { ENV } from './env-names.mjs'
  * @property {{version: number, at: string, cycle: number, discussion: number, plan: {name: string, purpose: string, who: string,
  *   instead: string, better: string, features: {title: string, want: string}[], without: string[]},
  *   changes: {part: string, kind: 'new' | 'changed' | 'gone', text: string}[], approvedAt: string | null,
+ *   questions?: {question: string, mark: string, state: 'passed' | 'changed' | 'untried', value: string, how: string,
+ *   limits: string, judges: string[], missed: string | null, change: string | null}[],
+ *   objection?: {text: string, answer: string} | null, departure?: {what: string, why: string, better: string} | null,
+ *   beforeCore?: boolean, canOpen?: boolean,
  *   turnedDown: {at: string, text: string | null} | null}[]} proposals every version of what was proposed (WEB-73), the newest
  *   last. The numbers go on over ideas and cycles. The versions of one proposal share `cycle` and `discussion`. `changes`:
- *   from the version before, [] in the first one of a proposal
+ *   from the version before, [] in the first one of a proposal. Only the newest has the five trial fields, with participant
+ *   ids as judges. Without trials these are [], null, null, false, false. For an end by trials, ask.missing lists misses by idea.
  * @property {{id: string, at: string, cycle: number, discussion: number, by: string, text: string, answers?: string[],
  *   version?: number}[]} talk what was written about the proposals. `by`: `owner` or a participant id. `answers`: the ids of
  *   the owner's messages it answers. `version`: the one it brought
@@ -204,6 +209,8 @@ import { ENV } from './env-names.mjs'
  *   `away` takes `{ yes: true }`: the project leaves the list, and its folder, its conversations and the product's data are
  *   then deleted in the background (ARCH-74). What stays is told in one notice of the lobby. `approve` takes `{ version }`, the one the device shows, and `another` `{ text? }`, while
  *   the state is `proposing`. A message of the owner in the room is part of the talk then.
+ *   `POST /api/rooms/:id/omakase/trial` takes { version } from a trusted device and answers { address } when ready.
+ *   Refusals after the trust check use CONTRACT.omakaseTrialRefusals. The start covers trial quota, only approval covers publishing.
  *   `POST /api/rooms/:id/omakase/language` with `{ language }` sets the language of what is written from then on and answers
  *   `{ changed }`: false when it is the recorded one already, and for work without a recorded one or that has ended.
  *   A refusal carries `reason`, a key of CONTRACT.omakaseRefusals with its status. `trusted` is checked first and answers

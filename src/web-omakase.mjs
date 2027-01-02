@@ -5,7 +5,7 @@
 // src/web-yammy.mjs each proposal. The record says what is due, so a restart goes on from there.
 // The owner's press covers one publishing of what was reviewed (WEB-48). `consent` alone says whether a request falls under
 // it, from what the server keeps: the record can only narrow it, because the project's sessions can write that file.
-// The owner is asked twice: about the proposal, before anything is built (WEB-73), and at the end (WEB-70). What the owner
+// The owner is asked twice: about the proposal, after the trial (WEB-73), and at the end (WEB-70). What the owner
 // writes is part of the talk while a proposal waits and advice while the work goes on. Each answer of the owner is a change of
 // the record, which the loop then follows.
 import { createHash, randomInt, randomUUID } from 'node:crypto'
@@ -32,6 +32,7 @@ import { CONTRACT, webStateDir } from './web-contract.mjs'
 import { isHeld, oneLine } from './web-kit.mjs'
 import { lobbyDirectory } from './web-lobby.mjs'
 import { createLooks } from './web-omakase-look.mjs'
+import { createTrialHost, evidenceOf, markOf, missedTrials, trialHead, trialsEnded, trialTurns } from './web-omakase-trial.mjs'
 import { askCore } from './web-yammy.mjs'
 import { proposalDue } from './yammy-run.mjs'
 
@@ -58,9 +59,11 @@ function settledName(record) {
   return typeof name === 'string' && [...name.replace(/[\p{C}\p{Zl}\p{Zp}\s]+/gu, ' ').trim()].slice(0, NAME_LENGTH).join('').trim() || null
 }
 
+const TRIAL_STEPS = ['trial', 'trial-review', 'settle-trial']
 // One of CONTRACT.omakaseSteps. A project that the owner has answered stands where it stood then.
 function stepOf(record, { state, step }) {
   if (!isOmakase(record)) return record.end ? 'asking' : 'resting'
+  if (TRIAL_STEPS.includes(step)) return 'trying'
   return step === 'wait' ? 'waiting' : step === 'foundation' || step === 'design' ? step : state
 }
 const inCycle = (record, state) => record.features.filter(feature => feature.cycle === record.cycle && (!state || feature.state === state))
@@ -111,7 +114,8 @@ export function viewOf(record, at, t, address = null) {
       message: messages.find(({ ideas }) => ideas.some(idea => idea.id === id)).id,
       withdrawn: withdrawn === null ? null : { reason: withdrawn, message: messages.find(message => message.participant === participant && message.withdraw.some(({ idea }) => idea === id)).id } }))),
     product: { name: settledName(record) ?? '', purpose: product.purpose },
-    proposals: (record.proposals ?? []).map(proposalView),
+    proposals: (record.proposals ?? []).map((proposal, index, all) => ({ ...proposalView(proposal),
+      ...(index === all.length - 1 && evidenceOf(record, proposal)) })),
     talk: (record.talk ?? []).map(({ id, at, cycle, discussion, by, text, answers, version }) => ({ id, at, cycle, discussion, by, text, ...(answers && { answers }), ...(version && { version }) })),
     answering: voteDue.step === 'answer-owner',
     features: record.features.map(({ id, title, want, state, reason }) => ({ id, title, want, state, reason })),
@@ -123,7 +127,7 @@ export function viewOf(record, at, t, address = null) {
     ask: end && { deployed: end.deployed, reason: end.deployed ? null : end.reason, address: end.deployed ? address : null, purpose: product.purpose || record.plan?.purpose || '',
       landed: inCycle(record, 'landed').map(({ title }) => title),
       left: inCycle(record).filter(({ state }) => state !== 'landed').map(({ title, reason }) => ({ title, reason: reason ?? t('The work ended before it had landed.', '반영되기 전에 작업이 끝났습니다.') })),
-      missing: missingOf(record), ...(report && { report }) },
+      missing: end.reason === 'trials' ? missedTrials(record, t) : missingOf(record), ...(report && { report }) },
   }
 }
 
@@ -155,12 +159,16 @@ export function turnsOf(record, at, t) {
   }
 
   const { plan } = record, reviews = kind => record.reviews.filter(review => review.kind === kind && review.cycle === cycle)
-  // Each idea that the owner turned down in this cycle had a plan and a review of its own.
-  const drafts = 1 + (record.proposals ?? []).filter(proposal => proposal.cycle === cycle && proposal.turnedDown).length
-  if (plan && ['plan-review', 'settle-plan'].includes(due.step)) {
-    turns.push({ key: drafts > 1 ? `plan/${cycle}/${drafts}` : `plan/${cycle}`, messages: [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)], answer: features(plan) })
+  // Rejected and dropped ideas have a plan and a review of their own.
+  const drafts = 1 + (record.trials ?? []).filter(trial => trial.cycle === cycle && trial.outcome === 'dropped').length + (record.proposals ?? []).filter(proposal => proposal.cycle === cycle && proposal.turnedDown).length
+  if (plan && ['plan-review', 'settle-plan', ...TRIAL_STEPS].includes(due.step)) {
+    const marks = plan.questions?.map(question => markOf(question, t)).join('\n')
+    turns.push({ key: drafts > 1 ? `plan/${cycle}/${drafts}` : `plan/${cycle}`, messages: [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)],
+      answer: [features(plan), marks].filter(Boolean).join('\n\n') })
   }
-  if (plan && record.features.some(feature => feature.cycle === cycle)) {
+  turns.push(...trialTurns(record, t, said, found, features))
+  const tried = record.trials?.some(trial => trial.cycle === cycle && trial.discussion === record.discussion && trial.outcome === 'passed')
+  if (!tried && plan && record.features.some(feature => feature.cycle === cycle)) {
     const messages = reviews('plan').filter(({ round }) => round === drafts).map(({ participant, findings }) => said(participant, t('Review of the plan', '계획 검토'), found(findings)))
     turns.push({ key: `settled/${cycle}`, messages: messages.length ? messages : [said(record.orchestrator, t('Plan', '계획'), `${plan.name}: ${plan.purpose}`)],
       answer: [t(`The plan of "${plan.name}" is settled.`, `"${plan.name}"의 계획을 확정했습니다.`), ...(plan.answers?.length ? [list(plan.answers.map(({ answer }) => answer))] : []), features(plan)].join('\n\n') })
@@ -181,6 +189,7 @@ function headOf(record, name, t) {
   const feature = record.features.find(({ id }) => id === name)
   if (feature) return { title: feature.title, text: feature.want }
   const { findings = [] } = nextOmakase({ ...record, waitUntil: null }, 0)
+  if (name === 'trial') return trialHead(record.trials.at(-1), t)
   return { foundation: () => ({ title: t('Foundation', '기초'), text: t('The architecture, the checks and the settings of the project.', '프로젝트의 구조, 검사, 설정입니다.') }),
     design: () => ({ title: t('Look', '디자인'), text: t('At least three looks of the key screens are made and compared by pictures, and one becomes the design of the product.', '핵심 화면의 디자인을 세 가지 이상 만들어 사진으로 비교하고, 하나를 골라 이 제품의 디자인으로 남깁니다.') }),
     repair: () => ({ title: t(`Repair ${record.repairs + 1}`, `수리 ${record.repairs + 1}`), text: findings.map(({ text }) => `- ${text}`).join('\n') }),
@@ -193,6 +202,7 @@ export async function create(context) {
   const erasureFile = path.join(webStateDir(env), 'omakase-erasures.json')
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const looks = createLooks({ env, settings: context.settings, access, deps: deps.omakaseLooks })
+  const trials = createTrialHost({ access, services, settings: context.settings, clock, read, run: deps.trialBranch })
   // Project id → { conversation, consent, reviewed, published, proposed, asked }. `consent`: { cycle, at } while the press that
   // approved the proposal still covers a publishing. `reviewed`: { cycle, commit }, the tip of the release branch at the review
   // that the loop itself started and that found nothing blocking. `published`: the same of the publishing that used the consent
@@ -259,6 +269,7 @@ export async function create(context) {
   }
   async function read({ id, root }) {
     const record = await recordIn(root)
+    await trials.sync(id, record)
     known.set(id, { name: settledName(record), room: roomOf(record, clock()) })
     return record
   }
@@ -429,9 +440,11 @@ export async function create(context) {
     const { id } = project, { cycle, discussion } = record.proposals.at(-1), { conversation, proposed } = kept.get(id), key = `${cycle}/${discussion}`
     if (!services.notices || proposed === key) return
     const t = await wordsOf(record), { proposals } = await shown(project, record), { name } = proposals.at(-1).plan
+    const trial = proposals.at(-1).questions.length > 0
     await services.notices.yammy(id, { run: `${record.id}/proposal/${key}`, conversation, asks: true, alert: 'proposal', ...(isOmakaseLanguage(record.language) && { language: record.language }),
       ...(!settledName(record) && { name: t('Choosing a name', '이름을 정하는 중') }),
-      text: t(`Yammy Omakase proposes "${name}". Nothing is built before you approve it.`, `오마카세가 "${name}"을(를) 제안했습니다. 승인하기 전에는 아무것도 만들지 않습니다.`) })
+      text: trial ? t(`Yammy Omakase proposes "${name}". Only the core was tried before approval.`, `오마카세가 "${name}"을(를) 제안했습니다. 승인 전에는 핵심만 시험했습니다.`)
+        : t(`Yammy Omakase proposes "${name}". Nothing is built before you approve it.`, `오마카세가 "${name}"을(를) 제안했습니다. 승인하기 전에는 아무것도 만들지 않습니다.`) })
     keep(id, { proposed: key })
   }
   // The one notice and notification of a request at the end, also over a restart.
@@ -440,6 +453,7 @@ export async function create(context) {
     if (!services.notices || asked === cycle) return
     const t = await wordsOf(record), { ask, product } = await shown(project, record), name = product.name || t('The omakase project', '오마카세 프로젝트')
     const why = {
+      trials: () => trialsEnded(t),
       period: () => t('Its period is over.', '기간이 끝났습니다.'), error: () => t('It stopped by an error.', '오류로 멈췄습니다.'),
       foundation: () => t('No way was found for its foundation.', '기초를 만들 방법을 찾지 못했습니다.'), 'left-in-row': () => t('Three features in a row were left out.', '기능 셋이 잇달아 제외됐습니다.'),
       'nothing-landed': () => t('No feature landed.', '완성된 기능이 없습니다.'), 'no-idea': () => t('The discussion left no idea.', '토론에서 남은 아이디어가 없습니다.'),
@@ -988,6 +1002,24 @@ export async function create(context) {
       if (!record) throw await missing()
       return shown(project, record)
     },
+    trialRoute: trials.route,
+    async openTrial(id, { version } = {}, { external = false } = {}) {
+      if (external) throw await refusal('trusted', translator(await readUiLanguage())('Only a trusted device can open the tried core.', '신뢰하는 기기에서만 시험한 핵심을 열 수 있습니다.'))
+      return begins(id, async () => {
+        const project = await projectOf(id)
+        const result = await trials.open(project, await read(project), version).catch(() => ({ reason: 'failed' }))
+        if (!result.reason) return result
+        const t = translator(await readUiLanguage())
+        const words = {
+          'old-version': t('This proposal is no longer current.', '최신 제안이 아닙니다.'),
+          'no-core': t('There is no core to open.', '열 수 있는 핵심이 없습니다.'),
+          moved: t('The trial branch has changed.', '시험한 브랜치가 바뀌었습니다.'),
+          'not-ready': t('The tried core is not ready.', '시험한 핵심이 아직 준비되지 않았습니다.'),
+          failed: t('The tried core could not be opened.', '시험한 핵심을 열 수 없습니다.'),
+        }
+        throw Object.assign(new Error(words[result.reason]), { statusCode: CONTRACT.omakaseTrialRefusals[result.reason], data: result })
+      })
+    },
     // A picture of a look, by the id of the look and its place there (CONTRACT.routes.omakasePicture).
     async picture(id, look, number) {
       await projectOf(id)
@@ -1182,6 +1214,7 @@ export async function create(context) {
     },
     // Its loop ends, before anything else of a removed project does.
     async leave(id) {
+      await trials.close(id)
       dropReport(id)
       if (works.has(id)) await end(works.get(id))
     },
@@ -1200,6 +1233,7 @@ export async function create(context) {
       disposed = true
       for (const id of [...reports.keys()]) dropReport(id)
       await Promise.all(chains.values())
+      await trials.dispose()
       await Promise.all([...works.values()].map(end))
     },
   }
@@ -1220,6 +1254,7 @@ export function routes(context, service) {
     { ...CONTRACT.routes.stopOmakase, handler: ({ params, device }) => service.stop(params.id, { external: !device }) },
     { ...CONTRACT.routes.goOnOmakase, handler: ({ params, device }) => service.goOn(params.id, { external: !device }) },
     { ...CONTRACT.routes.takeOmakase, handler: ({ params, device }) => service.take(params.id, { external: !device }) },
+    { ...CONTRACT.routes.openOmakaseTrial, handler: ({ params, body, device }) => service.openTrial(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.approveOmakase, handler: ({ params, body, device }) => service.approve(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.anotherOmakase, handler: ({ params, body, device }) => service.another(params.id, body ?? {}, { external: !device }) },
     { ...CONTRACT.routes.moreOmakase, handler: ({ params, body, device }) => service.more(params.id, body ?? {}, { external: !device }) },

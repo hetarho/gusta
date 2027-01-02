@@ -14,28 +14,31 @@ test('the routes, each answer under a route key of its own', () => {
   assert.deepEqual(Object.keys(ANSWER_ROUTES), CONTRACT.omakaseAnswers)
   for (const [answer, name] of Object.entries(ANSWER_ROUTES)) assert.equal(route(name), `POST /api/rooms/:id/omakase/${answer}`)
   // Not an answer of the card.
+  assert.equal(route('openOmakaseTrial'), 'POST /api/rooms/:id/omakase/trial')
   assert.equal(route('languageOmakase'), 'POST /api/rooms/:id/omakase/language')
   assert.ok(CONTRACT.eventKinds.includes('omakase'))
 })
 
 test('the states, steps, refusals and limits', () => {
   assert.deepEqual(CONTRACT.omakaseStates, ['discussing', 'planning', 'proposing', 'building', 'checking', 'publishing', 'asking', 'resting', 'taken', 'away'])
-  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'proposing', 'foundation', 'design', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
+  assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'trying', 'proposing', 'foundation', 'design', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
+  assert.ok(CONTRACT.omakaseEndReasons.includes('trials'))
+  assert.deepEqual(CONTRACT.omakaseTrialRefusals, { 'old-version': 409, 'no-core': 409, moved: 409, 'not-ready': 409, failed: 424 })
   assert.deepEqual(CONTRACT.omakaseRefusals, { value: 400, trusted: 403, agents: 409, domain: 409, changed: 409, failed: 424 })
   assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[3, 6, 12, 24, 72, 168], 72, 2000])
 })
 
 test('an external session starts none, approves none, asks for no other idea, gives none more, puts none away and sets no language', () => {
   const grant = { id: 's', projects: new Set(['a']), lobby: true }
-  for (const name of ['startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase']) {
+  for (const name of ['startOmakase', 'approveOmakase', 'anotherOmakase', 'moreOmakase', 'awayOmakase', 'languageOmakase', 'openOmakaseTrial']) {
     const { method, path } = CONTRACT.routes[name]
     assert.equal(allowRoute(method, path.replace(':id', 'a'), grant), null, name)
   }
 })
 
-test('the fixture has every state and step, in the words of the contract', () => {
+test('the pre-trial fixture has every original state and step, in the words of the contract', () => {
   assert.deepEqual(Object.keys(fixture.records), CONTRACT.omakaseStates)
-  assert.deepEqual(Object.keys(fixture.rooms), CONTRACT.omakaseSteps)
+  assert.deepEqual(Object.keys(fixture.rooms), CONTRACT.omakaseSteps.filter(step => step !== 'trying'))
   for (const [step, room] of Object.entries(fixture.rooms)) {
     assert.equal(room.step, step)
     assert.ok(CONTRACT.omakaseStates.includes(room.state), step)

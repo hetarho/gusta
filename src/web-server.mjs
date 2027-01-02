@@ -490,6 +490,12 @@ export async function createWebServer({ env = process.env, root, settings, insta
         if (omakase) {
           started.push(context.services.omakase = await omakase.create(context))
           addRoutes(routes, omakase.routes(context, context.services.omakase))
+          // Same preview proxy and request restrictions, without registering a trial as an exhibit.
+          const { previews, omakase: host } = context.services
+          if (previews?.route && host.trialRoute) {
+            const route = previews.route.bind(previews)
+            previews.route = label => route(label) ?? host.trialRoute(label)
+          }
         }
         // After the talk, which starts its runs, so that it ends before it (ARCH-50).
         const timed = await load('./host-yammy.mjs')
