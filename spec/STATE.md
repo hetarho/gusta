@@ -58,7 +58,6 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T1055 | Put away deletes the omakase project on the server | WEB ARCH | T1054 | todo |
-| T1056 | Fix review findings of T1054 | ARCH | - | doing@270102.omerase |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -79,7 +78,6 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
-- gusta-implement-task T1056
 - gusta-implement-task T1055
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
