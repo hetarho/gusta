@@ -3650,13 +3650,61 @@
       "branch": "gusta-session-start-artrole-026fd91d",
       "head": "60a190231989e9f5e07dd8d160fe9069e55d7145",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T17:00:29.977Z",
+      "status": "paused",
+      "at": "2027-01-02T17:00:31.593Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "dd52bd11-4c95-427a-b3d5-59e10179f504",
+    "owner": "artrole",
+    "ownerId": "e8a7bc9681af4a5bf575d983",
+    "via": "merge",
+    "land": "develop",
+    "base": "de695cb205bf23cddafff102278d20d5301bb394",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "60a190231989e9f5e07dd8d160fe9069e55d7145"
+    },
+    "at": "2027-01-02T17:00:31.593Z",
+    "deadline": "2027-01-03T00:42:17.597Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3139774
+    },
+    "phase": "preparing",
+    "signal": "2027-01-02T17:00:31.593Z",
+    "cohort": [
+      {
+        "id": "24697a3f8ba9b46d687e7917",
+        "tag": "coreplay",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-coreplay-b9d7b431",
+        "head": "de695cb205bf23cddafff102278d20d5301bb394",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "e8a7bc9681af4a5bf575d983",
+        "tag": "artrole",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-artrole-026fd91d",
+        "head": "60a190231989e9f5e07dd8d160fe9069e55d7145",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "d0284fd0-7bc3-4a56-b385-c351b425aec5",
