@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "tag": "artrole",
+  "branch": "gusta-session-start-artrole-026fd91d",
+  "host": "srv2304254",
+  "report": null,
+  "priorityTask": "T1080",
+  "recovery": null,
+  "stalled": {},
+  "specRepairs": {},
+  "specRejected": {},
+  "gateRepair": null,
+  "scope": [
+    "T1079",
+    "T1080"
+  ],
+  "request": {
+    "digest": "6ceffb3454c10b9a",
+    "planned": true
+  },
+  "requiredVerificationTiers": true,
+  "prefer": "codex",
+  "openTasks": [
+    "T1080"
+  ],
+  "checkGates": {},
+  "taskParts": {}
+}
