@@ -8,7 +8,7 @@ gusta-kind: sessions
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
 | coreplay | srv2304254 | autopilot | 2027-01-02T16:39Z | 2027-01-02T16:41Z | - | gusta-session-start-coreplay-b9d7b431 | 9ed76a9a65c8 | 24697a3f8ba9b46d687e7917 |
-| artrole | srv2304254 | autopilot | 2027-01-02T16:42Z | 2027-01-02T16:52Z | T1080 | gusta-session-start-artrole-026fd91d | 9268bf81bc78 | e8a7bc9681af4a5bf575d983 |
+| artrole | srv2304254 | autopilot | 2027-01-02T16:42Z | 2027-01-02T16:57Z | - | gusta-session-start-artrole-026fd91d | 0eefc20d03f5 | e8a7bc9681af4a5bf575d983 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -123,8 +123,10 @@ gusta-kind: sessions
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 | T1079 | artrole | gusta-session-start-artrole-026fd91d | 5f36d04084cd | 2027-01-02T16:49Z |
+| T1080 | artrole | gusta-session-start-artrole-026fd91d | 0eefc20d03f5 | 2027-01-02T16:57Z |
 
 ## log
+- 270102 T1080 done
 - 270102 T1079 done
 - 270102 T1078 done
 - 270102 ended the reservation of coreplay at 2027-01-02T16:37Z
@@ -144,4 +146,3 @@ gusta-kind: sessions
 - 270102 T1072 done
 - 270102 T1064 done
 - 270102 ideation omakase-core-play converted
-- 270102 sketch omakase-core-play start
