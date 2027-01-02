@@ -90,7 +90,6 @@ gusta-kind: sessions
 - 270101 decided T1026: L2 experience ¦ 끝을 알리는 메시지가 대화에 없는 부탁(받은 쪽, 철회한 부탁)의 끝난 카드를 어디에 둘지 문서에 없었습니다. ¦ 끝난 카드는 부탁이 온 시점의 자리에 남고, 대화가 이어지면 위로 올라갑니다. ¦ 질문: 끝을 알리는 메시지가 없는 카드의 자리. 선택: 부탁이 온 시각의 자리. 대안: 카드를 바로 없애기, 대화 끝에 계속 두기. 이유: 없애면 결과를 볼 수 없고, 끝에 두면 아직 답을 기다리는 것처럼 보입니다.
 - 270101 suggest ARCH-5: L3 speed ¦ 검사를 옮기면 ARCH의 검증 단계가 바뀌고, 그것은 기획 변경으로만 할 수 있습니다. ¦ 태스크가 더 빨리 끝나고, 그 검사는 최종 관문에서 한 번 돕니다. ¦ 태스크 검사 `node --test --import ./test/helpers/hermetic-env.mjs test/web-omakase.test.mjs test/web-omakase-owner.test.mjs test/web-omakase-loop.test.mjs test/web-contract-omakase.test.mjs test/web-omakase-language.test.mjs`를 최종 관문(ARCH batch)으로 옮긴다: 2번 도는 동안 평균 618초 걸렸다
 - 270101 suggest ARCH-6: L3 quality ¦ 배포가 성공했는데도 CI 대기가 실패로 끝나, 배포 결과를 믿을 수 없게 합니다. ¦ 배포 명령이 CI와 게시가 끝나면 바로 성공으로 끝납니다. ¦ vibe deploy --wait-ci가 로그인 없이 공개 페이지로 CI를 읽을 때, 이미 끝난 실행 두 개를 60분 내내 in_progress로 보고 timeout으로 끝났다. 실제로는 배포 뒤 약 30분 안에 모두 성공했다. 추천: 공개 페이지의 완료 상태를 읽는 방식을 고치고 gh가 있으면 먼저 쓴다. 대안: 그대로 둔다.
-- 270101 suggest T1045: L3 quality ¦ 그림을 만들 도구가 없거나 사진 없이 디자인을 골랐을 때 마지막 보고서에 그 사실이 빠질 수 있습니다. ¦ 보고서가 그린 그래픽을 썼는지와 사진 없이 골랐는지를 알려 줍니다. ¦ ARCH-72는 보고서가 이를 말한다고 정합니다. T1045는 오케스트레이터가 결정 기록과 디자인 도메인에 남기게만 했습니다. src/omakase-report.mjs는 둘러보기의 결정만 읽고, 이를 고치는 태스크가 없습니다. 보고서가 디자인 단계의 결정도 읽게 하는 태스크를 추천합니다.
 - 270101 decided T1047: L3 quality ¦ 작업 폴더 안에 둔 화면 사진은 폴더가 정리될 때 함께 지워져, 고르는 쪽이 사진을 못 본 채 판단할 수 있습니다. ¦ vibe omakase look은 GUSTA 작업 폴더 안을 가리키는 --out을 거절하고, --out 없이 찍은 사진은 프로젝트 실행 폴더에 남습니다. ¦ 시험 기록에서 조정자가 작업 폴더의 .tmp/에 사진을 두었다가 잃었습니다. 대안은 다른 곳에 몰래 찍거나 작업 폴더 정리를 늦추는 것이었습니다. 거절하면 조정자가 바로 알고 --out을 빼면 됩니다. 되돌리려면 거절 검사만 지웁니다.
 - 270101 suggest T1047: L3 quality ¦ 조정자 지침은 아직 화면 주소를 8개까지만 넣게 해, 9번째부터의 핵심 화면은 비교에서 보이지 않을 수 있습니다. ¦ 지침의 상한을 CLI와 같은 12개로 맞춥니다. ¦ skills/gusta-sketch/references/yammy.md의 "총 8개까지"를 12개로 고치고 설치 사본을 갱신합니다. T1047의 touches 밖이라 고치지 않았습니다.
 - 270101 decided T1048: L3 quality ¦ 웹 전체 검사에는 공동 최종 관문에서 실행할 빌드가 포함되어 있습니다. ¦ 웹 전체 검사는 공동 최종 관문에서 실행하고 이 단위에서는 영향 범위만 검사합니다. ¦ npm --prefix web ci는 수행했습니다. npm --prefix web run check는 빌드와 전체 웹 검사를 포함하므로 최종 관문에 인계합니다.
@@ -110,6 +109,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270102 inbox T1045 suggest: the omakase report tells how the look was settled (T1053)
 - 270102 T1053 done
 - 270101 ended the reservation of omkq at 2027-01-01T23:51Z
 - 270101 T1052 done
@@ -129,4 +129,3 @@ gusta-kind: sessions
 - 270101 ideation omakase-real-product converted
 - 270101 gusta-update-ssot ARCH WEB start
 - 270101 ended the reservation of style at 2027-01-01T22:08Z
-- 270101 sketch omakase-real-product start
