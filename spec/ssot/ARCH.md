@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r125 | Development and verification rules for the GUSTA kit.
+> r126 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -96,7 +96,7 @@ gusta-first: [1, 3, 5]
   - Every message continues the conversation's native session and is saved in its history. ← what the owner sees as one session must be one
   - A Yammy run started in the web client has a conversation of its own →=ARCH-50. Its messages come from the owner, the planning agent or the server →=ARCH-51.
   - An approval applies only to the work it named. Local command results stay out of the session until `/share`.
-  - A different coordinator tool, or a native session another client made stale, continues from the saved history.
+  - A different coordinator tool, or a native session another client made stale, continues from the saved history. So does the building of an omakase proposal →=ARCH-75.
 - ARCH-13 [o] Chat takes the owner's message while a turn or a run works. Stop is never needed to send one.
   - A run keeps working while its Yammy run is open or a work run it started is active after the coordinator's turn ends.
   - A message sent while the coordinator's turn works is passed at once to the working session when its tool takes input during a turn. The session reads it after the tool calls it is in, or right after the answer it is writing, and the turn goes on with it. ← the owner corrects work before it is finished
@@ -679,7 +679,7 @@ gusta-first: [1, 3, 5]
     | the screen | the lobby, its assignment of projects and its memory |
     | the always-on host | the hourly removal as a timer →=ARCH-33 |
     | the always-on host | the interval of Yammy as a timer →=ARCH-50 |
-    | the always-on host | the start of an omakase project, the count of those at work on the server, its way from one conversation to the next and its first publishing →=ARCH-59 |
+    | the always-on host | the start of an omakase project, the count of those at work on the server, its way from one conversation to the next and its first publishing →=ARCH-59, the new session that builds a proposal →=ARCH-75 |
     | the screen | progress plans, confirmation cards and settings cards: how a thing is shown, never a state the core lacks |
   - Without a host the core alone gives:
     - the removal at the end of a planning conversation →=ARCH-33
@@ -873,6 +873,7 @@ gusta-first: [1, 3, 5]
   - Every message keeps its author: the owner, the planning agent or the server. The author stands in the saved history, in the text a session continues from and after a restart. A message saved without an author is the owner's.
   - The server is the author of these messages alone. They count neither as the owner's word nor as the planning agent's:
     - the instruction that asks the coordinator of a complete run for the request to the owner →=ARCH-50
+    - the message that begins the building of an omakase proposal in a new session →=ARCH-75
     - the message that gives an allowed letter to the receiving project, and the one that tells the sender its end →=WEB-74
   - The server alone sets the author. A client, a project's file or a session's text cannot name one.
   - The planning agent's pick of a wireframe or a variant is provisional. It is kept apart from the owner's choices.
@@ -1211,8 +1212,20 @@ gusta-first: [1, 3, 5]
   - A step that fails keeps none of the others from running. Running it again deletes what is left.
   - Without a screen `gusta vibe omakase away` names what it would delete and changes nothing. With `--yes` it puts the project away and deletes it →=ARCH-43.
   - Only the owner puts a project away. The command is refused in delegated work and in a turn of a conversation, as the approval is →=ARCH-59.
+- ARCH-75 [o] In an omakase project →~ARCH-59 the coordinator plans a proposal in one native session and builds it in a new one, in the same conversation. ← the pictures and comparisons of the planning were read again at every later call, 230k to 310k tokens each time, while the spec already held what the building needs (measured 270102)
+  - The cut comes after the decisions and the tasks of the adopted proposal are on the plan branch, and before the first of these tasks starts. ← earlier, what was agreed only in the talk could be missing from the building
+  - It holds for every proposal of the project that makes tasks: the foundation, the look, each feature and a repair after the last review. No other conversation is cut, neither one with the owner nor that of another Yammy run.
+  - The coordinator asks for the cut with one command that names the tasks, and ends its turn. The command refuses while a named task or the domain file of a decision it cites is not on the plan branch as the coordinator has it, when a named task has started or is done, and outside the working proposal of an omakase project. With a remote, the plan branch is the one on the remote, as last pushed or fetched. After a refusal the coordinator builds in the session it has. ← a cut without published tasks would lose the plan
+  - A proposal is cut once at most. A further task of it, such as the repair of a review finding, stays in the new session.
+  - Once that turn has ended, with its background work, the server gives the same conversation a message of its own →=ARCH-51. It names the proposal, the tasks and the adoption they rest on. It starts a new native session from the saved history →=ARCH-12, with the tool and the account chosen as for any message →=ARCH-52.
+  - The new session reads the spec and the tasks. It opens no picture and no comparison of the planning again, unless a task needs it.
+  - The orchestrator gets one answer for its adoption: what the two sessions answered, in order. It is not asked between them.
+  - The conversation, its work folder, its history and its place in the room stay the same.
+  - A restart of the server between the two sessions neither loses the building nor starts it twice.
+  - The owner who stops the work or takes the project over before the new session has begun gets no such message in the conversation.
 
 ## chg
+- r126 270102 ARCH-75+ ARCH-12✎ ARCH-43✎ ARCH-51✎ One native session planned and built a proposal of an omakase project → a new one builds it once its tasks are published.
 - r125 270102 ARCH-74+ Nothing deleted an omakase project that was put away → it is deleted whole, with its worktrees, data, conversations and session records. · ARCH-33✎ Nothing but landed work is removed → a project put away is the exception.
 - r124 270101 ARCH-71+ The work had limits and no goal, and ended at ten features → a bar of production quality, and a majority of the participants ends the building. · ARCH-72+ No step settled the look, and a look at the product saw its first pages → at least three complete looks before the first feature, generated pictures, and pictures of every key screen. · ARCH-73+ No payment, secret value, personal data, outside account or stored data → own accounts and stored data, and stand-ins for payment and outside services. · ARCH-59✎ Ideas that could not be finished in the time were rejected → they are cut to a first version; the last review blocked on what does not work → also on an unfinished flow, look or screen.
 - r123 270101 ARCH-70+ No way to set how GUSTA writes to the owner but an instruction of one line → a blind choice between samples, kept for every project and carried with the picked samples.
