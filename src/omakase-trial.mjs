@@ -21,11 +21,11 @@ export function trialPlan({ questions, departure = null }, [least, most]) {
 
 export const trialsHere = (record) => (record.trials ?? []).filter(({ cycle, discussion }) => cycle === record.cycle && discussion === record.discussion)
 const sameQuestion = (a, b) => a.question === b.question && a.mark === b.mark
-const previous = (record) => record.proposals.findLast((p) => p.approvedAt && p.discussion === record.discussion && p.idea === record.winner)
+export const previousTrialProposal = (record) => record.proposals.findLast((p) => p.approvedAt && p.discussion === record.discussion && p.idea === record.winner)
 
 // Match by question and mark, not position: the riskiest one may have moved up.
 function places(record) {
-  const prior = previous(record)
+  const prior = previousTrialProposal(record)
   const look = prior && record.looks?.findLast(({ feature }) => record.features.some((f) => f.id === feature && f.cycle === prior.cycle))
   return record.plan.questions.flatMap((q, index) => {
     const old = prior?.questions.findIndex((other) => sameQuestion(q, other)) ?? -1
@@ -117,7 +117,7 @@ export function settleTrial(record, input, limits, { draft, propose, finish }) {
 export function trialEvidence(record, changesTried) {
   const { questions, objection, departure } = record.plan
   if (!questions) return {}
-  const prior = previous(record)
+  const prior = previousTrialProposal(record)
   const trial = trialsHere(record).findLast((entry) => entry.outcome === 'passed' && entry.idea === record.winner)
   const results = questions.map((q, question) => {
     const index = prior?.questions.findIndex((other) => sameQuestion(q, other))

@@ -11,6 +11,7 @@ import { SkillPackageError } from './errors.mjs'
 import { AGENT_FOLDER, OWNER_FILE } from './agent-folder.mjs'
 import { judgement } from './omakase-looks.mjs'
 import { changeOmakase, IDEAS, isBefore, limitsEnd, messagesOf, modelOf, nextOmakase, OBJECTIONS, OMAKASE, OMAKASE_GOAL, OMAKASE_PRODUCT_RULES, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, planObjector, readOmakase, REVISION, reviewsOf, sameRoute, seated, tally, VOTE } from './omakase.mjs'
+import { previousTrialProposal } from './omakase-trial.mjs'
 import { readLimits } from './provider-limits.mjs'
 import { readRanking } from './route-score.mjs'
 import { tasteContext } from './taste.mjs'
@@ -124,6 +125,16 @@ const trialForm = `- From what separated the successes from the failures, give $
 - A game: does skill matter, does difficulty rise, is the first move clear? A tool: is a real task faster or better than today? Content: is it picked blind over what people read now? A service: how soon does a first visit reach value? Other kinds need their own questions.
 - Each \`question\` needs a repeatable \`trial\` on the bare core and a fixed passing \`mark\` (a number or yes/no a script can decide). Use \`by\` script wherever measurable, sessions only for blind comparisons a script cannot measure. Each field is one line up to 300 characters.
 - \`departure\`: where you depart from the owner's direction or find it weak (\`what\`), \`why\` and the \`better\` way. Otherwise null.`
+function approvedQuestions(record) {
+  const questions = previousTrialProposal(record)?.questions
+  if (!questions?.length) return ''
+  return `
+## Previously approved questions
+${foreign}
+For each unchanged test, copy both the \`question\` and the \`mark\` verbatim, even if reordered. Only new questions and those the finished product missed need another trial.
+${data(questions.map(({ question, mark }) => ({ question, mark })))}
+`
+}
 export function planPrompt(facts) {
   const { record } = facts, winner = winnerOf(record), before = record.features.map(({ title, state, reason }) => ({ title, state, ...(reason ? { reason } : {}) }))
   const open = record.reviews.filter(({ kind, cycle }) => kind === 'final' && cycle === record.cycle - 1).flatMap(({ findings }) => findings).map(({ text }) => text)
@@ -138,6 +149,7 @@ ${winner ? data([{ name: winner.name, purpose: winner.purpose, who: winner.who, 
 ${foreign}
 ${data(lines(messagesOf(record)), 'Nothing.')}
 ${record.cycle > 1 ? `\n## What was made before\n${data([...(record.product ? [record.product] : []), ...before], 'Nothing.')}\nFindings of the last review:\n${data(open, 'None.')}\nThe product is in this folder. Plan further features and none that landed.\n` : ''}
+${approvedQuestions(record)}
 ## Your answer
 ${planForm(facts)}
 ${trialForm}
@@ -154,7 +166,7 @@ ${data([facts.record.plan])}
 ## The findings
 ${foreign}
 ${data(findings.map(({ text, blocking, objection }, index) => ({ finding: String(index + 1), text, blocking, objection })), 'None.')}
-
+${approvedQuestions(facts.record)}
 ## Your answer
 The whole plan as it stands now, with your changes:
 ${planForm(facts)}

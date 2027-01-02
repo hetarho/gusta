@@ -338,6 +338,23 @@ const proposal = (changes = {}) => {
   return parts
 }
 
+test('more gives both planning sessions the approved questions and marks to keep verbatim', async (t) => {
+  const p = await project(t)
+  await propose(p)
+  await p.change('approve', { version: 1 })
+  await p.change('error')
+  await p.change('more', { hours: 24, text: 'Again' })
+  for (const step of ['plan', 'plan-review', 'settle-plan']) {
+    assert.equal((await p.next()).did.step, step)
+    if (step === 'plan-review') continue
+    const { prompt } = p.calls[0]
+    assert.ok(prompt.includes('## Previously approved questions'))
+    assert.deepEqual(rows(prompt, 'Previously approved questions'), questions.map(({ question, mark }) => ({ question, mark })))
+    assert.match(prompt, /copy .*question.*mark.*verbatim/i)
+  }
+  assert.equal((await p.read()).state, 'proposing')
+})
+
 test('a non-author objects and the trial waits for an answer even on retry', async (t) => {
   const p = await project(t)
   for (let i = 0; i < 3; i++) await p.next()
