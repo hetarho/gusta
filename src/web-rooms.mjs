@@ -101,6 +101,8 @@ export function create(context) {
   let kitReads = 0
   // Project id → its latest read while that is on its way.
   const kitReading = new Map()
+  // Project id → the end of what the engines of its closed room still did: a disposed engine ends its turn later.
+  const closing = new Map()
   // Project id → the end of the install or update of its GUSTA that works. Until then its state stays as it was.
   const kitChanging = new Map()
   let disposed = false
@@ -2065,7 +2067,12 @@ export function create(context) {
       await context.services.yammy?.forget(id)
       const room = rooms.get(id)
       rooms.delete(id)
-      for (const talk of room?.talks.values() ?? []) drop(talk)
+      const working = [closing.get(id)]
+      for (const talk of room?.talks.values() ?? []) {
+        for (const session of [talk.session, talk.next]) if (session) working.push(session.ready, ...session.turns)
+        drop(talk)
+      }
+      closing.set(id, Promise.allSettled(working))
       // A request that is on its way makes no tab after this.
       await room?.finding
       endTokens(id)
@@ -2085,6 +2092,8 @@ export function create(context) {
       rooms.delete(id)
       conversations.forget(placeOf(id))
     },
+    // Resolves once no turn of a closed room of the project works, so that nothing writes its conversations anymore.
+    ended: async id => { await closing.get(id) },
     // The workspaces of the room that stay and why, after removing those whose work has landed unless `remove` is false.
     sweepWorkspaces: async (id, options) => sweep(await roomOf(id), options),
     workspaces: async id => unlanded(await roomOf(id)),

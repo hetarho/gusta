@@ -141,6 +141,46 @@ test('a DATA_DIR saved as a secret is told without its value, and one inside the
   })
 })
 
+test('a DATA_DIR that the owner saved inside the folder stays, also when the server stops before the entry goes', async t => {
+  const never = new Promise(() => {}), values = []
+  let first = true, ended = false
+  // The eraser ends, and the server stops before it has its answer.
+  const room = await setup(t, { values, erase: async (real, ...args) => {
+    if (!first) return real(...args)
+    first = false
+    await real(...args)
+    ended = true
+    return never
+  } })
+  const data = path.join(room.root, 'stored/data')
+  mkdirSync(data, { recursive: true })
+  writeFileSync(path.join(data, 'mine'), '')
+  writeFileSync(path.join(room.root, 'stored/made'), '')
+  values.push({ name: 'DATA_DIR', saved: true, open: true, value: data })
+  await room.away()
+  await room.until(() => ended)
+  await room.services.omakase.dispose()
+  await (await room.start()).resume()
+  await room.done()
+  assert.deepEqual([path.join(data, 'mine'), path.join(room.root, '.git'), path.join(room.root, 'stored/made'), room.store].map(existsSync), [true, false, false, false])
+  const [notice, ...others] = room.notices()
+  assert.deepEqual(others, [])
+  assert.ok(notice.summary.includes(`${data}: You chose this DATA_DIR for the product, so it stays.`), notice.summary)
+})
+
+test('no deletion begins while a turn of the room still ends', async t => {
+  const room = await setup(t)
+  let end
+  const turn = new Promise(resolve => { end = resolve })
+  room.services.rooms.ended = id => id === room.id ? turn : assert.fail('another room')
+  await room.away()
+  await delay(100)
+  assert.deepEqual([room.erased, existsSync(room.root), existsSync(room.store)], [[], true, true])
+  end()
+  await room.done()
+  assert.deepEqual([existsSync(room.root), existsSync(room.store)], [false, false])
+})
+
 test('a call that ran out of time counts as progress once', async t => {
   await t.test('once', async t => {
     let calls = 0

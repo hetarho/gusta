@@ -200,7 +200,8 @@ export async function create(context) {
   // `browserless`: the owner was told that the server has no browser for the looks.
   let kept = load(file)
   // Project id → the deletion of a project that was put away (ARCH-74), until nothing is left or its notice is posted:
-  // { root, parent, dev, ino, name, key, language, data? }. `data`: a DATA_DIR that the owner saved, which stays.
+  // { root, parent, dev, ino, name, key, language, data? }. `data`: the DATA_DIR that the owner saved, which stays, null
+  // for a secret one.
   let pending = load(erasureFile)
   // The projects whose deletion a press or this server's start has taken up.
   const erasing = new Set()
@@ -730,23 +731,23 @@ export async function create(context) {
   // ---- The deletion of a project that was put away (ARCH-74)
 
   // What the server sees of the project while it is listed: its folder, the key of its conversations and a DATA_DIR that
-  // the owner saved for the product. A relative one, and one inside the folder, go with the folder.
+  // the owner saved for the product. A relative one goes with the folder, and an absolute one stays wherever it lies.
   async function erasureOf({ id, root }, record, name) {
     const { dev, ino } = await fs.promises.lstat(root, { bigint: true })
     const saved = services.live?.values?.(id).find(value => value.name === 'DATA_DIR' && value.saved)
     const chosen = saved?.value
-    const stays = saved && (chosen === undefined || path.isAbsolute(chosen) && path.relative(root, chosen).startsWith('..'))
+    const stays = saved && (chosen === undefined || path.isAbsolute(chosen))
     return { root, parent: await fs.promises.realpath(context.root), dev: String(dev), ino: String(ino), name, key: await projectKey(root),
       language: await languageOf(record), ...(stays && { data: chosen ?? null }) }
   }
   // Calls the eraser of the core as the project user. One call does not always end a folder of several GB, so it is called
   // again while a call leaves less than the one before.
-  async function eraseFolder({ root, parent, dev, ino }) {
+  async function eraseFolder({ root, parent, dev, ino, data }) {
     const erase = deps.eraseOmakase ?? ((...args) => call(eraseOmakase, './omakase-erase.mjs', ...args))
     let before = Infinity, cut = false
     for (;;) {
       let answer
-      try { answer = await erase(root, { expected: { parent, dev, ino } }) }
+      try { answer = await erase(root, { expected: { parent, dev, ino }, ...(data && { keep: data }) }) }
       catch (error) {
         // A call that ran out of time counts as progress once.
         if (cut || disposed) return { ok: false, code: 'failed', reason: oneLine(error), left: [] }
@@ -769,9 +770,10 @@ export async function create(context) {
   async function deletion(id, entry) {
     const answer = await eraseFolder(entry)
     if (disposed) return []
-    // The eraser can have ended before the server removed the emptied folder: it then finds no record in it.
-    const hollow = await isHollow(entry)
-    if (!answer.ok && answer.code !== 'gone' && !(answer.code === 'no-record' && hollow)) return [{ path: entry.root, code: answer.code, reason: answer.reason }]
+    // The eraser can have ended before the server came this far: it then finds no record in the emptied folder, or in one
+    // that a DATA_DIR of the owner holds there.
+    const hollow = await isHollow(entry), held = Boolean(entry.data) && !path.relative(entry.root, entry.data).startsWith('..')
+    if (!answer.ok && answer.code !== 'gone' && !(answer.code === 'no-record' && (hollow || held))) return [{ path: entry.root, code: answer.code, reason: answer.reason }]
     const left = [...answer.left ?? []]
     const attempt = (target, work) => work().catch(error => { left.push({ path: target, code: error.code ?? 'error', reason: error.message }) })
     // Only the server's user may remove an entry of the root folder.
@@ -1115,8 +1117,8 @@ export async function create(context) {
           throw await not(oneLine(error))
         }
         erases(id, async () => {
-          // No deletion begins while a proposal or the loop of the project still runs.
-          await Promise.allSettled([work?.building, work?.done])
+          // No deletion begins while a proposal, the loop or a turn of the project still runs.
+          await Promise.allSettled([work?.building, work?.done, services.rooms.ended?.(id)])
           if (!disposed) await erase(id, removed?.left)
         })
         return answer

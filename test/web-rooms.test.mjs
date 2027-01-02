@@ -982,6 +982,24 @@ test('closing a room disposes its engine, also while it opens, and drops late fr
   await rooms.close(id)
 })
 
+test('a closed room says when the turns of its disposed engines have ended', async t => {
+  let end
+  const turn = new Promise(resolve => { end = resolve })
+  const { id, rooms, engines } = setup(t, { onReceive: (frame, emit) => {
+    emit({ type: 'start', text: frame.text })
+    return turn
+  } })
+  await rooms.receive(id, { type: 'send', text: 'work' })
+  await rooms.close(id)
+  let ended = false
+  const over = rooms.ended(id).then(() => { ended = true })
+  await new Promise(resolve => setImmediate(resolve))
+  assert.deepEqual([engines[0].disposed, ended], [true, false])
+  end()
+  await over
+  assert.equal(ended, true)
+})
+
 // The project user of a server with the two users. No command runs.
 // `own`: the tools it is signed in to by itself, where the sign-in cannot be shared.
 function projectUser(t, answers = {}, own = []) {

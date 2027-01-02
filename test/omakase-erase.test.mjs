@@ -97,6 +97,20 @@ test('the folder, the worktrees, the conversations and the session records of th
   assert.deepEqual(await readdir(path.join(p.home, 'state/gusta/omakase-erase')), [])
 })
 
+test('a folder that the owner chose stays also in a worktree, and one that is not there keeps nothing', async (t) => {
+  await t.test('in a worktree', async (t) => {
+    const p = await setup(t), keep = path.dirname(await put(path.join(p.tree, 'stored/data/mine')))
+    const answer = await eraseOmakase(p.root, { expected: p.expected, keep }, p.deps)
+    assert.deepEqual([answer.ok, answer.left], [true, []])
+    assert.deepEqual(await there([path.join(keep, 'mine'), path.join(p.tree, 'not-landed.txt'), path.join(p.root, '.git')]), [true, false, false])
+  })
+  await t.test('not there', async (t) => {
+    const p = await setup(t)
+    await eraseOmakase(p.root, { expected: p.expected, keep: path.join(p.root, 'web/none') }, p.deps)
+    assert.deepEqual(await there([p.root, p.trees]), [false, false])
+  })
+})
+
 test('in a folder shared with another project only the files of this one go, and a folder without a recorded folder stays', async (t) => {
   const p = await setup(t)
   // `app/web` and `app-web` have one name in Claude.

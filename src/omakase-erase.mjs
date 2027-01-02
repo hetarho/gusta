@@ -366,6 +366,18 @@ async function erase(target, deps, left) {
     return false
   }
 }
+// As `erase`, but `kept` and the folders on the way to it stay. false: something stays.
+async function eraseBut(target, kept, deps, left) {
+  if (!kept || !within([target], kept) && !within([kept], target)) return erase(target, deps, left)
+  if (!within([kept], target)) for (const name of await readdir(target).catch(() => [])) await eraseBut(path.join(target, name), kept, deps, left)
+  return false
+}
+// The folder that the caller keeps, as far as it lies in what is deleted here. null: none.
+async function keptFolder(keep, bases) {
+  if (!keep) return null
+  const real = await realpath(keep).catch(() => null)
+  return real && within(bases, real) ? real : null
+}
 // Removes the folder where nothing is in it.
 const dropEmpty = (folder, deps) => deps.rmdir(folder).catch(() => {})
 
@@ -381,8 +393,9 @@ async function removeFolder(folder, deps, left) {
 }
 
 // Deletes all that the project holds on this machine. options as for eraseTargets; a second call needs no `expected`.
+// `keep`: a folder that the owner chose (ARCH-74). It stays also where it lies in what is deleted, so every call names it.
 // ok: the deletion ran, and `left` names what it could not remove. emptied: the folder is empty and the caller removes it.
-export async function eraseOmakase(root, { expected } = {}, injected) {
+export async function eraseOmakase(root, { expected, keep } = {}, injected) {
   const deps = outside(injected), refusal = (code, reason) => ({ ...refused(code), ...(reason ? { reason } : {}), removed: [], emptied: false, left: [], skipped: [] })
   const found = await survey(root, expected, deps)
   if (found.code) return refusal(found.code)
@@ -404,20 +417,22 @@ export async function eraseOmakase(root, { expected } = {}, injected) {
   // Right before the first deletion, as the caller saw it.
   const now = await identity(found.root)
   if (found.mine || found.hollow ? !sameFolder(now, plan) : found.full && now) return refusal('changed')
+  const kept = await keptFolder(keep, [found.root, plan.home].filter(Boolean))
   let emptied = false
   if (found.mine) {
     // The repository goes last, so that a cut deletion leaves the record as long as it can.
     const names = (await entries(found.root, left)).map(({ name }) => name).sort((a, b) => (a === '.git') - (b === '.git'))
     let whole = true
-    for (const name of names) whole = await erase(path.join(found.root, name), deps, left) && whole
+    for (const name of names) whole = await eraseBut(path.join(found.root, name), kept, deps, left) && whole
+    whole &&= kept !== found.root
     if (whole) emptied = await removeFolder(found.root, deps, left)
     plan.folderDone = whole && (emptied || !await present(found.root))
     if (plan.folderDone) await savePrivate(file, plan).catch(() => {})
   } else if (found.hollow) emptied = await removeFolder(found.root, deps, left)
   if (plan.home) {
-    if (found.full) await erase(plan.home, deps, left)
+    if (found.full) await eraseBut(plan.home, kept, deps, left)
     else {
-      for (const tree of await ownWorktrees(plan)) await erase(tree, deps, left)
+      for (const tree of await ownWorktrees(plan)) await eraseBut(tree, kept, deps, left)
       await dropEmpty(plan.home, deps)
     }
   }
