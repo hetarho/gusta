@@ -3621,6 +3621,22 @@
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "session-closed"
+    },
+    "24697a3f8ba9b46d687e7917": {
+      "id": "24697a3f8ba9b46d687e7917",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "coreplay",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-coreplay-b9d7b431",
+      "head": "ca0f82731ea43b5a2dce94335d50ca491e70d5ea",
+      "land": "develop",
+      "status": "working",
+      "at": "2027-01-02T15:04:51.457Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
