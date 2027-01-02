@@ -3562,14 +3562,50 @@
       "branch": "gusta-session-start-omerase-5e357961",
       "head": "7b640d1c9a7924f472827add93cfcc4b380bf9b1",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T04:15:11.980Z",
+      "status": "paused",
+      "at": "2027-01-02T04:15:13.676Z",
       "agentChecks": [],
       "verificationCommands": [],
-      "reason": "session-ended"
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "12d9aeb7-1080-4d62-84ab-63a4fb7ae43c",
+    "owner": "omerase",
+    "ownerId": "8f7018b4fcd3df374eda9335",
+    "via": "merge",
+    "land": "develop",
+    "base": "072e62ec4704d9c77130ce5a8b38c141bdeab800",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "7b640d1c9a7924f472827add93cfcc4b380bf9b1"
+    },
+    "at": "2027-01-02T04:15:13.676Z",
+    "deadline": "2027-01-02T12:12:17.248Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 2011985
+    },
+    "phase": "preparing",
+    "signal": "2027-01-02T04:15:13.676Z",
+    "cohort": [
+      {
+        "id": "8f7018b4fcd3df374eda9335",
+        "tag": "omerase",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omerase-5e357961",
+        "head": "7b640d1c9a7924f472827add93cfcc4b380bf9b1",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "a8b0da17-afa0-4fc3-834b-5fb38aa6e9c7",
