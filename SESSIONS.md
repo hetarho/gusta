@@ -114,6 +114,7 @@ gusta-kind: sessions
 | T1061 | splitbld | gusta-session-start-splitbld-b130475e | 9b7339796837 | 2027-01-02T09:35Z |
 
 ## log
+- 270102 gusta-create-task ARCH r127 WEB r137: T1062 T1063
 - 270102 ideation omakase-short-periods converted
 - 270102 T1061 done
 - 270102 T1060 done
@@ -133,4 +134,3 @@ gusta-kind: sessions
 - 270102 inbox T1045 suggest: the omakase report tells how the look was settled (T1053)
 - 270102 T1053 done
 - 270101 ended the reservation of omkq at 2027-01-01T23:51Z
-- 270101 T1052 done
