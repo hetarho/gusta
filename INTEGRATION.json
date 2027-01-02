@@ -3631,10 +3631,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-coreplay-b9d7b431",
-      "head": "e75d07549e8d1b84ae06692f6460f088ddbd361a",
+      "head": "21ce5f715d1e9943b747a40c7830b34cd0728dc4",
       "land": "develop",
-      "status": "paused",
-      "at": "2027-01-02T16:35:15.237Z",
+      "status": "working",
+      "at": "2027-01-02T16:39:05.553Z",
       "agentChecks": [],
       "verificationCommands": [],
       "reason": "merged"
@@ -3658,7 +3658,7 @@
       "pid": 2035302
     },
     "phase": "failed",
-    "signal": "2027-01-02T16:37:48.129Z",
+    "signal": "2027-01-02T16:39:05.553Z",
     "cohort": [
       {
         "id": "24697a3f8ba9b46d687e7917",
