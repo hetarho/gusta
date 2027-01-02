@@ -110,8 +110,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1062 | omkhours | gusta-session-start-omkhours-bf9634d4 | 64d4f1fd45b0 | 2027-01-02T10:08Z |
-| T1063 | omkhours | gusta-session-start-omkhours-bf9634d4 | f28b6cd78617 | 2027-01-02T10:11Z |
 
 ## log
 - 270102 T1063 done
