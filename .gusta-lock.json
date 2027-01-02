@@ -252,7 +252,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".agents/gusta/gusta-sketch/references/omakase.md": {
-      "sha256": "7c2bb45435016f184dd6e24e71115c987253ed983edaef3d89ad469214bb72d9"
+      "sha256": "d25a1454ac02ca0584bf0321363b7dd9fd7ac8b074360f9cdfa66d096744980c"
     },
     ".agents/gusta/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"
@@ -528,7 +528,7 @@
       "sha256": "d1a5b0ece076d4ff02e26bd7de0db10971473d082c4e2b148679d6e7a0acf0fe"
     },
     ".claude/skills/gusta-sketch/references/omakase.md": {
-      "sha256": "7c2bb45435016f184dd6e24e71115c987253ed983edaef3d89ad469214bb72d9"
+      "sha256": "d25a1454ac02ca0584bf0321363b7dd9fd7ac8b074360f9cdfa66d096744980c"
     },
     ".claude/skills/gusta-sketch/references/prototype.md": {
       "sha256": "3fd4783aa54f6dae812166f2d1cb2263b29f53ab7b53f10c74c5e670ac086266"

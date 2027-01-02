@@ -440,8 +440,8 @@ async function workSession(ctx, slug, execute, session, job) {
 }
 
 // One variant worker without a comparison record, publishing or adoption. The coordinator
-// keeps the worktree for measurements and commits trial.json there before removing it.
-export async function runTrialWorker(ctx, { trialId, trialLand, deadline }, prompt, { now, env, ...deps }) {
+// takes the branch into its own folder for measurements after the worker releases it.
+export async function runTrialWorker(ctx, { trialId, trialLand, deadline }, prompt, { now, env, handoff, ...deps }) {
   const branch = `trial/${trialId}`, slug = `trial-${trialId}`
   if (branch === trialLand) fail('핵심 시험은 반영 브랜치에서 실행할 수 없습니다.')
   const worktree = await canonicalDestination(path.join(worktreeHome(ctx.workspace), slug))
@@ -450,9 +450,15 @@ export async function runTrialWorker(ctx, { trialId, trialLand, deadline }, prom
   return controlTransaction(log, async () => {
     const base = (await git(ctx.root, ['rev-list', '--first-parent', '--max-parents=0', `refs/heads/${trialLand}`])).trim()
     const resume = ctx.workspace.git.worktrees.some((entry) => entry.path === worktree && entry.branch === branch)
+    const commit = (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`], [1]))?.trim()
+    if (resume) await assertVariantBranch(tree)
+    if (handoff) {
+      if (!commit || commit === base) fail('핵심을 먼저 커밋해야 합니다.')
+      if (resume) await git(ctx.root, ['worktree', 'remove', worktree])
+      return { ok: true, branch, commit }
+    }
+    if (commit && commit !== base) fail('이미 커밋한 핵심이 있습니다. vibe yammy run-trial --handoff 후 대화 작업 폴더에서 측정하세요.')
     if (resume) {
-      await assertVariantBranch(tree)
-      if ((await git(worktree, ['rev-parse', 'HEAD'])).trim() !== base) fail(`이미 커밋한 핵심이 있습니다. 여기서 측정을 이어 가세요: ${worktree}`)
       prompt += '\nA previous attempt stopped. Continue from the existing files.'
     }
     const session = await sessionOptions(ctx, { slug }, { env, kind: 'code' }, deps, { stored: false })

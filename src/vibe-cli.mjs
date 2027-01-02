@@ -16,7 +16,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 끝난 제안이 셋 이어지면 시작하지 않고 실행을 끝냄
   vibe yammy run-start --omakase <trial|feature id|foundation|design|repair|release> [--conversation <id>]
                                                 오마카세가 지금 할 단계의 제안을 시작. vibe omakase next가 말한 단계가 아니면 거절. 기간은 오마카세 기록을 따른다
-  vibe yammy run-trial                         오마카세 승인 전 시험 대화에서 첫 커밋의 별도 worktree에 핵심만 맡김. 반영 없이 브랜치와 경로 반환
+  vibe yammy run-trial [--handoff]             오마카세 승인 전 시험 대화에서 첫 커밋의 별도 worktree에 핵심만 맡김. 반영 없이 브랜치와 경로 반환. --handoff는 커밋 뒤 워커 worktree만 정리
   vibe yammy run-build --tasks <T001,T002>      오마카세 제안의 조정자가 게시한 태스크를 같은 대화의 새 세션에서 만들게 함. 거절되면 이 세션에서 만든다
   vibe yammy run-status|run-due                 실행과 그 제안들(series)·기다리는 제안·간격 확인 | 간격에 따라 지금 시작할 때인지와 그 이유(off|working|proposal|quota|unchanged|early|due)
   vibe yammy run-finish --id <run> --state complete|empty [--title <text>]            완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
@@ -352,7 +352,7 @@ const allowed = {
   'turn-plan': ['step', 'finish'],
   sketch: ['port', 'ttl-ms', 'remote'], showcase: ['branch', 'command', 'ready-timeout-ms'], workfolder: ['name'],
 }
-const flags = { omakase: ['yes'], 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all', 'changed'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
+const flags = { omakase: ['yes'], 'plan-apply': ['schema', 'dry-run', 'commit'], yammy: ['interval', 'series', 'all', 'changed', 'handoff'], settings: ['global'], prune: ['comparisons'], session: ['from-head'], integration: ['no-push', 'now', 'enter', 'full'], task: ['force-other', 'dry-run'], checkpoint: ['handoff'], loop: ['dry-run', 'compact', 'detach', 'stop', 'stop-after-unit', 'configure', 'status', 'recover-metadata', 'push-each-unit', 'no-push-each-unit'], push: ['wait-ci'], deploy: ['wait-ci'], status: ['no-fetch', 'compact'], inbox: ['no-fetch', 'dry-run', 'yes', 'take', 'answers'], log: ['no-fetch'], beat: ['end'], claim: ['release'], awake: ['stop'], check: ['heavy', 'no-cache', 'allow-final'], brief: ['deep', 'full', 'summary'], ab: ['remove', 'prune-branches', 'restart', 'all'], sketch: ['all'], design: ['new'] }
 // A preference or a kind of work that cannot be read, or that stands beside a pin of the user, is refused before the
 // command starts.
 const checkChoices = async (options) => {

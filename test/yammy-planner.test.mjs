@@ -441,6 +441,7 @@ test('the trial seat gives only the frozen questions to a worker and keeps compl
   const first = prompt()
   assert.ok(first.startsWith(`${OMAKASE_GOAL}\n\nHere build only the core`))
   for (const part of [plan.name, plan.purpose, plan.who, JSON.stringify(questions), 'one delegated worker', 'first commit',
+    'run-trial --handoff', 'switch to trial/t1 in its own vibe workfolder', 'switch back to the conversation branch',
     'No ARCH, SSOT or tasks', 'No look, extra features, accounts or stored data', 'marks unchanged', 'repeatable script without a browser',
     'read-only sessions compare unnamed A and B blind', 'Nothing lands', 'trial/t1', 'trial.json', 'value', 'met', 'how and limits',
     '127.0.0.1 at $PORT', 'leave: end this try', 'Korean']) assert.ok(first.includes(part), part)

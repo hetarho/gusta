@@ -663,7 +663,7 @@ function accountFacts({ settings, runtime }, { now, catalog }) {
 const TARGET = ['id', 'conversation']
 // The options of each step. --target, --remote and --json go with every one.
 const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [], 'run-outcomes': [],
-  'run-trial': [], 'run-build': ['tasks'], 'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
+  'run-trial': ['handoff'], 'run-build': ['tasks'], 'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
 const RUN_ONLY = [...new Set(Object.values(STEPS).flat())].filter((name) => !['hours', 'level', 'reason'].includes(name))
 export const isRunStep = (step) => String(step ?? '').startsWith('run-')
 // The steps for saved candidates share the option list of `vibe yammy`.
@@ -713,7 +713,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
       || nextOmakase(record, now()).step !== 'trial' || record.trials.at(-1).id !== run.trialId) return receipt(refuse('not-due'))
     const { trialBrief } = await import('./yammy-planner.mjs')
     const { runTrialWorker } = await import('./vibe-ab.mjs')
-    return receipt(await runTrialWorker(context, run, trialBrief(record.trials), { now, env, catalog, ...deps }))
+    return receipt(await runTrialWorker(context, run, trialBrief(record.trials), { now, env, catalog, ...deps, handoff: rest.handoff }))
   }
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
   if (tasks) input.tasks = [...new Set(tasks)]

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
 import { builtFoundation, measured, PARTICIPANTS, plannedOmakase, questions } from './helpers/omakase-record.mjs'
+import { vibeWorkFolder } from '../src/work-folder.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { changeOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
 import { planTrial, trialFile } from '../src/omakase-trial.mjs'
@@ -677,6 +678,7 @@ test('trial.json binds strict plain results to the places tried, including a lat
 async function trying(t, bareCore = false) {
   const context = await project(t), { runtime, now, run, root } = context
   if (bareCore) {
+    context.clock.at = Date.now() // The handoff also goes through the CLI with its own clock.
     await git(root, 'switch', '--orphan', 'seed')
     await git(root, 'commit', '--allow-empty', '-qm', 'first')
   }
@@ -693,7 +695,8 @@ async function trying(t, bareCore = false) {
 }
 
 test('run-trial delegates once from the first commit without ARCH or tasks and leaves land untouched', async (t) => {
-  const { root, now, tools } = await trying(t, true)
+  const context = await trying(t, true)
+  const { root, now, tools, started, run, trial } = context
   const base = await git(root, 'rev-parse', 'HEAD')
   const calls = []
   const build = (conversation) => vibeYammyRun({ step: 'run-trial', targetRoot: root }, {
@@ -707,8 +710,8 @@ test('run-trial delegates once from the first commit without ARCH or tasks and l
       assert.equal(await git(job.workspace, 'rev-parse', 'HEAD'), base)
       assert.equal(await git(job.workspace, 'ls-files', 'spec/ssot', 'spec/tasks'), '')
       assert.ok(job.prompt.includes(JSON.stringify(questions)))
-      await writeFile(path.join(job.workspace, 'core.js'), 'export const core = true')
-      return { outcome: 'completed', summary: 'core', view: 'core.js' }
+      await writeFile(path.join(job.workspace, 'core.mjs'), 'export const core = true')
+      return { outcome: 'completed', summary: 'core', view: 'core.mjs' }
     },
   })
   assert.equal((await build(TWO)).ok, false)
@@ -718,11 +721,45 @@ test('run-trial delegates once from the first commit without ARCH or tasks and l
   assert.deepEqual(calls, ['codex'])
   assert.equal(await git(root, 'rev-parse', 'seed'), base)
   assert.equal(await git(root, 'rev-parse', 'trial/t1^'), base)
-  assert.equal(await git(root, 'show', 'trial/t1:core.js'), 'export const core = true')
+  assert.equal(await git(root, 'show', 'trial/t1:core.mjs'), 'export const core = true')
   assert.equal(await git(result.worktree, 'status', '--porcelain'), '')
   const prompt = await readFile(result.promptPath, 'utf8')
   assert.match(prompt, /bare core/)
   assert.doesNotMatch(prompt, /vibe check --tier task|A\/B comparison/)
+  const env = { GUSTA_WEB_CONVERSATION: ONE }
+  const { folder, branch } = await vibeWorkFolder({ targetRoot: root, env }, { check: { refused: null } })
+  assert.notEqual(folder, result.worktree)
+  await assert.rejects(git(folder, 'switch', result.branch))
+  assert.match((await openWork(context, started)).open, /trial.json/)
+  const handoff = () => run('trial', { handoff: true }, env)
+  assert.equal((await run('trial', { handoff: true }, { GUSTA_WEB_CONVERSATION: TWO })).ok, false)
+  const pending = path.join(result.worktree, 'pending')
+  await writeFile(pending, 'unfinished')
+  await assert.rejects(handoff())
+  assert.equal(await readFile(pending, 'utf8'), 'unfinished')
+  await rm(pending)
+  const { stdout } = await execute(process.execPath, [cli, 'vibe', 'yammy', 'run-trial', '--handoff', '--json', '--target', root],
+    { env: { ...process.env, ...env } })
+  const released = JSON.parse(stdout)
+  assert.equal(released.branch, result.branch)
+  await git(folder, 'switch', released.branch)
+  assert.equal(released.commit, result.commit)
+  assert.equal(await git(folder, 'rev-parse', 'HEAD'), result.commit)
+  await assert.rejects(build(ONE), /이미 커밋/)
+  assert.equal((await handoff()).commit, result.commit)
+  await writeFile(path.join(folder, 'repeat.mjs'), "import { core } from './core.mjs'; console.log(core)")
+  assert.equal((await execute(process.execPath, ['repeat.mjs'], { cwd: folder })).stdout.trim(), 'true')
+  await writeFile(path.join(folder, 'trial.json'), JSON.stringify({ ...trialReport, open: null }))
+  await git(folder, 'add', 'trial.json', 'repeat.mjs')
+  await git(folder, 'commit', '-qm', 'measurements')
+  const tip = await git(folder, 'rev-parse', 'HEAD')
+  await git(folder, 'switch', branch)
+  assert.equal((await openWork(context, started)).open, null)
+  assert.equal((await run('finish', { state: 'complete' })).ok, true)
+  assert.equal((await trial()).commit, tip)
+  assert.equal(await git(folder, 'rev-parse', 'HEAD'), base)
+  assert.equal(await git(root, 'rev-parse', 'seed'), base)
+  assert.deepEqual(calls, ['codex'])
 })
 
 test('only an unlanded trial tip supplies the results, even for direct completion', async (t) => {

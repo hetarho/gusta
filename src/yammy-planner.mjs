@@ -187,11 +187,12 @@ You are the orchestrator. Before approval you decide the trial alone. Ask the ow
 ## Give the coordinator this brief for one delegated worker
 ${trialBrief(trials)}
 - Have the worker build only what those questions need in a separate worktree on trial/${id} from the project's first commit. No ARCH, SSOT or tasks. No look, extra features, accounts or stored data. State in memory is fine.
+- After the worker commits, have the coordinator run vibe yammy run-trial --handoff and switch to trial/${id} in its own vibe workfolder. Only edit and commit there.
 - Keep the questions and marks unchanged. Have the coordinator run each trial as specified. For script, measure by a repeatable script without a browser. If a question requires a return on another day, simulate it in the script or mark it untried if the core cannot support that.
 - For sessions, have read-only sessions compare unnamed A and B blind. Only the coordinator knows which is which. Report a proxy as a proxy.
-- Have the coordinator commit the core, scripts and root trial.json on that branch. Use exactly results, run and open. The results array has one object per question in order, with only value (measurement, up to 120 characters), met (true, false or null for untried), how and limits. Give a reason for missing evidence. All strings are nonempty plain lines up to 300 characters unless shorter above.
+- Have the coordinator commit the scripts and root trial.json on that branch. Use exactly results, run and open. The results array has one object per question in order, with only value (measurement, up to 120 characters), met (true, false or null for untried), how and limits. Give a reason for missing evidence. All strings are nonempty plain lines up to 300 characters unless shorter above.
 - run is the command that repeats the scripted trials without a browser, null only for comparisons alone. open is the command that serves the core on 127.0.0.1 at $PORT, null only if there is nothing to open.
-- Have the coordinator verify the branch tip and file, remove the worktree and keep the branch. Never merge it. Make no changes after completion.
+- Have the coordinator verify the branch tip and file, switch back to the conversation branch and keep the trial branch. Never merge it. Make no changes after completion.
 
 ## Owner advice and principles within those limits
 ${list([...advice.map(({ text }) => quoted(text)), ...principles.map(([key, text]) => `${key}: ${text}`)], 'None.')}
