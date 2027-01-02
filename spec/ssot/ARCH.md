@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r129 | Development and verification rules for the GUSTA kit.
+> r130 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -173,7 +173,7 @@ gusta-first: [1, 3, 5]
     - No setting binds a kind of work to a tool or a model.
     - A preference for a comparison counts when its first session fixes the combination.
     - The result names the preference, what ran and the reason when they differ. The coordinator tells the owner so in its answer.
-  - All sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
+  - Except for delegated design drafts and their finishing pass below, all sessions of one comparison run on the same tool, model and effort, fixed by its first session. Another account of that tool may continue it. When the combination cannot run, the comparison stops with the reason and never goes on with another one. Only an explicit pin changes it, for a comparison of tools, models or efforts. ← variants made by different models do not compare
   - The owner chooses per tool the model of delegated sessions: the sessions a coordinator starts through the CLI, meaning loop units, work workers and reviewers, scouts and variants. The choice is by difficulty, the tool's own setting, or one model that the tool lists. It is the `agents-models` setting, changed in the sheet →=ARCH-9 or by asking in the conversation →=ARCH-14.
     - By difficulty is the default for every tool. The largest models are for the hardest work, named by a task `run:` or an option of the command. The kinds plan and write can reach them by the score →=ARCH-52. ← a model picked once in a tool becomes its own setting: the most expensive model ran all 186 loop units of one account, and the largest all 218 reviews of another tool (measured 261229)
     - The setting names a tool with `<tool>:own` for its own setting, `<tool>:difficulty` or `<tool>:<model>`. A tool that it does not name runs by difficulty, and `-` names none.
@@ -198,6 +198,10 @@ gusta-first: [1, 3, 5]
   - An effort named on `vibe loop` or `work run` holds for the workers and the reviewers of that run. A reviewer's effort named beside it wins for the reviewers. ← a review can need another depth than the work it reads
   - A coordinator is never given a model or an effort by difficulty. It runs its tool's own setting, or the model the owner picks for it →~WEB-38 and the effort the owner sets for coordinators.
   - A Chat coordinator delegates scouting, implementation and review to sessions the CLI starts. It tells the owner in its answer which sessions it started. ← the policy can only route sessions that the CLI starts
+  - Only for design drafts, assign actual variant sessions by visual role. ← a polished primary option and independent concepts and layouts give the owner a meaningful choice without turning limited feedback into scores
+    - Prefer GPT-6.3 Astra for polish, Opus for creative concept, Sonnet for layout and Fable only as the preference for a designated difficult experiment. Explicit choices, tool and account policy, permissions and usage limits prevail. Fall back to existing routing and report the requested role, actual assignment and any obstacle. Leave general work, review, scores and settings unchanged.
+    - Use established icon libraries first and replace poor SVGs. When imagery is needed Claude asks for Codex through the coordinator within existing permissions and usage limits. Check hierarchy, prominent actions, spacing and consistent quality through the bottom.
+    - After selection, run GPT-6.3 Astra on that draft alone to finish it without changing its concept. Disclose an unavailable pass and preserve the original choice. Show changes and require renewed approval of the changed revision before keeping it.
 - ARCH-16 [o] A tool can hold several signed-in accounts on one machine.
   - An account is a labeled, separately signed-in profile of one tool. Only the owner signs an account in or removes it. GUSTA never creates an account and never copies credentials between accounts.
   - Every agent tool GUSTA runs can hold accounts. A tool that cannot keep a second profile has one account.
@@ -1261,6 +1265,7 @@ gusta-first: [1, 3, 5]
   - A record whose plan was settled before this step existed has no questions, and its work goes on as before.
 
 ## chg
+- r130 270102 ARCH-15✎ One fixed comparison route → design drafts prefer specialists and the selected draft gets an approval-gated Astra pass.
 - r129 270102 ARCH-76✎ The examples by kind named the questions → the difference between known products does, and one asks why people return. A command that could not run left the bar to the participants → only a machine that cannot run it does. · ARCH-59✎ The vote ranked within the owner's direction → an idea may depart from it with its reason.
 - r128 270102 ARCH-76+ Nobody tried what a product stands or falls by, and every judge saw pictures and code alone → two or three questions with marks are tried on a bare core before the proposal and again on the finished product. · ARCH-59✎ Nothing was built before the approval → the bare core alone is. · ARCH-71✎ The bar named look, states and flows → also those questions.
 - r127 270102 ARCH-59✎ The longest period was 1, 3 or 7 days → also 3, 6 or 12 hours. The last tenth was kept for the review and the deployment → a tenth, and at least one hour.
