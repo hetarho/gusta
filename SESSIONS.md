@@ -122,21 +122,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1064 | coreplay | gusta-session-start-coreplay-b9d7b431 | 2b63272a8ee9 | 2027-01-02T15:10Z |
-| T1072 | coreplay | gusta-session-start-coreplay-b9d7b431 | 5210973b9488 | 2027-01-02T15:20Z |
-| T1065 | coreplay | gusta-session-start-coreplay-b9d7b431 | f669117c4458 | 2027-01-02T15:25Z |
-| T1073 | coreplay | gusta-session-start-coreplay-b9d7b431 | c6b7831579b0 | 2027-01-02T15:29Z |
-| T1066 | coreplay | gusta-session-start-coreplay-b9d7b431 | 8ddd1cf22fcf | 2027-01-02T15:33Z |
-| T1071 | coreplay | gusta-session-start-coreplay-b9d7b431 | d41e299fb51f | 2027-01-02T15:37Z |
-| T1074 | coreplay | gusta-session-start-coreplay-b9d7b431 | 3c603039f318 | 2027-01-02T15:43Z |
-| T1075 | coreplay | gusta-session-start-coreplay-b9d7b431 | 7fcc60eec2c1 | 2027-01-02T15:48Z |
-| T1067 | coreplay | gusta-session-start-coreplay-b9d7b431 | 36026c6b1822 | 2027-01-02T15:57Z |
-| T1076 | coreplay | gusta-session-start-coreplay-b9d7b431 | 272d9293694a | 2027-01-02T16:03Z |
-| T1068 | coreplay | gusta-session-start-coreplay-b9d7b431 | 989fe28b0879 | 2027-01-02T16:08Z |
-| T1069 | coreplay | gusta-session-start-coreplay-b9d7b431 | 92ac25fc0feb | 2027-01-02T16:15Z |
-| T1077 | coreplay | gusta-session-start-coreplay-b9d7b431 | a18a21e0d1b0 | 2027-01-02T16:18Z |
-| T1070 | coreplay | gusta-session-start-coreplay-b9d7b431 | 082d78740bf7 | 2027-01-02T16:22Z |
-| T1078 | coreplay | gusta-session-start-coreplay-b9d7b431 | b81170c530d4 | 2027-01-02T16:40Z |
 | T1079 | artrole | gusta-session-start-artrole-026fd91d | 5f36d04084cd | 2027-01-02T16:49Z |
 
 ## log
