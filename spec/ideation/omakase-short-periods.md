@@ -21,8 +21,8 @@ Problem: the shortest period of an omakase project is one day. Target: an owner 
 - -
 
 ## domains
-- [o] ARCH-59: the periods the owner can choose, and the time kept for the review and the deployment
-- [o] WEB-68: the choice of the period in the start sheet, and in Give more WEB-70
+- [o] ARCH: ARCH-59, the periods the owner can choose, and the time kept for the review and the deployment
+- [o] WEB: WEB-68, the choice of the period in the start sheet, and in Give more WEB-70
 
 ## open
 - Which layout of the six periods: a-one-row or b-two-groups (recommended)?
