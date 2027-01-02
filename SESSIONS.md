@@ -108,7 +108,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1053 | omkrep | gusta-chat-a5055456-3 | b6c971d588b9 | 2027-01-02T02:50Z |
 
 ## log
 - 270102 T1053 done
