@@ -40,8 +40,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 124 | 124 | - | 0 |
-| WEB | 135 | 135 | - | 0 |
+| ARCH | 125 | 125 | - | 0 |
+| WEB | 136 | 136 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -57,6 +57,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T1054 | Delete a put-away omakase project from the core | ARCH WEB | - | todo |
+| T1055 | Put away deletes the omakase project on the server | WEB ARCH | T1054 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -77,6 +79,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1054 (putting an omakase project away frees its space: T1054 first, then T1055)
 - gusta-implement-task T1043 (an omakase run that ends with a product of production quality: lane omakase-bar T1043 to T1048 in order; T1049 is independent)
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)

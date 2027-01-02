@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r124 | Development and verification rules for the GUSTA kit.
+> r125 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -467,6 +467,7 @@ gusta-first: [1, 3, 5]
     - The asking step ends as a rights request's does →~WEB-18: the session ends its turn, and the end of the publishing is told in its conversation.
   - dev starts, stops and routes no product. ← two servers must not hold one product →~ARCH-19
 - ARCH-33 [o] What GUSTA creates for a piece of work is removed once that work has landed, and nothing else is.
+  - Exception: an omakase project that the owner puts away is deleted whole →=ARCH-74.
   - It covers the worktrees GUSTA made and the branches it made for them: sessions, the work folders of conversations →=WEB-41, previews →=WEB-6, integration candidates, comparison variants and Yammy candidates. A removed worktree takes its branch with it, here and on the remote. It also covers the worktree of a branch served as a showcase →=ARCH-43, whose branch is the user's and stays.
   - Work has landed when the land branch holds every commit of its branch, or holds the same changes after a landing that rewrote them (squash, rebase). A branch that holds nothing beyond the land branch has landed.
   - A session's branch whose only difference from the land branch is in `spec/reports/` and `spec/STATE.md` has landed too. Its worktree and its branch go, here and on the remote, with the report commit they hold. ← a session before r74 committed its closing report after its work landed, and the land branch holds the report as it was at the landing
@@ -1193,8 +1194,26 @@ gusta-first: [1, 3, 5]
     - The values that turn the real service on are named for Live →~WEB-48 as not needed. No session enters, asks for or reads one.
     - No session opens an account at a service, and nothing is paid. The report says what is a stand-in, and that the real service was never tried.
   - Out of reach stay health, identity and payment data of real people, and any use of a person's data beyond the product itself.
+- ARCH-74 [o] An omakase project →~ARCH-59 that the owner puts away is deleted whole from the machine, landed or not. ← the owner turned the product down, and it was made by agents from nothing
+  - Deleted are:
+    - the project's folder with its repository
+    - the worktrees that GUSTA made for it, with what is not landed in them
+    - the folder that GUSTA gave its product for data →=WEB-48. A folder of the owner's own choice stays and is named. ← it can hold more than this product
+    - its saved conversations →=WEB-25
+    - the session records that Claude and Codex keep for it, in every account of the user that runs the project's sessions. Those of Agy stay. ← its records name no folder that ties them to a project
+  - A session record belongs to the project only when the folder recorded in it is the project's folder, its worktree home or a folder inside one of them. A name that merely begins the same does not count. ← a wrong match deletes the history of another project
+  - Files shared among projects stay as they are: the indexes and databases of a tool, and the server's event log. ← changing them can break the tool, and the event log drops its oldest events by itself
+  - It applies only to a folder whose own record says that it is an omakase project that was put away. A project the owner took over, and every other project, is never deleted by GUSTA.
+  - The folder is checked again right before the deletion: it lies directly in the folder it was made in, it is no link, and it is the same folder as at the yes. A folder that fails the check stays, with the reason. ← a new project can take the same name in between
+  - A link inside is removed as a link. What it points to stays.
+  - Processes that still run in these folders are ended first →=ARCH-34.
+  - A remote repository that the owner connected is not touched.
+  - A step that fails keeps none of the others from running. Running it again deletes what is left.
+  - Without a screen `gusta vibe omakase away` names what it would delete and changes nothing. With `--yes` it puts the project away and deletes it →=ARCH-43.
+  - Only the owner puts a project away. The command is refused in delegated work and in a turn of a conversation, as the approval is →=ARCH-59.
 
 ## chg
+- r125 270102 ARCH-74+ Nothing deleted an omakase project that was put away → it is deleted whole, with its worktrees, data, conversations and session records. · ARCH-33✎ Nothing but landed work is removed → a project put away is the exception.
 - r124 270101 ARCH-71+ The work had limits and no goal, and ended at ten features → a bar of production quality, and a majority of the participants ends the building. · ARCH-72+ No step settled the look, and a look at the product saw its first pages → at least three complete looks before the first feature, generated pictures, and pictures of every key screen. · ARCH-73+ No payment, secret value, personal data, outside account or stored data → own accounts and stored data, and stand-ins for payment and outside services. · ARCH-59✎ Ideas that could not be finished in the time were rejected → they are cut to a first version; the last review blocked on what does not work → also on an unfinished flow, look or screen.
 - r123 270101 ARCH-70+ No way to set how GUSTA writes to the owner but an instruction of one line → a blind choice between samples, kept for every project and carried with the picked samples.
 - r122 270101 ARCH-43✎ The closed table also names the count of omakase projects at work on a server. · ARCH-59✎ One omakase project worked at a time on a server, and a second start or approval was refused → any number work at the same time, and the owner is told when others work.

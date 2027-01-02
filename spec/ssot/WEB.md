@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r135 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r136 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -34,6 +34,7 @@ gusta-first: [1, 2, 5]
     - a session changes account →=ARCH-16 or a sign-in expires
     - a sketch or a showcase fails to open, or a published version fails to take over →~WEB-48
     - an agent tool stays behind its newest version or stops working after an update →~WEB-51
+    - something of an omakase project that was put away could not be deleted →=WEB-70. This notice has no conversation and no link.
   - None is posted for an answer that ends a turn without one of these, or for a turn the owner stopped. That answer stays an unread result of its room →~WEB-10. ← a notice for every answer buries the ones the owner has to act on
   - A notice of such an answer that was posted earlier is not shown.
   - A notice carries the project, the conversation with its title, the status, a short summary taken from the turn's end or the run's receipt, and links to the conversation and the sketches and showcases. The notice of a run that ended says what the run ended with →=ARCH-47. A notice that comes from no conversation links to the room.
@@ -101,6 +102,7 @@ gusta-first: [1, 2, 5]
     - It follows the commit of the Install button →=WEB-46: it is the first commit of a project without one, the land branch gets the same files when the folder is on another branch, and it is published only as that commit is.
     - When the install or its commit fails, the project is added all the same, with its folder as before the install. The answer of adding names the reason, and a room without GUSTA is held and offers Install →=WEB-46. No install is left without its commit.
   - Removing a project unregisters it and closes its room, its previews and its hosted product →=WEB-48. It never deletes the folder or the conversation history.
+    - Exception: putting an omakase project away deletes both →=WEB-70.
 - WEB-8 [o] `gusta vps` prepares the server on its first run, and the owner does only what a person must.
   - The first run needs Node.js and GUSTA and nothing else. It checks the server, lets the owner choose one agent tool, installs that tool and runs its sign-in →=ARCH-16.
   - The signed-in agent then installs what is still missing: Git, the Git host's client →=ARCH-1, any other agent tool the owner asks for, the private network client and the container runtime. The terminal screen shows each step.
@@ -311,6 +313,7 @@ gusta-first: [1, 2, 5]
   - The administrator's work for an allowed rights request →=WEB-18 runs in the lobby conversation used last and waits until that one is free.
 - WEB-25 [o] Every conversation of the lobby and of a room is kept for good and whole.
   - Nothing removes or shortens one by itself: no number of conversations, no number of turns, no length and no age. Only the owner's `/clear` command empties a conversation.
+    - Exception: the conversations of an omakase project go with it when the owner puts it away →=WEB-70.
   - Kept are the owner's messages and the answers, each in full. A turn that failed, was stopped or was cut →=WEB-9 keeps the owner's messages, the answer text written until then and how it ended.
     - That text is shown where it was written, with how the turn ended below it. ← an answer the owner was reading does not vanish with a Stop
     - It is kept only after the check for secrets that a finished answer passes. Text that fails the check is not kept.
@@ -690,6 +693,7 @@ gusta-first: [1, 2, 5]
       - Publishing, returning to an earlier version, stopping and a restart never empty it. During a swap two versions use it for a moment.
       - Only the published product gets it: no build, preview or look at the product does.
       - Removing the project leaves it in place, as it leaves the project's folder →~WEB-7. Nothing but the owner deletes it.
+        - Exception: it goes with an omakase project that the owner puts away →=WEB-70.
   - Putting a commit on the address is called publishing. A commit is published only by a press of the owner's on a trusted device: the button in Live, or a publish card in the room. Landing alone publishes nothing. ← the owner chooses what goes public
     - Exception: the press that approves the proposal of an omakase project →=WEB-73 covers one publishing of that project without a card.
       - The server alone keeps this consent and sets it from the press. It holds for the project's address under the preview base, and is used up when a publishing succeeds or the work ends.
@@ -1132,7 +1136,11 @@ gusta-first: [1, 2, 5]
   - The card below the stage keeps all three answers visible on every page without requiring the owner to finish reading. An external session in scope can read the report. Its only answer is Take over →=WEB-68.
     - Take over on this card acts on one press. The room becomes an ordinary one and loses its colour. The hosted product stays. The separate control during work keeps its confirmation →=WEB-68.
     - Give advice and leave more: a text and a new longest period. The orchestrator brings a proposal of at most five further features →=WEB-73.
-    - Put away: after a yes the hosted product stops and the project leaves the list as any removed project →=WEB-7. Its folder and its conversations are not deleted.
+    - Put away: after a yes the hosted product stops, the project leaves the list as any removed project →=WEB-7 and what it holds on the server is deleted →=ARCH-74. ← a project that the owner turned down kept its space, and nothing on the screen could free it
+      - The question before the yes says that the folder, the conversations and the data of the product are deleted and that this cannot be undone.
+      - The project leaves the list first. The answer to the press does not wait for the deletion.
+      - A deletion that a stop of the server cut goes on after the next start.
+      - What could not be deleted is named to the owner in one notice →=WEB-4, with the folder and the reason.
   - One line opens the list of what the orchestrator decided, each with its reason, the newest first. It is there from the first decision on. After the owner took over it is in the room's menu →~WEB-43.
   - What the owner writes in the room while the work goes on is advice. It is shown as the owner's message, the orchestrator reads it before its next message, and the work goes on. No turn of the coordinator starts by it.
     - A rule against what the orchestrator may decide →=ARCH-59 is not lifted by advice.
@@ -1304,6 +1312,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r136 270102 WEB-70✎ Put away left the folder and the conversations → deletes what the project holds on the server. · WEB-4✎ One more event for a notice: a deletion that left something. · WEB-7✎ WEB-25✎ WEB-48✎ Folder, conversations and product data never deleted by a removal → an omakase project that is put away is the exception.
 - r135 270101 WEB-48✎ A hosted product had no place for data that outlived a publishing → one folder per project in `DATA_DIR`. · WEB-68✎ The steps of the work had no word for the look → they have one. · WEB-73✎ What is not built was one list → it also names what comes after the first version.
 - r134 270101 WEB-76+ The card and the sheet knew learned defaults alone → also the picked writing style.
 - r133 270101 WEB-53✎ The notice of an unsaved sketch spoke of the save alone, above words that no sketch hangs → it says first how to see the preview, and stands in place of those words.
