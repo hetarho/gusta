@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-core-play
-> st:open@270102 | stage:1 | An omakase project decides the way senior experts of its field do, so that whatever would sink the product is found and tested first
+> st:open@270102 | stage:2 | An omakase project decides the way senior experts of its field do, so that whatever would sink the product is found and tested first
 
 ## vision
 - The owner asked an omakase project for a casual game and got a polished one that is dull. In the owner's words the missing fun is only how it showed in a game: another kind of product would have shown another fault. Decisions should be made as real senior experts make them, toward the most successful product, above following the request to the letter.
@@ -32,7 +32,8 @@ gusta-kind: ideation
 - v1: omakase projects of every kind / not: ordinary Yammy runs, standing expert sessions, a change of the finished game
 
 ## views
-- -
+- [o] results-first: the questions the product stands or falls by with their results on top, the strongest objection below, a button opens the tried core, the whole proposal folded → omakase-core-play/results-first.html
+- [x] try-first: the tried core on top with the results in one line each ← the owner picked results-first; it fits products without anything to touch
 
 ## prototype
 - -
@@ -42,4 +43,4 @@ gusta-kind: ideation
 - [?] WEB: the evidence and the tried core on the proposal
 
 ## open
-- Which form does the proposal take: results first, or the tried core first? (drafts of stage 2)
+- -
