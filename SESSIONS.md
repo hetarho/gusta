@@ -102,6 +102,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270102 sketch omakase-core-play start
 - 270102 ended the reservation of omkhours at 2027-01-02T10:30Z
 - 270102 T1063 done
 - 270102 T1062 done
@@ -121,4 +122,3 @@ gusta-kind: sessions
 - 270102 T1058 done
 - 270102 T1057 done
 - 270102 T1055 done
-- 270102 T1056 done
