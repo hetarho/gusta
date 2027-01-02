@@ -102,6 +102,7 @@ gusta-kind: sessions
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
 
 ## log
+- 270102 ideation split-build-session converted: ARCH-75, T1060 T1061
 - 270102 gusta-update-ssot ARCH start
 - 270102 sketch split-build-session start
 - 270102 ended the reservation of omerase at 2027-01-02T04:32Z
@@ -121,4 +122,3 @@ gusta-kind: sessions
 - 270101 T1049 done
 - 270101 T1048 done
 - 270101 T1048 done
-- 270101 T1051 done
