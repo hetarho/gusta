@@ -3580,13 +3580,50 @@
       "branch": "gusta-session-start-splitbld-b130475e",
       "head": "3875ae580050932a0559e39df51cb7d709fa3279",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T09:39:17.717Z",
+      "status": "paused",
+      "at": "2027-01-02T09:39:19.653Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "3a7b700f-2b1d-4062-a44d-2289034d4bb2",
+    "owner": "splitbld",
+    "ownerId": "95398fcf642da848429380d8",
+    "via": "merge",
+    "land": "develop",
+    "base": "8e9982605646001a7b5c8f2472cb75d7cb39af64",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "3875ae580050932a0559e39df51cb7d709fa3279"
+    },
+    "at": "2027-01-02T09:39:19.653Z",
+    "deadline": "2027-01-02T17:25:22.730Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 3571574
+    },
+    "phase": "preparing",
+    "signal": "2027-01-02T09:39:19.653Z",
+    "cohort": [
+      {
+        "id": "95398fcf642da848429380d8",
+        "tag": "splitbld",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-splitbld-b130475e",
+        "head": "3875ae580050932a0559e39df51cb7d709fa3279",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "12d9aeb7-1080-4d62-84ab-63a4fb7ae43c",
