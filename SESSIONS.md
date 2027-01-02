@@ -7,7 +7,7 @@ gusta-kind: sessions
 ## active
 | tag | host | mode | since | at | doing | branch | commit | session |
 |---|---|---|---|---|---|---|---|---|
-| omerase | srv2304254 | autopilot | 2027-01-02T02:58Z | 2027-01-02T02:58Z | T1054 | gusta-session-start-omerase-5e357961 | 30de845c1de7 | 8f7018b4fcd3df374eda9335 |
+| omerase | srv2304254 | autopilot | 2027-01-02T02:58Z | 2027-01-02T03:08Z | - | gusta-session-start-omerase-5e357961 | 8d3355f774be | 8f7018b4fcd3df374eda9335 |
 
 ## inbox
 - 261229 decided T805: T801 리뷰의 와이어프레임 임시 선택 연결을 T822에서 할까 → T805에서 한다: 고르는 쪽인 기획 에이전트 세션(T802)이 아직 없어 연결할 호출자가 없다. 대신 T805 완료기준에 그 경로의 확인을 더했다. 없는 선택지를 고르면 기록하지 않고 대화를 이어 간다. 대안: 지금 별도 명령 추가(기획 에이전트는 GUSTA 명령을 쓰지 못해 쓸 곳이 없음)
@@ -108,8 +108,10 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
+| T1054 | omerase | gusta-session-start-omerase-5e357961 | 8d3355f774be | 2027-01-02T03:08Z |
 
 ## log
+- 270102 T1054 done
 - 270102 inbox T1045 suggest: the omakase report tells how the look was settled (T1053)
 - 270102 T1053 done
 - 270101 ended the reservation of omkq at 2027-01-01T23:51Z
@@ -129,4 +131,3 @@ gusta-kind: sessions
 - 270101 update-ssot ARCH r124 WEB r135; create-task T1043 to T1049
 - 270101 ideation omakase-real-product converted
 - 270101 gusta-update-ssot ARCH WEB start
-- 270101 ended the reservation of style at 2027-01-01T22:08Z
