@@ -25,7 +25,7 @@ import { orchestratorPrompt } from '../src/yammy-planner.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
-import { builtFoundation, PARTICIPANTS, plannedOmakase, leaveLook } from './helpers/omakase-record.mjs'
+import { builtFoundation, PARTICIPANTS, plannedOmakase, leaveLook, known, questions, objection, answers, passTrial } from './helpers/omakase-record.mjs'
 
 Object.assign(yammyModule.YAMMY, { lookMs: 5, waitMs: 10, heldMs: 10 })
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
@@ -62,7 +62,7 @@ const timer = setInterval(() => {
 `, { mode: 0o755 })
   await registerProject({ targetRoot: root, exact: true, mark: false, kitless: true })
   const id = projectId(root), place = `room:${id}`, runtime = path.join(root, '.git/gusta/v1'), env = { PATH: bin + path.delimiter + process.env.PATH, HOME: base, XDG_STATE_HOME: path.join(base, 'state') }
-  const read = () => readOmakase(runtime), change = (step, input) => changeOmakase(runtime, step, input)
+  const read = () => readOmakase(runtime), change = async (step, input) => (await changeOmakase(runtime, step, input)).record
   await setUiLanguage(display)
   if (begun) await change('start', { hours: 24, participants: PARTICIPANTS })
   else if (proposes) await plannedOmakase(runtime, Date.now, { features: 1, language, approved: false })
@@ -95,11 +95,12 @@ const timer = setInterval(() => {
           await model('report', signal)
           return begun.ok ? changeOmakase(runtime, 'report', { id: begun.record.id, cycle: begun.record.cycle, end: begun.record.end, report: report(begun.record.cycle) }) : { ok: true }
         }
-        if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }) })
+        if (step === 'message') await change(step, { participant, round, discussion, line: 'Line', text: 'Text', ...(round === 1 && { ideas: [{ known, name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }) })
         // A message that asks for a change brings a new version.
         else if (step === 'answer-owner') await change(step, { answered: messages, text: 'So it is.', ...(record.talk.at(-1).text.includes('change') && { plan: { ...record.proposals.at(-1).plan, without: ['No sound.'] }, changes: [{ part: 'without', kind: 'new', text: 'No sound.' }] }) })
-        else if (step === 'plan') await change(step, { name: 'Other name', purpose: 'Other', vision: [], features: [{ title: 'Themes', want: 'Two themes.' }] })
-        else if (step === 'settle-plan') await change(step, {})
+        else if (step === 'plan') await change(step, { questions, name: 'Other name', purpose: 'Other', vision: [], features: [{ title: 'Themes', want: 'Two themes.' }] })
+        else if (step === 'plan-review') await change(step, { participant, findings: [objection] })
+        else if (step === 'settle-plan') await passTrial(change, await change(step, { answers }))
         else await change(step, { participant, findings: missing.map(text => ({ text })), ...(step === 'final-review' && { commit: TIP }) })
         return { ok: true }
       },

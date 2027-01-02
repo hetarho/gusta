@@ -24,7 +24,7 @@ import * as yammyModule from '../src/web-yammy.mjs'
 import { changeYammyRun, readYammyRun } from '../src/yammy-run.mjs'
 import { claudeLine } from './helpers/fake-coordinator.mjs'
 import { lockKit, SERVER_VERSION } from './helpers/kit.mjs'
-import { leaveLook } from './helpers/omakase-record.mjs'
+import { leaveLook, known, questions, objection, answers, passTrial } from './helpers/omakase-record.mjs'
 
 Object.assign(yammyModule.YAMMY, { lookMs: 5, waitMs: 10, heldMs: 10 })
 Object.assign(OMAKASE_LOOP, { lookMs: 10, waitMs: 10, heldMs: 10 })
@@ -60,7 +60,7 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
 `, { mode: 0o755 })
   const id = projectId(root), place = `room:${id}`, project = { id, name: path.basename(root), root }, runtime = path.join(root, '.git/gusta/v1')
   const journal = createJournal({ dir: path.join(base, 'state/gusta/web/events') }), calls = []
-  const read = () => readOmakase(runtime), change = (step, input) => changeOmakase(runtime, step, input)
+  const read = () => readOmakase(runtime), change = async (step, input) => (await changeOmakase(runtime, step, input)).record
   // One answer of a model: `name` says which. A session that is killed answers nothing.
   async function model(name, signal) {
     calls.push(name)
@@ -86,10 +86,10 @@ console.log(JSON.stringify({ type: 'result', subtype: 'success', session_id: 'ex
         // With no step due it writes the report of the end.
         await model(['message', 'final-review'].includes(step) ? `${step} ${round}` : step === 'none' ? 'report' : step, signal)
         if (step === 'message') for (const participant of missing) await change(step, { participant, round, discussion, line: `Line ${round} of ${participant}`, text: `Text ${round} of ${participant}`,
-          ...(round === 1 && { ideas: [{ name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }), ...(round === 3 && { ranking: ['i1', 'i2'] }) })
-        else if (step === 'plan') await change(step, { name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: features.map(title => ({ title, want: `The ${title} works.` })) })
-        else if (step === 'plan-review') await change(step, { participant: missing[0], findings: [{ text: 'Sounds are late.' }] })
-        else if (step === 'settle-plan') await change(step, { answers: [{ finding: '1', answer: 'It comes second.' }] })
+          ...(round === 1 && { ideas: [{ known, name: `Idea of ${participant}`, purpose: 'Helps', who: 'People', instead: 'Existing tools', better: 'Easier' }] }), ...(round === 3 && { ranking: ['i1', 'i2'] }) })
+        else if (step === 'plan') await change(step, { questions, name: 'Tea Timer', purpose: 'Times tea', vision: ['People forget their tea.'], features: features.map(title => ({ title, want: `The ${title} works.` })) })
+        else if (step === 'plan-review') await change(step, { participant: missing[0], findings: [{ ...objection, text: 'Sounds are late.' }] })
+        else if (step === 'settle-plan') await passTrial(change, await change(step, { answers: [{ ...answers[0], answer: 'It comes second.' }] }))
         else if (step === 'final-review') await change(step, { participant: missing[0], findings: round <= blocks ? [FINDING] : [] })
         return { ok: true, did: step }
       },
