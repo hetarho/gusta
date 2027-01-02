@@ -2,26 +2,31 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-core-play
-> st:open@270102 | stage:0 | An omakase project proves that its core is worth doing again before its look and features are built on it
+> st:open@270102 | stage:0 | An omakase project decides the way senior experts of its field do, so that whatever would sink the product is found and tested first
 
 ## vision
-- The owner asked an omakase project for a casual game and got a polished one that is dull: too easy, no better the longer it is played, and not understood at a glance. The owner named the merging and the sum-clearing fruit games as the measure: easy to handle, clear at once, and hard to do well.
-- Found in that project (measured 270102): the direction was one word and nobody took apart why the known games hold people. The bar →ARCH-71 asks for look, states and key flows, never for the core. Every judge saw pictures and code alone, and several wrote that they had not played it. A simulated player that ignored timing won 78% of the rounds of a timing game.
-- Core value: what the product lives by is tried and measured while it is still cheap to change.
+- The owner asked an omakase project for a casual game and got a polished one that is dull. In the owner's words the missing fun is only how it showed in a game: another kind of product would have shown another fault. Decisions should be made as real senior experts make them, toward the most successful product, above following the request to the letter.
+- Found in that project (measured 270102): the direction was one word and nobody took apart why known products of the kind succeed. The bar →ARCH-71 is the same for every product and never names what this kind lives by. Objections named the real risk and were answered with more features. Every judge saw pictures and code alone, and several wrote that they had not played it. A simulated player that ignored timing won 78% of the rounds of a timing game.
+- Core value: the team knows what this product stands or falls by, tries that first, and can say no to its own idea.
 
 ## explored
-- [o] The order is changed first in the omakase procedure, before the one finished game is planned anew ← the owner
-- [?] Recommended: an idea whose value lies in the doing, such as a game, names two or three known products of its kind and what holds people in them ← a judge needs a measure from outside the discussion
-- [?] Recommended: its proposal says how a round is lost, what grows harder, and why one starts another round ← the owner can turn down a game without them before it is built
-- [?] Recommended: its core is made first without pictures or style, and a core that fails is changed or dropped before the look →ARCH-72 ← polish hid the weak core
-- [?] Recommended: scripted players, careless and skilled, play the core; a small gap between them or a careless one that mostly wins blocks ← rules can be run without a browser, so it fits the rule that no session starts one →ARCH-59
-- [?] Recommended: the bar of →ARCH-71 gains the core: understood from the first move, and worth another round
-- [?] Recommended: a judge that has only seen pictures never calls the play good; it says that it was not played
-- [?] Recommended: for games and other products that live by the doing alone; a tool or a service keeps the present way
+- [x] A check of fun for games alone ← the owner: other products fail elsewhere
+- [o] The team aims at the success of the product and may depart from the letter of a request ← the owner
+- [?] Recommended: what makes a senior is written as steps and evidence, not as a role name ← accurate material and a fixed question helped more than role names (measured 261231)
+- [?] Recommended: before ideas, field material: known products of the kind that succeeded and that failed, and why, each with its source
+- [?] Recommended: the plan names the two or three questions the product stands or falls by, each with a trial and a pass mark set before anything is made ← a mark set afterwards fits whatever was made
+  - Game: does skill matter, does it grow harder, is it clear from the first move. Tool: is a real task done faster or better than with what they use now. Content: is it picked blind over what they read now. Service: how soon does the first visit reach the value
+- [?] Recommended: the riskiest question is tried first, in the cheapest form, before the look →ARCH-72 and the features
+- [?] Recommended: a missed mark leads to a change of the core or to dropping the idea, never to another feature or an explaining text
+- [?] Recommended: one participant that did not propose the idea argues why it will fail, and the orchestrator answers with evidence or a change
+- [?] Recommended: where the experts judge the direction of the owner to be weak, the proposal says so and brings the better way beside it; the owner's approval still decides →ARCH-59
+- [?] Recommended: the trials run again on the finished product, and a judge that has not used it never calls it good
+  - The core drives the browser through the key flow and hands over what happened, as it takes pictures today; no session starts a browser
+- [?] Recommended: the proposal shows the results of the trials and the tried core; trying it is open to the owner and no duty
 
 ## shape
-- flow: discussion(known products of the kind) → plan(loss, rising difficulty, another round) → bare core → scripted players → owner's try | none → look → features → last review(players run again)
-- v1: omakase projects alone / not: ordinary Yammy runs, a change of the one finished game
+- flow: field material → ideas → objections, one against → plan(questions, trials, marks) → bare core → trial(pass | change | drop) → proposal with evidence → approval → look → features → trials again → deployment
+- v1: omakase projects of every kind / not: ordinary Yammy runs, standing expert sessions, a change of the finished game
 
 ## views
 - -
@@ -30,8 +35,8 @@ gusta-kind: ideation
 - -
 
 ## domains
-- [?] ARCH: steps of an omakase project, its bar, the order before the look →ARCH-59 →ARCH-71 →ARCH-72
-- [?] WEB: the place where the owner tries the core, if the owner does
+- [?] ARCH: steps of an omakase project, its bar by kind, trials before the look →ARCH-59 →ARCH-71 →ARCH-72
+- [?] WEB: the evidence and the tried core on the proposal
 
 ## open
-- When does the owner try the bare core: with the proposal before the approval (recommended; "nothing is built before the approval" of →ARCH-59 then has one exception), after the approval as a third request, or never?
+- May the riskiest part be made and tried before the owner approves the proposal? Recommended: yes, in a limited size; it is an exception to "nothing is built before the owner approves it" of →ARCH-59
