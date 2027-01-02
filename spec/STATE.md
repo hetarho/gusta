@@ -59,7 +59,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1080 | Fix review findings of T1079 | ARCH | - | todo |
+| T1080 | Fix review findings of T1079 | ARCH | - | doing@270102.artrole |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -387,13 +387,17 @@ async function comparisonRoute(ctx, record, options, deps, stored, catalog) {
   return pinned ? made : savedRoute(ctx, record, options, deps, catalog)
 }
 
+function sessionCatalog(ctx, options, deps) {
+  let reading
+  return () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+}
+
 async function sessionOptions(ctx, record, options, deps, { stored = true, assigned = null } = {}) {
   const timeoutMs = Number(options.timeoutMs ?? 3600000)
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs <= 0) fail('timeout-ms는 양의 정수입니다.')
   knownEffort(options)
   // The ordinary combination also serves as the fallback for design drafts.
-  let reading
-  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+  const catalog = sessionCatalog(ctx, options, deps)
   const route = assigned ?? await comparisonRoute(ctx, record, options, deps, stored, catalog)
   const provider = route.tool
   // Optional flags (e.g. Claude's static system prompt) let the variants' shared prefix hit one cache across worktrees.
@@ -413,28 +417,40 @@ async function variantSessions(ctx, record, options, deps) {
   }
   if (options.kind && options.kind !== 'screen') fail('--design은 화면 시안에만 씁니다.')
   firstSessionOptions(record, options)
-  let reading, ordinary, inspection, ranks
-  const catalog = () => reading ??= Promise.resolve((deps.catalog ?? (() => agentCatalog({ targetRoot: ctx.root, env: options.env ?? process.env })))())
+  let ordinary, inspection, ranks
+  const catalog = sessionCatalog(ctx, options, deps)
   const inspect = () => inspection ??= Promise.resolve(deps.inspect(options))
   const ranking = () => ranks ??= Promise.resolve((deps.ranking ?? readRanking)())
   const shared = { ...deps, catalog, inspect, ranking }
   const fallback = () => ordinary ??= sessionOptions(ctx, record, options, shared)
   if (!record.route) await fallback()
-  return async (name, role = roles[name]) => {
+  return async name => {
+    const role = roles[name]
     let session, reason = 'explicit-choice'
     if (!record.route.explicit && !isPinned(options)) {
       const preferred = designPreferences(role, await catalog())
       const route = await sessionRoute({ env: options.env }, 'variant', { root: ctx.root, runtime: ctx.runtime, inspect,
         catalog, ranking, designPreferences: preferred })
       if (route.source !== 'preference') reason = preferred.length ? route.preference?.passed[0]?.reason ?? 'routing-policy' : 'model-unavailable'
-      // A later design run can find the old default pinned to an account or tool no longer allowed.
-      // Use the current ordinary ranking when the role is unavailable. Finishing has no substitute.
-      if (route.source === 'preference' || role !== 'finish') session = await sessionOptions(ctx, record, options, shared, { assigned: route })
+      session = await sessionOptions(ctx, record, options, shared, { assigned: route })
     }
-    if (!session && role === 'finish' && reason !== 'explicit-choice') return { design: designReport(role, null, reason) }
     session ??= await fallback()
     return { ...session, pinned: false, design: designReport(role, session, reason) }
   }
+}
+
+// Resolve the selected draft's finishing role against the policy and accounts available now.
+async function finishSession(ctx, record, options, deps) {
+  const catalog = sessionCatalog(ctx, options, deps), pinned = isPinned(options)
+  const route = await sessionRoute(pinned ? options : { env: options.env }, 'variant', {
+    root: ctx.root, runtime: ctx.runtime, inspect: deps.inspect, catalog, ranking: deps.ranking ?? readRanking,
+    ...(pinned ? {} : { designPreferences: designPreferences('finish', await catalog()) }),
+  })
+  const reason = pinned ? 'explicit-choice' : route.preference?.passed[0]?.reason
+  const design = designReport('finish', { provider: route.tool, model: route.model }, reason)
+  if (design.fallback) return { design }
+  const session = await sessionOptions(ctx, record, options, { ...deps, catalog }, { assigned: route })
+  return { ...session, pinned: false, design }
 }
 
 const atLimit = (error) => BLOCKING.includes(error.failure?.kind)
@@ -510,7 +526,7 @@ export async function runTrialWorker(ctx, { trialId, trialLand, deadline }, prom
 
 // One headless session in a worktree. The transcript and the full prompt it got go to runtime files
 // (results name their paths, never their content); the host commits, so the session needs no Git permission.
-async function headless(execute, session, { role, tree, prompt, log, subject, partial = false, trial = false }) {
+async function headless(execute, session, { role, tree, prompt, log, subject, partial = false, commitBlocked = true, trial = false }) {
   await assertVariantBranch(tree)
   const cwd = tree.path
   const started = Date.now()
@@ -541,7 +557,8 @@ async function headless(execute, session, { role, tree, prompt, log, subject, pa
     if (measurement) { failure.measurement = measurement; failure.details.push(measurement.chatSummary) }
     throw failure
   }
-  const changed = await commitPending(tree, `${subject}: ${result.summary.split('\n')[0].slice(0, 72)}`)
+  const changed = (commitBlocked || result.outcome === 'completed') &&
+    await commitPending(tree, `${subject}: ${result.summary.split('\n')[0].slice(0, 72)}`)
   const commit = (await git(cwd, ['rev-parse', 'HEAD'])).trim()
   return { at: new Date().toISOString(), ...givenRoute(session), outcome: result.outcome, summary: result.summary, view: result.view, path: result.path ?? '',
     commit, changed, ms: Date.now() - started, usage: compactUsage(result.usage), log, promptPath, ...(measurement ? { measurement } : {}) }
@@ -691,16 +708,38 @@ function variantPrompt(record, name, files, { approach, followUp, note, context,
       `Your branch already contains this work; change only what is asked.\n\nFollow-up request:\n${followUp}`])].filter(Boolean).join('\n\n')
 }
 
+function originalFinish(name, selected, design) {
+  return { ok: true, variant: name, commit: selected, design, summary: 'Astra 마감 불가. 선택한 원안을 유지합니다.' }
+}
+
+// Account takeovers can continue with the pending edits in place. If the pass ends incomplete,
+// stash those edits while the variant is still marked busy so its draft remains the branch tip.
+async function finishWork(variant, name, session, subject, run) {
+  let failure
+  const result = await run().catch(error => { failure = error })
+  if (result?.outcome === 'completed') return result
+  await assertVariantBranch(variant)
+  if ((await git(variant.path, ['rev-parse', 'HEAD'])).trim() !== session.selected) fail('마감 중 시안 커밋이 바뀌었습니다. 다시 확인하세요.')
+  const partialStash = await dirty(variant) ? `${subject}: unfinished design pass` : null
+  if (partialStash) await git(variant.path, ['stash', 'push', '--include-untracked', '--message', partialStash])
+  if (failure && !failure.stopped && !atLimit(failure)) {
+    if (partialStash) failure.details?.push(`git stash: ${partialStash}`)
+    throw failure
+  }
+  const design = { ...session.design, fallback: failure?.message ?? result.summary }
+  return { ...originalFinish(name, session.selected, design), ...givenRoute(session), ...(partialStash ? { partialStash } : {}) }
+}
+
 // One variant session: a first run with its approach or a follow-up on the same branch. The result is
 // saved under the record lock as soon as the session ends.
 async function runVariant(ctx, record, name, session, deps, { approach, followUp, context, outgoing = [], incoming = [] }) {
-  const slug = record.slug, variant = record.variants[name]
+  const slug = record.slug, variant = record.variants[name], finishing = session.design?.role === 'finish'
   // Only a hub note written after the last run is news to the session.
-  const hubNote = followUp === undefined || session.design?.role === 'finish' ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
+  const hubNote = followUp === undefined || finishing ? null : (await readFeedback(fileOf(ctx, slug, 'feedback.json'))).notes[name]
   const note = hubNote && Date.parse(hubNote.at) > Date.parse(variant.runs.at(-1).at) ? hubNote.note : null
   const files = await scaffoldFiles(ctx.root, record)
   const run = await busy(ctx, record, [name], async () => {
-    if (session.design?.role === 'finish') {
+    if (finishing) {
       await checkClean([[name, variant]])
       if ((await git(variant.path, ['rev-parse', 'HEAD'])).trim() !== session.selected) fail('마감 전에 시안이 바뀌었습니다. 다시 확인하세요.')
     }
@@ -710,9 +749,13 @@ async function runVariant(ctx, record, name, session, deps, { approach, followUp
     const brief = variantPrompt(record, name, files, { approach: approach ?? variant.approach, followUp, note,
       context: variant.runs.length ? '' : context, instructions })
     const prompt = session.design ? [brief, designPrompt(session.design.role)].join('\n\n') : brief
-    const result = await workSession(ctx, slug, deps.execute, session, { role: 'variant', tree: variant, prompt, log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject: `ab ${slug}/${name}`, partial: true })
+    const subject = `ab ${slug}/${name}`
+    const execute = () => workSession(ctx, slug, deps.execute, session, { role: 'variant', tree: variant, prompt,
+      log: fileOf(ctx, slug, `${name}-run-${variant.runs.length + 1}.log`), subject, partial: !finishing, commitBlocked: !finishing })
+    const result = finishing ? await finishWork(variant, name, session, subject, execute) : await execute()
     return transfers.length ? { ...result, transfers } : result
   })
+  if (finishing && run.design?.fallback) return run
   if (session.design) run.design = session.design
   if (followUp !== undefined) run.followUp = true
   const live = await update(ctx, slug, (current) => { current.variants[name].runs.push(run); if (approach !== undefined) current.variants[name].approach = approach })
@@ -1011,8 +1054,11 @@ async function described(ctx, record) {
   for (const [name, variant] of Object.entries(record.variants)) {
     const ahead = Number((await git(ctx.root, ['rev-list', '--count', `${record.base}..${variant.branch}`]).catch(() => '0')).trim())
     const serving = Boolean(variant.server?.pid && processAlive(variant.server.pid))
+    const commit = record.prep?.design
+      ? variant.tip ?? (await git(ctx.root, ['rev-parse', '--verify', '--quiet', `refs/heads/${variant.branch}^{commit}`], [1]))?.trim()
+      : undefined
     variants.push({ variant: name, branch: variant.branch, path: variant.path, url: urlOf(variant), serving, commits: ahead,
-      ...(record.prep?.design ? { commit: variant.runs.at(-1)?.commit, finish: variant.finish, design: variant.runs.at(-1)?.design } : {}),
+      ...(record.prep?.design ? { commit, finish: variant.finish, design: variant.runs.at(-1)?.design } : {}),
       ...(variant.runs[0]?.transfers ? { transfers: variant.runs[0].transfers } : {}), last: variant.runs.at(-1) ? { outcome: variant.runs.at(-1).outcome, summary: variant.runs.at(-1).summary, view: variant.runs.at(-1).view } : null })
   }
   return variants
@@ -1120,14 +1166,18 @@ export async function abHold(options, run) {
 // Edits left in a variant's worktree are committed first, except where a host session is at work.
 // pending false (the hub, after a note or a choice): nothing is committed.
 export async function abPublish(options = {}) {
-  const ctx = await context(options), slug = slugOf(options), record = await load(ctx, slug)
-  // What is committed now in a worktree about to go would go with it.
-  if (options.pending !== false && processAlive(record.closing)) fail(beingClosed(slug))
+  const ctx = await context(options), slug = slugOf(options)
   const committed = []
-  for (const [name, variant] of options.pending === false ? [] : Object.entries(record.variants)) {
-    if (variant.active && processAlive(variant.active)) continue
-    if (await commitPending(variant, `ab ${slug}/${name}: pending edits`)) committed.push(name)
-  }
+  if (options.pending === false) await load(ctx, slug)
+  else await locked(ctx, slug, async () => {
+    const record = await load(ctx, slug)
+    // Hold the record lock through each commit so a session cannot start after the active check.
+    if (processAlive(record.closing)) fail(beingClosed(slug))
+    for (const [name, variant] of Object.entries(record.variants)) {
+      if (variant.active && processAlive(variant.active)) continue
+      if (await commitPending(variant, `ab ${slug}/${name}: pending edits`)) committed.push(name)
+    }
+  })
   const published = await publish(ctx, slug)
   return { schemaVersion: 1, ok: published.pushed, slug, committed, published }
 }
@@ -1675,19 +1725,18 @@ export async function abFinish(options = {}, injected = {}) {
   const [name] = runnable(record, options), variant = record.variants[name], last = variant.runs.at(-1)
   await checkClean([[name, variant]])
   const selected = (await git(variant.path, ['rev-parse', 'HEAD'])).trim()
-  if (options.selected !== selected || last?.commit !== selected || last.outcome !== 'completed') fail('선택한 시안과 최신 완료 커밋이 다릅니다. 다시 확인하세요.')
-  if (variant.finish?.commit === selected) fail('이미 마감한 시안입니다. status에서 마감 결과를 확인하세요.')
+  if (options.selected !== selected || selected === record.base || (last?.commit === selected && last.outcome !== 'completed')) fail('선택한 시안과 최신 완료 커밋이 다릅니다. 다시 확인하세요.')
+  if (variant.finish?.commit === selected && !variant.finish.design?.fallback) fail('이미 마감한 시안입니다. status에서 마감 결과를 확인하세요.')
   const deps = { inspect: inspectProviders, execute: executeAgentAdapter, ...injected }
-  const forVariant = await variantSessions(ctx, record, options, deps)
-  const session = await forVariant(name, 'finish').catch(error => {
+  const session = await finishSession(ctx, record, options, deps).catch(error => {
     if (!(error instanceof SkillPackageError) || isPinned(options)) throw error
     return { design: designReport('finish', null, error.message) }
   })
   const result = session.design.fallback
-    ? { ok: true, variant: name, commit: selected, design: session.design, summary: 'Astra 마감 불가. 선택한 원안을 유지합니다.' }
+    ? originalFinish(name, selected, session.design)
     : await runVariant(ctx, record, name, { ...session, selected }, deps, { followUp: 'Finish only this selected design. Preserve its original concept.' })
       .catch(async error => { throw await unsent(ctx, slug, error) })
-  const finish = { at: new Date().toISOString(), selected, commit: result.commit, changed: result.commit !== selected, design: session.design }
+  const finish = { at: new Date().toISOString(), selected, commit: result.commit, changed: result.commit !== selected, design: result.design }
   if (result.ok) await update(ctx, slug, live => { live.variants[name].finish = finish })
   return sent(ctx, slug, { schemaVersion: 1, slug, ...result, finish, needsApproval: finish.changed })
 }

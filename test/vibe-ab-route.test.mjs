@@ -2,12 +2,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile, writeFile, access, mkdir, rm } from 'node:fs/promises'
 import path from 'node:path'
-import { fixture, git } from './helpers/vibe-fixture.mjs'
+import { execute as execFile, fixture, git } from './helpers/vibe-fixture.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
 import { limitTimes, recordLimit, recordUsages } from '../src/provider-limits.mjs'
 import { inspectWorkspace } from '../src/workspace.mjs'
 import { runtimeRoot } from '../src/work-runtime.mjs'
-import { abStart, abRun, abBench, abStop, abFinish, abKeep, firstSessionOptions } from '../src/vibe-ab.mjs'
+import { abStart, abRun, abBench, abStop, abFinish, abKeep, abPublish, abStatus, firstSessionOptions } from '../src/vibe-ab.mjs'
 import { portable } from '../src/vibe-ab-remote.mjs'
 
 // The tool, model, effort and account the sessions of one comparison run on.
@@ -458,4 +458,84 @@ test('a design comparison dispatches separate roles and only finishes the chosen
   assert.equal(seen.at(-1)[2], 'gpt-6.3-astra')
   await assert.rejects(abKeep({ ...pick, approved: b.commit }), /재승인/)
   assert.equal((await abKeep({ ...pick, approved: result.commit })).kept, 'b')
+})
+
+test('design finish routes to Astra independently of the pinned draft combination', async t => {
+  const { root, probes, deps, prompt, record, seen } = await compared(t, 'pinned-design')
+  const options = { targetRoot: root, slug: 'pinned-design' }
+  await abStart({ ...options, design: 'polish,concept' }, deps)
+  const pick = { ...options, variant: 'a' }
+  const draft = await abRun({ ...pick, promptFile: await prompt('a'), provider: 'claude' }, deps)
+  const { route } = await record()
+  assert.equal(draft.provider, 'claude')
+  assert.equal(route.explicit, true)
+  probes.codex.models.push({ model: 'gpt-6.3-astra', efforts: ['high'] })
+  const result = await abFinish({ ...pick, selected: draft.commit }, deps)
+  assert.deepEqual(seen.map(entry => entry.slice(1, 3)), [['claude', draft.model], ['codex', 'gpt-6.3-astra']])
+  assert.equal(result.needsApproval, true)
+  assert.deepEqual((await record()).route, route)
+})
+
+test('design finish preserves the selected commit when Astra stops at its usage limit', async t => {
+  const { root, probes, deps, prompt } = await compared(t, 'limited-design')
+  probes.codex.models.push({ model: 'gpt-6.3-astra', efforts: ['high'] })
+  const options = { targetRoot: root, slug: 'limited-design' }
+  const started = await abStart({ ...options, design: 'polish,concept' }, deps)
+  const pick = { ...options, variant: 'b' }, cwd = started.variants[1].path
+  const draft = await abRun({ ...pick, promptFile: await prompt('b') }, deps)
+  const original = await readFile(path.join(cwd, 'app.js'), 'utf8')
+  const execute = async input => {
+    assert.equal(input.model, 'gpt-6.3-astra')
+    await writeFile(path.join(cwd, 'app.js'), 'partial edit')
+    await writeFile(path.join(cwd, 'asset.txt'), 'partial asset')
+    assert.deepEqual((await abPublish(options)).committed, [])
+    throw Object.assign(new Error('Usage limit reached.'), {
+      failure: { kind: 'usage-limit', resetAt: new Date(Date.now() + 3600000).toISOString() },
+    })
+  }
+  const finishing = { ...pick, selected: draft.commit }
+  const result = await abFinish(finishing, { ...deps, execute })
+  assert.equal(result.ok, true)
+  assert.match(result.design.fallback, /사용량 한도/)
+  assert.equal(result.finish.commit, draft.commit)
+  assert.equal(result.needsApproval, false)
+  assert.equal(await git(cwd, 'rev-parse', 'HEAD'), draft.commit)
+  assert.equal(await git(cwd, 'status', '--porcelain'), '')
+  assert.equal(await readFile(path.join(cwd, 'app.js'), 'utf8'), original)
+  assert.equal(await git(cwd, 'show', 'stash@{0}:app.js'), 'partial edit')
+  assert.equal(await git(cwd, 'show', 'stash@{0}^3:asset.txt'), 'partial asset')
+  const retry = await abFinish(finishing, { ...deps, execute: () => assert.fail('Astra is still at its limit') })
+  assert.equal(retry.commit, draft.commit)
+  assert.ok(retry.design.fallback)
+  assert.equal((await abKeep(pick)).commit, draft.commit)
+})
+
+test('design finish accepts the latest published edit and rejects the previous draft SHA', async t => {
+  const { root, temporary, probes, deps, prompt } = await compared(t, 'published-design')
+  probes.codex.models.push({ model: 'gpt-6.3-astra', efforts: ['high'] })
+  const remote = path.join(temporary, 'remote.git')
+  await execFile('git', ['init', '-q', '--bare', remote])
+  await git(root, 'remote', 'add', 'origin', remote)
+  const options = { targetRoot: root, slug: 'published-design' }
+  const started = await abStart({ ...options, design: 'polish,concept' }, deps)
+  const pick = { ...options, variant: 'b' }, cwd = started.variants[1].path
+  const draft = await abRun({ ...pick, promptFile: await prompt('b') }, deps)
+  await writeFile(path.join(cwd, 'placement.txt'), 'updated placement')
+  const published = await abPublish(options)
+  assert.equal(published.ok, true)
+  assert.deepEqual(published.committed, ['b'])
+  const latest = await git(remote, 'rev-parse', 'refs/heads/ab/published-design/b')
+  assert.notEqual(latest, draft.commit)
+  assert.equal((await abStatus(options)).variants[1].commit, latest)
+  await assert.rejects(abFinish({ ...pick, selected: draft.commit }, deps), /커밋/)
+  const result = await abFinish({ ...pick, selected: latest }, {
+    ...deps,
+    execute: async input => {
+      assert.equal(await git(input.job.workspace, 'rev-parse', 'HEAD'), latest)
+      return deps.execute(input)
+    },
+  })
+  assert.equal(result.finish.selected, latest)
+  assert.equal(result.needsApproval, true)
+  assert.equal(await git(cwd, 'show', 'HEAD:placement.txt'), 'updated placement')
 })
