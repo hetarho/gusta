@@ -4,12 +4,13 @@ import { mkdir, readFile, rm, writeFile, access } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { fixture, execute, git } from './helpers/vibe-fixture.mjs'
-import { builtFoundation, plannedOmakase } from './helpers/omakase-record.mjs'
+import { builtFoundation, measured, PARTICIPANTS, plannedOmakase, questions } from './helpers/omakase-record.mjs'
 import { vibeSettings } from '../src/settings.mjs'
-import { changeOmakase, readOmakase } from '../src/omakase.mjs'
+import { changeOmakase, omakaseFile, readOmakase } from '../src/omakase.mjs'
+import { planTrial, trialFile } from '../src/omakase-trial.mjs'
 import { limitsFile } from '../src/provider-limits.mjs'
 import { buildCatalog } from '../src/agent-catalog.mjs'
-import { YAMMY_RUN, changeYammyRun, proposalsOf, readYammyRun, renderOutcomes, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
+import { YAMMY_RUN, changeYammyRun, openWork, proposalsOf, readYammyRun, renderOutcomes, startRefusal, vibeYammyRun, workingRuns } from '../src/yammy-run.mjs'
 
 const cli = fileURLToPath(new URL('../bin/gusta.mjs', import.meta.url))
 const HOUR = 3600000
@@ -657,6 +658,86 @@ test('a working run of the version before is never dropped by the limit on the e
   assert.equal((await run('start', { conversation: conversationOf(1) })).ok, true)
   const { earlier } = await readYammyRun(runtime, { now })
   assert.deepEqual([earlier.length, earlier.at(-1).id, earlier.at(-1).state], [YAMMY_RUN.earlier + 1, 'first', 'complete'])
+})
+
+const resultLine = { value: '2', met: true, how: 'Two runs', limits: 'Small sample' }
+const trialReport = { results: [resultLine, { ...resultLine, met: null }], run: 'node repeat.mjs', open: 'node serve.mjs --host 127.0.0.1 --port $PORT' }
+
+test('trial.json binds strict plain results to the places tried, including a later comparison alone', () => {
+  const trial = { questions: [0, 1], plan: { questions } }
+  for (const patch of [{ extra: true }, { run: null }, { run: 'a\nb' }, { open: 'x'.repeat(301) }, { results: [resultLine] },
+    ...[{ met: 'yes' }, { question: 0 }, { value: 'x'.repeat(121) }, { how: '' }, { limits: 'a\tb' }].map((bad) => ({ results: [resultLine, { ...resultLine, ...bad }] }))]) {
+    assert.ok(trialFile(trial, { ...trialReport, ...patch }).error)
+  }
+  const comparison = { ...trial, questions: [1] }, file = { results: [resultLine], run: null, open: null }
+  assert.deepEqual(trialFile(comparison, file), { results: [measured(1)], open: null })
+  assert.ok(trialFile(comparison, { ...file, run: 'command' }).error)
+})
+
+async function trying(t) {
+  const context = await project(t), { runtime, now, run } = context
+  const { record } = await changeOmakase(runtime, 'start', { hours: 3, participants: PARTICIPANTS }, { now })
+  Object.assign(record, { state: 'planning', plan: { questions }, winner: 'i1' })
+  planTrial(record)
+  await writeFile(omakaseFile(runtime), JSON.stringify(record))
+  const trial = async () => (await readOmakase(runtime, { now })).trials.at(-1)
+  const started = await run('start', { omakase: 'trial', conversation: ONE })
+  assert.equal(started.ok, true)
+  assert.equal(started.run.deadline, record.deadline)
+  assert.equal((await trial()).state, 'working')
+  return { ...context, trial, started: started.run }
+}
+
+test('only an unlanded trial tip supplies the results, even for direct completion', async (t) => {
+  const context = await trying(t), { root, run, started, trial, inner } = context
+  const check = () => openWork(context, started)
+  assert.match((await check()).open, /trial\/t1.*missing/)
+  assert.equal((await run('finish', { state: 'complete' })).ok, false)
+  await git(root, 'switch', '-qc', 'trial/t1')
+  await git(root, 'commit', '--allow-empty', '-qm', 'core')
+  assert.match((await check()).open, /trial.json/)
+  const file = path.join(root, 'trial.json')
+  await writeFile(file, JSON.stringify({ ...trialReport, results: [] }))
+  await git(root, 'add', 'trial.json')
+  await git(root, 'commit', '-qm', 'incomplete')
+  await writeFile(file, JSON.stringify(trialReport))
+  assert.match((await check()).open, /2 results/)
+  assert.equal((await trial()).state, 'working')
+  await git(root, 'commit', '-qam', 'results')
+  const tip = await git(root, 'rev-parse', 'HEAD')
+  await git(root, 'switch', '-q', 'main')
+  assert.equal((await check()).open, null)
+  const finished = await inner('finish', { state: 'complete', commit: 'ignored' })
+  assert.equal(finished.run.commit, tip)
+  const saved = await trial()
+  assert.deepEqual([saved.state, saved.branch, saved.commit, saved.open, saved.results],
+    ['done', 'trial/t1', tip, trialReport.open, [measured(0), { ...measured(1), met: null }]])
+  const status = await run('status')
+  assert.deepEqual([status.proposals, status.run.settled, status.series.state], [[], true, 'ended'])
+  assert.equal((await run('start', { omakase: 'trial' })).reason, 'not-due')
+})
+
+test('a tip already in land history is refused and repeated failure leaves the trial untried', async (t) => {
+  const { root, run, trial } = await trying(t)
+  await git(root, 'branch', 'trial/t1')
+  await git(root, 'commit', '--allow-empty', '-qm', 'later')
+  const refused = await run('finish', { state: 'complete' })
+  assert.match(refused.message, /already on the land branch/)
+  await run('stop', { reason: 'repeat', detail: refused.message })
+  const saved = await trial()
+  assert.deepEqual([saved.state, saved.reason, saved.results.map((r) => r.met)], ['left', refused.message, [null, null]])
+})
+
+test('owner stop and take leave a trial available to resume, leave records the reason', async (t) => {
+  const { run, trial } = await trying(t), working = await trial()
+  await run('stop', { reason: 'owner' })
+  assert.deepEqual(await trial(), working)
+  await run('start', { omakase: 'trial', conversation: TWO })
+  await run('take', { conversation: TWO })
+  assert.deepEqual(await trial(), working)
+  await run('start', { omakase: 'trial' })
+  await run('stop', { reason: 'leave', detail: 'No measurement' })
+  assert.equal((await trial()).reason, 'No measurement')
 })
 
 test('an omakase project starts no run but the step that is due, one at a time and until its own deadline', async (t) => {

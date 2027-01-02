@@ -14,7 +14,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 없으면 첫 제안으로 끝난다. --interval이면 yammy-interval의 때가 됐고 실행 중인 것이 없을 때만
   vibe yammy run-continue [--conversation <id>] --series 실행의 다음 제안을 같은 마감·범위·초점으로 시작. 20분이 안 남았거나 질문·되풀이로
                                                 끝난 제안이 셋 이어지면 시작하지 않고 실행을 끝냄
-  vibe yammy run-start --omakase <feature id|foundation|design|repair|release> [--conversation <id>]
+  vibe yammy run-start --omakase <trial|feature id|foundation|design|repair|release> [--conversation <id>]
                                                 오마카세가 지금 할 단계의 제안을 시작. vibe omakase next가 말한 단계가 아니면 거절. 기간은 오마카세 기록을 따른다
   vibe yammy run-build --tasks <T001,T002>      오마카세 제안의 조정자가 게시한 태스크를 같은 대화의 새 세션에서 만들게 함. 거절되면 이 세션에서 만든다
   vibe yammy run-status|run-due                 실행과 그 제안들(series)·기다리는 제안·간격 확인 | 간격에 따라 지금 시작할 때인지와 그 이유(off|working|proposal|quota|unchanged|early|due)

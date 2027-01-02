@@ -11,6 +11,8 @@ import { SkillPackageError } from './errors.mjs'
 import { CONVERSATION_ID, conversationIn } from './learned-defaults.mjs'
 import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { changeOmakase, isOmakase, limitsEnd, nextOmakase, OMAKASE_WORKING, omakaseFile, readOmakase } from './omakase.mjs'
+import { trialFile } from './omakase-trial.mjs'
+import { commitOf } from './work-folder.mjs'
 import { activeLimits, limitBlocks, limitsRuntime, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
 import { TASK_ID, quoteFields, quoteLine, sections } from './spec-format.mjs'
@@ -47,7 +49,7 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], outcomes: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
-const waits = (run) => run?.state === 'complete' && !run.closed && !run.takenAt && !run.refused && !run.adopted
+const waits = (run) => run?.state === 'complete' && run.omakase !== 'trial' && !run.closed && !run.takenAt && !run.refused && !run.adopted
 const all = (state) => [state.run, ...state.earlier].filter(Boolean)
 const waiting = (state) => all(state).filter(waits)
 // The proposals that work, the oldest first. Two only in a file of the version before.
@@ -260,6 +262,7 @@ const REFUSED = {
   'no-message': '보낼 메시지가 아닙니다. 이미 보냈거나 버린 메시지입니다.',
   'no-working': `이 대화에 작업 중인 Yammy 실행이 없습니다. ${BUILD_HERE}`,
   'not-omakase': `오마카세의 제안이 아니므로 새 세션을 쓰지 않습니다. ${BUILD_HERE}`,
+  trial: '핵심 시험에는 만들 태스크가 없습니다.',
   release: `배포 제안에는 만들 태스크가 없습니다. ${BUILD_HERE}`,
   cut: '이미 새 세션에서 만들기로 기록했고 새 세션은 아직 시작하지 않았습니다. 태스크를 시작하지 말고 이 턴을 끝내세요.',
   built: `새 세션은 이미 시작됐습니다. 한 제안은 한 번만 나눕니다. ${BUILD_HERE}`,
@@ -383,6 +386,7 @@ const CHANGES = {
     if (heldByPlanner(state, conversation)) return refuse('held', find(state, { conversation }))
     const landTip = await facts.landTip(), deadline = record && omakase ? record.deadline : iso(at + hours * 3600000), own = omakase ? { omakase } : {}
     state.series = series || omakase ? { id: randomUUID(), startedAt: iso(at), deadline, hours, level, focus, ...own, state: 'working', reason: null, endedAt: null } : null
+    if (omakase === 'trial') Object.assign(own, { trialId: record.trials.at(-1).id, trialLand: facts.trialLand })
     return propose(state, at, { series: state.series?.id ?? null, number: 1, ...own, conversation, deadline, hours, level, focus, landTip })
   },
   // The next proposal of the run, in a conversation of its own. `late` and `stuck` end the run here.
@@ -406,7 +410,8 @@ const CHANGES = {
   },
   finish: (state, input, at) => ofRun(state, input, (run) => {
     end(state, run, input.state, at, { title: short(input.title) || null, ...(input.commit ? { commit: input.commit } : {}) })
-    if (run.state === 'empty') state.emptyTip = run.landTip
+    if (run.omakase === 'trial') run.settled = true
+    else if (run.state === 'empty') state.emptyTip = run.landTip
     return { ok: true, run }
   }),
   // The work runs the proposal started are in `run.works`: the caller stops them. One that stopped already gives them again.
@@ -506,7 +511,7 @@ const CHANGES = {
     if (!run.omakase) return refuse('not-omakase', run)
     if (!facts.orchestrates(conversation)) return refuse('no-working', run)
     if (run.build) return refuse(run.build.sent ? 'built' : 'cut', run)
-    if (run.omakase === 'release') return refuse('release', run)
+    if (['trial', 'release'].includes(run.omakase)) return refuse(run.omakase, run)
     const why = await facts.unbuildable(tasks)
     if (why) return { ...refuse(why.reason, run), ...(why.at ? { at: why.at } : {}) }
     run.build = { at: iso(at), tasks, id: `${run.id}/build`, sent: false }
@@ -551,15 +556,25 @@ const CHANGES = {
 // The step of an omakase project that a proposal carries out now, by the name that `run-start --omakase` takes.
 export function proposalDue(record, at) {
   const { step, id } = nextOmakase(record, at)
-  return step === 'feature' ? id : step === 'publish' ? 'release' : ['foundation', 'design', 'repair'].includes(step) ? step : null
+  return step === 'feature' ? id : step === 'publish' ? 'release' : ['trial', 'foundation', 'design', 'repair'].includes(step) ? step : null
 }
 // What the start and the end of a proposal mean for the record of its omakase project. The owner's Stop, a take-over and the
 // end of the period stand in that record by themselves. A release that ends without its request counts as a failed publishing.
-function tellOmakase(runtime, run, deps) {
+async function tellOmakase(runtime, run, deps) {
   const { omakase: step, state, reason, detail, commit = null } = run, change = (name, input) => changeOmakase(runtime, name, input, deps)
+  if (state === 'taken' || ['owner', 'time-limit'].includes(reason)) return null
+  if (step === 'trial') {
+    const id = run.trialId
+    if (state === 'working') return change('trial', { id, state })
+    if (state !== 'complete') return change('trial', { id, state: 'left', reason: detail || reason || state })
+    // Recheck inside finish, including direct run-finish. The caller supplies no evidence.
+    const { tip, open, evidence } = await trialWork(runtime, run, deps)
+    if (open) return { ok: false, reason: 'trial', message: open }
+    run.commit = tip
+    return change('trial', { id, state: 'done', ...evidence })
+  }
   const entry = (input) => change(['foundation', 'design'].includes(step) ? step : 'feature', { id: step, proposal: run.id, ...input }), built = !['repair', 'release'].includes(step)
   if (state === 'working') return built ? entry({ state: 'working' }) : null
-  if (state === 'taken' || ['owner', 'time-limit'].includes(reason)) return null
   if (reason === 'error') return change('error', { detail })
   if (state !== 'complete') return built ? entry({ state: 'left', reason: detail ?? reason ?? state }) : step === 'repair' ? change('repair') : change('publish', { ok: false, reason: detail ?? reason ?? state })
   return built ? entry({ state: 'landed', commit }) : step === 'repair' ? change('repair') : null
@@ -577,6 +592,7 @@ export function changeYammyRun(runtime, step, input, { now = Date.now, facts } =
     const works = working(), begun = works.find((id) => !worked.includes(id)), ended = worked.find((id) => !works.includes(id))
     const told = begun || ended ? await tellOmakase(runtime, all(state).find(({ id }) => id === (begun ?? ended)), { now }) : null
     if (begun && told?.ok === false) return refuse('not-due')
+    if (ended && result.run?.omakase === 'trial' && result.run.state === 'complete' && told?.ok === false) return told
     if (result.waits) {
       const until = await limitsEnd(runtime, at), waited = await changeOmakase(runtime, 'wait', { until }, { now })
       result.until = waited.record?.waitUntil ?? null
@@ -592,9 +608,28 @@ export async function forgetPick(runtime, kind, slug) {
   await load(runtime).then((state) => there(state) && changeYammyRun(runtime, 'unpick', { kind, slug })).catch(() => {})
 }
 
-// What keeps a proposal of an omakase project from being complete: { open, tip }, `open` null once its work has landed. The
+// The runtime is inside the shared Git directory. Read the same local refs from every worktree,
+// including before the foundation has named a land branch in settings.
+async function trialWork(runtime, run, deps) {
+  const trial = (await readOmakase(runtime, deps))?.trials?.at(-1)
+  if (!trial || trial.id !== run.trialId) return { open: 'this trial is no longer due' }
+  const branch = `trial/${trial.id}`, tip = await commitOf(runtime, `refs/heads/${branch}`)
+  if (!tip) return { open: `the branch ${branch} is missing` }
+  const land = await commitOf(runtime, `refs/heads/${run.trialLand}`)
+  if (!land) return { open: 'the land branch could not be checked' }
+  if (await git(runtime, ['merge-base', '--is-ancestor', tip, land], [1]) !== null) return { open: `${branch} is already on the land branch` }
+  let file
+  try { file = JSON.parse(await git(runtime, ['cat-file', 'blob', `${tip}:trial.json`])) }
+  catch { return { open: `trial.json is missing or unreadable on ${branch}` } }
+  const checked = trialFile(trial, file)
+  if (checked.error) return { open: `trial.json on ${branch}: ${checked.error}` }
+  return { tip, open: null, evidence: { branch, commit: tip, ...checked } }
+}
+
+// A trial must stay off land. For a regular proposal, open is null once its work has landed. The
 // land branch must have moved since the proposal began, and every task it brought there must be done.
 export async function openWork(context, run) {
+  if (run.omakase === 'trial') return trialWork(context.runtime, run)
   const tip = await landTip(context)
   if (!tip || tip === run.landTip) return { tip, open: 'the land branch has no new commit since this proposal began' }
   const tasks = async (ref) => ref ? (await git(context.root, ['ls-tree', '--name-only', ref, '--', 'spec/tasks/'])).split('\n').map((file) => /^spec\/tasks\/(T\d+)\./.exec(file)?.[1]).filter(Boolean) : []
@@ -658,6 +693,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   const context = await vibeSession({ targetRoot, remote }), { values } = context.settings
   const readCatalog = catalog ?? ((policy) => agentCatalog({ targetRoot: context.root, env }, { agents: policy.tools.join(','), limits: () => null }))
   const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context), omakase: () => readOmakase(context.runtime, { now }),
+    trialLand: context.branches.land ?? context.workspace.git.worktrees.find((tree) => tree.branch)?.branch,
     orchestrates: (conversation) => orchestrates(context.runtime, conversation, { now }),
     // vibe-plan imports this module.
     unbuildable: async (ids) => (await import('./vibe-plan.mjs')).unbuildable(context, ids) }

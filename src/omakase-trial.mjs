@@ -54,6 +54,23 @@ export function trialResults(questions, results) {
   return ordered.map(({ question, value, met, how, limits }) => ({ question, value, met, how, limits }))
 }
 
+// trial.json names no question or revision. Only the frozen plan and the branch tip can supply those.
+const exactKeys = (item, keys) => item && typeof item === 'object' && !Array.isArray(item) &&
+  Object.keys(item).length === keys.length && keys.every((key) => Object.hasOwn(item, key))
+
+export function trialFile({ questions, plan }, file) {
+  if (!exactKeys(file, ['results', 'run', 'open'])) return { error: 'expected only results, run and open' }
+  const { results, run, open } = file
+  if (!Array.isArray(results) || results.length !== questions.length) return { error: `expected ${questions.length} results in trial order` }
+  if (!results.every((item) => exactKeys(item, ['value', 'met', 'how', 'limits']))) return { error: 'each result needs only value, met, how and limits' }
+  const checked = trialResults(questions, results.map((item, index) => ({ ...item, question: questions[index] })))
+  if (!checked) return { error: 'use true, false or null for met and plain lines for value (120 characters), how and limits (300 each)' }
+  const scripted = questions.some((index) => plan.questions[index].by === 'script')
+  if (scripted ? !line(run) : run !== null) return { error: scripted ? 'run needs a command (one line up to 300 characters)' : 'use null for run with session comparisons alone' }
+  if (open !== null && !line(open)) return { error: 'open needs a command (one line up to 300 characters) or null' }
+  return { results: checked, open }
+}
+
 export function proceedTrial(trial, { id, state, branch, commit, open = null, results, reason }) {
   if (trial.id !== id) return 'not-next'
   if (state === 'working') {
