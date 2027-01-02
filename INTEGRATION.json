@@ -3631,10 +3631,10 @@
       "host": "srv2304254",
       "device": "srv2304254",
       "branch": "gusta-session-start-coreplay-b9d7b431",
-      "head": "487432caa93971e2b7398d2778d04a55769be551",
+      "head": "f669117c4458f8d823144aef701d0f6e03e27c3f",
       "land": "develop",
       "status": "working",
-      "at": "2027-01-02T15:20:56.544Z",
+      "at": "2027-01-02T15:25:12.494Z",
       "agentChecks": [],
       "verificationCommands": []
     }
