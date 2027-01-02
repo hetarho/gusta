@@ -400,7 +400,7 @@ for (const channel of ['room', 'lobby']) {
 test('unread omakase advice with attachments carries one copy of the rules in the orchestrator prompt', () => {
   const file = labelOf({ name: 'notes.zip', path: path.resolve('00000000-0000-4000-8000-000000000001', 'notes.zip') })
   const advice = [{ text: `First note\n${file}`, readAt: null }, { text: `Second note\n${file}`, readAt: null }]
-  const record = { advice, participants: [{ id: 'p1' }, { id: 'p2' }], orchestrator: 'p1', messages: [], features: [], reviews: [], cycle: 1 }
+  const record = { advice, participants: [{ id: 'p1' }, { id: 'p2' }], orchestrator: 'p1', messages: [], proposals: [], features: [], reviews: [], cycle: 1 }
   const facts = { record, me: 'p1', principles: [], language: 'en', at: 0 }
   const prompt = planPrompt(facts)
   assert.ok(prompt.includes(JSON.stringify(advice[0].text)))

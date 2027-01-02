@@ -59,7 +59,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1078 | Fix final gate failure | ARCH | - | todo |
+| T1078 | Fix final gate failure | ARCH | - | doing@270102.coreplay |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
