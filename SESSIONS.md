@@ -111,8 +111,6 @@ gusta-kind: sessions
 |---|---|---|---|---|
 | T979 | work | gusta-chat-prod | 7afbc56a4855 | 2026-12-31T09:54Z |
 | T986 | work | gusta-chat-prod | 204d26c68fce | 2026-12-31T10:32Z |
-| T1054 | omerase | gusta-session-start-omerase-5e357961 | 8d3355f774be | 2027-01-02T03:08Z |
-| T1056 | omerase | gusta-session-start-omerase-5e357961 | 0b1e41ed84f2 | 2027-01-02T03:11Z |
 | T1055 | omerase | gusta-session-start-omerase-5e357961 | 065cc690f333 | 2027-01-02T03:22Z |
 | T1057 | omerase | gusta-session-start-omerase-5e357961 | 24f38e94e1b8 | 2027-01-02T03:29Z |
 | T1058 | omerase | gusta-session-start-omerase-5e357961 | a67e147d101f | 2027-01-02T03:37Z |
