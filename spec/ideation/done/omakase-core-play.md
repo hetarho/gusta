@@ -2,7 +2,7 @@
 gusta-kind: ideation
 ---
 # IDEATION omakase-core-play
-> st:open@270102 | stage:2 | An omakase project decides the way senior experts of its field do, so that whatever would sink the product is found and tested first
+> st:converted@270102 | stage:2 | An omakase project decides the way senior experts of its field do, so that whatever would sink the product is found and tested first
 
 ## vision
 - The owner asked an omakase project for a casual game and got a polished one that is dull. In the owner's words the missing fun is only how it showed in a game: another kind of product would have shown another fault. Decisions should be made as real senior experts make them, toward the most successful product, above following the request to the letter.
@@ -13,7 +13,7 @@ gusta-kind: ideation
 - [x] A check of fun for games alone ← the owner: other products fail elsewhere
 - [o] The team aims at the success of the product and may depart from the letter of a request ← the owner
 - [o] what makes a senior is written as steps and evidence, not as a role name ← accurate material and a fixed question helped more than role names (measured 261231)
-- [o] before ideas, field material: known products of the kind that succeeded and that failed, and why, each with its source
+- [o] before ideas, field material: known products of the kind that succeeded and that failed, and why, told as recalled
 - [o] the plan names the two or three questions the product stands or falls by, each with a trial and a pass mark set before anything is made ← a mark set afterwards fits whatever was made
   - Game: does skill matter, does it grow harder, is it clear from the first move. Tool: is a real task done faster or better than with what they use now. Content: is it picked blind over what they read now. Service: how soon does the first visit reach the value
 - [o] the riskiest question is tried first, in the cheapest form, before the look →ARCH-72 and the features
@@ -21,11 +21,11 @@ gusta-kind: ideation
 - [o] one participant that did not propose the idea argues why it will fail, and the orchestrator answers with evidence or a change
 - [o] where the experts judge the direction of the owner to be weak, the proposal says so and brings the better way beside it; the owner's approval still decides →ARCH-59
 - [o] the trials run again on the finished product, and a judge that has not used it never calls it good
-  - The core drives the browser through the key flow and hands over what happened, as it takes pictures today; no session starts a browser
 - [o] the proposal shows the results of the trials and the tried core; trying it is open to the owner and no duty
 - [o] The riskiest part is made and tried before the owner approves, and the proposal comes with the results ← the owner; an exception to "nothing is built before the owner approves it" of →ARCH-59
   - It stays small: inside the one day that the discussion and the plan have, no look, no feature, at most two ideas tried. When both miss their marks the owner is told so
 - The steps marked [o] without a source were shown to the owner as the draft, who went on with it
+- [x] Deferred to ideation/omakase-use-and-research ← driving a browser through the key flow and looking products up on the web need parts that do not exist yet
 
 ## shape
 - flow: field material → ideas → objections, one against → plan(questions, trials, marks) → bare core → trial(pass | change | drop) → proposal with evidence → approval → look → features → trials again → deployment
@@ -39,8 +39,8 @@ gusta-kind: ideation
 - -
 
 ## domains
-- [?] ARCH: steps of an omakase project, its bar by kind, trials before the look →ARCH-59 →ARCH-71 →ARCH-72
-- [?] WEB: the evidence and the tried core on the proposal
+- [o] ARCH: steps of an omakase project, its bar by kind, trials before the look →ARCH-76 →ARCH-59 →ARCH-71 →ARCH-72 →ARCH
+- [o] WEB: the evidence and the tried core on the proposal →WEB-73 →WEB-68 →WEB
 
 ## open
 - -

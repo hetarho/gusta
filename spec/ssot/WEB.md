@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r137 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r138 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1093,7 +1093,7 @@ gusta-first: [1, 2, 5]
       - It also uses that language for the completion line in a proposal's conversation when it lands, the automatic reply to the owner's advice and the words that replace a secret value in the first message of a proposal.
       - For these three texts the server falls back to its display language if the recorded language is missing or unreadable, then to English if neither is available. A language lookup failure never prevents closing a proposal or saving advice.
       - This applies only to new writing in Omakase. Ordinary Yammy messages and past writing stay as they are.
-  - The sheet says what the press allows: a new project and the provider quota of the discussion. It says that a proposal follows, that nothing is built before the owner approves it, and that the period begins there.
+  - The sheet says what the press allows: a new project and the provider quota of the discussion. It says that a small trial of the idea and a proposal follow, that nothing else is built before the owner approves it, and that the period begins there.
   - The start, an approval and Give more are refused with the reason and the next step while fewer than two participants →=ARCH-59 can run, or no preview domain is connected →=WEB-6.
   - While other omakase projects work →=ARCH-59, a notice says how many, that they share the provider quota, and that each can get less done in its period. ← the owner decides, and only needs to know the cost
     - It stands beside what the press allows, at each press that begins work: the start, Approve, Another idea →=WEB-73 and Give more →=WEB-70.
@@ -1101,7 +1101,7 @@ gusta-first: [1, 2, 5]
   - Only a trusted device starts one, approves its proposal, asks for another idea, gives it more or puts it away. An external session does not. ← the press publishes
     - An external session with the room in its scope →=WEB-32 reads the work, gives advice, stops it, lets it go on and takes it over. It is not told the tools and the models of the participants →~WEB-67.
   - The room opens at once, before anything is decided, and is called by words that say its name is being chosen. The settled name replaces them everywhere. The folder keeps its first name.
-  - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned. The settling of the look →=ARCH-72 is a step with a word of its own.
+  - Its row on home →=WEB-10 and the header of its room have the fill and the edge of Yammy's colour, in each theme. The row's status begins with the word Omakase, then the step, and the count of features that landed out of those planned. The settling of the look →=ARCH-72 and the trial →=ARCH-76 are steps with a word of their own.
     - The colour is never the only sign, and a screen reader reads the word.
     - The row stands in the order of every row.
   - While the room needs an answer →=WEB-10 its row on home is lit. ← a row that waits looked the same as one at work
@@ -1189,16 +1189,24 @@ gusta-first: [1, 2, 5]
   - An external session attaches photos only →=WEB-32. Its + button opens the choice of images at once, without the popover.
 - WEB-73 [o] The proposal of an omakase project →=ARCH-59 is one sheet in the Chat view of its room, with the talk about it below.
   - The sheet shows the name, the purpose, the person and the situation, what they use now, what is better, the features to build and what is not built. What comes after the first version →=ARCH-59 is named there as such.
+  - The results of the trials →=ARCH-76 come first, below the name and the purpose. ← the owner judges by evidence before the words of the plan
+    - Each question stands with its result in words: passed, or passed after a change, with what was missed and changed. Below it are the measured value, the mark and who judged it. The result is never told by colour alone.
+    - Below the questions stands the strongest objection with its answer. Where the proposal departs from the owner's direction, a line says so with the reason.
+    - A button opens the tried core in a tab of its own, where it can be opened. It says that this is a trial without look or sound. Trying it is no condition of any answer.
+      - The server serves it from its branch on the press, as it serves a showcase, for the owner alone. When it cannot, it says why and the sheet stays as it is.
+    - All else of the proposal folds into one line that opens it. Opening it is no condition either.
+    - A version that changes what was tried says above the questions that the results are of the core before it.
+    - A proposal without trials, from before they existed or of a later cycle that tried nothing, shows its parts unfolded and has none of this.
   - After a change it carries the number of its version and the count of changes. New words are marked, removed ones are struck through, and parts without a change fold into one line that opens them. The marks are never by colour alone.
     - The marks compare with the version before. Earlier versions can be opened from the sheet.
   - The talk stands below: what the owner wrote and the answer of the orchestrator under its tool's name. The input box says that a question or a change can be written there. While an answer is written, a line says so.
-  - Approve, Another idea and Put away stand above the input box and stay in view. A line says that nothing is built before the press.
+  - Approve, Another idea and Put away stand above the input box and stay in view. A line says that nothing but the trial was built before the press.
     - Approve names the version from the second one on and acts on one press. The line above it says what the press allows: the provider quota of the period, named as →=WEB-68 says, and one publishing at a public address that anyone with the address can open →=WEB-48.
     - It cannot be pressed while an answer is written. When a newer version came meanwhile, the press is refused, and the sheet shows that version.
     - Another idea opens a sheet with an optional text. Put away follows →=WEB-70.
   - The room needs an answer from then on →=WEB-10, with one notice and one notification for each proposal and none for a new version in a talk the owner is in.
   - After the approval the sheet folds into one line that opens the approved version, for as long as the project works. Below it a line for each look at the product →=ARCH-59 names what the agents changed. A press opens the changes with their reasons and the pictures.
-  - An external session in scope reads the proposal and writes about it. It gives none of the answers except Take over →=WEB-68.
+  - An external session in scope reads the proposal and its results and writes about it. It does not open the tried core. It gives none of the answers except Take over →=WEB-68.
 - WEB-74 [o] A project gets work from another project of the server only by a letter, and the project that owns the code does the work. ← a session that changes another project goes past its spec, its checks and its owner
   - A session changes files in its own project alone.
     - It may read another project's folder: what stands on the land branch there, never a file with a credential. Reading needs no letter and no model call.
@@ -1290,7 +1298,7 @@ gusta-first: [1, 2, 5]
 - work of another conversation: a run starts there → line above Yammy now(title, count, phase) → press → that conversation(several ⇒ sheet → row ⇒ that conversation | none known ⇒ Status) → the run ends ⇒ the line leaves →=WEB-68
 - yammy start: owner(Yammy now → sheet with hours, scope and optional text → confirm | `/gusta-yammy`) → refused or failed ⇒ keep the tab | started ⇒ first proposal in place of the empty tab or last →=WEB-64
 - yammy run: manual start | interval due(run works, proposal waits or room held ⇒ left out or later) → new conversation with a marked tab → planning agent ↔ coordinator → sketch → provisional pick → showcase → request to the owner → next proposal in a new conversation(time left) → … → end of the run | owner(first message ⇒ ordinary tab)
-- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → revision → vote) → name and orchestrator → plan → proposal to the owner(talk ⇒ new version | another idea ⇒ discussion | put away) → approve → foundation → feature proposals, each landed → look at the running product ⇒ plan may change(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again and a new proposal | put away
+- omakase: owner(lobby button → sheet with period and optional direction → confirm) → purple room at once → discussion on the stage(ideas → objections → revision → vote) → name and orchestrator → plan → trial(pass | change | next idea) → proposal with results to the owner(talk ⇒ new version | another idea ⇒ discussion | put away) → approve → foundation → feature proposals, each landed → look at the running product ⇒ plan may change(advice of the owner is read on the way | Stop ⇒ rests) → review before the deployment → first publishing or earlier end → request to the owner(stage report and facts | facts alone) → take over | more ⇒ plan again and a new proposal | put away
 - learn: owner(standing instruction in a room) → coordinator records(new candidate | repeat) → third conversation ⇒ card(this project | every project | no) → default carried by later sessions → menu sheet(remove | confirm a candidate now | discard)
 - attached file: owner picks → uploaded(fits | refused with the reason) → sent → a session reads it → 7 days without a message ⇒ removed, its name stays
 
@@ -1314,6 +1322,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r138 270102 WEB-73✎ The proposal was the words of the plan alone → the results of the trials come first, with a button to the tried core, and the plan folds. · WEB-68✎ The press covered a discussion → also a small trial, which has a word of its own among the steps.
 - r137 270102 WEB-68✎ The periods were one row of days → two rows, hours and days. · WEB-73✎ The period on Approve was named in days → in hours below one day.
 - r136 270102 WEB-70✎ Put away left the folder and the conversations → deletes what the project holds on the server. · WEB-4✎ One more event for a notice: a deletion that left something. · WEB-7✎ WEB-25✎ WEB-48✎ Folder, conversations and product data never deleted by a removal → an omakase project that is put away is the exception.
 - r135 270101 WEB-48✎ A hosted product had no place for data that outlived a publishing → one folder per project in `DATA_DIR`. · WEB-68✎ The steps of the work had no word for the look → they have one. · WEB-73✎ What is not built was one list → it also names what comes after the first version.
