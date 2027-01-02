@@ -40,8 +40,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 124 | 124 | - | 0 |
-| WEB | 135 | 135 | - | 0 |
+| ARCH | 125 | 125 | - | 0 |
+| WEB | 136 | 136 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -57,6 +57,8 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
+| T1054 | Delete a put-away omakase project from the core | ARCH WEB | - | todo |
+| T1055 | Put away deletes the omakase project on the server | WEB ARCH | T1054 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -148,3 +150,4 @@ gusta-registered: true
 - gusta-implement-task T1004 (an omakase project proposes, waits for the approval and reports: one lane, T1004, T1006 and T1013 first, then T1005, T1007, T1008, T1009, T1010, T1011, T1012; after T1001 to T1003 have landed)
 - gusta-implement-task T1038 (the notice of an unsaved sketch preview)
 - gusta-implement-task T1039 (the owner picks the writing style blind: T1039 first, then T1040 and T1041, T1042 after T1041 and T1038)
+- gusta-implement-task T1054 (putting an omakase project away frees its space: T1054 first, then T1055)
