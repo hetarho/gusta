@@ -324,13 +324,15 @@ export const asProjectUser = (argv, options) => asUser(HOST_USERS.project, argv,
 // Wherever this module is loaded, Git in a folder of the project user runs as that user (src/workspace.mjs).
 setOwnerCommand(argv => asProjectUser(argv))
 
-// Runs an exported function of this package in a process of its own and prints its result as JSON. The variables come
-// on its input: they carry the owner's own lines, which an argument list would show to every user of the machine.
-const INVOKE = `const [file, name, input] = process.argv.slice(1)
-let variables = ''
-for await (const chunk of process.stdin.setEncoding('utf8')) variables += chunk
-Object.assign(process.env, JSON.parse(variables))
-const answer = await import(file).then(module => module[name](...JSON.parse(input))).then(value => ({ value }), ({ message, code, statusCode }) => ({ error: { message, code, statusCode } }))
+// Runs an exported function of this package in a process of its own and prints its result as JSON. The variables and the
+// arguments come on its input: they carry the owner's own lines and folders, which an argument list would show to every
+// user of the machine.
+const INVOKE = `const [file, name] = process.argv.slice(1)
+let input = ''
+for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk
+const { variables, args } = JSON.parse(input)
+Object.assign(process.env, variables)
+const answer = await import(file).then(module => module[name](...args)).then(value => ({ value }), ({ message, code, statusCode }) => ({ error: { message, code, statusCode } }))
 process.stdout.write(JSON.stringify(answer))`
 
 // How the server works in its projects: null when they belong to the caller's own account (another platform, or a
@@ -359,8 +361,8 @@ export async function projectAccess({ env = process.env, call = run, uid = proce
     // `module` is relative to this folder and loaded from the copy: the project user may be unable to read the running
     // package. The answer comes from the project user: treat it as project data.
     async invoke(module, name, ...args) {
-      const variables = JSON.stringify({ ...await handOverSettings(project.home), ...await handOverDefaults() })
-      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name, JSON.stringify(args)], { timeout: SLOW.timeout, input: variables })
+      const variables = { ...await handOverSettings(project.home), ...await handOverDefaults() }
+      const result = await as([`${copy}/bin/node`, '--input-type=module', '-e', INVOKE, new URL(module, modules).href, name], { timeout: SLOW.timeout, input: JSON.stringify({ variables, args }) })
       let answer
       try { answer = JSON.parse(result.stdout) } catch { throw new Error(said(result)) }
       if (answer.error) throw Object.assign(new Error(answer.error.message), answer.error)

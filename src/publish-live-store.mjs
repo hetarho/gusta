@@ -352,6 +352,14 @@ export function createLiveStore({ env = process.env, deps = {} } = {}) {
       }))
     },
 
+    // The folder that the owner saved as DATA_DIR, as {path, open}, also a secret one: the deletion of a project keeps it
+    // (ARCH-74). The one saved value that is read back, for the server's own use: no route answers it. null without an
+    // absolute one, for a relative one lies in the product's checkout.
+    chosenData(project) {
+      const { saved, isOpen } = openness(project), value = saved.get('DATA_DIR')
+      return value && path.isAbsolute(value) ? { path: value, open: isOpen('DATA_DIR') } : null
+    },
+
     // The owner's save. Without `open` the kind stays. A change a session made before it is not taken back any more.
     setValue(project, name, value, open) {
       checkName(name)

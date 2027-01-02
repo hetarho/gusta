@@ -387,6 +387,11 @@ test('what the project user\'s function is handed stays out of the argument list
     assert.deepEqual(await invoke('./learned-defaults.mjs', 'handedDefaults'), ['Every project line'])
     assert.ok(lists.some(list => list.includes('learned-defaults.mjs')))
     assert.ok(lists.every(list => !list.includes('Every project line')))
+    // Nor do the arguments: one can be a folder that a secret value names.
+    const folder = path.join(config, 'hidden-data')
+    mkdirSync(folder)
+    assert.equal(await invoke('./web-contract.mjs', 'projectId', folder), projectId(folder))
+    assert.ok(lists.every(list => !list.includes('hidden-data')))
   } finally {
     if (before === undefined) delete process.env.XDG_CONFIG_HOME
     else process.env.XDG_CONFIG_HOME = before

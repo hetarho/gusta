@@ -264,7 +264,7 @@ function twoUsers() {
     if (command === 'stat') return ok(args.slice(2).map(file => file.startsWith('/etc/gusta-hyper/') ? '0 81a4' : '0 41ed').join('\n'))
     if (command === 'cat') return ok(`${ids[path.basename(args[0])]}\n`)
     if (command === 'id') return ok('gusta-work\n')
-    received.push({ argv: [command, ...args], env: options.env })
+    received.push({ argv: [command, ...args], env: options.env, input: options.input })
     if (args[1] === 'install') { await mkdir(args.at(-1), { recursive: true }); return ok() }
     // This machine has no root-owned copy, so this checkout stands in for it.
     const [program, ...rest] = args.slice(args.indexOf('--') + 1).map(arg => arg === `${COPY}/bin/node` ? process.execPath : arg.replace(`file://${COPY}/gusta/`, CHECKOUT))
@@ -299,7 +299,8 @@ test('with the two users a project is made for the project user, who runs all Gi
   assert.deepEqual(received.slice(0, 2).map(({ argv }) => argv), [worktrees, [...folder, temporary]])
   // The install and its commit run as the project user, in the project's own folder.
   assert.deepEqual(received[3].argv.slice(0, 7), [...as, `${COPY}/bin/node`])
-  assert.deepEqual(received[3].argv.slice(-3), [`file://${COPY}/gusta/src/web-kit.mjs`, 'changeKit', JSON.stringify([project.root, { version: SERVER_VERSION, layout: 'codex', addLayout: true }])])
+  assert.deepEqual(received[3].argv.slice(-2), [`file://${COPY}/gusta/src/web-kit.mjs`, 'changeKit'])
+  assert.deepEqual(JSON.parse(received[3].input).args, [project.root, { version: SERVER_VERSION, layout: 'codex', addLayout: true }])
   assert.equal(out(project.root, 'log', '--format=%s'), `Install GUSTA ${SERVER_VERSION}`)
   assert.equal(out(project.root, 'status', '--porcelain', '--untracked-files=all'), '')
   assert.deepEqual(received[2].argv, [...as, 'env', 'LC_ALL=C', 'GIT_OPTIONAL_LOCKS=0', 'GIT_TERMINAL_PROMPT=0', 'GCM_INTERACTIVE=never', 'SSH_ASKPASS_REQUIRE=never', 'GIT_SSH_COMMAND=ssh -o BatchMode=yes', 'git', 'clone', '--', bare, temporary])

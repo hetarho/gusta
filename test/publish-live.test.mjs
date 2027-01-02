@@ -523,6 +523,12 @@ function channel(context, live) {
 }
 const named = (name, more = {}) => ({ name, needed: true, open: false, about: `What ${name} is`, form: '', without: '', ...more })
 
+test('the server reads the folder chosen for the data from the service, also a secret one', async t => {
+  const { store, live } = await machine(t)
+  store.setValue('app', 'DATA_DIR', '/var/tea')
+  assert.deepEqual(live.chosenData('app'), { path: '/var/tea', open: false })
+})
+
 test('the values a project session names are answered with their state, the named ones first, and never with a value', async t => {
   const { store, live, publish, context, events } = await machine(t)
   const call = caller(context, live), put = body => channel(context, live)('PUT', CONTRACT.projectRoutes.liveValues, body)

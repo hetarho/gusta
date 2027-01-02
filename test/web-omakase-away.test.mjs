@@ -19,7 +19,7 @@ import * as projectsModule from '../src/web-projects.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
 
 // `erase`: what stands in for the eraser, called with the real one. `remove`: what the removal of the hosted product answers.
-// `values`: the saved values of the product. `language`: the recorded one.
+// `values`: the saved values of the product, each with its value, also a secret one. `language`: the recorded one.
 async function setup(t, { erase = (real, ...args) => real(...args), remove = async () => ({ ok: true }), values = [], language = 'en' } = {}) {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-away-'))), folders = path.join(base, 'root'), root = path.join(folders, 'omakase-abc123')
   const saved = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]])
@@ -37,7 +37,12 @@ async function setup(t, { erase = (real, ...args) => real(...args), remove = asy
     deps: { projectAccess: async () => null, shareUsage: async () => {}, eraseOmakase: (...args) => { erased.push(args); return erase(real, ...args) } } }
   services.projects = projectsModule.create(context)
   services.live = {
-    values: () => values,
+    // As in the real service: a device is told no secret value, and the server itself can read it.
+    values: () => values.map(({ value, ...told }) => told.open ? { ...told, value } : told),
+    chosenData: () => {
+      const saved = values.find(entry => entry.name === 'DATA_DIR' && entry.saved)
+      return saved && path.isAbsolute(saved.value) ? { path: saved.value, open: saved.open } : null
+    },
     remove: async (project, options) => { removed.push({ project, ...options, listed: (await services.projects.list()).length }); return remove() },
   }
   services.rooms = { close: async () => services.conversations.forget(place), flag: async () => {}, omakaseChanged: async () => {}, markExternal() {} }
@@ -125,48 +130,71 @@ test('the eraser is called again while it leaves less, and what stays is one not
   for (const part of ['"Tea Timer"', room.root, '/one: 지울 권한이 없습니다.', '/var/tea: 제품의 DATA_DIR로 직접 지정한 곳이라 남겨 둡니다.']) assert.ok(notice.summary.includes(part), part)
 })
 
-test('a DATA_DIR saved as a secret is told without its value, and one inside the folder goes with it', async t => {
-  await t.test('secret', async t => {
-    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: false }] })
+test('a DATA_DIR saved as a secret is told without its value', async t => {
+  await t.test('outside the folder', async t => {
+    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: false, value: '/var/hidden-tea' }] })
     await room.away()
     await room.done()
     assert.equal(existsSync(room.root), false)
     assert.match(room.notices()[0].summary, /DATA_DIR: The folder that your secret DATA_DIR names stays\./)
+    assert.doesNotMatch(room.notices()[0].summary, /hidden-tea/)
   })
-  await t.test('inside', async t => {
-    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: true, value: 'data' }] })
+  await t.test('in what the eraser could not delete', async t => {
+    const value = '/var/hidden-tea'
+    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: false, value }],
+      erase: async () => ({ ...partly(`${value}/open`), left: [{ path: `${value}/open`, code: 'EACCES', reason: 'denied' }] }) })
     await room.away()
     await room.done()
-    assert.deepEqual(room.notices(), [])
+    assert.match(room.notices()[0].summary, /DATA_DIR\/open: There is no right to delete it\./)
+    assert.doesNotMatch(room.notices()[0].summary, /hidden-tea/)
+  })
+  await t.test('relative, which goes with the folder', async t => {
+    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: false, value: 'data' }] })
+    await room.away()
+    await room.done()
+    assert.deepEqual([existsSync(room.root), room.notices()], [false, []])
   })
 })
 
-test('a DATA_DIR that the owner saved inside the folder stays, also when the server stops before the entry goes', async t => {
-  const never = new Promise(() => {}), values = []
-  let first = true, ended = false
-  // The eraser ends, and the server stops before it has its answer.
-  const room = await setup(t, { values, erase: async (real, ...args) => {
-    if (!first) return real(...args)
-    first = false
-    await real(...args)
-    ended = true
-    return never
-  } })
-  const data = path.join(room.root, 'stored/data')
-  mkdirSync(data, { recursive: true })
-  writeFileSync(path.join(data, 'mine'), '')
-  writeFileSync(path.join(room.root, 'stored/made'), '')
-  values.push({ name: 'DATA_DIR', saved: true, open: true, value: data })
+test('a relative DATA_DIR goes with the folder', async t => {
+  const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: true, value: 'data' }] })
   await room.away()
-  await room.until(() => ended)
-  await room.services.omakase.dispose()
-  await (await room.start()).resume()
   await room.done()
-  assert.deepEqual([path.join(data, 'mine'), path.join(room.root, '.git'), path.join(room.root, 'stored/made'), room.store].map(existsSync), [true, false, false, false])
-  const [notice, ...others] = room.notices()
-  assert.deepEqual(others, [])
-  assert.ok(notice.summary.includes(`${data}: You chose this DATA_DIR for the product, so it stays.`), notice.summary)
+  assert.deepEqual(room.notices(), [])
 })
+
+for (const open of [true, false]) {
+  test(`${open ? 'an open' : 'a secret'} DATA_DIR that the owner saved inside the folder stays, also when the server stops before the entry goes`, async t => {
+    const never = new Promise(() => {}), values = []
+    let first = true, ended = false
+    // The eraser ends, and the server stops before it has its answer.
+    const room = await setup(t, { values, erase: async (real, ...args) => {
+      if (!first) return real(...args)
+      first = false
+      await real(...args)
+      ended = true
+      return never
+    } })
+    const data = path.join(room.root, 'stored/hidden')
+    mkdirSync(data, { recursive: true })
+    writeFileSync(path.join(data, 'mine'), '')
+    writeFileSync(path.join(room.root, 'stored/made'), '')
+    values.push({ name: 'DATA_DIR', saved: true, open, value: data })
+    await room.away()
+    await room.until(() => ended)
+    await room.services.omakase.dispose()
+    await (await room.start()).resume()
+    await room.done()
+    assert.deepEqual([path.join(data, 'mine'), path.join(room.root, '.git'), path.join(room.root, 'stored/made'), room.store].map(existsSync), [true, false, false, false])
+    const [notice, ...others] = room.notices()
+    assert.deepEqual(others, [])
+    if (open) assert.ok(notice.summary.includes(`${data}: You chose this DATA_DIR for the product, so it stays.`), notice.summary)
+    else {
+      assert.ok(notice.summary.includes('DATA_DIR: The folder that your secret DATA_DIR names stays.'), notice.summary)
+      assert.ok(!notice.summary.includes(data), notice.summary)
+    }
+  })
+}
 
 test('no deletion begins while a turn of the room still ends', async t => {
   const room = await setup(t)

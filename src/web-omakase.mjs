@@ -200,8 +200,8 @@ export async function create(context) {
   // `browserless`: the owner was told that the server has no browser for the looks.
   let kept = load(file)
   // Project id → the deletion of a project that was put away (ARCH-74), until nothing is left or its notice is posted:
-  // { root, parent, dev, ino, name, key, language, data? }. `data`: the DATA_DIR that the owner saved, which stays, null
-  // for a secret one.
+  // { root, parent, dev, ino, name, key, language, data?, secret? }. `data`: the DATA_DIR that the owner saved, which
+  // stays. `secret`: it is a secret value, so it is told to nobody.
   let pending = load(erasureFile)
   // The projects whose deletion a press or this server's start has taken up.
   const erasing = new Set()
@@ -732,13 +732,12 @@ export async function create(context) {
 
   // What the server sees of the project while it is listed: its folder, the key of its conversations and a DATA_DIR that
   // the owner saved for the product. A relative one goes with the folder, and an absolute one stays wherever it lies.
+  // The removal of the product takes the saved values with it, so a secret folder is kept here too.
   async function erasureOf({ id, root }, record, name) {
     const { dev, ino } = await fs.promises.lstat(root, { bigint: true })
-    const saved = services.live?.values?.(id).find(value => value.name === 'DATA_DIR' && value.saved)
-    const chosen = saved?.value
-    const stays = saved && (chosen === undefined || path.isAbsolute(chosen))
+    const chosen = services.live?.chosenData(id)
     return { root, parent: await fs.promises.realpath(context.root), dev: String(dev), ino: String(ino), name, key: await projectKey(root),
-      language: await languageOf(record), ...(stays && { data: chosen ?? null }) }
+      language: await languageOf(record), ...(chosen && { data: chosen.path, ...(!chosen.open && { secret: true }) }) }
   }
   // Calls the eraser of the core as the project user. One call does not always end a folder of several GB, so it is called
   // again while a call leaves less than the one before.
@@ -785,7 +784,7 @@ export async function create(context) {
     return left
   }
   // The one notice of what stays. The project is in no list, so it goes to the lobby without a conversation or link (WEB-4).
-  function tellLeft({ name, root, language }, left) {
+  function tellLeft({ name, root, language, data, secret }, left) {
     const t = translator(language)
     const why = ({ code, reason }) => ({
       product: () => t(`The published product was not stopped or removed whole, so nothing was deleted: ${reason}`, `배포한 제품을 모두 멈추거나 지우지 못해 아무것도 지우지 않았습니다: ${reason}`),
@@ -804,15 +803,17 @@ export async function create(context) {
     })[code]?.() ?? t(`It could not be deleted (${code}).`, `지우지 못했습니다(${code}).`)
     const lines = left.slice(0, 5).map(item => `${item.path}: ${why(item)}`), more = left.length - lines.length
     const summary = [t(`Not all of the put-away project "${name}" (${root}) was deleted.`, `접은 프로젝트 "${name}"(${root})에서 지우지 못한 것이 있습니다.`), ...lines,
-      ...(more ? [t(`And ${more} more.`, `그 밖에 ${more}건이 더 있습니다.`)] : [])].join(' ').replace(/[\p{Cc}\s]+/gu, ' ')
-    journal.append('lobby', 'notice', { project: null, kind: 'stopped', summary, links: {}, at: new Date(clock()).toISOString() })
+      ...(more ? [t(`And ${more} more.`, `그 밖에 ${more}건이 더 있습니다.`)] : [])].join(' ')
+    // A path or a reason of the eraser can hold the secret folder.
+    const told = (secret ? summary.replaceAll(path.resolve(data), 'DATA_DIR') : summary).replace(/[\p{Cc}\s]+/gu, ' ')
+    journal.append('lobby', 'notice', { project: null, kind: 'stopped', summary: told, links: {}, at: new Date(clock()).toISOString() })
   }
   // `product`: why the product was not removed whole. Nothing is deleted then. A server that stops in between keeps the entry.
   async function erase(id, product) {
     const entry = pending.get(id)
     const left = product ? [{ path: entry.root, code: 'product', reason: product }] : await deletion(id, entry)
     if (disposed) return
-    if (!product && entry.data !== undefined) left.push(entry.data === null ? { path: 'DATA_DIR', code: 'secret-data' } : { path: entry.data, code: 'data' })
+    if (!product && entry.data) left.push(entry.secret ? { path: 'DATA_DIR', code: 'secret-data' } : { path: entry.data, code: 'data' })
     if (left.length) tellLeft(entry, left)
     dropPending(id)
   }

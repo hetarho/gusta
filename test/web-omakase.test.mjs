@@ -422,7 +422,7 @@ test('language: a paired device changes that of work in progress alone, and neve
 })
 
 test('with the two users everything in the folder is written as the project user', { skip: process.platform !== 'linux' }, async t => {
-  const received = [], copy = '/opt/gusta-hyper-running', checkout = new URL('../', import.meta.url).href
+  const received = [], inputs = new Map(), copy = '/opt/gusta-hyper-running', checkout = new URL('../', import.meta.url).href
   const ids = { gusta: 990, 'gusta-work': 991 }, ok = (stdout = '') => ({ code: 0, stdout, stderr: '' })
   const call = async (command, args, options) => {
     if (command === 'getent') return ok(`${args[1]}:x:${ids[args[1]]}:1::/home/${args[1]}:/bin/bash\n`)
@@ -430,6 +430,7 @@ test('with the two users everything in the folder is written as the project user
     if (command === 'cat') return ok(`${ids[path.basename(args[0])]}\n`)
     if (command === 'id') return ok('gusta-work\n')
     received.push(args)
+    inputs.set(args, options?.input)
     if (args[1] === 'install') { await fs.mkdir(args.at(-1), { recursive: true }); return ok() }
     const [program, ...rest] = args.slice(args.indexOf('--') + 1).map(arg => arg === `${copy}/bin/node` ? process.execPath : arg.replace(`file://${copy}/gusta/`, checkout))
     return run(program, rest, { ...options, env: { ...options.env, ...IDENTITY, XDG_CONFIG_HOME: process.env.XDG_CONFIG_HOME } })
@@ -443,11 +444,11 @@ test('with the two users everything in the folder is written as the project user
   const { room } = await press({ hours: 72, language: 'ko' })
   const [name] = await folders(), target = path.join(root, name)
   assert.equal(room, projectId(target))
-  assert.deepEqual(JSON.parse(received.find(args => args.at(-2) === 'beginDocuments').at(-1)), [target, 'ko'])
+  assert.deepEqual(JSON.parse(inputs.get(received.find(args => args.at(-1) === 'beginDocuments'))).args, [target, 'ko'])
   assert.deepEqual(own, [], 'the service user makes no folder')
   assert.deepEqual(received.filter(args => args[1] === 'install').map(args => args.slice(1)),
     [path.join(root, '.gusta-worktrees'), target].map(folder => ['install', '-d', '-m', '2750', '-o', 'gusta-work', '-g', 'gusta', folder]))
-  const invoked = received.filter(args => args.includes('--input-type=module')).map(args => { assert.equal(args[3], 'gusta-work'); return args.at(-2) })
+  const invoked = received.filter(args => args.includes('--input-type=module')).map(args => { assert.equal(args[3], 'gusta-work'); return args.at(-1) })
   assert.deepEqual(invoked.filter(name => ['beginRepository', 'changeKit', 'beginDocuments', 'changeOmakase'].includes(name)), ['beginRepository', 'changeKit', 'changeKit', 'beginDocuments', 'changeOmakase'])
   assert.equal(out(target, 'status', '--porcelain', '--untracked-files=all'), '')
 })

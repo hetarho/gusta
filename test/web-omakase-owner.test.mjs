@@ -126,7 +126,7 @@ const timer = setInterval(() => {
     for (const name of Object.keys(services)) delete services[name]
     services.previews = { productAddress: label => `https://${label}.preview.example`, list: async () => [], close: async () => {} }
     services.exhibits = { exhibits: async () => ({ sketch: { waiting: [], past: [], unsaved: [] }, showcase: { waiting: [], past: [] } }) }
-    services.live = { state: async () => ({ addresses: live.published ? live.addresses : [] }), release: async () => ({ commit: TIP }), publishedCommit: () => live.published, neededNames: () => [],
+    services.live = { state: async () => ({ addresses: live.published ? live.addresses : [] }), release: async () => ({ commit: TIP }), publishedCommit: () => live.published, neededNames: () => [], chosenData: () => null,
       remove: async project => { removed.push([project, (await services.projects.list()).length]); return { ok: true } } }
     services.rights = { markExternal: (...of) => { marked.push(of) }, remark() {}, isExternal: () => false, commanded: () => [], endExternal() {}, forget: async () => {} }
     services.projects = projectsModule.create(context)

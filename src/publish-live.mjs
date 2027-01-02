@@ -592,6 +592,8 @@ export async function create({ env, settings, services, clock, journal, deps: in
   }
 
   const valueNames = project => store.names(project)
+  // For the server itself, and it can be secret: no route or channel answers it.
+  const chosenData = project => store.chosenData(project)
   // The values the project named, in its order, then the saved ones it does not name. A text about one is the project's
   // (ARCH-18): it is answered as it was written, masked. Only an open value is here, with the change a session made last.
   function values(project) {
@@ -679,7 +681,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
   const publishedCommit = project => publishedOf(store.read(project))?.commit ?? null
   const neededNames = project => store.needs(project).filter(({ needed }) => needed).map(({ name }) => name)
 
-  return { hosting, state, channelState, route, release: releaseNow, publishedCommit, neededNames, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, nameValues, setValue, setOpenValue, removeValue, requests, hosts,
+  return { hosting, state, channelState, route, release: releaseNow, publishedCommit, neededNames, holdsPort, publish, returnTo, stop, start, remove, buildRecord, output, valueNames, values, chosenData, nameValues, setValue, setOpenValue, removeValue, requests, hosts,
     dispose: () => { requests.dispose(); unwatch?.(); return hosts.dispose() } }
 }
 

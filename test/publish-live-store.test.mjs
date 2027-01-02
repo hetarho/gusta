@@ -122,16 +122,30 @@ test('no exported function returns a value', () => {
     store.mask(PROJECT, `token=${secret}`), store.holdsSecret(PROJECT, `token=${secret}`), store.keep(PROJECT, version(3)), store.write(PROJECT, store.read(PROJECT)),
     store.setNeeds(PROJECT, [{ name: 'TOKEN', needed: true, about: 'The token' }]), store.needs(PROJECT),
     store.dropCopy(PROJECT, 'v1'), [...store.told(PROJECT)], store.setSecret(PROJECT, 'TOKEN'), store.undoValue(PROJECT, 'TOKEN', 'at'),
-    store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
+    store.chosenData(PROJECT), store.removeValue(PROJECT, 'TOKEN'), store.remove(PROJECT),
   ]
   assert.throws(() => store.setOpenValue(PROJECT, 'TOKEN', 'x', 0), error => !/S3CRET/.test(error.message))
   assert.doesNotMatch(JSON.stringify(returned), /S3CRET/)
   assert.deepEqual(Object.keys(store).sort(), [
-    'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'holdsSecret', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds',
+    'chosenData', 'copyFile', 'copyIsCurrent', 'copyValues', 'dropCopy', 'folder', 'holdsSecret', 'keep', 'mask', 'names', 'needs', 'projects', 'read', 'remove', 'removeValue', 'setNeeds',
     'setOpenValue', 'setSecret', 'setValue', 'told', 'undoValue', 'write',
   ])
   assert.deepEqual(Object.keys(storeModule).sort(), ['LIVE', 'MASK', 'createLiveStore'])
   assert.equal(fs.files.size, 0)
+})
+
+// The one saved value that the server reads back, for the deletion of a project (ARCH-74).
+test('the folder that the owner chose for the data is told to the server, also a secret one, and no other value', () => {
+  const { store } = setUp()
+  store.setValue(PROJECT, 'TOKEN', '/not/a/folder')
+  assert.equal(store.chosenData(PROJECT), null)
+  store.setValue(PROJECT, 'DATA_DIR', '/var/tea')
+  assert.deepEqual(store.chosenData(PROJECT), { path: '/var/tea', open: false })
+  store.setValue(PROJECT, 'DATA_DIR', '/var/tea', true)
+  assert.deepEqual(store.chosenData(PROJECT), { path: '/var/tea', open: true })
+  // A relative one lies in the product's checkout.
+  store.setValue(PROJECT, 'DATA_DIR', 'data')
+  assert.equal(store.chosenData(PROJECT), null)
 })
 
 test('a damaged values file is named without what it holds', () => {
