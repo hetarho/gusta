@@ -1,0 +1,19 @@
+*{box-sizing:border-box;margin:0}
+:root{--canvas:#070504;--panel:#24170e;--raised:#36251a;--edge:rgb(220 198 152/.2);--mid:rgb(220 198 152/.3);--ink:#ece3d3;--muted:#b0a591;--accent:#dcc698;--on:#1f1912;--yfill:#2a1d3f;--y:#c9b3f2}
+body{background:#000;color:var(--ink);font:14px/1.5 "Pretendard Variable","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;min-height:100vh;display:flex;align-items:flex-end;justify-content:center}
+.c-Sheet{width:100%;max-width:430px;background:var(--panel);border:1px solid var(--edge);border-radius:18px 18px 0 0;padding:20px 16px 24px;display:grid;gap:14px}
+.c-Sheet h1{font:500 24px/1.3 "Noto Serif KR",AppleMyungjo,Batang,serif}
+.q{color:var(--muted);font-size:13px}
+.c-Agents{display:flex;gap:6px;margin:5px 0;padding:0;list-style:none}
+.c-Agents li{border:1px solid color-mix(in srgb,var(--y) 50%,transparent);background:var(--yfill);color:var(--y);border-radius:10px;padding:2px 8px;font-size:13px}
+.c-Period{border:0;padding:0;min-width:0}.c-Period legend{color:var(--muted);font-size:13px;margin-bottom:6px;padding:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.group{display:grid;grid-template-columns:44px repeat(3,1fr);gap:8px;align-items:center}.group+.group{margin-top:8px}
+.group>span{color:var(--muted);font-size:13px}
+.c-Button{min-height:44px;padding:0 12px;border:1px solid var(--mid);border-radius:10px;background:var(--raised);color:var(--ink);font:inherit;font-size:13px}
+.c-Button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:rgb(220 198 152/.16)}
+.c-Button.primary{background:var(--accent);color:var(--on);font-weight:600}
+.field{border:1px solid var(--edge);border-radius:8px;background:var(--canvas);color:var(--muted);padding:8px 12px;min-height:76px;margin-top:4px}
+.c-Allows{border:1px solid var(--mid);border-radius:8px;padding:12px;font-size:13px}
+.end{display:flex;justify-content:flex-end;gap:8px}
+.tag{font:10px/1 monospace;color:var(--muted);opacity:.7;float:right}
