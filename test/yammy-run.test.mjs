@@ -816,3 +816,143 @@ test('an omakase proposal is neither adopted by the owner nor listed', async (t)
   assert.equal((await run('adopt', { id: 'made' })).reason, 'orchestrated')
   assert.deepEqual((await outcomes(call)).proposals, [])
 })
+
+// The working proposal of `kind` of an omakase project in conversation ONE, with the tasks T001 and T002 committed on the
+// plan branch, which is main here.
+async function omakaseProposal(t, kind = 'f1') {
+  const context = await project(t), { root, runtime, now, clock } = context
+  for (const id of ['T001', 'T002']) await writeFile(path.join(root, `spec/tasks/${id}.example.md`), `# ${id} Example\n> st:todo | ssot:ARCH-1 | base:ARCH@1 | dep:- | touches:src/\n\n## goal\nExample.\n`)
+  await git(root, 'add', 'spec')
+  await git(root, 'commit', '-qm', 'tasks')
+  const change = await plannedOmakase(runtime, now)
+  await oldFile(context, [oldRun(clock, 'made', ONE, { omakase: kind })])
+  const build = (tasks = 'T001,T002', env = { GUSTA_WEB_CONVERSATION: ONE }) => context.call('build', { tasks }, env)
+  const edit = async (file, from, to) => writeFile(path.join(root, file), (await readFile(path.join(root, file), 'utf8')).replace(from, to))
+  const commit = async () => { await git(root, 'add', '-A', 'spec'); await git(root, 'commit', '-qm', 'change') }
+  return { ...context, change, build, edit, commit }
+}
+const TASK = 'spec/tasks/T001.example.md'
+// A refusal says why and to build here, and changes nothing.
+async function refused({ file }, answer, reason) {
+  const before = await readFile(file, 'utf8')
+  const result = await answer()
+  assert.deepEqual([result.ok, result.reason], [false, reason])
+  assert.match(result.message, /이 세션에서 그대로 만드세요/)
+  assert.equal(await readFile(file, 'utf8'), before)
+}
+
+test('each kind of omakase proposal with tasks records once that a new session builds them', async (t) => {
+  for (const kind of ['foundation', 'design', 'f1', 'repair']) {
+    const { build, runtime, now, clock } = await omakaseProposal(t, kind)
+    const answer = await build(' T001, T002,T001')
+    assert.deepEqual([answer.ok, answer.run.build], [true, { at: new Date(clock.at).toISOString(), tasks: ['T001', 'T002'], id: 'made/build', sent: false }], kind)
+    assert.match(answer.message, /턴을 지금 끝내세요/)
+    assert.doesNotMatch(answer.message, /\n/)
+    assert.deepEqual((await readYammyRun(runtime, { now })).run.build, answer.run.build)
+  }
+})
+
+test('the server marks the build message as sent once, also told again after the end of the run', async (t) => {
+  const { build, runtime, now, run, file } = await omakaseProposal(t)
+  const built = (id = 'made') => changeYammyRun(runtime, 'built', { id }, { now })
+  assert.deepEqual([(await built()).reason, (await built('none')).reason, (await built(null)).reason], ['no-message', 'no-run', 'no-run'])
+  await build()
+  const early = await build()
+  assert.deepEqual([early.ok, early.reason], [false, 'cut'])
+  assert.match(early.message, /아직 시작하지 않았습니다.*이 턴을 끝내세요/)
+  assert.equal((await built()).run.build.sent, true)
+  const before = await readFile(file, 'utf8')
+  assert.equal((await built()).ok, true)
+  assert.equal(await readFile(file, 'utf8'), before)
+  await refused({ file }, build, 'built')
+  await run('stop', { reason: 'error' })
+  assert.equal((await built()).ok, true)
+  await refused({ file }, build, 'no-working')
+})
+
+test('the build message of a run that is over before it was sent is not marked', async (t) => {
+  const { build, runtime, now, run } = await omakaseProposal(t)
+  await build()
+  await run('stop', { reason: 'error' })
+  assert.equal((await changeYammyRun(runtime, 'built', { id: 'made' }, { now })).reason, 'ended')
+})
+
+test('a building is cut only for the working omakase proposal of the conversation, and not for a release', async (t) => {
+  const context = await omakaseProposal(t), { build, clock, change } = context
+  await refused(context, () => build('T001', {}), 'no-working')
+  await refused(context, () => build('T001', { GUSTA_WEB_CONVERSATION: TWO }), 'no-working')
+  for (const [fields, reason] of [[{}, 'not-omakase'], [{ omakase: 'release' }, 'release'], [{ omakase: 'f1', state: 'complete' }, 'no-working']]) {
+    await oldFile(context, [oldRun(clock, 'made', ONE, fields)])
+    await refused(context, build, reason)
+  }
+  // The project no longer works.
+  await oldFile(context, [oldRun(clock, 'made', ONE, { omakase: 'f1' })])
+  await change('stop')
+  await refused(context, build, 'no-working')
+})
+
+test('a building is cut only when another session finds its tasks and their decisions on the plan branch', async (t) => {
+  const context = await omakaseProposal(t), { root, build, edit, commit } = context
+  await refused(context, () => build('T001,T003'), 'unpublished')
+  // An edit that is not committed, of the task and of the decisions it cites.
+  for (const file of [TASK, 'spec/ssot/ARCH.md']) {
+    const text = await readFile(path.join(root, file), 'utf8')
+    await writeFile(path.join(root, file), `${text}\nmore\n`)
+    await refused(context, build, 'differs')
+    await writeFile(path.join(root, file), text)
+  }
+  await rm(path.join(root, TASK))
+  await refused(context, build, 'differs')
+  await git(root, 'checkout', '-q', '--', TASK)
+  await writeFile(path.join(root, 'spec/tasks/T001.other.md'), '# T001 Other\n')
+  await refused(context, build, 'duplicate')
+  await rm(path.join(root, 'spec/tasks/T001.other.md'))
+  // Started here without a commit, then on the plan branch too.
+  await edit(TASK, 'st:todo', 'st:doing@300101.ab')
+  await refused(context, build, 'started')
+  await commit()
+  await refused(context, build, 'started')
+  await edit(TASK, 'st:doing@300101.ab', 'st:done@300101')
+  await commit()
+  await refused(context, build, 'started')
+  await git(root, 'mv', TASK, 'spec/tasks/done/T001.example.md')
+  await commit()
+  await refused(context, build, 'started')
+  // A blocked task is allowed, and a domain that no named task cites may differ.
+  await edit('spec/tasks/T002.example.md', 'st:todo', 'st:blocked@300101')
+  await commit()
+  await writeFile(path.join(root, 'spec/ssot/OTHER.md'), '# OTHER\n')
+  assert.equal((await build('T002')).ok, true)
+})
+
+test('with a remote the plan branch is the one fetched from it, and a project without one is refused', async (t) => {
+  const context = await omakaseProposal(t), { root, build, edit, commit } = context
+  const remote = path.join(root, '..', 'remote.git')
+  await execute('git', ['init', '-q', '--bare', remote])
+  await git(root, 'remote', 'add', 'origin', remote)
+  await refused(context, build, 'unfetched')
+  await git(root, 'push', '-q', 'origin', 'main')
+  // The local plan branch is ahead of the remote one.
+  await edit(TASK, 'Example.', 'Changed.')
+  await commit()
+  await refused(context, build, 'differs')
+  await vibeSettings({ targetRoot: root, set: ['plan=-'] })
+  await refused(context, build, 'no-plan')
+  await vibeSettings({ targetRoot: root, set: ['plan=main'] })
+  await git(root, 'add', 'spec')
+  await git(root, 'commit', '-qm', 'plan')
+  await git(root, 'push', '-q', 'origin', 'main')
+  assert.equal((await build()).ok, true)
+})
+
+test('the command takes the task ids and the conversation it runs in', async (t) => {
+  const { root, file } = await omakaseProposal(t)
+  const command = (...args) => execute(process.execPath, [cli, 'vibe', 'yammy', 'run-build', '--target', root, ...args], { env: { ...process.env, GUSTA_WEB_CONVERSATION: ONE } })
+  const before = await readFile(file, 'utf8')
+  for (const args of [[], ['--tasks', ''], ['--tasks', 'T001,,T002'], ['--tasks', 'T1'], ['--tasks', 'T001 T002']]) {
+    await assert.rejects(command(...args), (error) => /--tasks/.test(JSON.parse(error.stdout).error), args.join(' '))
+  }
+  assert.equal(await readFile(file, 'utf8'), before)
+  const answer = JSON.parse((await command('--tasks', 'T001,T002')).stdout)
+  assert.deepEqual([answer.ok, answer.run.build.tasks], [true, ['T001', 'T002']])
+})

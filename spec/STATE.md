@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1060 | The run file records that a proposal goes on in a new session | ARCH | - | todo |
 | T1061 | A new session builds the adopted proposal in the same conversation | ARCH | T1060 | todo |
 
 ## work
@@ -79,6 +78,7 @@ gusta-registered: true
 | prod | 5 | 12 | 12 | 0 | 0 | 0 | 0 | 2026-12-31T10:53:46.477Z | [history](work/prod.json) |
 
 ## next
+- gusta-implement-task T1061
 - gusta-implement-task T1036 (the lit row of a waiting omakase room: T1035 and T1036 are independent)
 - gusta-implement-task T1029 (a plan keeps the breadth of its request: T1029 first, then T1030)
 - gusta-implement-task T1033 (any number of omakase projects at the same time: T1033 first, then T1034)

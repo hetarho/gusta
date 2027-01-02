@@ -1,13 +1,13 @@
 import { execFile } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import path from 'node:path'
-import { readdir } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { git, gitInput } from './workspace.mjs'
 import { yammyBranch } from './yammy-policy.mjs'
 import { vibeSession, fetchBranch, exists, sha, ancestor, advanceBranch } from './vibe.mjs'
 import { mergeTree, planningPart } from './git-merge.mjs'
-import { TASK_ID } from './spec-format.mjs'
+import { TASK_ID, quoteFields, quoteLine, splitRefs } from './spec-format.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { openIntegration } from './integration-gate.mjs'
 import { refuseCommitSecrets } from './secret-guard.mjs'
@@ -375,6 +375,43 @@ export async function unpublishedPlanning(root, planCommit) {
     for (const id of byTree.get(trees[index]) ?? []) reserved.get(id).branches.push(ref.slice('refs/heads/'.length))
   }
   return [...reserved.values()].filter((entry) => entry.branches.length)
+}
+
+// Why a new session could not build the tasks `ids` from the plan branch as this clone last saw it (ARCH-75), as
+// { reason, at }, or null. It asks no remote and reads no local plan branch in place of a remote one. The files of the
+// working tree are compared, so that an edit that is not committed counts too.
+export async function unbuildable({ root, remote, branches }, ids) {
+  const { plan } = branches
+  if (!plan) return { reason: 'no-plan' }
+  const ref = remote ? `refs/remotes/${remote}/${plan}` : `refs/heads/${plan}`
+  if (!await exists(root, ref)) return { reason: remote ? 'unfetched' : 'no-plan', at: ref }
+  const published = new Map()
+  for (const entry of (await git(root, ['ls-tree', '-r', '-z', ref, '--', 'spec/tasks', 'spec/ssot'])).split('\0').filter(Boolean)) {
+    const [meta, file] = entry.split('\t')
+    published.set(file, meta.split(' ')[2])
+  }
+  const names = async (directory) => (await readdir(path.join(root, directory)).catch(() => [])).map((name) => `${directory}/${name}`)
+  const here = [...await names('spec/tasks'), ...await names('spec/tasks/done')]
+  const ofTask = (files, id) => files.filter((file) => file.endsWith('.md') && path.posix.basename(file).startsWith(`${id}.`))
+  const differs = async (file) => {
+    const local = await readFile(path.join(root, file)).then(() => true, () => false)
+    return !local || !published.has(file) || (await git(root, ['hash-object', '--', file])).trim() !== published.get(file)
+  }
+  const started = (file, text) => file.startsWith('spec/tasks/done/') || /^(doing|done)@/.test(quoteFields(quoteLine(text) ?? '').get('st') ?? '')
+  const domains = new Set()
+  for (const id of ids) {
+    const theirs = ofTask([...published.keys()], id), ours = ofTask(here, id)
+    if (!theirs.length) return { reason: 'unpublished', at: id }
+    if (theirs.length > 1 || ours.length > 1) return { reason: 'duplicate', at: id }
+    const text = await git(root, ['cat-file', 'blob', published.get(theirs[0])])
+    const local = ours.length ? await readFile(path.join(root, ours[0]), 'utf8') : null
+    if (started(theirs[0], text) || (local !== null && started(ours[0], local))) return { reason: 'started', at: id }
+    if (ours[0] !== theirs[0] || await differs(theirs[0])) return { reason: 'differs', at: theirs[0] }
+    const fields = quoteFields(quoteLine(text) ?? '')
+    for (const cited of [...splitRefs(fields.get('ssot')), ...splitRefs(fields.get('base'))]) domains.add(cited.split(/[-@]/)[0])
+  }
+  for (const domain of domains) if (await differs(`spec/ssot/${domain}.md`)) return { reason: 'differs', at: `spec/ssot/${domain}.md` }
+  return null
 }
 
 // prune: a reservation goes once the plan branch has that task (planned and published) or after a

@@ -16,6 +16,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 끝난 제안이 셋 이어지면 시작하지 않고 실행을 끝냄
   vibe yammy run-start --omakase <feature id|foundation|design|repair|release> [--conversation <id>]
                                                 오마카세가 지금 할 단계의 제안을 시작. vibe omakase next가 말한 단계가 아니면 거절. 기간은 오마카세 기록을 따른다
+  vibe yammy run-build --tasks <T001,T002>      오마카세 제안의 조정자가 게시한 태스크를 같은 대화의 새 세션에서 만들게 함. 거절되면 이 세션에서 만든다
   vibe yammy run-status|run-due                 실행과 그 제안들(series)·기다리는 제안·간격 확인 | 간격에 따라 지금 시작할 때인지와 그 이유(off|working|proposal|quota|unchanged|early|due)
   vibe yammy run-finish --id <run> --state complete|empty [--title <text>]            완성(소유자의 확인을 기다림) 또는 제안할 것 없음으로 끝냄
   vibe yammy run-stop --reason owner|time-limit|usage-limit|error|repeat|question [--detail <text>] [--all]
@@ -337,7 +338,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
 
 const allowed = {
   omakase: ['hours', 'direction', 'started', 'text', 'version', 'language', 'remote', 'port', 'paths', 'out'],
-  yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail', 'omakase'],
+  yammy: ['tag', 'hours', 'level', 'file', 'commit', 'remote', 'reason', 'conversation', 'focus', 'id', 'state', 'title', 'detail', 'omakase', 'tasks'],
   session: ['kind', 'tag', 'branch', 'base', 'path', 'remote'], integration: ['tag', 'token', 'file', 'reason', 'remote', 'timeout-ms', 'verify', 'participant', 'decide', 'waive', 'write', 'task', 'text', 'commit'],
   loop: ['tag', 'provider', 'model', 'effort', 'prefer', 'kind', 'max-units', 'max-hours', 'deadline', 'final-reserve-hours', 'batch-size', 'permission-mode', 'allow-tool', 'verify', 'adapter', 'probe', 'probe-timeout-ms', 'timeout-ms', 'tasks', 'remote', 'wait-ms', 'notify-command', 'request-file', 'wait-event', 'after', 'run', 'review', 'reviewer-provider', 'reviewer-model', 'reviewer-effort'],
   ci: ['commit', 'branch', 'repo', 'diff-base', 'timeout-ms', 'no-run-ms', 'poll-ms', 'remote'], brief: ['task', 'diff-base', 'ref', 'section', 'only', 'offset', 'limit', 'snapshot'], format: ['section'],

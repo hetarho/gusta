@@ -13,7 +13,7 @@ import { atomicJSON, controlTransaction, readJSON } from './loop-control.mjs'
 import { changeOmakase, isOmakase, limitsEnd, nextOmakase, OMAKASE_WORKING, omakaseFile, readOmakase } from './omakase.mjs'
 import { activeLimits, limitBlocks, limitsRuntime, readLimits } from './provider-limits.mjs'
 import { SETTINGS, YAMMY_LEVELS, yammyIntervalMs } from './settings.mjs'
-import { quoteFields, quoteLine, sections } from './spec-format.mjs'
+import { TASK_ID, quoteFields, quoteLine, sections } from './spec-format.mjs'
 import { readUiLanguage, translator } from './ui-language.mjs'
 import { vibeSession } from './vibe-session.mjs'
 import { git } from './workspace.mjs'
@@ -41,7 +41,9 @@ const runFile = (runtime) => path.join(runtime, 'yammy-run.json')
 // picks: its provisional picks on topics that still wait, { kind, slug, option }. emptyTip: where land stood at the start
 // of the last proposal that found nothing. `omakase` on a proposal and on its series: the step of an omakase project that it
 // carries out, foundation, design, repair, release or the id of a feature (ARCH-59). outcomes: what became of each ended proposal
-// (ARCH-68), the one started last first, without any text of the talk. interval: the value last seen by run-due, and when it was first seen.
+// (ARCH-68), the one started last first, without any text of the talk. `build` on a proposal of an omakase project: the cut
+// of its building into a new session, { at, tasks, id, sent }, where `id` names the server's message (ARCH-75).
+// interval: the value last seen by run-due, and when it was first seen.
 const empty = () => ({ schemaVersion: 1, series: null, run: null, earlier: [], held: [], topics: [], picks: [], refused: [], outcomes: [], emptyTip: null, interval: null })
 
 // A proposal waits until the owner writes in its conversation, closes its tab or refuses it.
@@ -236,6 +238,7 @@ export async function refuseHeldRecord(runtime, text, env = process.env) {
     '이 대화는 Yammy 실행의 기획 에이전트가 진행하고 있어 기획 기록이 아무것도 확정하지 않습니다. st:open, stage:1로 두고 ## views와 ## prototype의 [o]·[x] 줄을 뺀 뒤 다시 저장하세요. 이미 커밋했으면 고친 커밋을 만들어 둘을 함께 올리세요: vibe plan-push --commit <그 커밋> --commit <고친 커밋>. 소유자가 실행이 끝난 뒤 고릅니다.'), found)
 }
 
+const BUILD_HERE = '이 세션에서 그대로 만드세요.'
 const REFUSED = {
   orchestrated: '오마카세 프로젝트의 제안은 오케스트레이터가 채택하므로 기록하지 않습니다.',
   working: '이미 Yammy가 작업 중입니다. 끝난 뒤에 시작하거나 run-stop --reason owner --all로 실행을 멈추세요.',
@@ -255,6 +258,17 @@ const REFUSED = {
   omakase: '오마카세가 만드는 프로젝트에서는 소유자가 넘겨받을 때까지 Yammy 실행을 시작하지 않습니다.',
   'not-due': '오마카세가 지금 할 단계가 아닙니다. vibe omakase next로 확인하세요.',
   'no-message': '보낼 메시지가 아닙니다. 이미 보냈거나 버린 메시지입니다.',
+  'no-working': `이 대화에 작업 중인 Yammy 실행이 없습니다. ${BUILD_HERE}`,
+  'not-omakase': `오마카세의 제안이 아니므로 새 세션을 쓰지 않습니다. ${BUILD_HERE}`,
+  release: `배포 제안에는 만들 태스크가 없습니다. ${BUILD_HERE}`,
+  cut: '이미 새 세션에서 만들기로 기록했고 새 세션은 아직 시작하지 않았습니다. 태스크를 시작하지 말고 이 턴을 끝내세요.',
+  built: `새 세션은 이미 시작됐습니다. 한 제안은 한 번만 나눕니다. ${BUILD_HERE}`,
+  'no-plan': `기획 브랜치가 꺼져 있거나 없습니다. ${BUILD_HERE}`,
+  unfetched: `원격의 기획 브랜치를 받은 적이 없습니다. ${BUILD_HERE}`,
+  unpublished: `기획 브랜치에 태스크 파일이 없습니다. ${BUILD_HERE}`,
+  duplicate: `태스크 번호 하나에 파일이 둘입니다. ${BUILD_HERE}`,
+  started: `이미 시작했거나 끝난 태스크가 있습니다. ${BUILD_HERE}`,
+  differs: `기획 브랜치와 이 작업 공간의 문서가 다릅니다. ${BUILD_HERE}`,
 }
 const refuse = (reason, run = null) => ({ ok: false, reason, message: REFUSED[reason], ...(run ? { run } : {}) })
 
@@ -349,8 +363,8 @@ function seeInterval(state, value, at) {
   if ((state.interval?.value ?? 'off') !== value) state.interval = { value, seenAt: iso(at) }
 }
 
-// What each step does to the record inside its transaction. next, answer, deliver, note, work, pick, unpick, hold and release
-// belong to the code around the talk and have no command.
+// What each step does to the record inside its transaction. next, answer, deliver, note, built, work, pick, unpick, hold and
+// release belong to the code around the talk and have no command.
 const CHANGES = {
   // omakase: the step it carries out, which must be the one that the record of the omakase project names.
   async start(state, { conversation = null, hours, level, focus = null, interval, series = false, omakase = null }, at, facts) {
@@ -484,6 +498,30 @@ const CHANGES = {
     for (const mark of ['asked', 'settled', 'told']) if (input[mark]) run[mark] = true
     return { ok: true, run }
   },
+  // The coordinator asks that the tasks be built in a new session (ARCH-75). Once for a proposal. facts: orchestrates(),
+  // and unbuildable(tasks), which says why the plan branch does not hold them for another session.
+  async build(state, { conversation, tasks }, at, facts) {
+    const run = conversation ? find(state, { conversation }) : null
+    if (run?.state !== 'working') return refuse('no-working', run)
+    if (!run.omakase) return refuse('not-omakase', run)
+    if (!facts.orchestrates(conversation)) return refuse('no-working', run)
+    if (run.build) return refuse(run.build.sent ? 'built' : 'cut', run)
+    if (run.omakase === 'release') return refuse('release', run)
+    const why = await facts.unbuildable(tasks)
+    if (why) return { ...refuse(why.reason, run), ...(why.at ? { at: why.at } : {}) }
+    run.build = { at: iso(at), tasks, id: `${run.id}/build`, sent: false }
+    return { ok: true, run, message: '새 세션이 이어서 만듭니다. 태스크를 시작하지 말고 이 턴을 지금 끝내세요.' }
+  },
+  // The server sent the message that begins the building. A repeat changes nothing, also after the end of the run.
+  built(state, input) {
+    const run = input.id ? find(state, input) : null
+    if (run?.build?.sent) return { ok: true, run }
+    return whileWorking(run, () => {
+      if (!run.build) return refuse('no-message', run)
+      run.build.sent = true
+      return { ok: true, run }
+    })
+  },
   // The planning agent's pick of a wireframe or a variant. It settles nothing (ARCH-51). By the id of its run while that
   // works, or for a command of the conversation as long as the planning agent holds it.
   pick(state, input) {
@@ -590,7 +628,7 @@ function accountFacts({ settings, runtime }, { now, catalog }) {
 const TARGET = ['id', 'conversation']
 // The options of each step. --target, --remote and --json go with every one.
 const STEPS = { 'run-start': ['conversation', 'hours', 'level', 'focus', 'interval', 'series', 'omakase'], 'run-continue': ['conversation'], 'run-status': [], 'run-due': [], 'run-outcomes': [],
-  'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
+  'run-build': ['tasks'], 'run-finish': [...TARGET, 'state', 'title'], 'run-stop': [...TARGET, 'reason', 'detail', 'all'], 'run-take': TARGET, 'run-close': TARGET, 'run-adopt': [...TARGET, 'changed'], 'run-refuse': [...TARGET, 'title', 'reason'] }
 const RUN_ONLY = [...new Set(Object.values(STEPS).flat())].filter((name) => !['hours', 'level', 'reason'].includes(name))
 export const isRunStep = (step) => String(step ?? '').startsWith('run-')
 // The steps for saved candidates share the option list of `vibe yammy`.
@@ -614,10 +652,15 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   if (rest.omakase && Object.keys(rest).some((name) => !['omakase', 'conversation'].includes(name))) fail('--omakase는 --conversation과만 함께 씁니다. 기간은 오마카세 기록을 따릅니다.')
   if (rest.all && reason !== 'owner') fail('--all은 --reason owner와만 씁니다.')
   if (step === 'run-refuse' && !reason?.trim()) fail('--reason에 소유자가 거절한 이유를 지정하세요.')
+  const tasks = step === 'run-build' ? String(rest.tasks ?? '').split(',').map((id) => id.trim()) : null
+  if (tasks && !tasks.every((id) => TASK_ID.test(id))) fail('--tasks에 T001,T002처럼 태스크 id를 쉼표로 이어 지정하세요.')
 
   const context = await vibeSession({ targetRoot, remote }), { values } = context.settings
   const readCatalog = catalog ?? ((policy) => agentCatalog({ targetRoot: context.root, env }, { agents: policy.tools.join(','), limits: () => null }))
-  const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context), omakase: () => readOmakase(context.runtime, { now }) }
+  const facts = { ...accountFacts(context, { now, catalog: readCatalog }), landTip: () => landTip(context), omakase: () => readOmakase(context.runtime, { now }),
+    orchestrates: (conversation) => orchestrates(context.runtime, conversation, { now }),
+    // vibe-plan imports this module.
+    unbuildable: async (ids) => (await import('./vibe-plan.mjs')).unbuildable(context, ids) }
   const receipt = ({ ok, ...result }) => ({ schemaVersion: 1, ok, ...result })
   if (step === 'run-status') {
     const read = await readYammyRun(context.runtime, { now })
@@ -628,6 +671,7 @@ export async function vibeYammyRun(options = {}, { now = Date.now, env = process
   if (step === 'run-outcomes') return receipt({ ok: true, ...outcomesOf(await readYammyRun(context.runtime, { now })) })
   const caller = conversationIn(env)
   const input = { ...rest, conversation: rest.conversation ?? caller, caller }
+  if (tasks) input.tasks = [...new Set(tasks)]
   if (step === 'run-start') Object.assign(input, { hours: Number(hours ?? values['yammy-hours']), level: level ?? values['yammy-level'], focus: rest.focus?.trim() || null })
   if (step === 'run-due' || rest.interval) {
     input.interval = values['yammy-interval']
