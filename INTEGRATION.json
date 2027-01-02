@@ -3568,6 +3568,22 @@
       "verificationCommands": [],
       "reason": "merged",
       "landed": "96c55cb26b31528f565db8f95898f5616a648a07"
+    },
+    "95398fcf642da848429380d8": {
+      "id": "95398fcf642da848429380d8",
+      "owner": "2c91cae6-916a-4e93-a1ae-a706abf4d6a5",
+      "tag": "splitbld",
+      "kind": "start",
+      "publication": "merge",
+      "host": "srv2304254",
+      "device": "srv2304254",
+      "branch": "gusta-session-start-splitbld-b130475e",
+      "head": "e2fb44c508881ac18fddcb92d74e65e52da95e76",
+      "land": "develop",
+      "status": "working",
+      "at": "2027-01-02T09:25:00.171Z",
+      "agentChecks": [],
+      "verificationCommands": []
     }
   },
   "gate": null,
