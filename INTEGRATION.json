@@ -3543,13 +3543,61 @@
       "branch": "gusta-chat-a5055456-3",
       "head": "376a04d7da5ffeec26111dc79cdf8dcf764b3c40",
       "land": "develop",
-      "status": "working",
-      "at": "2027-01-02T02:51:13.944Z",
+      "status": "paused",
+      "at": "2027-01-02T02:51:15.582Z",
       "agentChecks": [],
-      "verificationCommands": []
+      "verificationCommands": [],
+      "reason": "merged"
     }
   },
-  "gate": null,
+  "gate": {
+    "token": "3bb71dce-64c5-4443-a8d7-e59e26aace3c",
+    "owner": "omkrep",
+    "ownerId": "dcd3db5b35ca87cc5d21fd64",
+    "via": "merge",
+    "land": "develop",
+    "base": "ef50623bfd1be74929f3d03f22d27b0fda5a49c2",
+    "closing": {
+      "branch": "develop-next",
+      "tip": "376a04d7da5ffeec26111dc79cdf8dcf764b3c40"
+    },
+    "at": "2027-01-02T02:51:15.582Z",
+    "deadline": "2027-01-02T03:51:10.566Z",
+    "executor": {
+      "host": "srv2304254",
+      "pid": 4023736
+    },
+    "phase": "preparing",
+    "signal": "2027-01-02T02:51:15.582Z",
+    "cohort": [
+      {
+        "id": "4d5c6db2cee83effea984e81",
+        "tag": "omkq",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-session-start-omkq-82327a50",
+        "head": "e3f82da942ce82c267e6ef059e4807520526acbc",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      },
+      {
+        "id": "dcd3db5b35ca87cc5d21fd64",
+        "tag": "omkrep",
+        "host": "srv2304254",
+        "device": "srv2304254",
+        "branch": "gusta-chat-a5055456-3",
+        "head": "376a04d7da5ffeec26111dc79cdf8dcf764b3c40",
+        "agentChecks": [],
+        "verificationCommands": [],
+        "publication": "merge"
+      }
+    ],
+    "candidate": null,
+    "checks": [],
+    "agentChecks": [],
+    "rounds": []
+  },
   "history": [
     {
       "token": "8460354f-96be-4c14-b4d2-103051e99bcf",
