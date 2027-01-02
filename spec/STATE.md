@@ -57,7 +57,6 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1059 | Keep an owner's data folder inside a kept version's worktree | ARCH WEB | T1055 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

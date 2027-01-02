@@ -1,7 +1,8 @@
 // Put away deletes the omakase project on the server (ARCH-74, WEB-70): a real repository, record, project list and
-// conversation list in temporary folders. The eraser of the core, the rooms and the hosted product are stand-ins.
+// conversation list in temporary folders. The eraser of the core, the rooms and the hosted product are stand-ins, except
+// where the worktrees of the kept versions are the matter.
 import assert from 'node:assert/strict'
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -11,11 +12,15 @@ import { conversationFolder, conversationStores, projectKey } from '../src/conve
 import { eraseOmakase } from '../src/omakase-erase.mjs'
 import { changeOmakase } from '../src/omakase.mjs'
 import { registerProject } from '../src/project-registry.mjs'
+import { create as createLive } from '../src/publish-live.mjs'
+import { createLiveStore } from '../src/publish-live-store.mjs'
 import { projectId, webStateDir } from '../src/web-contract.mjs'
 import * as conversationsModule from '../src/web-conversations.mjs'
 import { createJournal } from '../src/web-journal.mjs'
 import { create } from '../src/web-omakase.mjs'
 import * as projectsModule from '../src/web-projects.mjs'
+import { worktreeHome } from '../src/work-runtime.mjs'
+import { inspectWorkspace } from '../src/workspace.mjs'
 import { plannedOmakase } from './helpers/omakase-record.mjs'
 
 // `erase`: what stands in for the eraser, called with the real one. `remove`: what the removal of the hosted product answers.
@@ -295,6 +300,69 @@ test('removing an ordinary project, or one the owner took over, deletes nothing'
     await room.services.projects.remove(room.id)
     assert.deepEqual([room.erased, room.entries(), existsSync(room.root), existsSync(room.store), room.removed[0].dataGoes], [[], [], true, true, false])
   })
+})
+
+// The real service of the hosted product in place of the stand-in, with one kept version whose worktree Git made. Its
+// units are stand-ins.
+async function hosted(t, room) {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-live-'))
+  const git = (...args) => execFileSync('git', ['-C', room.root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args], { encoding: 'utf8' })
+  writeFileSync(path.join(room.root, 'app.js'), '')
+  git('add', 'app.js')
+  git('commit', '-q', '-m', 'product')
+  const home = worktreeHome(await inspectWorkspace({ targetRoot: room.root })), tree = path.join(home, 'live-v1')
+  git('worktree', 'add', '-q', '--detach', tree, 'HEAD')
+  const store = createLiveStore({ deps: { dir } })
+  const as = ([command, ...args]) => new Promise(resolve => {
+    execFile(command, args, (error, stdout, stderr) => resolve({ code: error ? error.code : 0, stdout, stderr }))
+  })
+  const live = await createLive({ env: { XDG_STATE_HOME: dir, HOME: dir }, settings: {}, services: room.services, clock: Date.now, journal: { append() {} },
+    deps: { projectAccess: async () => ({ as }), live: { store, every: () => () => {},
+      units: { list: async () => ({ ok: true, units: [] }), stop: async () => ({ ok: true }) } } } })
+  t.after(async () => {
+    await live.dispose()
+    rmSync(dir, { recursive: true, force: true })
+  })
+  const commit = git('rev-parse', 'HEAD').trim()
+  store.write(room.id, { ...store.read(room.id), versions: [{ id: 'v1', commit, worktree: tree, port: 4700, serve: 'npm start' }], published: 'v1' })
+  room.services.live = live
+  return { home, tree, store }
+}
+
+for (const open of [true, false]) {
+  test(`${open ? 'an open' : 'a secret'} DATA_DIR inside the worktree of a kept version stays with its content`, async t => {
+    const room = await setup(t), { tree, store } = await hosted(t, room), data = path.join(tree, 'stored/data')
+    mkdirSync(data, { recursive: true })
+    writeFileSync(path.join(data, 'mine'), 'kept')
+    store.setValue(room.id, 'DATA_DIR', data, open)
+    await room.away()
+    await room.done()
+    assert.equal(readFileSync(path.join(data, 'mine'), 'utf8'), 'kept')
+    assert.deepEqual([path.join(tree, 'app.js'), room.root].map(existsSync), [false, false])
+    const [notice, ...others] = room.notices()
+    assert.deepEqual(others, [])
+    if (open) assert.ok(notice.summary.includes(`${data}: You chose this DATA_DIR for the product, so it stays.`), notice.summary)
+    else {
+      assert.ok(notice.summary.includes('DATA_DIR: The folder that your secret DATA_DIR names stays.'), notice.summary)
+      assert.ok(!notice.summary.includes(data), notice.summary)
+    }
+  })
+}
+
+test('without a DATA_DIR of the owner\'s own no worktree of a kept version is left behind', async t => {
+  const room = await setup(t), { home, tree } = await hosted(t, room)
+  await room.away()
+  await room.done()
+  assert.deepEqual([tree, home, room.root].map(existsSync), [false, false, false])
+  assert.deepEqual(room.notices(), [])
+})
+
+test('removing an ordinary project removes the worktrees of its kept versions', async t => {
+  const room = await setup(t), { tree } = await hosted(t, room)
+  // Nothing is answered when all of the product was removed.
+  assert.equal(await room.services.projects.remove(room.id), undefined)
+  assert.deepEqual([tree, room.root].map(existsSync), [false, true])
+  assert.ok(!execFileSync('git', ['-C', room.root, 'worktree', 'list'], { encoding: 'utf8' }).includes('live-v1'))
 })
 
 test('an external session puts nothing away', async t => {

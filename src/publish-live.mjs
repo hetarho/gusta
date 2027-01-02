@@ -438,7 +438,9 @@ export async function create({ env, settings, services, clock, journal, deps: in
       }
       await step('The units of the product were not stopped', async () => left.push(...await stopUnits(project)))
       await step('The host names of the product were not removed', async () => left.push(...await removeHosts(project)))
-      await step('The worktrees of the kept versions were not removed', async () => {
+      // `git worktree remove` takes all that lies in a worktree, a DATA_DIR of the owner's too. The eraser that follows
+      // with `dataGoes` deletes the worktrees and alone decides what stays (ARCH-74).
+      if (!dataGoes) await step('The worktrees of the kept versions were not removed', async () => {
         const { versions } = store.read(project)
         if (!versions.length) return
         const root = await rootOf(project)
