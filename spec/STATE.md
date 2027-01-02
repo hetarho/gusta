@@ -34,15 +34,14 @@ gusta-registered: true
 | split-shared-files | open@261229 |
 | project-letters-later | open@270101 |
 | yammy-expert-trials | open@270101 |
-| omakase-short-periods | open@270102 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
 |---|---|---|---|---|
 | VISION | 3 | 3 | - | 0 |
 | EVAL | 3 | 3 | - | 0 |
-| ARCH | 126 | 126 | - | 0 |
-| WEB | 136 | 136 | - | 0 |
+| ARCH | 127 | 127 | - | 0 |
+| WEB | 137 | 137 | - | 0 |
 | SITE | 8 | 8 | - | 0 |
 
 ## review
@@ -60,6 +59,8 @@ gusta-registered: true
 |---|---|---|---|---|
 | T1060 | The run file records that a proposal goes on in a new session | ARCH | - | todo |
 | T1061 | A new session builds the adopted proposal in the same conversation | ARCH | T1060 | todo |
+| T1062 | The longest period is chosen in a row of hours and a row of days | WEB ARCH | - | todo |
+| T1063 | An omakase project can be given 3, 6 or 12 hours | ARCH WEB | T1060,T1062 | todo |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |
@@ -153,3 +154,4 @@ gusta-registered: true
 - gusta-implement-task T1039 (the owner picks the writing style blind: T1039 first, then T1040 and T1041, T1042 after T1041 and T1038)
 - gusta-implement-task T1059 (putting an omakase project away frees its space: the last review finding)
 - gusta-implement-task T1060 (a new session builds an omakase proposal: T1060 first, then T1061)
+- gusta-implement-task T1062 (short omakase periods: T1062 first, then T1063)

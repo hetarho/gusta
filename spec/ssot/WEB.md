@@ -4,7 +4,7 @@ gusta-parent: ARCH
 gusta-first: [1, 2, 5]
 ---
 # WEB Web client and always-on host
-> r136 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
+> r137 | One always-on server commands every project and administers itself from the owner's phone. | was:HYPER@80
 
 ## decisions
 - WEB-1 [o] The always-on host is what `gusta vps` sets up: one always-on server that serves one owner.
@@ -1083,6 +1083,8 @@ gusta-first: [1, 2, 5]
 - WEB-68 [o] The owner starts a Yammy Omakase project →=ARCH-59 from the lobby, and its room is purple until the owner takes it over.
   - The button Yammy Omakase stands directly above the lobby's input box, in the colour of Yammy →=WEB-64. It opens a sheet, and nothing starts before the owner confirms.
   - The sheet shows the agents that will discuss, by tool, with how many can run now. It has two inputs: the longest period, with 3 days selected, and an optional direction.
+    - The periods →=ARCH-59 stand in two labelled rows, the hours above the days, here and at Give more →=WEB-70. ← in one row 3 hours and 3 days are easily taken for each other
+    - A chosen period is told in hours below one day and in days from there, wherever it is named.
   - A trusted device sends its current screen language →=WEB-11 on confirmation and on Give more →~WEB-70, whether the language came from the browser's saved choice or the default. No extra input is needed.
     - The start and more requests accept an optional `language`. Omission follows →=ARCH-59. An explicit value other than `ko` or `en` is refused as an invalid value.
     - A change in Settings on a trusted device goes to the working room, including while it waits or rests, until the owner is asked. A room without a recorded language waits for Give more →=ARCH-59.
@@ -1191,7 +1193,7 @@ gusta-first: [1, 2, 5]
     - The marks compare with the version before. Earlier versions can be opened from the sheet.
   - The talk stands below: what the owner wrote and the answer of the orchestrator under its tool's name. The input box says that a question or a change can be written there. While an answer is written, a line says so.
   - Approve, Another idea and Put away stand above the input box and stay in view. A line says that nothing is built before the press.
-    - Approve names the version from the second one on and acts on one press. The line above it says what the press allows: the provider quota of the period, named in days, and one publishing at a public address that anyone with the address can open →=WEB-48.
+    - Approve names the version from the second one on and acts on one press. The line above it says what the press allows: the provider quota of the period, named as →=WEB-68 says, and one publishing at a public address that anyone with the address can open →=WEB-48.
     - It cannot be pressed while an answer is written. When a newer version came meanwhile, the press is refused, and the sheet shows that version.
     - Another idea opens a sheet with an optional text. Put away follows →=WEB-70.
   - The room needs an answer from then on →=WEB-10, with one notice and one notification for each proposal and none for a new version in a talk the owner is in.
@@ -1312,6 +1314,7 @@ gusta-first: [1, 2, 5]
 - Two conversations never write in the same project folder.
 
 ## chg
+- r137 270102 WEB-68✎ The periods were one row of days → two rows, hours and days. · WEB-73✎ The period on Approve was named in days → in hours below one day.
 - r136 270102 WEB-70✎ Put away left the folder and the conversations → deletes what the project holds on the server. · WEB-4✎ One more event for a notice: a deletion that left something. · WEB-7✎ WEB-25✎ WEB-48✎ Folder, conversations and product data never deleted by a removal → an omakase project that is put away is the exception.
 - r135 270101 WEB-48✎ A hosted product had no place for data that outlived a publishing → one folder per project in `DATA_DIR`. · WEB-68✎ The steps of the work had no word for the look → they have one. · WEB-73✎ What is not built was one list → it also names what comes after the first version.
 - r134 270101 WEB-76+ The card and the sheet knew learned defaults alone → also the picked writing style.

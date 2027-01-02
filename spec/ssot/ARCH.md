@@ -4,7 +4,7 @@ gusta-parent: none
 gusta-first: [1, 3, 5]
 ---
 # ARCH Architecture
-> r126 | Development and verification rules for the GUSTA kit.
+> r127 | Development and verification rules for the GUSTA kit.
 
 ## decisions
 - ARCH-1 [o] Product stage and support scope
@@ -997,7 +997,7 @@ gusta-first: [1, 3, 5]
       - After each feature that landed the participants look at the real product: it runs from the land branch, and pictures of its key screens in the width of a phone and of a desktop are taken →=ARCH-72. Each one says in one message what it sees and what it would change, and whether the product reaches the bar →=ARCH-71.
       - The orchestrator then settles the rest of the plan. It may reshape the concept and the look, change, add, drop and reorder features, and have a landed one changed as a new feature.
       - The person, the situation and the reason that the owner approved stay, and no change goes past what a product may need →=ARCH-73. Everything else is free. ← the owner approved whom it serves and why, and leaves the making to the agents
-      - In the last tenth of the period no look begins. One that has begun is finished.
+      - In the last part of the period, in which no feature starts, no look begins either. One that has begun is finished.
       - At most five features are still ahead at any time. No count of features ends the building →=ARCH-71. Each change of the plan is kept as a decision of the orchestrator with its reason.
       - The core takes the pictures with a browser of the machine and starts it itself. It opens nothing but the address of the running product. No session starts a browser.
       - The setup check of an always-on server →~ARCH-32 reports a missing browser and a missing font for Korean, with what to install, and the first run installs both. The server starts without them. ← without the font every Korean word on a picture is an empty box
@@ -1035,9 +1035,9 @@ gusta-first: [1, 3, 5]
   - Each decision is kept with its reason as the orchestrator's. It is never shown or used as the owner's choice, taste or learned default.
   - The orchestrator never approves a rights request, a setting that widens what sessions may do, paid use beyond the period, a remote repository, a host name, an environment value, the deletion of data, a publishing beyond the one that the owner's press covers →=WEB-48, or a matter of personal data or security beyond what →=ARCH-73 allows. It asks the owner nothing meanwhile: it takes a way that needs none of these.
   - A proposal is complete when its work has landed. One that ends by repeated talk or finds no way is left out with its reason, and the next one starts. A foundation that ends so ends the work.
-  - The owner chooses the longest period at the start: 1, 3 or 7 days. It begins with the approval and covers every step after it. The time in which the owner thinks and talks costs none of it.
+  - The owner chooses the longest period at the start and at Give more: 3, 6 or 12 hours, or 1, 3 or 7 days. It begins with the approval and covers every step after it. The time in which the owner thinks and talks costs none of it.
     - The discussion and the plan before the approval have one day at most. At its end the owner is asked with the reason.
-    - No feature starts in the last tenth of the period. One that works then goes on. ← what has landed still needs its review and its deployment
+    - No feature starts in the last part of the period: its last tenth, and never less than its last hour. One that works then goes on. ← what has landed still needs its review and its deployment, and a tenth of 3 hours is 18 minutes
     - The review and the deployment then follow with what has landed.
   - While every allowed account is at a limit, the work waits and goes on once one can run. The period goes on meanwhile.
   - The work ends without a deployment at the end of the period, at an error, at a foundation that ended, when three features in a row were left out, when no feature landed, when a second discussion left no idea, or after three failed publishings. The owner is then asked with the reason and what exists.
@@ -1225,6 +1225,7 @@ gusta-first: [1, 3, 5]
   - The owner who stops the work or takes the project over before the new session has begun gets no such message in the conversation.
 
 ## chg
+- r127 270102 ARCH-59✎ The longest period was 1, 3 or 7 days → also 3, 6 or 12 hours. The last tenth was kept for the review and the deployment → a tenth, and at least one hour.
 - r126 270102 ARCH-75+ ARCH-12✎ ARCH-43✎ ARCH-51✎ One native session planned and built a proposal of an omakase project → a new one builds it once its tasks are published.
 - r125 270102 ARCH-74+ Nothing deleted an omakase project that was put away → it is deleted whole, with its worktrees, data, conversations and session records. · ARCH-33✎ Nothing but landed work is removed → a project put away is the exception.
 - r124 270101 ARCH-71+ The work had limits and no goal, and ended at ten features → a bar of production quality, and a majority of the participants ends the building. · ARCH-72+ No step settled the look, and a look at the product saw its first pages → at least three complete looks before the first feature, generated pictures, and pictures of every key screen. · ARCH-73+ No payment, secret value, personal data, outside account or stored data → own accounts and stored data, and stand-ins for payment and outside services. · ARCH-59✎ Ideas that could not be finished in the time were rejected → they are cut to a first version; the last review blocked on what does not work → also on an unfinished flow, look or screen.
