@@ -35,6 +35,7 @@ gusta-registered: true
 | project-letters-later | open@270101 |
 | yammy-expert-trials | open@270101 |
 | omakase-use-and-research | open@270102 |
+| design-routing | open@270102 |
 
 ## ssot
 | id | rev | tasked | pending | [?] |
