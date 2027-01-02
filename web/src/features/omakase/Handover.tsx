@@ -8,7 +8,7 @@ import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { Sheet } from '../accounts/Sheet';
 
 const ENDS = {
-  period: 'omakaseEndPeriod', error: 'omakaseEndError', foundation: 'omakaseEndFoundation', 'left-in-row': 'omakaseEndLeft',
+  trials: 'omakaseEndTrials', period: 'omakaseEndPeriod', error: 'omakaseEndError', foundation: 'omakaseEndFoundation', 'left-in-row': 'omakaseEndLeft',
   'nothing-landed': 'omakaseEndNothing', 'no-idea': 'omakaseEndNoIdea', blocked: 'omakaseEndBlocked', publish: 'omakaseEndPublish',
 } as const satisfies Record<OmakaseEndReason, Key>;
 

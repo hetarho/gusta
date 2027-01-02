@@ -93,7 +93,7 @@ it('stands above the input box, says everything before the press, and sends one 
   const words = app.dialog()!.textContent;
   expect([...app.dialog()!.querySelectorAll('.omakase-agents li')].map((item) => item.textContent)).toEqual(['Claude', 'Codex', 'Antigravity · not now']);
   expect(words).toContain('Tools that can run now: 2');
-  expect(words).toContain(t('en', 'omakaseAllows'));
+  expect(words).toMatch(/small trial.*proposal.*Nothing else is built until you approve.*period starts at approval/);
   expect([...app.dialog()!.querySelectorAll('[aria-pressed]')].map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
     .toEqual([['1 day', 'false'], ['3 days', 'true'], ['7 days', 'false']]);
   await app.press('7 days');
@@ -133,6 +133,7 @@ it('sends the Korean chosen in this browser alone, with the period and the direc
   const app = await mount();
   await act(async () => app.store.setLanguage('ko'));
   await app.press(t('ko', 'omakase'));
+  expect(app.dialog()!.textContent).toMatch(/작게 시험.*제안을 드립니다.*승인 전에는 시험 외에 아무것도 만들지.*기간은 승인할 때/);
   await app.type('소리 지도');
   await act(async () => app.submit().click());
   expect(app.starts.map(({ body }) => body)).toEqual([{ hours: 72, direction: '소리 지도', language: 'ko', press: expect.any(String) }]);

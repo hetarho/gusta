@@ -280,8 +280,8 @@ export function useOmakaseParts({ lang, project, room, source, calls, online, ex
     }
     return { held, request: {
       waits: true,
-      card: <Proposal lang={lang} online={onlineHere} proposal={latest} record={record} send={answer} />,
-      proposal: { version: latest.version, actions: <ProposalActions calls={calls} lang={lang} external={external} online={onlineHere}
+      card: <Proposal calls={calls} project={project} external={external} lang={lang} online={onlineHere} proposal={latest} record={record} send={answer} />,
+      proposal: { version: latest.version, actions: <ProposalActions tried={latest.questions.length > 0} calls={calls} lang={lang} external={external} online={onlineHere}
         version={latest.version} answering={record.answering} hours={record.hours} send={answer} /> },
     } };
   }

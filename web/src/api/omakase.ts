@@ -5,10 +5,10 @@ import type { Language } from '../i18n/strings';
 import type { Room } from './transport';
 
 export type OmakaseState = 'discussing' | 'planning' | 'proposing' | 'building' | 'checking' | 'publishing' | 'asking' | 'resting' | 'taken' | 'away';
-export type OmakaseStep = 'discussing' | 'planning' | 'proposing' | 'foundation' | 'design' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
+export type OmakaseStep = 'trying' | 'discussing' | 'planning' | 'proposing' | 'foundation' | 'design' | 'building' | 'checking' | 'publishing' | 'waiting' | 'resting' | 'asking';
 export type OmakaseRound = 'ideas' | 'objections' | 'vote';
 export type OmakaseFeatureState = 'planned' | 'working' | 'landed' | 'left' | 'dropped';
-export type OmakaseEndReason = 'period' | 'error' | 'foundation' | 'left-in-row' | 'nothing-landed' | 'no-idea' | 'blocked' | 'publish';
+export type OmakaseEndReason = 'trials' | 'period' | 'error' | 'foundation' | 'left-in-row' | 'nothing-landed' | 'no-idea' | 'blocked' | 'publish';
 export type OmakaseRefusal = keyof typeof contract.omakaseRefusals;
 export type OmakaseAnswer = 'stop' | 'go-on' | 'take' | 'approve' | 'another' | 'more' | 'away';
 
@@ -29,6 +29,8 @@ const roomPath = (path: string, project: string) => path.replace(':id', encodeUR
 /** `GET` reads the sheet, `POST` starts. */
 export const omakasePath = contract.routes.omakase.path;
 export const roomOmakasePath = (project: string) => roomPath(contract.routes.roomOmakase.path, project);
+export const omakaseTrialPath = (project: string) => roomPath(contract.routes.openOmakaseTrial.path, project);
+export type TrialRefusal = keyof typeof contract.omakaseTrialRefusals;
 export const omakaseLanguagePath = (project: string) => roomPath(contract.routes.languageOmakase.path, project);
 export const omakasePicturePath = (project: string, look: string, index: number) =>
   roomPath(contract.routes.omakasePicture.path, project).replace(':look', encodeURIComponent(look)).replace(':picture', String(index));
@@ -87,6 +89,13 @@ export type OmakaseChange = { part: string; kind: 'new' | 'changed' | 'gone'; te
 /** One version of a proposal. The versions of one proposal share `cycle` and `discussion`. */
 export type OmakaseProposal = {
   version: number; at: string; cycle: number; discussion: number; plan: OmakasePlan; changes: OmakaseChange[];
+  questions: {
+    question: string; mark: string; state: 'passed' | 'changed' | 'untried'; value: string; how: string; limits: string;
+    judges: string[]; missed: string | null; change: string | null;
+  }[];
+  objection: { text: string; answer: string } | null;
+  departure: { what: string; why: string; better: string } | null;
+  beforeCore: boolean; canOpen: boolean;
   approvedAt: string | null; turnedDown: { at: string; text: string | null } | null;
 };
 /** `by`: `owner` or a participant id. `answers`: the messages of the owner it answers. `version`: the one it brought. */
@@ -248,6 +257,7 @@ function readAsk(data: unknown): OmakaseAsk | null {
 
 function readProposal(data: unknown): OmakaseProposal | undefined {
   const { version, at, cycle, discussion, plan: planned, changes, approvedAt, turnedDown } = fields(data);
+  const { questions, objection, departure, beforeCore, canOpen } = fields(data);
   const plan = fields(planned), turned = fields(turnedDown);
   if (!count(version) || !text(plan.name)) return undefined;
   return {
@@ -264,6 +274,19 @@ function readProposal(data: unknown): OmakaseProposal | undefined {
       const { part, kind, text: said } = fields(item), known = oneOf<OmakaseChange['kind']>(['new', 'changed', 'gone'], kind);
       return text(part) && known ? { part: text(part), kind: known, text: text(said) } : undefined;
     }),
+    questions: list(questions, item => {
+      const { question, mark, state, value, how, limits, judges, missed, change } = fields(item);
+      const known = oneOf<OmakaseProposal['questions'][number]['state']>(['passed', 'changed', 'untried'], state);
+      return known && text(question) ? {
+        question: text(question), mark: text(mark), state: known, value: text(value), how: text(how), limits: text(limits),
+        judges: list(judges, word), missed: orNull(missed), change: orNull(change),
+      } : undefined;
+    }),
+    objection: objection ? { text: text(fields(objection).text), answer: text(fields(objection).answer) } : null,
+    departure: departure ? {
+      what: text(fields(departure).what), why: text(fields(departure).why), better: text(fields(departure).better),
+    } : null,
+    beforeCore: beforeCore === true, canOpen: canOpen === true,
     approvedAt: orNull(approvedAt), turnedDown: turnedDown ? { at: text(turned.at), text: orNull(turned.text) } : null,
   };
 }

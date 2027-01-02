@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Answer } from '../../api/accounts';
-import { OMAKASE_TEXT_LENGTH, type OmakaseBodies, type OmakaseChange, type OmakasePlan,
+import { HttpError } from '../../api/transport';
+import { safeLink } from '../../chat/Report';
+import { OMAKASE_TEXT_LENGTH, omakaseTrialPath, type TrialRefusal, type OmakaseBodies, type OmakaseChange, type OmakasePlan,
   type OmakaseProposal, type OmakaseRecord } from '../../api/omakase';
 import { fill, t, type Key, type Language } from '../../i18n/strings';
 import { PendingButton } from '../../ui/PendingButton';
@@ -16,11 +18,11 @@ const labels = {
   better: 'proposalBetter', features: 'proposalFeatures', without: 'proposalWithout',
 } as const satisfies Record<keyof OmakasePlan, Key>;
 
-function Plan({ lang, plan }: { lang: Language; plan: OmakasePlan }) {
+function Plan({ lang, plan, rest = false }: { lang: Language; plan: OmakasePlan; rest?: boolean }) {
   return (
     <div className="space-y-2 whitespace-pre-wrap wrap-anywhere">
-      <h3 className="type-heading-2">{plan.name}</h3>
-      <p>{plan.purpose}</p>
+      {!rest && <><h3 className="type-heading-2">{plan.name}</h3>
+      <p>{plan.purpose}</p></>}
       <dl className="space-y-3">
         {(['who', 'instead', 'better', 'features', 'without'] as const).map(part => (
           <div key={part}>
@@ -86,7 +88,91 @@ type Controls = {
   send: <T extends ProposalChoice>(choice: T, body: OmakaseBodies[T]) => Promise<Answer>;
 };
 
-export function Proposal({ lang, proposal, record, online, send }: VersionProps & Pick<Controls, 'online' | 'send'> & { record: OmakaseRecord }) {
+const refusalKeys = {
+  'old-version': 'trialOld', 'no-core': 'trialMissing', moved: 'trialMoved', 'not-ready': 'trialNotReady',
+  failed: 'trialFailed', trusted: 'trialTrusted',
+} as const satisfies Record<TrialRefusal | 'trusted', Key>;
+
+function trialFailure(error: unknown): Key {
+  const reason = error instanceof HttpError ? (error.data as { reason?: unknown } | null)?.reason : undefined;
+  return typeof reason === 'string' && Object.hasOwn(refusalKeys, reason)
+    ? refusalKeys[reason as keyof typeof refusalKeys] : 'trialFailed';
+}
+
+type TrialProps = { lang: Language; online: boolean; project: string; calls: OmakaseCalls };
+
+function OpenTrial({ lang, online, project, calls, version }: TrialProps & { version: number }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<Key>();
+  async function open() {
+    // Reserve the tab during the gesture. Preparing the branch can take several minutes.
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) return setError('trialPopup');
+    setBusy(true);
+    setError(undefined);
+    try {
+      tab.opener = null;
+      tab.document.body.textContent = t(lang, 'trialPreparing');
+      const { address } = await calls.post<{ address: string }>(omakaseTrialPath(project), { version });
+      const href = typeof address === 'string' && /^https?:\/\//i.test(address) && safeLink(address);
+      if (!href) throw new Error('Invalid trial address');
+      if (!tab.closed) tab.location.replace(href);
+    } catch (failure) {
+      tab.close();
+      setError(trialFailure(failure));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return <div className="space-y-2 py-2">
+    <p className="type-secondary text-muted">{t(lang, 'trialNote')}</p>
+    <div className="chat-actions">
+      <button type="button" className="primary w-full min-h-(--size-touch)! justify-center" disabled={!online || busy}
+        onClick={() => void open()}>{t(lang, busy ? 'trialPreparing' : 'trialOpen')}</button>
+    </div>
+    {error && <p role="alert" className="error">{t(lang, error)}</p>}
+  </div>;
+}
+
+function Results({ lang, proposal, names }: VersionProps & { names: ReturnType<typeof namesOf> }) {
+  const { questions, objection, departure, beforeCore } = proposal;
+  return <div className="divide-y divide-edge">
+    {beforeCore && <p className="py-2 type-secondary text-warning">{t(lang, 'trialBefore')}</p>}
+    {questions.map(({ question, state, value, mark, judges, missed, change, how, limits }, index) => {
+      const judgedBy = judges.map(id => names.get(id)?.whole).filter(Boolean).join(', ');
+      return <div key={index} className="space-y-1 py-3">
+        <h4 className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 font-semibold">
+          <span>{question}</span>{' '}
+          {state === 'passed' ? <span className="type-secondary text-positive"><span aria-hidden="true">✓ </span>{t(lang, 'trialPassed')}</span>
+            : state === 'changed' ? <span className="type-secondary text-warning"><span aria-hidden="true">↻ </span>{t(lang, 'trialChanged')}</span>
+            : <span className="type-secondary text-muted">{t(lang, 'trialUntried')}</span>}
+        </h4>
+        <p className="type-secondary text-muted">{[
+          value && fill(t(lang, 'trialValue'), { value }), fill(t(lang, 'trialMark'), { mark }),
+          judgedBy && fill(t(lang, 'trialJudges'), { names: judgedBy }),
+        ].filter(Boolean).join(' · ')}</p>
+        {(how || limits) && <p className="type-secondary text-muted">{[how, limits].filter(Boolean).join(' · ')}</p>}
+        {missed && <p>{fill(t(lang, 'trialMissed'), { text: missed })}</p>}
+        {change && <p>{fill(t(lang, 'trialChange'), { text: change })}</p>}
+      </div>;
+    })}
+    {objection && <div className="space-y-1 py-3">
+      <h4 className="font-semibold">{t(lang, 'trialObjection')}</h4>
+      <p>{objection.text}</p>
+      <p><strong>{t(lang, 'trialAnswer')}</strong> {objection.answer}</p>
+    </div>}
+    {departure && <div className="space-y-1 py-3">
+      <h4 className="font-semibold">{t(lang, 'trialDeparture')}</h4>
+      <p>{departure.what}</p>
+      <p><strong>{t(lang, 'trialWhy')}</strong> {departure.why}</p>
+      <p><strong>{t(lang, 'trialBetter')}</strong> {departure.better}</p>
+    </div>}
+  </div>;
+}
+
+export function Proposal({ lang, proposal, record, online, send, external, project, calls }:
+  VersionProps & Controls & TrialProps & { record: OmakaseRecord }) {
+  const tried = proposal.questions.length > 0;
   const [past, setPast] = useState<OmakaseProposal>();
   const [taking, setTaking] = useState(false);
   const { version, plan, changes } = proposal;
@@ -101,12 +187,18 @@ export function Proposal({ lang, proposal, record, online, send }: VersionProps 
   return <>
     <section className="chat-card omakase-request proposal" aria-label={t(lang, 'omakaseProposing')}>
       <p role="status" aria-atomic="true" className="type-secondary font-semibold text-(--tone-yammy)">{announcement}</p>
-      {changes.length ? <>
+      {tried || changes.length ? <>
         <h3 className="type-heading-2">{plan.name}</h3>
+        {tried && <>
+          <p className="whitespace-pre-wrap">{plan.purpose}</p>
+          <Results lang={lang} proposal={proposal} names={names} />
+          {proposal.canOpen && !external && <OpenTrial key={`trial-${version}`} lang={lang} online={online}
+            project={project} calls={calls} version={version} />}
+        </>}
         {changes.map((change, i) => <Change key={i} lang={lang} change={change} />)}
         <details key={version}>
-          <summary className="min-h-(--size-touch) cursor-pointer py-3 type-secondary text-accent">{t(lang, 'proposalUnchanged')}</summary>
-          <Plan lang={lang} plan={plan} />
+          <summary className="min-h-(--size-touch) cursor-pointer py-3 type-secondary text-accent">{t(lang, changes.length ? 'proposalUnchanged' : 'proposalRest')}</summary>
+          <Plan lang={lang} plan={plan} rest={tried} />
         </details>
       </> : <Plan lang={lang} plan={plan} />}
       <div className="flex flex-wrap items-center justify-between gap-2 type-secondary">
@@ -137,8 +229,8 @@ export function Proposal({ lang, proposal, record, online, send }: VersionProps 
   </>;
 }
 
-export function ProposalActions({ lang, online, external, send, version, answering, hours, calls }: Controls & {
-  version: number; answering: boolean; hours: number; calls: OmakaseCalls;
+export function ProposalActions({ lang, online, external, send, version, answering, hours, calls, tried = false }: Controls & {
+  tried?: boolean; version: number; answering: boolean; hours: number; calls: OmakaseCalls;
 }) {
   const [open, setOpen] = useState<'another' | 'away'>();
   const atWork = useOthersAtWork(calls, online, !external);
@@ -159,7 +251,7 @@ export function ProposalActions({ lang, online, external, send, version, answeri
   if (external) return null;
   return (
     <div className="omakase-request space-y-2 px-2 pt-1 pb-2.5">
-      <p className="px-1 type-caption text-muted">{fill(t(lang, 'proposalAllows'), { time: dayLabel(lang, hours) })}</p>
+      <p className="px-1 type-caption text-muted">{t(lang, tried ? 'proposalTrialOnly' : 'proposalNothing')} {fill(t(lang, 'proposalAllows'), { time: dayLabel(lang, hours) })}</p>
       <OthersAtWork lang={lang} count={atWork} />
       {error && !open && <p className="error" role="alert">{error}</p>}
       <div className="chat-actions grid! grid-cols-[1.1fr_1.1fr_0.8fr] gap-2! [&>button]:min-h-(--size-touch)! [&>button]:min-w-0 [&>button]:justify-center [&>button]:px-1! [&>button]:wrap-anywhere">

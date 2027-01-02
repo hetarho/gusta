@@ -1,11 +1,12 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import type { Transport } from '../../api/transport';
+import { readOmakaseRoom } from '../../api/omakase';
 import { ProposalActions } from './Proposal';
 import { expect, it, vi } from 'vitest';
 import fixture from '../../api/__fixtures__/omakase.json';
 import { HttpError } from '../../api/transport';
-import { t } from '../../i18n/strings';
+import { roomStatusLabel, t } from '../../i18n/strings';
 import { mount, path } from './request.fake';
 
 const { proposing } = fixture.records;
@@ -20,6 +21,8 @@ const open = (record: object, external = false) => mount({ ...record }, { step: 
 
 it('shows all seven parts, puts the consent and answers above the composer and reads the approved plan on demand', async () => {
   const app = await open(initial);
+  expect(app.card()!.querySelector('details')).toBeNull();
+  expect(app.names()).not.toContain('Try the core');
   const { plan } = first;
   for (const words of [plan.name, plan.purpose, plan.who, plan.instead, plan.better, plan.features[0].want, plan.without[0]]) {
     expect(app.card()!.textContent).toContain(words);
@@ -186,4 +189,97 @@ it('reads other work on appearance and reconnection, including in Another idea, 
   expect(get).toHaveBeenCalledTimes(2);
   await act(async () => root.unmount());
   host.remove();
+});
+
+const evidence = {
+  questions: [
+    { question: 'Fast enough?', state: 'passed', value: '1 s', mark: 'under 2 s', judges: ['p1', 'p2'], how: 'Timed', limits: 'Offline only' },
+    { question: 'Easy to repeat?', state: 'changed', value: '9 of 10', mark: '8 of 10', judges: ['p2'],
+      missed: 'Only six repeats', change: 'Removed a step' },
+  ],
+  objection: { text: 'Too much typing', answer: 'Reuse the last entry' },
+  departure: { what: 'Shorter form', why: 'Less time', better: 'One tap' },
+  canOpen: true,
+};
+const tried = { ...initial, proposals: [{ ...first, ...evidence, plan: { ...first.plan, without: ['After v1: sharing'] } }] };
+
+it('pairs each question and verdict in one heading before the folded plan, with approval independent of both', async () => {
+  const app = await open(tried);
+  const card = app.card()!;
+  expect([...card.querySelectorAll('h4')].slice(0, 2).map(h => h.textContent)).toEqual([
+    'Fast enough? ✓ Passed', 'Easy to repeat? ↻ Passed after a change',
+  ]);
+  expect(card.textContent).toMatch(/Reading log.*Keep the books.*Fast enough.*Measured: 1 s · Mark: under 2 s · Judged by Claude, Codex.*Timed · Offline only/);
+  expect(card.textContent).toMatch(/9 of 10.*8 of 10.*Only six repeats.*Removed a step.*Too much typing.*Reuse the last entry.*Shorter form.*Less time.*One tap.*no visual design or sound.*Try the core.*Rest of the plan/);
+  const fold = card.querySelector('details')!;
+  expect(fold.open).toBe(false);
+  expect(fold.textContent).toContain('After v1: sharing');
+  expect(app.host.textContent).toContain('Only the trial was built before approval.');
+  await app.press('Approve');
+  expect(app.posts).toMatchObject([{ path: path('approve'), body: { version: 1 } }]);
+});
+
+it('keeps the marks below the earlier core results and hides an unavailable trial', async () => {
+  const app = await open({ ...changed, proposals: [first, { ...second, ...evidence, beforeCore: true, canOpen: false }] });
+  expect(app.card()!.textContent).toMatch(/core before the changes.*Fast enough.*Added Feature 3/);
+  expect(app.card()!.querySelector('ins')!.closest('details')).toBeNull();
+  expect(app.names()).not.toContain('Try the core');
+  await act(async () => app.store.setLanguage('ko'));
+  expect(app.card()!.textContent).toMatch(/바꾸기 전.*수정 후 통과/);
+  expect(app.host.textContent).toContain('시험용으로 핵심만 만들었습니다');
+});
+
+it('lets external readers see supplied evidence with numbered judges but never open it', async () => {
+  const app = await open({ ...tried, participants: [{ id: 'p1', number: 1 }, { id: 'p2', number: 2 }] }, true);
+  expect(app.card()!.textContent).toContain('Judged by Participant 1, Participant 2');
+  expect(app.names()).toEqual(['Take over']);
+});
+
+function stubTab() {
+  const tab = { document: { body: { textContent: '' } }, opener: window, location: { replace: vi.fn() }, close: vi.fn() };
+  vi.stubGlobal('open', vi.fn(() => tab));
+  return tab;
+}
+
+it('reserves one tab during the press, shows progress and navigates it only when ready', async () => {
+  const app = await open(tried);
+  const tab = stubTab();
+  await app.press('Try the core');
+  expect(tab.opener).toBeNull();
+  expect(tab.document.body.textContent).toBe('Preparing the trial…');
+  expect(tab.location.replace).not.toHaveBeenCalled();
+  await app.press('Preparing the trial…');
+  expect(app.posts).toMatchObject([{ path: path('trial'), body: { version: 1 } }]);
+  await app.posts[0].answer({ address: 'https://trial.example/' });
+  expect(tab.location.replace).toHaveBeenCalledWith('https://trial.example/');
+  expect(app.names()).toContain('Try the core');
+});
+
+it('closes a failed tab, explains why and keeps the open plan and the answers', async () => {
+  const app = await open(tried);
+  const fold = app.card()!.querySelector('details')!;
+  await act(async () => fold.querySelector('summary')!.click());
+  const tab = stubTab();
+  await app.press('Try the core');
+  await app.posts[0].fail(new HttpError(409, { reason: 'moved' }));
+  expect(tab.close).toHaveBeenCalledOnce();
+  expect(app.card()!.querySelector('[role="alert"]')!.textContent).toContain('branch has changed');
+  expect(fold.open).toBe(true);
+  await app.press('Try the core');
+  await app.posts[1].answer({ address: 'javascript:alert(1)' });
+  expect(tab.location.replace).not.toHaveBeenCalled();
+  expect(app.card()!.textContent).toContain('Could not open the trial');
+  await app.press('Another idea');
+  expect(app.dialog()).not.toBeNull();
+});
+
+it('names the trial step and the end after missed trials in both languages', async () => {
+  const room = { id: 'sample', name: 'Sample', state: 'working' as const, status: '', omakase: readOmakaseRoom({ ...fixture.rooms.planning, step: 'trying' }) };
+  expect(roomStatusLabel('en', room)).toContain('Trying the core');
+  expect(roomStatusLabel('ko', room)).toContain('핵심 시험 중');
+  const { asking } = fixture.records;
+  const app = await mount({ ...asking, ask: { ...asking.ask, deployed: false, reason: 'trials', address: null } });
+  expect(app.host.textContent).toContain('None of the ideas met all the trial marks.');
+  await act(async () => app.store.setLanguage('ko'));
+  expect(app.host.textContent).toContain('모든 시험 기준을 충족한 아이디어가 없습니다.');
 });
