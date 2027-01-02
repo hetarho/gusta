@@ -1,0 +1,19 @@
+:root{--canvas:#070504;--panel:#24170e;--raised:#36251a;--edge:rgb(220 198 152/.2);--ink:#ece3d3;--muted:#b0a591;--accent:#dcc698;--on-accent:#1f1912;--warning:#ffc3ad;--positive:#a9c99a;--yammy:#d3bdf5;--yammy-fill:#3a2949}
+*{box-sizing:border-box;margin:0}
+body{background:var(--canvas);color:var(--ink);font:14px/1.5 "Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif;padding:16px;word-break:keep-all;overflow-wrap:anywhere}
+.room{max-width:480px;margin:0 auto;display:grid;gap:12px}
+.heading{display:flex;justify-content:space-between;border-bottom:1px solid var(--yammy);background:var(--yammy-fill);padding:10px 12px;border-radius:10px 10px 0 0}
+.chat-card{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:16px;display:grid;gap:16px}
+h1{font-size:20px;line-height:1.3}h2{font-size:16px;line-height:1.35}
+.label{color:var(--yammy);font-weight:600;font-size:13px}.muted{color:var(--muted)}.small{font-size:12px}
+.row{display:grid;gap:4px;padding:12px 0;border-top:1px solid var(--edge)}
+.head{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.pass{color:var(--positive);font-weight:600;white-space:nowrap}.fixed{color:var(--warning);font-weight:600;white-space:nowrap}
+button{font:inherit;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid var(--edge);background:var(--raised);color:var(--ink)}
+.primary{background:var(--accent);color:var(--on-accent);font-weight:600}
+.actions{display:grid;grid-template-columns:1.1fr 1.1fr .8fr;gap:8px}
+.stage{background:var(--canvas);border:1px solid var(--yammy);border-radius:12px;height:340px;display:grid;place-items:center;padding:12px}
+.stage svg{height:100%;max-width:100%}
+summary{min-height:44px;padding:12px 0;color:var(--accent);cursor:pointer}
+dl{display:grid;gap:12px}dt{color:var(--yammy);font-weight:600;font-size:13px}dd{margin:0}
+.dots{display:flex;gap:8px;flex-wrap:wrap}.chip{border:1px solid var(--edge);border-radius:10px;padding:6px 10px;font-size:13px}
