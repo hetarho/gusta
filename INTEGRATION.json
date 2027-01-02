@@ -6543,6 +6543,8 @@
       "at": "2026-12-27T12:05:07.885Z"
     }
   },
-  "releaseNotes": {},
+  "releaseNotes": {
+    "T1054": "gusta vibe omakase away가 지울 것을 먼저 보여 주고, --yes를 붙이면 접은 오마카세 프로젝트의 폴더·worktree·대화·Claude와 Codex 세션 기록까지 지웁니다."
+  },
   "codeNotes": {}
 }
