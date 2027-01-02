@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promi
 import os from 'node:os'
 import path from 'node:path'
 import { fixture, git } from './helpers/vibe-fixture.mjs'
-import { builtFoundation, plannedOmakase, skipLook } from './helpers/omakase-record.mjs'
+import { builtFoundation, plannedOmakase, questions, skipLook } from './helpers/omakase-record.mjs'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { executeAgentAdapter, plannerFlags, secondTryMs, providerArguments, providerEnvironment, validateAgentResult } from '../src/agent-adapter.mjs'
@@ -431,6 +431,26 @@ test('the step of the look asks for the looks, the pick by pictures and the land
     'never pick from the code alone', 'design domain', 'tokens', 'reference screens', 'have both landed', 'The features follow without it.']) assert.ok(prompt.includes(part), part)
   const record = await p.record()
   assert.deepEqual([record.state, record.design.state, record.design.reason, record.features.map(({ state }) => state)], ['building', 'left', 'Nothing can be drawn.', ['planned', 'planned']])
+})
+
+test('the trial seat gives only the frozen questions to a worker and keeps completion off land', () => {
+  const plan = { name: 'Timer', purpose: 'Time a pause', who: 'A reader on a break', questions }
+  const trial = { id: 't1', plan, attempt: 1, questions: [0, 1] }
+  const record = { trials: [trial], features: [], advice: [], plan: { questions: [] }, hours: 24 }
+  const prompt = (early = null) => orchestratorPrompt({ record, run: { omakase: 'trial' }, early, language: 'ko', at: 0 })
+  const first = prompt()
+  assert.ok(first.startsWith(`${OMAKASE_GOAL}\n\nHere build only the core`))
+  for (const part of [plan.name, plan.purpose, plan.who, JSON.stringify(questions), 'one delegated worker', 'first commit',
+    'No ARCH, SSOT or tasks', 'No look, extra features, accounts or stored data', 'marks unchanged', 'repeatable script without a browser',
+    'read-only sessions compare unnamed A and B blind', 'Nothing lands', 'trial/t1', 'trial.json', 'value', 'met', 'how and limits',
+    '127.0.0.1 at $PORT', 'leave: end this try', 'Korean']) assert.ok(first.includes(part), part)
+  assert.doesNotMatch(first, /Last miss|adopt|deployment|next feature|No feature starts|work has landed|DATA_DIR/)
+  const miss = { missed: 'Too many steps', change: 'Start immediately' }
+  record.trials = [{ ...trial, ...miss }, { ...trial, id: 't2', attempt: 2, questions: [1] }]
+  const retry = prompt('trial.json on trial/t2 is missing')
+  for (const part of [JSON.stringify(miss), JSON.stringify([questions[1]]), 'trial.json on trial/t2 is missing', 'correct the branch or file']) assert.ok(retry.includes(part), part)
+  assert.ok(!retry.includes(questions[0].mark))
+  assert.doesNotMatch(retry, /land the work|trial\/t1/)
 })
 
 test('every seat of an omakase proposal opens with the goal and follows what the product may have', () => {

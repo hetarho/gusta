@@ -168,11 +168,46 @@ ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have 
 - Have the sub-lines \`build:\`, \`serve:\`, \`look:\` and \`pages:\` in spec/ssot/ARCH.md, and the example data of \`look:\`, kept true where the feature changes one, such as with a new key screen.
 - It is complete once that work is on the land branch and every task of it is done.`,
 }
+// Before approval only the trial is authorized. Give the worker the frozen subset, even on a later cycle.
+function trialPrompt({ trials }, { tongue, talk, early, principles, advice }) {
+  const { id, plan, questions, attempt } = trials.at(-1)
+  const { name, purpose, who, instead, better } = plan
+  const previous = attempt > 1 ? trials.at(-2) : null
+  return `${OMAKASE_GOAL}
+
+Here build only the core to find out whether that goal can be reached.
+You are the orchestrator. Before approval you decide the trial alone. Ask the owner nothing. You only write one message per call to the coordinator, who carries out this trial in one conversation. Nothing lands. The start covers provider quota for the trial only. Never authorize publishing, payment, new permissions, external accounts, data deletion or use of personal data.
+
+## Give the coordinator this brief for one delegated worker
+Idea, person and situation: ${quoted({ name, purpose, who, instead, better })}
+Questions in trial order: ${quoted(questions.map((index) => plan.questions[index]))}
+${previous ? `Last miss and change to the core: ${quoted({ missed: previous.missed, change: previous.change })}\n` : ''}
+- Have the worker build only what those questions need in a separate worktree on trial/${id} from the project's first commit. No ARCH, SSOT or tasks. No look, extra features, accounts or stored data. State in memory is fine.
+- Keep the questions and marks unchanged. Have the coordinator run each trial as specified. For script, measure by a repeatable script without a browser. If a question requires a return on another day, simulate it in the script or mark it untried if the core cannot support that.
+- For sessions, have read-only sessions compare unnamed A and B blind. Only the coordinator knows which is which. Report a proxy as a proxy.
+- Have the coordinator commit the core, scripts and root trial.json on that branch. Use exactly results, run and open. The results array has one object per question in order, with only value (measurement, up to 120 characters), met (true, false or null for untried), how and limits. Give a reason for missing evidence. All strings are nonempty plain lines up to 300 characters unless shorter above.
+- run is the command that repeats the scripted trials without a browser, null only for comparisons alone. open is the command that serves the core on 127.0.0.1 at $PORT, null only if there is nothing to open.
+- Have the coordinator verify the branch tip and file, remove the worktree and keep the branch. Never merge it. Make no changes after completion.
+
+## Owner advice and principles within those limits
+${list([...advice.map(({ text }) => quoted(text)), ...principles.map(([key, text]) => `${key}: ${text}`)], 'None.')}
+
+## Your answer
+- action say: put your next message in text. Never repeat a message.
+- action complete: trial/${id} exists with a valid committed trial.json, even if a mark was missed. Summarize in text.
+- action leave: end this try if the evidence cannot be delivered. Give the reason in text.
+- Explain the action in reason. Leave all pick fields empty. List only your trial decisions in decisions (about, choice, reason), or []. Write in ${tongue}.
+${early ? `\n## Your last answer was refused\n${early}. Have the coordinator correct the branch or file, or leave this try.\n` : ''}
+## The talk so far
+${talkText(talk) || 'Nothing yet. Your first message opens the conversation.'}`
+}
+
 // The prompt of the orchestrator in the planning agent's seat. record: the omakase record. run: the proposal, whose `omakase`
 // names the step. findings: those of a repair. early: why its last `complete` was refused, or null.
 export function orchestratorPrompt({ record, run, findings = [], principles = [], talk = [], early = null, language = 'en', at }) {
   const feature = record.features.find(({ id }) => id === run.omakase), advice = record.advice.filter(({ readAt }) => !readAt)
   const hours = Math.max(0, Math.floor((Date.parse(record.deadline) - at) / 3600000)), tongue = language === 'ko' ? 'Korean' : 'English'
+  if (run.omakase === 'trial') return trialPrompt(record, { tongue, talk, early, principles, advice })
   const last = Math.round(lastPartHours(record.hours) * 10) / 10
   return `${OMAKASE_GOAL}
 
@@ -419,7 +454,10 @@ async function orchestratorNext({ context, run, talk, mine, principles }, { chan
       const finished = await recorded(await change('finish', { state: 'complete', title: text, commit: work.tip }))
       return receipt(finished.ok ? { ok: true, action: 'complete', text, why: reason, run: finished.run } : finished)
     }
-    if (turn === YAMMY_TALK.early) return stop('repeat', unfinished(await words(), work.open))
+    if (turn === YAMMY_TALK.early) {
+      const t = await words()
+      return stop('repeat', run.omakase === 'trial' ? t(`Trial incomplete: ${work.open}.`, `핵심 시험을 마치지 못했습니다. ${work.open}`) : unfinished(t, work.open))
+    }
     early = work.open
   }
 }

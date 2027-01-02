@@ -58,7 +58,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1071 | Tell the orchestrator and the coordinator how to carry out the trial of an omakase project | ARCH | T1066 | todo |
+| T1071 | Tell the orchestrator and the coordinator how to carry out the trial of an omakase project | ARCH | T1066 | doing@270102.coreplay |
 | T1067 | Lead an omakase project through its trial on the always-on server | ARCH WEB | T1071 | todo |
 | T1068 | Show the results of the trials first on the omakase proposal | WEB | T1067 | todo |
 | T1069 | Run the trials again on the finished product at each look | ARCH | T1067 | todo |
