@@ -10,7 +10,7 @@ import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './
 import { routeAgent, runLabel } from './agent-route.mjs'
 import { SkillPackageError } from './errors.mjs'
 import { readExhibits } from './exhibits.mjs'
-import { changeOmakase, nextOmakase, OMAKASE, OMAKASE_GOAL, OMAKASE_PRODUCT_RULES, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
+import { changeOmakase, lastPartHours, nextOmakase, OMAKASE, OMAKASE_GOAL, OMAKASE_PRODUCT_RULES, omakaseLanguage, omakaseRoutes, openRoutes, orchestratorAfter, readOmakase } from './omakase.mjs'
 import { BLOCKING, LIMIT_KINDS, limitBlocks, limitHolds, modelsOf, readLimits, recordLimit, routingLimits } from './provider-limits.mjs'
 import { AGENT_TOOLS, YAMMY_LEVELS } from './providers.mjs'
 import { readRanking } from './route-score.mjs'
@@ -173,6 +173,7 @@ ${publishReason ? `- The last publishing failed: ${quoted(publishReason)}. Have 
 export function orchestratorPrompt({ record, run, findings = [], principles = [], talk = [], early = null, language = 'en', at }) {
   const feature = record.features.find(({ id }) => id === run.omakase), advice = record.advice.filter(({ readAt }) => !readAt)
   const hours = Math.max(0, Math.floor((Date.parse(record.deadline) - at) / 3600000)), tongue = language === 'ko' ? 'Korean' : 'English'
+  const last = Math.round(lastPartHours(record.hours) * 10) / 10
   return `${OMAKASE_GOAL}
 
 You are the orchestrator of an omakase project: agents alone make a new product up to its first deployment, and the owner is asked only after that. You sit in the owner's seat of a planning conversation and decide in the owner's place. The conversation's coordinator answers you as it answers the owner, and it does all the work: you only write messages. Each call of you writes one message. You remember nothing between calls: what you need is below.
@@ -194,7 +195,7 @@ Follow it where it fits. It lifts nothing of what you never approve.
 ${list(principles.map(([key, text]) => `${key}: ${text}`), 'None is confirmed yet.')}
 
 ## Time
-${hours} hours are left for everything up to the deployment. No feature starts in the last ${Math.round(record.hours * OMAKASE.lastPart)} hours. Keep to what the want needs: that is a rule against extras, never against the finish that the goal asks for.
+${hours} hours are left for everything up to the deployment. No feature starts in the last ${last} ${last === 1 ? 'hour' : 'hours'}. Keep to what the want needs: that is a rule against extras, never against the finish that the goal asks for.
 
 ## What the product may have
 ${OMAKASE_PRODUCT_RULES}

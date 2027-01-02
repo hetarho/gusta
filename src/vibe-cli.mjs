@@ -219,7 +219,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
                                                 선택을 기록한 지 14일이 지난 닫힌 비교를 원격까지 지운다. 쓰는 중이거나, 미커밋 변경이나 게시하지 않은 커밋이
                                                 있거나, 기록·선택을 읽지 못했거나, 원격의 비교·선택과 어긋나거나, 원격이 정리를 거절하면 통째로 보존하고
                                                 다음 실행에서 다시 한다. 선택은 기본 원격의 것을 따르므로 --remote를 받지 않는다. 언제나 summary 한 줄을 낸다
-  vibe omakase start --hours 24|72|168 [--direction <text>] [--started <time>] [--language ko|en]
+  vibe omakase start --hours 3|6|12|24|72|168 [--direction <text>] [--started <time>] [--language ko|en]
                                                 오마카세 시작: 에이전트들이 무엇을 만들지 제안하고, 소유자가 승인하면 첫 배포까지 간다. 기간은
                                                 승인부터 센다. 프로젝트에 기록은 하나다.
                                                 --language는 소유자가 읽을 글의 언어. 생략하면 이 계정의 표시 언어
@@ -236,7 +236,7 @@ const HELP = `세션 도구 (gusta-start·gusta-design-mode가 사용)
   vibe omakase away [--yes]                     --yes 없이는 지울 것만 보여 준다. --yes면 그만두고 폴더·worktree·대화·Claude·Codex 세션 기록을
                                                 지우고 프로젝트 목록에서 뺀다(되돌릴 수 없음). 남은 것은 left에 남고, 다시 실행하면 이어 지운다
   vibe omakase language --language ko|en         진행 중이거나 쉬는 작업이 이제부터 쓸 글의 언어를 바꾼다. 이미 쓴 글은 그대로다
-  vibe omakase more --hours 24|72|168 --text <text> [--language ko|en]
+  vibe omakase more --hours 3|6|12|24|72|168 --text <text> [--language ko|en]
                                                 끝난 뒤 같은 프로젝트의 다음 제안을 받는다. 승인하면 더 만든다.
                                                 --language를 생략하면 저장한 언어, 없으면 이 계정의 표시 언어
   vibe settings [--global] [--set <key>=<value> ...] [--unset <key> ...] [--json]   프로젝트 → 전역 → 기본값 순으로 적용. --unset으로 상속 복원. --json이 없으면 값 아래에 설명

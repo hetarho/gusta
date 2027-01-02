@@ -51,8 +51,9 @@ ${data(earlier.map((proposal) => ({ plan: proposal.plan, talk: talkOf(record, pr
 `
 }
 function frame({ record, me, principles, at }) {
-  const advice = unread(record, me), days = record.hours / 24
-  const period = beforeApproval(record) ? `The chosen period of ${days} ${days === 1 ? 'day' : 'days'} begins with approval`
+  const advice = unread(record, me)
+  const [count, unit] = record.hours < 24 ? [record.hours, 'hour'] : [record.hours / 24, 'day']
+  const period = beforeApproval(record) ? `The chosen period of ${count} ${unit}${count === 1 ? '' : 's'} begins with approval`
     : `${Math.max(0, Math.floor((Date.parse(record.deadline) - at) / HOUR))} hours are left`
   return `## The owner's direction
 ${record.direction ? list([JSON.stringify(record.direction)]) : '- None was given: you are free to choose.'}

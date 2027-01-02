@@ -57,7 +57,7 @@ gusta-registered: true
 ## tasks
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
-| T1063 | An omakase project can be given 3, 6 or 12 hours | ARCH WEB | T1060,T1062 | todo |
+| T1063 | An omakase project can be given 3, 6 or 12 hours | ARCH WEB | T1060,T1062 | doing@270102.omkhours |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

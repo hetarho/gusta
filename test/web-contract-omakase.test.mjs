@@ -22,7 +22,7 @@ test('the states, steps, refusals and limits', () => {
   assert.deepEqual(CONTRACT.omakaseStates, ['discussing', 'planning', 'proposing', 'building', 'checking', 'publishing', 'asking', 'resting', 'taken', 'away'])
   assert.deepEqual(CONTRACT.omakaseSteps, ['discussing', 'planning', 'proposing', 'foundation', 'design', 'building', 'checking', 'publishing', 'waiting', 'resting', 'asking'])
   assert.deepEqual(CONTRACT.omakaseRefusals, { value: 400, trusted: 403, agents: 409, domain: 409, changed: 409, failed: 424 })
-  assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[24, 72, 168], 72, 2000])
+  assert.deepEqual([CONTRACT.omakaseHours, CONTRACT.omakaseDefaultHours, CONTRACT.omakaseTextLength], [[3, 6, 12, 24, 72, 168], 72, 2000])
 })
 
 test('an external session starts none, approves none, asks for no other idea, gives none more, puts none away and sets no language', () => {

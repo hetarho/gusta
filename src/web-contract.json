@@ -38,7 +38,7 @@
   "yammySteps": ["looking", "planning", "sketching", "showcase", "asking", "next"],
   "yammyProposalStates": ["working", "waiting", "taken", "stopped"],
   "yammyRefusals": ["value", "held", "working", "quota", "failed"],
-  "omakaseHours": [24, 72, 168],
+  "omakaseHours": [3, 6, 12, 24, 72, 168],
   "omakaseDefaultHours": 72,
   "omakaseTextLength": 2000,
   "omakaseStates": ["discussing", "planning", "proposing", "building", "checking", "publishing", "asking", "resting", "taken", "away"],

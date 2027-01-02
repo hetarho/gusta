@@ -68,7 +68,7 @@ const refusedWith = (reason, more = {}) => error => {
 test('a start makes one local repository with GUSTA for every participant, registers it and answers its room', async t => {
   const { root, state, services, journal, sheet, press, file, folders } = await setup(t)
   assert.deepEqual(await sheet({}), { agents: ['claude', 'codex', 'agy'].map(tool => ({ tool, ready: tool !== 'agy', reason: tool === 'agy' ? 'not-installed' : null })),
-    refusal: null, hours: [24, 72, 168], atWork: 0 })
+    refusal: null, hours: [3, 6, 12, 24, 72, 168], atWork: 0 })
   const pressed = state.at
   const { room, conversation } = await press({ hours: 24, direction: '  A tool for bakers  ' })
   const [name] = await folders(), target = path.join(root, name)

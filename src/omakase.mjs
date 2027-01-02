@@ -24,11 +24,11 @@ import { vibeSession } from './vibe-session.mjs'
 import { inspectWorkspace } from './workspace.mjs'
 
 // participants, least: how many discuss. ideas: those one participant names. features: those of one plan. lastPart: the share
-// of the period in which no feature and no look starts. lookFailures: how often a
+// of the period in which no feature and no look starts, never fewer than lastPartHours. lookFailures: how often a
 // session of one look may fail before the work goes on without it. text: characters of the owner's direction, advice or words about a proposal.
 // proposalHours: the time to a proposal, from the start, `more` or `another`.
-export const OMAKASE = Object.freeze({ hours: Object.freeze([24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5, lookFailures: 2,
-  leftInRow: 3, lastPart: 0.1, repairs: 2, publishFailures: 3, text: 2000, proposalHours: 24 })
+export const OMAKASE = Object.freeze({ hours: Object.freeze([3, 6, 12, 24, 72, 168]), participants: 3, least: 2, discussions: 2, ideas: 2, features: 5, lookFailures: 2,
+  leftInRow: 3, lastPart: 0.1, lastPartHours: 1, repairs: 2, publishFailures: 3, text: 2000, proposalHours: 24 })
 // `proposing`, where the work waits for the owner's approval, is none of these.
 export const OMAKASE_WORKING = Object.freeze(['discussing', 'planning', 'building', 'checking', 'publishing'])
 // The number that a message keeps for its round, and the order in which the rounds are due. An older record has no revision.
@@ -215,7 +215,9 @@ function unansweredOf(record) {
   const said = record.talk.filter(isCurrent(record)), answered = said.flatMap(({ answers = [] }) => answers)
   return said.filter(({ id, by }) => by === 'owner' && !answered.includes(id)).map(({ id }) => id)
 }
-const lastPartAt = (record) => Date.parse(record.deadline) - record.hours * HOUR * OMAKASE.lastPart
+// The last part of a period of `hours`, in hours.
+export const lastPartHours = (hours) => Math.max(OMAKASE.lastPartHours, hours * OMAKASE.lastPart)
+const lastPartAt = (record) => Date.parse(record.deadline) - lastPartHours(record.hours) * HOUR
 
 // `reportDue`: the report of this end may still be written, once (omakase-report.mjs). It never leaves the core.
 function finish(record, reason, at, { detail = null, deployed = false } = {}) {

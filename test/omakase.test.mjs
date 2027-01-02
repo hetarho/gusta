@@ -827,6 +827,25 @@ test('in the last part of the period no feature starts, one that works goes on, 
   assert.deepEqual([end.reason, end.at], ['nothing-landed', new Date(last).toISOString()])
 })
 
+test('a short period keeps its last hour free, and a longer one its tenth', async (t) => {
+  for (const [hours, part] of [[3, 1], [6, 1], [12, 1.2], [24, 2.4]]) {
+    const built = async () => {
+      const p = await project(t, THREE, hours)
+      assert.equal(Date.parse((await p.read()).deadline) - START, OMAKASE.proposalHours * HOUR, `${hours}`)
+      await p.build(2)
+      assert.equal(Date.parse((await p.read()).deadline) - p.clock.at, hours * HOUR, `${hours}`)
+      return p
+    }
+    const early = await built()
+    const last = Date.parse((await early.read()).deadline) - part * HOUR
+    early.clock.at = last - 1
+    assert.equal(await early.step(), 'feature', `${hours}`)
+    const late = await built()
+    late.clock.at = last
+    assert.equal((await late.read()).end.reason, 'nothing-landed', `${hours}`)
+  }
+})
+
 test('a landed feature brings a look before the next one or the review, and one that was left out brings none', async (t) => {
   const p = await project(t)
   await p.build(3)

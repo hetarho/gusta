@@ -10,6 +10,7 @@ import { SkillPackageError } from '../src/errors.mjs'
 import { changeOmakase, completeReport, readOmakase, REVISION, ROUND_ORDER, tally, VOTE } from '../src/omakase.mjs'
 import { reportPrompt } from '../src/omakase-report.mjs'
 import { OMAKASE_GOAL } from '../src/omakase-talk.mjs'
+import { orchestratorPrompt } from '../src/yammy-planner.mjs'
 import { recordLimit } from '../src/provider-limits.mjs'
 import { vibeSettings } from '../src/settings.mjs'
 import { vibeOmakase } from '../src/vibe.mjs'
@@ -482,6 +483,23 @@ test('a limit during a look passes the seat of the orchestrator on', async (t) =
   const { record, next } = await p.next()
   assert.notEqual(record.orchestrator, 'p1')
   assert.deepEqual([record.looks[0].state, next.step], ['done', 'feature'])
+})
+
+test('a period below one day is told in hours, and one of a day or more in days', async (t) => {
+  for (const [hours, told] of [[3, '3 hours'], [12, '12 hours'], [24, '1 day'], [168, '7 days']]) {
+    const p = await project(t)
+    const file = path.join(p.runtime, 'omakase.json'), record = JSON.parse(await readFile(file, 'utf8'))
+    await writeFile(file, JSON.stringify({ ...record, hours }))
+    await p.next()
+    assert.ok(p.calls[0].prompt.includes(`The chosen period of ${told} begins with approval`), told)
+  }
+})
+
+test('the planner is told the last part as it is applied', () => {
+  for (const [hours, told] of [[3, '1 hour'], [6, '1 hour'], [12, '1.2 hours'], [24, '2.4 hours'], [72, '7.2 hours']]) {
+    const record = { hours, deadline: new Date(START + hours * 3600000).toISOString(), product: null, features: [], decisions: [], advice: [] }
+    assert.ok(orchestratorPrompt({ record, run: { omakase: 'design' }, at: START }).includes(`No feature starts in the last ${told}. `), told)
+  }
 })
 
 for (const [saved, display, tongue] of [['ko', 'en', 'Korean'], ['en', 'ko', 'English']]) {
