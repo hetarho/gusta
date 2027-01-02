@@ -58,7 +58,7 @@ gusta-registered: true
 | id | title | ssot | dep | st |
 |---|---|---|---|---|
 | T1055 | Put away deletes the omakase project on the server | WEB ARCH | T1054 | todo |
-| T1056 | Fix review findings of T1054 | ARCH | - | todo |
+| T1056 | Fix review findings of T1054 | ARCH | - | doing@270102.omerase |
 
 ## work
 | id | workers | total | done | remaining | running | review | blocked | updated | history |

@@ -218,8 +218,9 @@ async function sharedFolders(tool, names, deps, left) {
   return union(found)
 }
 
-// One folder of Claude whose name can be the project's: {dir, whole, files}, null where it holds nothing of the project and
-// nothing of another. The name does not tell: the folder recorded in the files does.
+// One folder of Claude whose name can be the project's: {dir, whole, files}, null where it holds no session. The name does
+// not tell: the folder recorded in the files does. A session without one can be another project's, so the folder is not
+// `whole` then. Such an item also replaces the one of an earlier plan.
 async function claudeProject(dir, bases, skipped, left) {
   const children = await entries(dir, left), sessions = new Map()
   for (const entry of children) {
@@ -228,7 +229,7 @@ async function claudeProject(dir, bases, skipped, left) {
     const id = log ? entry.name.slice(0, -6) : entry.name
     sessions.set(id, [...sessions.get(id) ?? [], path.join(dir, entry.name)])
   }
-  const ours = [], others = []
+  const ours = [], others = [], unknown = []
   for (const paths of sessions.values()) {
     const main = paths.find((file) => file.endsWith('.jsonl'))
     let cwd = main && await claudeFolder(main)
@@ -236,10 +237,11 @@ async function claudeProject(dir, bases, skipped, left) {
       const folder = paths.find((file) => file !== main)
       for (const file of folder ? await logsIn(folder, left) : []) if ((cwd = await claudeFolder(file)) !== undefined) break
     }
-    if (cwd !== undefined) (within(bases, cwd) ? ours : others).push(...paths)
+    ;(cwd === undefined ? unknown : within(bases, cwd) ? ours : others).push(...paths)
   }
   if (!ours.length && !others.length) skipped.push({ code: 'unknown-folder', path: dir, reason: 'No file in this Claude folder records its project, so it stays.' })
-  return ours.length || others.length ? { dir, whole: !others.length, files: ours } : null
+  else if (ours.length) for (const file of unknown) skipped.push({ code: 'unknown-session', path: file, reason: 'This Claude session records no project, so it stays.' })
+  return sessions.size ? { dir, whole: !others.length && !unknown.length, files: ours } : null
 }
 
 async function sessionRecords(bases, deps, skipped, left) {

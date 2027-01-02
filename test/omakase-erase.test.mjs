@@ -108,6 +108,30 @@ test('in a folder shared with another project only the files of this one go, and
   assert.deepEqual(answer.skipped.filter(({ code }) => code === 'unknown-folder').map((entry) => entry.path), [path.dirname(silent)])
 })
 
+test('a session with no recorded folder keeps the Claude folder, and is named', async (t) => {
+  const p = await setup(t), dir = p.claude(0, p.root)
+  const silent = await put(path.join(dir, id(7) + '.jsonl'), '{"type":"summary"}\n')
+  const results = await put(path.join(dir, id(8), 'tool-results/a.txt'))
+  const listed = await eraseTargets(p.root, { expected: p.expected }, p.deps)
+  assert.equal(listed.targets.some((target) => target.path === dir), false)
+  const answer = await eraseOmakase(p.root, { expected: p.expected }, p.deps)
+  assert.deepEqual([answer.left, await there([p.own[0], silent, results])], [[], [false, true, true]])
+  assert.deepEqual(answer.skipped.filter(({ code }) => code === 'unknown-session').map((entry) => entry.path).sort(),
+    [silent, path.join(dir, id(8))].sort())
+})
+
+test('a second call keeps a folder that now holds only a session with no recorded folder', async (t) => {
+  const p = await setup(t), dir = p.claude(0, p.root), memory = p.own[1]
+  const remove = async (target) => {
+    if (memory.startsWith(target)) throw Object.assign(new Error('denied'), { code: 'EACCES' })
+    await rm(target, { recursive: true, force: true })
+  }
+  assert.equal((await eraseOmakase(p.root, { expected: p.expected }, { ...p.deps, remove })).left.length, 1)
+  const silent = await put(path.join(dir, id(7) + '.jsonl'), '{"type":"summary"}\n')
+  const answer = await eraseOmakase(p.root, {}, p.deps)
+  assert.deepEqual([answer.left, await exists(silent)], [[], true])
+})
+
 test('nothing is deleted without an away record or for a folder other than the one the caller saw', async (t) => {
   const p = await setup(t)
   const refused = async (code, root = p.root, expected = p.expected) => {
