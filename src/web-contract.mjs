@@ -201,7 +201,8 @@ import { ENV } from './env-names.mjs'
  *   a success the first room is answered, whatever the other values say. After a failure it can start again.
  *   `POST /api/rooms/:id/omakase/<one of CONTRACT.omakaseAnswers>` answers the record as `GET` gives it. `more` takes
  *   `{ hours, text, language? }` and needs its text, of the same length at most. Without `language` the recorded one stays.
- *   `away` takes `{ yes: true }`. `approve` takes `{ version }`, the one the device shows, and `another` `{ text? }`, while
+ *   `away` takes `{ yes: true }`: the project leaves the list, and its folder, its conversations and the product's data are
+ *   then deleted in the background (ARCH-74). What stays is told in one notice of the lobby. `approve` takes `{ version }`, the one the device shows, and `another` `{ text? }`, while
  *   the state is `proposing`. A message of the owner in the room is part of the talk then.
  *   `POST /api/rooms/:id/omakase/language` with `{ language }` sets the language of what is written from then on and answers
  *   `{ changed }`: false when it is the recorded one already, and for work without a recorded one or that has ended.
@@ -422,6 +423,7 @@ import { ENV } from './env-names.mjs'
  *   conversations included. null without one.
  * @property {(place: string) => string | null} folder the conversation that works in the project folder
  * @property {(place: string) => void} forget the project is removed: its tabs end and its history stays
+ * @property {(place: string) => void} erase the history of the removed project is deleted: nothing of the place is kept
  * @property {() => Promise<void>} dispose
  *
  * @typedef {object} RoomProgress the answer of `GET /api/rooms/:id/progress`: what Progress shows of the room's project

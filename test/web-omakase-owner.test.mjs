@@ -67,7 +67,7 @@ const timer = setInterval(() => {
   if (begun) await change('start', { hours: 24, participants: PARTICIPANTS })
   else if (proposes) await plannedOmakase(runtime, Date.now, { features: 1, language, approved: false })
   else await builtFoundation(await plannedOmakase(runtime, Date.now, { features: 1, language }))
-  const journal = createJournal({ dir: path.join(webStateDir(env), 'events') }), calls = [], asked = [], removed = [], marked = []
+  const journal = createJournal({ dir: path.join(webStateDir(env), 'events') }), calls = [], asked = [], removed = [], marked = [], erased = []
   const live = { published: null, addresses: [ADDRESS] }
   async function model(name, signal) {
     calls.push(name)
@@ -83,6 +83,8 @@ const timer = setInterval(() => {
     deps: { projectAccess: async () => null, accountSignIn: async () => true, ownModel: async () => null, shareUsage: async () => {},
       agentCatalog: async () => buildCatalog({ claude: tool('opus'), codex: tool('gpt-sol') }, ['claude', 'codex']),
       omakaseLooks: { findBrowser: async () => '/browser', serveLanded: async () => null },
+      // The deletion itself is test/web-omakase-away.test.mjs.
+      eraseOmakase: async (...args) => { erased.push(args); return { ok: true, emptied: false, left: [] } },
       async askOmakase({ signal }) {
         const record = await read(), { step, round, discussion, missing: [participant] = [], messages, id: look } = nextOmakase(record, Date.now())
         if (step === 'look-words') { await leaveLook(change, look); return { ok: true } }
@@ -159,7 +161,7 @@ const timer = setInterval(() => {
   const events = (kind, stream = place) => journal.since(0, [stream]).filter(event => event.kind === kind).map(({ data }) => data)
   const table = () => routes(context, services.omakase)
   const room = {
-    id, root, place, runtime, conversation, context, services, journal, calls, asked, removed, marked, live, read, change, start, stop, until, events,
+    id, root, place, runtime, conversation, context, services, journal, calls, asked, removed, marked, erased, live, read, change, start, stop, until, events,
     // A route as the control plane calls it for a paired device, and as the external listener does for its session.
     press: async (name, body) => table().find(route => route.path === CONTRACT.routes[name].path && route.method === CONTRACT.routes[name].method).handler({ params: { id }, body, device: 'phone' }),
     async external(name, body, projects = [id]) {
@@ -486,7 +488,7 @@ test('More begins a cycle without a consent, up to a proposal, and the text is i
   assert.equal(services.rooms.state(room.id), 'question')
 })
 
-test('Put away stops the work, stops the product and takes the project off the list, and its folder and conversations stay', async t => {
+test('Put away stops the work, stops the product, takes the project off the list and then deletes it', async t => {
   const room = await setup(t), { services } = room
   room.works()
   await room.start()
@@ -496,7 +498,9 @@ test('Put away stops the work, stops the product and takes the project off the l
   assert.equal(answer.state, 'away')
   // The product stops while the project is still listed.
   assert.deepEqual([room.removed, await services.projects.list(), services.omakase.now(room.id), room.kept(), room.notices()], [[[room.id, 1]], [], null, undefined, []])
-  assert.deepEqual([existsSync(path.join(room.root, 'spec/STATE.md')), (await room.read()).state, (await room.turns(room.conversation)).length > 0], [true, 'away', true])
+  // The folder goes to the eraser, and the server deletes its copy of the conversations after it.
+  await room.until(async () => !(await room.turns(room.conversation)).length, 'the conversations were not deleted')
+  assert.deepEqual([room.erased.map(([root]) => root), (await room.read()).state], [[room.root], 'away'])
   assert.deepEqual([(await readYammyRun(room.runtime)).run.state, room.calls], ['stopped', ['f1 talk']])
   await assert.rejects(room.press('roomOmakase'), error => error.statusCode === 404)
 })

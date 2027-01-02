@@ -192,14 +192,15 @@ export function create(context) {
     await share(project)
     return { project, undo }
   }
-  // Answers nothing, or with what the hosted product left on the server (`left`).
-  async function remove(id) {
+  // The folder stays, and so do the conversations. Answers nothing, or with what the hosted product left on the server
+  // (`left`). `dataGoes`: the caller deletes the folder afterwards, and with it the product's data.
+  async function remove(id, { dataGoes = false } = {}) {
     const project = await find(id)
     if (!project) throw refuse('Project not found', 404)
     await context.services.rooms?.close(project.id)
     for (const preview of await context.services.previews?.list(project.id) ?? []) await context.services.previews.close(preview.id)
     // While the project is still listed (WEB-48). What cannot be removed does not keep it.
-    const cleaned = await context.services.live?.remove(project.id).catch(error => ({ ok: false, reason: error.message }))
+    const cleaned = await context.services.live?.remove(project.id, { dataGoes }).catch(error => ({ ok: false, reason: error.message }))
     await removeProject(project.root)
     context.services.omakase?.forget(project.id)
     context.journal.append('lobby', 'rooms')

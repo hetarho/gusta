@@ -106,7 +106,7 @@ it('sends the Korean chosen in this browser alone with the advice', async () => 
 it('puts away only after a yes, shows a refusal there and goes home', async () => {
   const app = await mount(presented);
   await app.press('Put away');
-  expect(app.dialog()!.textContent).toContain('Its folder and its conversations are not deleted.');
+  expect(app.dialog()!.textContent).toContain('Its folder, its conversations and the data stored in the product are deleted. This cannot be undone.');
   await app.press('Cancel');
   expect(app.posts).toEqual([]);
   await app.press('Put away');

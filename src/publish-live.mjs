@@ -405,7 +405,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
     }
   }
 
-  // Nothing removes the data folder, so the log says where it stayed.
+  // Removing the product leaves the data folder, so the log says where it stayed.
   async function tellData(project) {
     try {
       const dir = await dataDirOf(project)
@@ -416,7 +416,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
   // Takes away all a product holds on the server, for the removal of its project, whose folder may be gone by then. The
   // folder, the product's data in it and the conversations are not touched. A step that fails keeps none of the others
   // from running, and `reason` names what is left.
-  async function remove(project) {
+  async function remove(project, { dataGoes = false } = {}) {
     // Without the two users no unit is stopped and no Git runs, so what an earlier server saved stays.
     if (!hosting) return store.projects().includes(project) ? { ok: false, refused: true, reason: `What the hosted product saved was not removed. ${NO_USERS}` } : { ok: true }
     if (removing.has(project)) return { ok: false, refused: true, reason: busyReason(project) }
@@ -448,7 +448,7 @@ export async function create({ env, settings, services, clock, journal, deps: in
       })
       // The build records, the values with every copy, the output, the publish requests and the record.
       await step('The record and the saved values of the product were not removed', () => store.remove(project))
-      await tellData(project)
+      if (!dataGoes) await tellData(project)
       ending.delete(project)
     } finally { removing.delete(project) }
     return left.length ? { ok: false, reason: left.join(' ') } : { ok: true }

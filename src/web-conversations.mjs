@@ -71,6 +71,10 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
 
   function save(place) {
     delete placeOf(place).derived
+    write()
+  }
+
+  function write() {
     const saved = [...places].filter(([, { derived }]) => !derived)
     try {
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
@@ -505,6 +509,12 @@ export function createConversations({ dir, journal, store, fs = nodeFs, clock = 
       // The history and the workspaces stay, so the project folder keeps its conversation.
       Object.assign(places.get(place), { tabs: [], last: null })
       save(place)
+    },
+
+    // The history of a removed project is deleted (ARCH-74): nothing of the place is kept.
+    erase(place) {
+      known.delete(place)
+      if (places.delete(place)) write()
     },
 
     async dispose() {

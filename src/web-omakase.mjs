@@ -15,10 +15,11 @@ import { DEFAULT_ACCOUNT, sharedSignIn } from './accounts.mjs'
 import { agentCatalog } from './agent-catalog.mjs'
 import { effortsFromSettings, minPaceFromSettings, policyFromSettings } from './agent-policy.mjs'
 import { guardText } from './chat.mjs'
-import { OWNER } from './conversations.mjs'
+import { conversationFolder, OWNER, projectKey, removeConversations } from './conversations.mjs'
 import { ENV, underBothNames } from './env-names.mjs'
 import { projectLauncher } from './host-launch.mjs'
 import { projectAccess } from './host-users.mjs'
+import { eraseOmakase } from './omakase-erase.mjs'
 import { changeOmakase, chooseParticipants, completeReport, discussionFinished, IDEAS, isBefore, isOmakase, isOmakaseLanguage, limitsEnd, missingOf, nextOmakase, OBJECTIONS, OMAKASE, omakaseLanguage, omakaseRoutes, readOmakase, REVISION, reviewsOf, ROUND_ORDER, seated, tally, VOTE } from './omakase.mjs'
 import { runnableLabels } from './orchestrator-tool.mjs'
 import { limitsRuntime, readLimits } from './provider-limits.mjs'
@@ -189,6 +190,7 @@ function headOf(record, name, t) {
 export async function create(context) {
   const { env, journal, services, deps = {}, clock = Date.now } = context
   const fs = deps.fs ?? nodeFs, file = path.join(webStateDir(env), 'omakase-consents.json')
+  const erasureFile = path.join(webStateDir(env), 'omakase-erasures.json')
   const access = () => (deps.projectAccess ?? projectAccess)({ env })
   const looks = createLooks({ env, settings: context.settings, access, deps: deps.omakaseLooks })
   // Project id → { conversation, consent, reviewed, published, proposed, asked }. `consent`: { cycle, at } while the press that
@@ -196,7 +198,12 @@ export async function create(context) {
   // that the loop itself started and that found nothing blocking. `published`: the same of the publishing that used the consent
   // up. `proposed`: the cycle and the discussion whose proposal had its notice. `asked`: the cycle whose request at the end had it.
   // `browserless`: the owner was told that the server has no browser for the looks.
-  let kept = load()
+  let kept = load(file)
+  // Project id → the deletion of a project that was put away (ARCH-74), until nothing is left or its notice is posted:
+  // { root, parent, dev, ino, name, key, language, data? }. `data`: a DATA_DIR that the owner saved, which stays.
+  let pending = load(erasureFile)
+  // The projects whose deletion a press or this server's start has taken up.
+  const erasing = new Set()
   // Project id → { name, room } as its record was last read.
   const known = new Map()
   // Project id, or STARTS → the end of the newest answer or start with that key, see `begins`.
@@ -220,21 +227,23 @@ export async function create(context) {
   const reports = new Map()
   let disposed = false
 
-  // A missing or damaged file gives no consent.
-  function load() {
-    try { return new Map(Object.entries(JSON.parse(fs.readFileSync(file, 'utf8')))) } catch (error) {
+  // A missing or damaged file gives no consent and no deletion.
+  function load(name) {
+    try { return new Map(Object.entries(JSON.parse(fs.readFileSync(name, 'utf8')))) } catch (error) {
       if (error.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error
       return new Map()
     }
   }
   // A change counts only once it is stored.
-  function save(next) {
-    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 })
-    fs.rmSync(`${file}.tmp`, { force: true })
-    fs.writeFileSync(`${file}.tmp`, JSON.stringify(Object.fromEntries(next)) + '\n', { flag: 'wx', mode: 0o600 })
-    fs.renameSync(`${file}.tmp`, file)
-    kept = next
+  function write(name, next) {
+    fs.mkdirSync(path.dirname(name), { recursive: true, mode: 0o700 })
+    fs.rmSync(`${name}.tmp`, { force: true })
+    fs.writeFileSync(`${name}.tmp`, JSON.stringify(Object.fromEntries(next)) + '\n', { flag: 'wx', mode: 0o600 })
+    fs.renameSync(`${name}.tmp`, name)
   }
+  const save = next => { write(file, next); kept = next }
+  const savePending = next => { write(erasureFile, next); pending = next }
+  const dropPending = id => savePending(new Map([...pending].filter(([other]) => other !== id)))
 
   // `work` is an exported function of `module`, which runs as the project user where there is one (ARCH-18).
   async function call(work, module, ...args) {
@@ -718,6 +727,114 @@ export async function create(context) {
     clearTimeout(timer)
   }
 
+  // ---- The deletion of a project that was put away (ARCH-74)
+
+  // What the server sees of the project while it is listed: its folder, the key of its conversations and a DATA_DIR that
+  // the owner saved for the product. A relative one, and one inside the folder, go with the folder.
+  async function erasureOf({ id, root }, record, name) {
+    const { dev, ino } = await fs.promises.lstat(root, { bigint: true })
+    const saved = services.live?.values?.(id).find(value => value.name === 'DATA_DIR' && value.saved)
+    const chosen = saved?.value
+    const stays = saved && (chosen === undefined || path.isAbsolute(chosen) && path.relative(root, chosen).startsWith('..'))
+    return { root, parent: await fs.promises.realpath(context.root), dev: String(dev), ino: String(ino), name, key: await projectKey(root),
+      language: await languageOf(record), ...(stays && { data: chosen ?? null }) }
+  }
+  // Calls the eraser of the core as the project user. One call does not always end a folder of several GB, so it is called
+  // again while a call leaves less than the one before.
+  async function eraseFolder({ root, parent, dev, ino }) {
+    const erase = deps.eraseOmakase ?? ((...args) => call(eraseOmakase, './omakase-erase.mjs', ...args))
+    let before = Infinity, cut = false
+    for (;;) {
+      let answer
+      try { answer = await erase(root, { expected: { parent, dev, ino } }) }
+      catch (error) {
+        // A call that ran out of time counts as progress once.
+        if (cut || disposed) return { ok: false, code: 'failed', reason: oneLine(error), left: [] }
+        cut = true
+        continue
+      }
+      if (disposed || !answer.ok || !answer.left.length || answer.left.length >= before) return answer
+      before = answer.left.length
+    }
+  }
+  // Whether the folder of the project is still at its path, with nothing in it.
+  async function isHollow({ root, dev, ino }) {
+    try {
+      const info = await fs.promises.lstat(root, { bigint: true })
+      return info.isDirectory() && String(info.dev) === dev && String(info.ino) === ino && !(await fs.promises.readdir(root)).length
+    } catch { return false }
+  }
+  // The folder with all that the project user holds, then what the server keeps itself: the emptied folder, its copy of the
+  // room's conversations and the pictures. Answers what stays, as [{ path, code, reason }]. A refusal deletes nothing.
+  async function deletion(id, entry) {
+    const answer = await eraseFolder(entry)
+    if (disposed) return []
+    // The eraser can have ended before the server removed the emptied folder: it then finds no record in it.
+    const hollow = await isHollow(entry)
+    if (!answer.ok && answer.code !== 'gone' && !(answer.code === 'no-record' && hollow)) return [{ path: entry.root, code: answer.code, reason: answer.reason }]
+    const left = [...answer.left ?? []]
+    const attempt = (target, work) => work().catch(error => { left.push({ path: target, code: error.code ?? 'error', reason: error.message }) })
+    // Only the server's user may remove an entry of the root folder.
+    if (hollow) await attempt(entry.root, () => fs.promises.rmdir(entry.root))
+    const conversations = conversationFolder()
+    await attempt(path.join(conversations, entry.key), () => removeConversations(entry.key, conversations))
+    services.conversations.erase(`room:${id}`)
+    await attempt(path.join(webStateDir(env), 'omakase-looks', id), () => looks.forget(id))
+    return left
+  }
+  // The one notice of what stays. The project is in no list, so it goes to the lobby without a conversation or link (WEB-4).
+  function tellLeft({ name, root, language }, left) {
+    const t = translator(language)
+    const why = ({ code, reason }) => ({
+      product: () => t(`The published product was not stopped or removed whole, so nothing was deleted: ${reason}`, `배포한 제품을 모두 멈추거나 지우지 못해 아무것도 지우지 않았습니다: ${reason}`),
+      data: () => t('You chose this DATA_DIR for the product, so it stays.', '제품의 DATA_DIR로 직접 지정한 곳이라 남겨 둡니다.'),
+      'secret-data': () => t('The folder that your secret DATA_DIR names stays.', '비밀 값으로 저장한 DATA_DIR이 가리키는 폴더는 남겨 둡니다.'),
+      failed: () => t(`The deletion did not end: ${reason}`, `삭제를 끝내지 못했습니다: ${reason}`),
+      link: () => t('The folder is a link now, so nothing was deleted.', '폴더가 링크로 바뀌어 아무것도 지우지 않았습니다.'),
+      parent: () => t('The folder does not lie where it was made, so nothing was deleted.', '폴더가 만든 자리에 있지 않아 아무것도 지우지 않았습니다.'),
+      changed: () => t('Another folder is at this path now, so nothing was deleted.', '이 경로에 다른 폴더가 있어 아무것도 지우지 않았습니다.'),
+      'no-record': () => t('The folder holds no omakase record, so nothing was deleted.', '폴더에 오마카세 기록이 없어 아무것도 지우지 않았습니다.'),
+      damaged: () => t('The omakase record cannot be read, so nothing was deleted.', '오마카세 기록을 읽지 못해 아무것도 지우지 않았습니다.'),
+      state: () => t('The record does not say that the project is put away, so nothing was deleted.', '기록에 접은 프로젝트로 남아 있지 않아 아무것도 지우지 않았습니다.'),
+      EACCES: () => t('There is no right to delete it.', '지울 권한이 없습니다.'),
+      EPERM: () => t('There is no right to delete it.', '지울 권한이 없습니다.'),
+      EBUSY: () => t('It is in use.', '사용 중입니다.'),
+    })[code]?.() ?? t(`It could not be deleted (${code}).`, `지우지 못했습니다(${code}).`)
+    const lines = left.slice(0, 5).map(item => `${item.path}: ${why(item)}`), more = left.length - lines.length
+    const summary = [t(`Not all of the put-away project "${name}" (${root}) was deleted.`, `접은 프로젝트 "${name}"(${root})에서 지우지 못한 것이 있습니다.`), ...lines,
+      ...(more ? [t(`And ${more} more.`, `그 밖에 ${more}건이 더 있습니다.`)] : [])].join(' ').replace(/[\p{Cc}\s]+/gu, ' ')
+    journal.append('lobby', 'notice', { project: null, kind: 'stopped', summary, links: {}, at: new Date(clock()).toISOString() })
+  }
+  // `product`: why the product was not removed whole. Nothing is deleted then. A server that stops in between keeps the entry.
+  async function erase(id, product) {
+    const entry = pending.get(id)
+    const left = product ? [{ path: entry.root, code: 'product', reason: product }] : await deletion(id, entry)
+    if (disposed) return
+    if (!product && entry.data !== undefined) left.push(entry.data === null ? { path: 'DATA_DIR', code: 'secret-data' } : { path: entry.data, code: 'data' })
+    if (left.length) tellLeft(entry, left)
+    dropPending(id)
+  }
+  // In the background: nothing waits for a deletion, `dispose` neither.
+  function erases(id, run) {
+    erasing.add(id)
+    void run().catch(error => process.emitWarning(`A project that was put away is not deleted yet: ${oneLine(error)}`))
+      .finally(() => erasing.delete(id))
+  }
+  // Goes on with the deletions that an earlier server left. A project that is still listed was not removed: it is the
+  // owner's to put away again.
+  async function goOnErasing() {
+    const listed = new Set((await services.projects.list()).map(project => project.id))
+    for (const id of [...pending.keys()]) {
+      if (disposed || erasing.has(id)) continue
+      if (listed.has(id)) dropPending(id)
+      else erases(id, async () => {
+        // A product that the last server did not stop or remove is removed first.
+        const cleaned = await services.live?.remove(id, { dataGoes: true }).catch(error => ({ ok: false, reason: error.message }))
+        await erase(id, cleaned && !cleaned.ok ? oneLine(new Error(cleaned.reason)) : null)
+      })
+    }
+  }
+
   // ---- The owner's word
 
   // An omakase project of this server.
@@ -968,7 +1085,7 @@ export async function create(context) {
       if (!ok && !['state', 'no-record'].includes(reason)) throw await refusal('failed', message)
       return { changed: ok && changed }
     },
-    // The project leaves the list as any removed one (WEB-7). Its folder, with the record, and its conversations stay.
+    // The project leaves the list as any removed one (WEB-7), and all it holds on the machine is then deleted (ARCH-74).
     async away(id, { yes } = {}, { external = false } = {}) {
       if (external) throw await refusal('trusted')
       return begins(id, async () => {
@@ -985,7 +1102,23 @@ export async function create(context) {
         work?.session?.abort()
         keep(id, { consent: null, reviewed: null })
         const answer = await shown(project, record)
-        try { await services.projects.remove(id) } catch (error) { throw await not(oneLine(error)) }
+        let removed
+        // Taken up before the entry is written, so that a start of the server does not take it for one that failed.
+        erasing.add(id)
+        try {
+          const name = answer.product.name || answer.proposals.at(-1)?.plan.name || t('The omakase project', '오마카세 프로젝트')
+          savePending(new Map(pending).set(id, await erasureOf(project, record, name)))
+          removed = await services.projects.remove(id, { dataGoes: true })
+        } catch (error) {
+          erasing.delete(id)
+          if (pending.has(id)) dropPending(id)
+          throw await not(oneLine(error))
+        }
+        erases(id, async () => {
+          // No deletion begins while a proposal or the loop of the project still runs.
+          await Promise.allSettled([work?.building, work?.done])
+          if (!disposed) await erase(id, removed?.left)
+        })
         return answer
       })
     },
@@ -1041,6 +1174,8 @@ export async function create(context) {
     async resume() {
       // One that the owner has answered is led no further.
       if (kept.size) for (const project of await services.projects.list()) if (kept.has(project.id) && known.get(project.id)?.room !== null) lead(project)
+      // Never before the server answers, which has begun by now.
+      if (pending.size) void goOnErasing().catch(error => process.emitWarning(`The deletions that were left do not go on: ${oneLine(error)}`))
     },
     // Its loop ends, before anything else of a removed project does.
     async leave(id) {
@@ -1054,7 +1189,8 @@ export async function create(context) {
       const next = new Map(kept)
       next.delete(id)
       save(next)
-      void looks.forget(id).catch(error => process.emitWarning(`The pictures of a removed omakase project stay: ${oneLine(error)}`))
+      // The deletion of a project that was put away removes them itself, and counts a failure.
+      if (!erasing.has(id)) void looks.forget(id).catch(error => process.emitWarning(`The pictures of a removed omakase project stay: ${oneLine(error)}`))
     },
     // The starts and answers under way end first: a start leaves a whole project or none. The next server goes on with the work.
     async dispose() {

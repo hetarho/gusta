@@ -1,0 +1,236 @@
+// Put away deletes the omakase project on the server (ARCH-74, WEB-70): a real repository, record, project list and
+// conversation list in temporary folders. The eraser of the core, the rooms and the hosted product are stand-ins.
+import assert from 'node:assert/strict'
+import { execFileSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import test from 'node:test'
+import { setTimeout as delay } from 'node:timers/promises'
+import { conversationFolder, conversationStores, projectKey } from '../src/conversations.mjs'
+import { eraseOmakase } from '../src/omakase-erase.mjs'
+import { changeOmakase } from '../src/omakase.mjs'
+import { registerProject } from '../src/project-registry.mjs'
+import { projectId, webStateDir } from '../src/web-contract.mjs'
+import * as conversationsModule from '../src/web-conversations.mjs'
+import { createJournal } from '../src/web-journal.mjs'
+import { create } from '../src/web-omakase.mjs'
+import * as projectsModule from '../src/web-projects.mjs'
+import { plannedOmakase } from './helpers/omakase-record.mjs'
+
+// `erase`: what stands in for the eraser, called with the real one. `remove`: what the removal of the hosted product answers.
+// `values`: the saved values of the product. `language`: the recorded one.
+async function setup(t, { erase = (real, ...args) => real(...args), remove = async () => ({ ok: true }), values = [], language = 'en' } = {}) {
+  const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'gusta-omakase-away-'))), folders = path.join(base, 'root'), root = path.join(folders, 'omakase-abc123')
+  const saved = ['XDG_STATE_HOME', 'XDG_CONFIG_HOME'].map(key => [key, process.env[key]])
+  Object.assign(process.env, { XDG_STATE_HOME: path.join(base, 'state'), XDG_CONFIG_HOME: path.join(base, 'config') })
+  mkdirSync(root, { recursive: true })
+  execFileSync('git', ['init', '-q', '-b', 'main', root])
+  execFileSync('git', ['-C', root, '-c', 'user.name=Test', '-c', 'user.email=test@example.com', 'commit', '-q', '--allow-empty', '-m', 'start'])
+  await registerProject({ targetRoot: root, exact: true, mark: false, kitless: true })
+  const id = projectId(root), place = `room:${id}`, runtime = path.join(root, '.git/gusta/v1'), env = { HOME: base, XDG_STATE_HOME: path.join(base, 'state') }
+  await plannedOmakase(runtime, Date.now, { features: 1, language, approved: false })
+  const journal = createJournal({ dir: path.join(webStateDir(env), 'events') }), erased = [], removed = [], services = {}
+  // The eraser as the server would call it, on this folder alone.
+  const real = (target, options) => eraseOmakase(target, options, { home: base, profiles: () => [], conversations: conversationFolder(), processes: async () => [] })
+  const context = { root: folders, journal, settings: {}, clock: Date.now, services, env,
+    deps: { projectAccess: async () => null, shareUsage: async () => {}, eraseOmakase: (...args) => { erased.push(args); return erase(real, ...args) } } }
+  services.projects = projectsModule.create(context)
+  services.live = {
+    values: () => values,
+    remove: async (project, options) => { removed.push({ project, ...options, listed: (await services.projects.list()).length }); return remove() },
+  }
+  services.rooms = { close: async () => services.conversations.forget(place), flag: async () => {}, omakaseChanged: async () => {}, markExternal() {} }
+  services.conversations = conversationsModule.create(context)
+  const { id: conversation } = await services.conversations.create(place)
+  const consents = path.join(webStateDir(env), 'omakase-consents.json'), pending = path.join(webStateDir(env), 'omakase-erasures.json')
+  writeFileSync(consents, JSON.stringify({ [id]: { conversation, consent: null } }))
+  // The store of the room's conversations and a picture of a look, as the server keeps them.
+  const key = await projectKey(root), [store] = conversationStores(key, conversationFolder()), pictures = path.join(webStateDir(env), 'omakase-looks', id)
+  for (const folder of [store, pictures]) { mkdirSync(folder, { recursive: true }); writeFileSync(path.join(folder, 'one'), '') }
+  const running = []
+  const start = async () => { const service = await create(context); services.omakase = service; running.push(service); return service }
+  await start()
+  t.after(async () => {
+    for (const service of running) await service.dispose()
+    await services.conversations.dispose()
+    for (const [name, value] of saved) value === undefined ? delete process.env[name] : process.env[name] = value
+    rmSync(base, { recursive: true, force: true })
+  })
+  const entries = () => { try { return Object.values(JSON.parse(readFileSync(pending, 'utf8'))) } catch (error) { if (error.code === 'ENOENT') return []; throw error } }
+  const until = async found => {
+    for (let n = 0; !await found(); n++) {
+      assert.ok(n < 500, 'it never happened')
+      await delay(10)
+    }
+  }
+  return { id, place, root, folders, services, erased, removed, pending, store, pictures, conversation, start, entries, until,
+    notices: () => journal.since(0, ['lobby']).filter(event => event.kind === 'notice').map(({ data }) => data),
+    places: () => JSON.parse(readFileSync(path.join(webStateDir(env), 'conversations.json'), 'utf8')).places,
+    away: () => services.omakase.away(id, { yes: true }),
+    // Waits until the deletion has ended.
+    done: () => until(() => !entries().length),
+  }
+}
+// An eraser that does not answer until `open` is called.
+function held() {
+  let open
+  const opened = new Promise(resolve => { open = resolve })
+  return { open, erase: async (real, ...args) => { await opened; return real(...args) } }
+}
+const partly = (...paths) => ({ ok: true, emptied: false, removed: [], skipped: [], left: paths.map(file => ({ path: file, code: 'EACCES', reason: 'denied' })) })
+
+test('a yes stops the product, takes the project off the list and answers, and then deletes all of it without a notice', async t => {
+  const gate = held(), room = await setup(t, { erase: gate.erase })
+  assert.equal((await room.away()).state, 'away')
+  assert.deepEqual([room.removed, await room.services.projects.list()], [[{ project: room.id, dataGoes: true, listed: 1 }], []])
+  // While the deletion runs the server keeps what it needs to go on.
+  const [entry] = room.entries(), info = statSync(room.root, { bigint: true })
+  assert.deepEqual(entry, { root: room.root, parent: room.folders, dev: String(info.dev), ino: String(info.ino), name: 'Tea Timer', key: await projectKey(room.root), language: 'en' })
+  assert.equal(statSync(room.pending).mode & 0o777, 0o600)
+  assert.deepEqual([existsSync(room.root), existsSync(room.store), existsSync(room.pictures)], [true, true, true])
+  gate.open()
+  await room.done()
+  assert.deepEqual([existsSync(room.root), existsSync(room.store), existsSync(room.pictures), room.places()[room.place], room.notices()], [false, false, false, undefined, []])
+})
+
+test('nothing is deleted when the product or the project was not removed', async t => {
+  await t.test('the product', async t => {
+    const room = await setup(t, { remove: async () => ({ ok: false, reason: 'The unit was not stopped.' }) })
+    await room.away()
+    await room.done()
+    assert.deepEqual([room.erased, existsSync(room.root), existsSync(room.store), existsSync(room.pictures)], [[], true, true, true])
+    const [notice, ...others] = room.notices()
+    assert.deepEqual([notice.project, notice.links, notice.conversation, others], [null, {}, undefined, []])
+    for (const part of ['"Tea Timer"', room.root, 'nothing was deleted', 'The unit was not stopped.']) assert.ok(notice.summary.includes(part), part)
+  })
+  await t.test('the project', async t => {
+    const room = await setup(t)
+    room.services.rooms.close = async () => { throw new Error('busy') }
+    await assert.rejects(room.away(), error => error.data.reason === 'failed')
+    assert.deepEqual([room.entries(), room.erased, existsSync(room.root), room.notices()], [[], [], true, []])
+  })
+})
+
+test('the eraser is called again while it leaves less, and what stays is one notice in the recorded language', async t => {
+  let calls = 0
+  const room = await setup(t, { language: 'ko', values: [{ name: 'DATA_DIR', saved: true, open: true, value: '/var/tea' }],
+    erase: async () => ++calls === 1 ? partly('/one', '/two') : partly('/one') })
+  await room.away()
+  await room.done()
+  // Two entries, then one, and no less after that.
+  assert.equal(calls, 3)
+  const [notice, ...others] = room.notices()
+  assert.deepEqual(others, [])
+  for (const part of ['"Tea Timer"', room.root, '/one: 지울 권한이 없습니다.', '/var/tea: 제품의 DATA_DIR로 직접 지정한 곳이라 남겨 둡니다.']) assert.ok(notice.summary.includes(part), part)
+})
+
+test('a DATA_DIR saved as a secret is told without its value, and one inside the folder goes with it', async t => {
+  await t.test('secret', async t => {
+    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: false }] })
+    await room.away()
+    await room.done()
+    assert.equal(existsSync(room.root), false)
+    assert.match(room.notices()[0].summary, /DATA_DIR: The folder that your secret DATA_DIR names stays\./)
+  })
+  await t.test('inside', async t => {
+    const room = await setup(t, { values: [{ name: 'DATA_DIR', saved: true, open: true, value: 'data' }] })
+    await room.away()
+    await room.done()
+    assert.deepEqual(room.notices(), [])
+  })
+})
+
+test('a call that ran out of time counts as progress once', async t => {
+  await t.test('once', async t => {
+    let calls = 0
+    const room = await setup(t, { erase: async (real, ...args) => { if (++calls === 1) throw new Error('timed out'); return real(...args) } })
+    await room.away()
+    await room.done()
+    assert.deepEqual([calls, existsSync(room.root), room.notices()], [2, false, []])
+  })
+  await t.test('twice', async t => {
+    const room = await setup(t, { erase: async () => { throw new Error('timed out') } })
+    await room.away()
+    await room.done()
+    assert.deepEqual([room.erased.length, existsSync(room.root), existsSync(room.store), room.notices().length], [2, true, true, 1])
+  })
+})
+
+test('a server that stops in between goes on after its next start, as often as it was cut', async t => {
+  let cuts = 2
+  const never = new Promise(() => {})
+  const room = await setup(t, { erase: async (real, ...args) => cuts-- > 0 ? never : real(...args) })
+  await room.away()
+  await room.until(() => room.erased.length === 1)
+  await room.services.omakase.dispose()
+  for (const calls of [2, 3]) {
+    const service = await room.start()
+    await service.resume()
+    await room.until(() => room.erased.length === calls)
+    if (calls === 2) await service.dispose()
+  }
+  await room.done()
+  assert.deepEqual([existsSync(room.root), existsSync(room.store), room.notices()], [false, false, []])
+})
+
+test('a start drops the entry of a project that is still listed, and deletes nothing in a folder that another one took', async t => {
+  const never = new Promise(() => {})
+  const cut = async t => {
+    let first = true
+    const room = await setup(t, { erase: async (real, ...args) => { if (!first) return real(...args); first = false; return never } })
+    await room.away()
+    await room.until(() => room.erased.length === 1)
+    await room.services.omakase.dispose()
+    return room
+  }
+  await t.test('listed', async t => {
+    const room = await cut(t)
+    await registerProject({ targetRoot: room.root, exact: true, mark: false, kitless: true })
+    await (await room.start()).resume()
+    await room.done()
+    assert.deepEqual([room.erased.length, existsSync(room.root), existsSync(room.store), room.notices()], [1, true, true, []])
+  })
+  await t.test('taken', async t => {
+    const room = await cut(t)
+    renameSync(room.root, `${room.root}-old`)
+    mkdirSync(room.root)
+    writeFileSync(path.join(room.root, 'mine'), '')
+    await (await room.start()).resume()
+    await room.done()
+    assert.equal(existsSync(path.join(room.root, 'mine')), true)
+    assert.match(room.notices()[0].summary, /Another folder is at this path now/)
+  })
+})
+
+test('a folder that was emptied before the stop is removed without a notice', async t => {
+  // The eraser had deleted all but the folder itself, and the server stopped: the next call finds no record in it.
+  const room = await setup(t, { erase: async (real, root) => {
+    rmSync(path.join(root, '.git'), { recursive: true })
+    return { ok: false, code: 'no-record', reason: 'no record', left: [] }
+  } })
+  await room.away()
+  await room.done()
+  assert.deepEqual([existsSync(room.root), existsSync(room.store), room.notices()], [false, false, []])
+})
+
+test('removing an ordinary project, or one the owner took over, deletes nothing', async t => {
+  await t.test('taken over', async t => {
+    const room = await setup(t)
+    await changeOmakase(path.join(room.root, '.git/gusta/v1'), 'take')
+    await assert.rejects(room.away(), error => error.data.reason === 'failed')
+    await room.services.projects.remove(room.id)
+    assert.deepEqual([room.erased, room.entries(), existsSync(room.root), existsSync(room.store), Boolean(room.places()[room.place]), room.removed[0].dataGoes], [[], [], true, true, true, false])
+  })
+  await t.test('removed', async t => {
+    const room = await setup(t)
+    await room.services.projects.remove(room.id)
+    assert.deepEqual([room.erased, room.entries(), existsSync(room.root), existsSync(room.store), room.removed[0].dataGoes], [[], [], true, true, false])
+  })
+})
+
+test('an external session puts nothing away', async t => {
+  const room = await setup(t)
+  await assert.rejects(room.services.omakase.away(room.id, { yes: true }, { external: true }), error => error.data.reason === 'trusted')
+  assert.deepEqual([room.erased, room.entries(), existsSync(room.root)], [[], [], true])
+})
